@@ -17,15 +17,20 @@ public actor SyncCoordinator {
     /// zone in the account, so records also arrive from a zone another device made before the two
     /// saw each other. Those are merged like any other, but neither their copy nor their metadata
     /// is kept: a save built on one lands in that zone, and the engine's pending save in this one
-    /// never clears.
+    /// never clears. A copy is kept only once its change is in the workspace: a save built on one
+    /// that isn't would overwrite it, where a save built on the older copy is refused and merged.
     private var serverCopies: [String: CKRecord] = [:]
     /// Records iCloud no longer has, by store name. The metadata the workspace saved for one names
     /// the gone copy, and a save built on it is refused every time, so it isn't built on again.
     private var goneFromServer: Set<String> = []
-    /// Fetched records failed to apply. Apple's engine has moved past them anyway, so no state is
-    /// saved for the rest of this launch: the next one starts from the last state saved before
-    /// them and fetches them again.
-    private var fetchUnapplied = false
+    /// Records from iCloud that failed to apply, each with the failure that last left it here.
+    /// Apple's engine has moved past them and won't hand them back, so they're fetched again by id.
+    /// No state is saved until they apply: a relaunch before then starts from the last state saved
+    /// before them.
+    private var unapplied: [CKRecord.ID: Int] = [:]
+    private var applyFailures = 0
+    /// Why the last apply failed, for the status line while `unapplied` holds anything.
+    private var applyFailure: SyncStatus?
     /// Set when iCloud changed under this device in a way only the person settles: another Apple ID
     /// signed in, or the workspace's zone was deleted. From then on nothing is sent or applied, no
     /// state is saved, and the status line keeps saying so. Kept in the workspace too, so a relaunch
@@ -64,7 +69,7 @@ public actor SyncCoordinator {
     private var lastUpkeep: Date?
     private var hasFetchedSinceUpkeep = false
 
-    private var savesState: Bool { !fetchUnapplied && paused == nil }
+    private var savesState: Bool { unapplied.isEmpty && paused == nil }
 
     public init(store: ReplicaStore, zone: CKRecordZone.ID) {
         self.store = store
@@ -152,12 +157,18 @@ public actor SyncCoordinator {
     public func refused(over server: CKRecord) async throws -> CKRecord.ID {
         let storeName = server.recordID.recordName
         inFlight[storeName] = nil
-        serverCopies[storeName] = server
-        failing.remove(storeName)
         if let record = RecordCodec.decode(server) {
             names[storeName] = record.name
-            try await store.applyRecords([record])
+            do {
+                try await apply([record], from: [server.recordID])
+            } catch {
+                failing.insert(storeName)
+                throw error
+            }
         }
+        unapplied[server.recordID] = nil
+        serverCopies[storeName] = server
+        failing.remove(storeName)
         return server.recordID
     }
 
@@ -190,6 +201,7 @@ public actor SyncCoordinator {
     /// What the status line says once a send or fetch finishes.
     public var settled: SyncStatus {
         if storageFull { return .storageFull }
+        if let applyFailure, !unapplied.isEmpty { return applyFailure }
         guard !refusedForGood.isEmpty else { return .upToDate }
 
         return .unsent(refusedForGood.count, cause: topUnsentCause)
@@ -224,19 +236,58 @@ public actor SyncCoordinator {
     public func fetched(_ records: [CKRecord]) async throws {
         guard paused == nil else { return }
 
+        try await take(records)
+        for record in records {
+            unapplied[record.recordID] = nil
+        }
+    }
+
+    /// What came back for records asked for by id: `gone` are those iCloud no longer has.
+    public struct Refetched: Sendable {
+        public var records: [CKRecord] = []
+        public var gone: [CKRecord.ID] = []
+    }
+
+    public var hasUnapplied: Bool { !unapplied.isEmpty }
+
+    /// CloudKit refuses a request for more than 400 records.
+    static let refetchLimit = 200
+
+    /// Fetches the records that failed to apply again and applies them. One that `fetch` doesn't
+    /// account for waits for the next try.
+    public func retryUnapplied(
+        fetch: @Sendable ([CKRecord.ID]) async throws -> Refetched
+    ) async throws {
+        let waiting = unapplied
+        let ids = Array(waiting.keys)
+        guard !ids.isEmpty else { return }
+
+        for start in stride(from: 0, to: ids.count, by: Self.refetchLimit) {
+            let asked = Array(ids[start..<min(start + Self.refetchLimit, ids.count)])
+            let refetched = try await fetch(asked)
+            guard paused == nil else { return }
+
+            try await take(refetched.records)
+            // A newer change to the same record can fail while this one is fetched, and still waits.
+            for id in refetched.records.map(\.recordID) + refetched.gone where unapplied[id] == waiting[id] {
+                unapplied[id] = nil
+                failing.remove(id.recordName)
+            }
+        }
+        try await fetchFinished()
+    }
+
+    private func take(_ records: [CKRecord]) async throws {
         var decoded: [SyncRecord] = []
+        var decodedIDs: [CKRecord.ID] = []
         var metadata: [(name: String, data: Data)] = []
         var unreadable: [String] = []
         for record in records {
-            let isInThisZone = isInZone(record.recordID)
-            if isInThisZone {
-                serverCopies[record.recordID.recordName] = record
-            }
-
             if let sync = RecordCodec.decode(record) {
                 names[record.recordID.recordName] = sync.name
                 decoded.append(sync)
-                if isInThisZone {
+                decodedIDs.append(record.recordID)
+                if isInZone(record.recordID) {
                     metadata.append((sync.name, RecordCodec.systemFields(of: record)))
                 }
             } else {
@@ -248,15 +299,26 @@ public actor SyncCoordinator {
             let shown = unreadable.prefix(SyncFailure.partialLimit).joined(separator: ", ")
             Self.log.notice("skipped \(unreadable.count) fetched records with no workspace name: \(shown, privacy: .public)")
         }
-        if !decoded.isEmpty {
-            do {
-                try await store.applyRecords(decoded)
-            } catch {
-                fetchUnapplied = true
-                throw error
+        guard !decoded.isEmpty else { return }
+
+        try await apply(decoded, from: decodedIDs)
+        Self.log.info("applied \(decoded.count) records")
+        for record in records where isInZone(record.recordID) {
+            serverCopies[record.recordID.recordName] = record
+        }
+        try await store.saveSystemFields(metadata)
+    }
+
+    private func apply(_ records: [SyncRecord], from ids: [CKRecord.ID]) async throws {
+        do {
+            try await store.applyRecords(records)
+        } catch {
+            applyFailures += 1
+            applyFailure = SyncFailure.status(for: error)
+            for id in ids {
+                unapplied[id] = applyFailures
             }
-            Self.log.info("applied \(decoded.count) records")
-            try await store.saveSystemFields(metadata)
+            throw error
         }
     }
 

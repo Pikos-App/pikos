@@ -240,7 +240,25 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
             return
         }
 
+        await retryUnapplied()
         await upkeep()
+    }
+
+    /// Runs whether or not this fetch brought anything, since the failed one may have been the
+    /// engine's own, such as one a push started.
+    private func retryUnapplied() async {
+        guard await coordinator.hasUnapplied else { return }
+
+        do {
+            try await coordinator.retryUnapplied { try await self.recordsByID($0) }
+        } catch {
+            Self.log.error("\(SyncFailure.logLine("retrying unsaved changes", error), privacy: .public)")
+            fetchRetryAfter.failed(with: SyncFailure.status(for: error), at: .now)
+        }
+        // Paused meanwhile, the status line already says why.
+        if await coordinator.paused == nil {
+            onStatus(await coordinator.settled)
+        }
     }
 
     public func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
@@ -413,19 +431,30 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
     /// Apple's engine hands back a record only when it changes, and an image never does, so a held
     /// one is asked for by id. One that doesn't come stays held until the next upkeep.
     private func refetch(_ ids: [CKRecord.ID]) async throws {
-        let results = try await database.records(for: ids)
-        var records: [CKRecord] = []
-        for (id, result) in results {
-            switch result {
-            case .success(let record):
-                records.append(record)
-            case .failure(let error):
-                Self.log.error("\(SyncFailure.logLine("refetching \(id.recordName)", error), privacy: .public)")
-            }
-        }
+        let records = try await recordsByID(ids).records
         Self.log.info("fetched \(records.count) of \(ids.count) held images again")
         try await coordinator.fetched(records)
     }
+
+    private func recordsByID(_ ids: [CKRecord.ID]) async throws -> SyncCoordinator.Refetched {
+        let results = try await database.records(for: ids)
+        var refetched = SyncCoordinator.Refetched()
+        for (id, result) in results {
+            switch result {
+            case .success(let record):
+                refetched.records.append(record)
+            case .failure(let error):
+                Self.log.error("\(SyncFailure.logLine("refetching \(id.recordName)", error), privacy: .public)")
+                let isGone = (error as? CKError).map { Self.goneCodes.contains($0.code) } ?? false
+                if isGone {
+                    refetched.gone.append(id)
+                }
+            }
+        }
+        return refetched
+    }
+
+    private static let goneCodes: Set<CKError.Code> = [.unknownItem, .zoneNotFound, .userDeletedZone]
 
     private func handleSent(
         _ sent: CKSyncEngine.Event.SentRecordZoneChanges,

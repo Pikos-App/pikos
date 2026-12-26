@@ -48,7 +48,7 @@ private actor FakeStore: ReplicaStore {
 
     var applyFails = false
 
-    func failApplying() { applyFails = true }
+    func failApplying(_ fails: Bool = true) { applyFails = fails }
 
     func applyRecords(_ records: [SyncRecord]) async throws {
         if applyFails { throw CocoaError(.fileWriteUnknown) }
@@ -350,6 +350,106 @@ final class SyncCoordinatorTests: XCTestCase {
         let fetchesFinished = await store.fetchesFinished
         XCTAssertEqual(saved, Data([1]))
         XCTAssertEqual(fetchesFinished, 0, "a fetch that didn't apply isn't counted as one")
+    }
+
+    private func fetchedPage(_ title: String) -> CKRecord {
+        RecordCodec.encode(
+            OutgoingRecord(record: page("p1", title: title), storeName: "page:p1", builtAt: ""),
+            zone: workspaceZone
+        )
+    }
+
+    func testAChangeThatFailedToSaveHereKeepsTheWarningAndIsFetchedAgainWithoutARelaunch() async throws {
+        let store = FakeStore()
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        await store.failApplying()
+        try? await coordinator.fetched([fetchedPage("Groceries")])
+        try await coordinator.fetchFinished()
+
+        let warning = await coordinator.settled
+        XCTAssertEqual(warning, SyncFailure.status(for: CocoaError(.fileWriteUnknown)))
+
+        let again = fetchedPage("Groceries")
+        try? await coordinator.retryUnapplied { _ in .init(records: [again]) }
+        let stillWarning = await coordinator.settled
+        XCTAssertEqual(stillWarning, warning, "a retry that fails too keeps it")
+
+        await store.failApplying(false)
+        try await coordinator.retryUnapplied { ids in
+            XCTAssertEqual(ids, [again.recordID])
+            return .init(records: [again])
+        }
+        try await coordinator.stateUpdated(Data([2]))
+
+        let applied = await store.applied
+        let settled = await coordinator.settled
+        let state = await store.state
+        XCTAssertEqual(applied.map(\.name), ["page:p1"])
+        XCTAssertEqual(settled, .upToDate)
+        XCTAssertEqual(state, Data([2]), "the engine's state is saved again once nothing is missing")
+    }
+
+    func testAnUnsavedChangeStaysWaitingUntilItsRecordComesBackOrIsGone() async throws {
+        let store = FakeStore()
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        await store.failApplying()
+        try? await coordinator.fetched([fetchedPage("Groceries")])
+        await store.failApplying(false)
+
+        try await coordinator.retryUnapplied { _ in .init() }
+        let isWaiting = await coordinator.hasUnapplied
+        try await coordinator.retryUnapplied { ids in .init(gone: ids) }
+        let settled = await coordinator.settled
+
+        XCTAssertTrue(isWaiting)
+        XCTAssertEqual(settled, .upToDate)
+    }
+
+    func testANewerChangeThatFailsToSaveDuringARetryStillWaits() async throws {
+        let store = FakeStore()
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        await store.failApplying()
+        try? await coordinator.fetched([fetchedPage("Groceries")])
+        let older = fetchedPage("Groceries")
+        let newer = fetchedPage("Groceries for Sunday")
+
+        try await coordinator.retryUnapplied { _ in
+            try? await coordinator.fetched([newer])
+            await store.failApplying(false)
+            return .init(records: [older])
+        }
+
+        let isWaiting = await coordinator.hasUnapplied
+        XCTAssertTrue(isWaiting)
+    }
+
+    func testAnEditIsNotBuiltOnAServerCopyThatFailedToSaveHere() async throws {
+        let store = FakeStore()
+        await store.queue(page("p1", title: "Edited here"), storeName: "page:p1")
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let ids = try await coordinator.pending()
+        let taken = CKRecord(recordType: "takenIn", recordID: ids[0])
+        _ = try await coordinator.saved([taken])
+        let neverTaken = CKRecord(recordType: "neverTakenIn", recordID: ids[0])
+        RecordCodec.fill(neverTaken, with: page("p1", title: "Edited elsewhere"))
+        await store.failApplying()
+
+        try? await coordinator.fetched([neverTaken])
+        let afterFetch = try await coordinator.record(for: ids[0])
+        _ = try? await coordinator.refused(over: neverTaken)
+        let afterRefusal = try await coordinator.record(for: ids[0])
+        let warning = await coordinator.settled
+
+        XCTAssertEqual(afterFetch?.recordType, "takenIn", "iCloud refuses it as stale, so it's merged")
+        XCTAssertEqual(afterRefusal?.recordType, "takenIn")
+        XCTAssertNotEqual(warning, .upToDate)
+
+        await store.failApplying(false)
+        _ = try await coordinator.refused(over: neverTaken)
+        let merged = try await coordinator.record(for: ids[0])
+        let settled = await coordinator.settled
+        XCTAssertEqual(merged?.recordType, "neverTakenIn")
+        XCTAssertEqual(settled, .upToDate)
     }
 
     func testAFetchThatFoundNothingStillCountsAsOne() async throws {
