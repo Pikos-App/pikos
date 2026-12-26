@@ -787,3 +787,95 @@ describe("uncompleteRecurringHead (U6-F2)", () => {
     expect(handled).toBe(false);
   });
 });
+
+describe("catchUpSeries undo", () => {
+  const TODAY = "2099-01-07";
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${TODAY}T12:00:00`));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A Monday series caught up on a Wednesday, so its overdue date became a copy landing today. */
+  async function caughtUp() {
+    const { hook, pageId, ruleId } = await setupRecurringPage();
+    const current = () => hook.result.current;
+    let undo!: (() => Promise<void>) | null;
+    await act(async () => {
+      await current().pages.updateRecurrence(ruleId, { rrule: "FREQ=WEEKLY;BYDAY=MO" });
+    });
+    await act(async () => {
+      undo = await current().pages.catchUpSeries({
+        end: undefined,
+        isRecurring: true,
+        pageId,
+        previousEnd: undefined,
+        previousStart: "2099-01-05T09:00:00",
+        start: `${TODAY}T09:00:00`,
+      });
+    });
+    const copy = current().pages.pages.find((p) => p.id !== pageId && p.title === "Standup")!;
+    const storage = current().workspace.storage!;
+
+    return { copy, current, hook, pageId, storage, undo: () => act(async () => undo!()) };
+  }
+
+  it("puts back everything changed on the copy, and its reminders", async () => {
+    const { copy, current, hook, pageId, storage, undo } = await caughtUp();
+    let work!: string;
+    await act(async () => {
+      work = (await current().pages.createFolder({ name: "Work" })).id;
+      await storage.createPageReminder({ minutesBefore: 30, pageId });
+      await storage.createPageReminder({ minutesBefore: 10, pageId: copy.id });
+      current().pages.updatePage(copy.id, {
+        folderId: work,
+        priority: 2,
+        subtitle: "Bring notes",
+        tags: ["team"],
+        title: "Standup, in person",
+      });
+    });
+
+    await undo();
+
+    expect(head(hook, pageId)).toMatchObject({
+      folderId: work,
+      priority: 2,
+      scheduledStart: "2099-01-05T09:00:00",
+      subtitle: "Bring notes",
+      tags: ["team"],
+      title: "Standup, in person",
+    });
+    const reminders = await storage.listPageReminders(pageId);
+    expect(reminders.map((r) => r.minutesBefore).sort()).toEqual([10, 30]);
+    expect(await storage.getPage(copy.id)).toBeNull();
+  });
+
+  it("completes the date it puts back when the copy was ticked", async () => {
+    const { copy, current, hook, pageId, undo } = await caughtUp();
+    await act(async () => {
+      current().pages.updatePage(copy.id, { status: "done" });
+      await current().pages.flushPage(copy.id);
+    });
+
+    await undo();
+
+    expect(Object.keys(head(hook, pageId).completedOccurrences ?? {})).toEqual(["2099-01-05"]);
+    expect(head(hook, pageId).scheduledStart).toBe("2099-01-12T09:00:00");
+  });
+
+  it("leaves an edit made to the series since, where the copy wasn't changed", async () => {
+    const { current, hook, pageId, undo } = await caughtUp();
+    await act(async () => {
+      current().pages.updatePage(pageId, { title: "Daily standup" });
+      await current().pages.flushPage(pageId);
+    });
+
+    await undo();
+
+    expect(head(hook, pageId).title).toBe("Daily standup");
+  });
+});
