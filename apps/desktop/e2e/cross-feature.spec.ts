@@ -6,6 +6,7 @@ import type { Page } from "@playwright/test";
 import {
   test as appTest,
   createFolder,
+  dayFrom,
   expect,
   mod,
   openCalendarMode,
@@ -77,11 +78,14 @@ appTest(
     if (!dropMatch) throw new Error(`unexpected aria-label: ${dropAriaLabel}`);
     // The column label spells the month in full ("June"), the date chip abbreviates ("Jun"); en-US short months are the first three letters, so slice.
     const dropMonthDay = `${dropMatch[1]!.slice(0, 3)} ${dropMatch[2]!}`;
-    // On the week's last day that column is today, which the chip reads as "Today".
-    const todayMonthDay = await app.evaluate(() =>
-      new Date().toLocaleDateString("en-US", { day: "numeric", month: "short" })
-    );
-    const dropLabel = dropMonthDay === todayMonthDay ? "Today" : dropMonthDay;
+    // Late in the week that column is today or tomorrow, which the chip names.
+    const { monthDay: today } = await dayFrom(app, 0);
+    const { monthDay: tomorrow } = await dayFrom(app, 1);
+    const named = new Map([
+      [today, "Today"],
+      [tomorrow, "Tomorrow"],
+    ]);
+    const dropLabel = named.get(dropMonthDay) ?? dropMonthDay;
 
     const startX = itemBox.x + itemBox.width / 2;
     const startY = itemBox.y + itemBox.height / 2;

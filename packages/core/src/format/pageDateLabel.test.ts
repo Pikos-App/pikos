@@ -183,6 +183,12 @@ describe("formatPageDate", () => {
     expect(formatPageDate("2026-06-15").label).toBe("Today");
   });
 
+  it("says Tomorrow for tomorrow, timed or all day, as the page's own chip does", () => {
+    expect(formatPageDate("2026-06-16").label).toBe("Tomorrow");
+    expect(formatPageDate("2026-06-16T14:00:00").label).toBe("Tomorrow");
+    expect(formatPageDate("2026-06-17").label).toBe("Jun 17");
+  });
+
   it("treats today's all-day date as not past", () => {
     expect(formatPageDate("2026-06-15").isPast).toBe(false);
     expect(formatPageDate("2026-06-14").isPast).toBe(true);
