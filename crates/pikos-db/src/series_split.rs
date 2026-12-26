@@ -273,6 +273,9 @@ impl RestSeries<'_> {
 /// Moves the ticks and skips the original page holds from `split_day` on to the new series, each
 /// one it has a date on. The rest stay where they were, past the original's end, where nothing
 /// reads them.
+///
+/// Each date is written as a new row and the old one deleted: a record's name in iCloud holds the
+/// page's id, and the capture triggers don't see an update that changes only the page.
 async fn carry_resolved_dates(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     from_page: &str,
@@ -281,7 +284,10 @@ async fn carry_resolved_dates(
 ) -> AppResult<()> {
     let from_day = split_day.to_string();
 
-    for table in ["completed_set", "skip_set"] {
+    for (table, carried_columns) in [
+        ("completed_set", "occurrence_date, clone_id"),
+        ("skip_set", "occurrence_date"),
+    ] {
         // sql-ok: the table name is one of two compile-time constants
         let dates: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT occurrence_date FROM {table}
@@ -293,11 +299,22 @@ async fn carry_resolved_dates(
         .await?;
 
         for date in dates.iter().filter(|date| rest.falls_on(date)) {
-            // sql-ok: the table name is one of two compile-time constants
+            // sql-ok: the table and column names are compile-time constants
             sqlx::query(sqlx::AssertSqlSafe(format!(
-                "UPDATE {table} SET page_id = ? WHERE page_id = ? AND occurrence_date = ?"
+                "INSERT INTO {table} (page_id, {carried_columns})
+                 SELECT ?, {carried_columns} FROM {table}
+                 WHERE page_id = ? AND occurrence_date = ?"
             )))
             .bind(rest.page_id)
+            .bind(from_page)
+            .bind(date)
+            .execute(&mut **tx)
+            .await?;
+
+            // sql-ok: the table name is one of two compile-time constants
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "DELETE FROM {table} WHERE page_id = ? AND occurrence_date = ?"
+            )))
             .bind(from_page)
             .bind(date)
             .execute(&mut **tx)

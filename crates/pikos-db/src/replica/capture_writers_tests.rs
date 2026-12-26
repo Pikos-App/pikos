@@ -339,6 +339,42 @@ async fn every_schedule_recurrence_reminder_and_focus_writer_captures_exactly_wh
         add_rule_exdates_impl(p, rule.id.clone(), vec!["2026-10-22".into()])
     })
     .await;
+    check(p, "complete an occurrence past the split", || {
+        complete_recurring_page_impl(
+            p,
+            CompleteRecurringInput {
+                page_id: standup.id.clone(),
+                occurrence_date: Some("2026-10-27".into()),
+                scheduled_start: Some("2026-10-27T09:00:00".into()),
+                scheduled_end: None,
+                expected_occurrence_date: None,
+            },
+        )
+    })
+    .await;
+    check(p, "skip an occurrence past the split", || {
+        skip_occurrence_impl(
+            p,
+            SkipOccurrenceInput {
+                page_id: standup.id.clone(),
+                occurrence_date: "2026-10-28".into(),
+            },
+        )
+    })
+    .await;
+    check(p, "split the series", || {
+        split_series_impl(
+            p,
+            SplitSeriesInput {
+                rule_id: rule.id.clone(),
+                original_date: "2026-10-26".into(),
+                scheduled_start: "2026-10-26T10:00:00".into(),
+                scheduled_end: None,
+                timezone: "UTC".into(),
+            },
+        )
+    })
+    .await;
     check(p, "change the rule", || {
         update_recurrence_rule_impl(
             p,

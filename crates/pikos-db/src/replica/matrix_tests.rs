@@ -960,6 +960,42 @@ async fn skipped_occurrences_are_skipped_on_the_other_device() {
     assert_converged(&mac, &phone).await;
 }
 
+// qa: CLOUD-150
+#[tokio::test]
+async fn ticks_and_skips_follow_a_split_series_on_the_other_device() {
+    let (mac, phone) = (device().await, device().await);
+    let (id, rule) = repeating(&mac, "Stretch", "2030-01-01", "FREQ=DAILY").await;
+    complete_occurrence(&mac, &id, "2030-01-03", "2030-01-03T09:00:00").await;
+    complete_occurrence(&mac, &id, "2030-01-12", "2030-01-12T09:00:00").await;
+    skip(&mac, &id, "2030-01-04").await;
+    skip(&mac, &id, "2030-01-11").await;
+    converge(&mac, &phone).await;
+
+    let rest = split_series_impl(
+        &mac,
+        SplitSeriesInput {
+            rule_id: rule,
+            original_date: "2030-01-10".into(),
+            scheduled_start: "2030-01-10T10:00:00".into(),
+            scheduled_end: None,
+            timezone: "UTC".into(),
+        },
+    )
+    .await
+    .unwrap()
+    .page
+    .id;
+    converge(&mac, &phone).await;
+
+    for device in [&mac, &phone] {
+        assert_eq!(done_dates(device, &id).await, ["2030-01-03"]);
+        assert_eq!(skipped_dates(device, &id).await, ["2030-01-04"]);
+        assert_eq!(done_dates(device, &rest).await, ["2030-01-12"]);
+        assert_eq!(skipped_dates(device, &rest).await, ["2030-01-11"]);
+    }
+    assert_converged(&mac, &phone).await;
+}
+
 // qa: CLOUD-56
 #[tokio::test]
 async fn a_moved_occurrence_is_at_its_new_time_on_the_other_device() {
