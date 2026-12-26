@@ -8,7 +8,7 @@
 // its own ignores its section's, and its paths match only the files they name, never a file
 // one import away. Section paths stay for the rows a test takes.
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, matchesGlob, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -115,6 +115,12 @@ export const NO_BEHAVIOUR = [
 
 export function git(...args) {
   return execFileSync("git", ["-C", ROOT, ...args], { encoding: "utf8" }).trim();
+}
+
+/** Whether `commit` holds `ancestor`; false for one this checkout doesn't have. */
+export function isInHistory(ancestor, commit) {
+  const args = ["-C", ROOT, "merge-base", "--is-ancestor", ancestor, commit];
+  return spawnSync("git", args).status === 0;
 }
 
 /** pnpm through `sh`: until its native binary replaces it, an installed pnpm is a shebang-less

@@ -111,11 +111,13 @@ mkdirSync(dir, { recursive: true });
 
 /** The newest change to anything the bench app is built from. */
 function newestSource() {
-  const roots = ["apps/desktop/src", "apps/desktop/src-tauri/src", "crates", "packages/core/src"];
-  let newest = 0;
+  const roots = ["apps/desktop/src", "apps/desktop/src-tauri", "crates", "packages"];
+  const lockfiles = ["Cargo.lock", "pnpm-lock.yaml"];
+  let newest = Math.max(...lockfiles.map((file) => statSync(join(ROOT, file)).mtimeMs));
   for (const root of roots) {
     for (const file of readdirSync(join(ROOT, root), { recursive: true })) {
-      if (String(file).includes("target")) continue;
+      const isBuildOutput = /(^|\/)(target|node_modules|dist|gen)(\/|$)/.test(String(file));
+      if (isBuildOutput) continue;
       newest = Math.max(newest, statSync(join(ROOT, root, String(file))).mtimeMs);
     }
   }

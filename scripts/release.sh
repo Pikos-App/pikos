@@ -77,23 +77,19 @@ if [ "$AGE_MONTHS" -gt 3 ]; then
   RECORD+=("Bypass: SKIP_COMPARISON_CHECK=1, published a comparison last checked $CHECKED.")
 fi
 
-# The release's QA copy has to be finished, or for a hotfix its hotfix block signed.
-# SKIP_QA="<why>" lets a release through and records why.
-if [ -n "${SKIP_QA:-}" ]; then
-  RECORD+=("Bypass: SKIP_QA, the QA copy wasn't checked: ${SKIP_QA}")
-else
-  QA_LINE=$(node "$ROOT/scripts/check-release-qa.mjs" "$NEW" --kind "$BUMP" ${HOTFIX:+"$HOTFIX"}) || exit 1
-  RECORD+=("$QA_LINE")
-fi
+# What this release waits on is done before it, and nothing here takes long (PKOS-0269). The gates
+# stand in the order to do the work, so the first to fail is the next thing to do: what can send
+# you back to the code comes first, and the speed run, the longest and undone by any change to the
+# app, comes last.
 
-# The agent screen review has to have read these screens: this commit, or one nothing visible has
-# changed since. SKIP_SCREEN_REVIEW="<why>" lets a release through and records why.
-if [ -n "${SKIP_SCREEN_REVIEW:-}" ]; then
-  RECORD+=("Bypass: SKIP_SCREEN_REVIEW, the screens weren't reviewed: ${SKIP_SCREEN_REVIEW}")
+# An agent has read everything that changed, for what no gate checks, and each finding has an
+# answer: `pnpm qa:diff`. SKIP_DIFF_REVIEW="<why>" lets a release through and records why.
+if [ -n "${SKIP_DIFF_REVIEW:-}" ]; then
+  RECORD+=("Bypass: SKIP_DIFF_REVIEW, the release diff wasn't reviewed: ${SKIP_DIFF_REVIEW}")
 else
-  SCREEN_LINE=$(node "$ROOT/scripts/check-screen-review.mjs" --platform desktop) || exit 1
-  [ -n "$SCREEN_LINE" ] || { echo "The screen review check printed nothing, so it didn't run." >&2; exit 1; }
-  RECORD+=("$SCREEN_LINE")
+  DIFF_LINE=$(node "$ROOT/scripts/check-diff-review.mjs" --since "v$CURRENT") || exit 1
+  [ -n "$DIFF_LINE" ] || { echo "The diff review check printed nothing, so it didn't run." >&2; exit 1; }
+  RECORD+=("$DIFF_LINE")
 fi
 
 # The QA rows a script drives on the real app, the no-account privacy check among them, have passed
@@ -107,6 +103,25 @@ else
   APP_LINE=$(node "$ROOT/scripts/run-app-checks.mjs" --check "${APP_CHECKS[@]}") || exit 1
   [ -n "$APP_LINE" ] || { echo "The real-app check printed nothing, so it didn't run." >&2; exit 1; }
   RECORD+=("$APP_LINE")
+fi
+
+# The agent screen review has to have read these screens: this commit, or one nothing visible has
+# changed since. SKIP_SCREEN_REVIEW="<why>" lets a release through and records why.
+if [ -n "${SKIP_SCREEN_REVIEW:-}" ]; then
+  RECORD+=("Bypass: SKIP_SCREEN_REVIEW, the screens weren't reviewed: ${SKIP_SCREEN_REVIEW}")
+else
+  SCREEN_LINE=$(node "$ROOT/scripts/check-screen-review.mjs" --platform desktop) || exit 1
+  [ -n "$SCREEN_LINE" ] || { echo "The screen review check printed nothing, so it didn't run." >&2; exit 1; }
+  RECORD+=("$SCREEN_LINE")
+fi
+
+# The release's QA copy has to be finished, or for a hotfix its hotfix block signed.
+# SKIP_QA="<why>" lets a release through and records why.
+if [ -n "${SKIP_QA:-}" ]; then
+  RECORD+=("Bypass: SKIP_QA, the QA copy wasn't checked: ${SKIP_QA}")
+else
+  QA_LINE=$(node "$ROOT/scripts/check-release-qa.mjs" "$NEW" --kind "$BUMP" ${HOTFIX:+"$HOTFIX"}) || exit 1
+  RECORD+=("$QA_LINE")
 fi
 
 # The app's own log, from the day the QA pass ran: a warning the app emits about itself
@@ -134,15 +149,6 @@ else
   bash "$ROOT/scripts/check-marketing-build.sh" || exit 1
 fi
 
-# The formal benchmark /speed publishes has to pass its gate and have measured this code.
-# SKIP_SPEED="<why>" lets a release that changes no product code through and records why.
-if [ -n "${SKIP_SPEED:-}" ]; then
-  RECORD+=("Bypass: SKIP_SPEED, the published benchmark wasn't checked: ${SKIP_SPEED}")
-else
-  SPEED_LINE=$(node "$ROOT/scripts/check-speed-gate.mjs") || exit 1
-  RECORD+=("$SPEED_LINE")
-fi
-
 # Each calendar provider's recording, which the sync replay tests answer from, is newer than the
 # last release. SKIP_SYNC_RECORDINGS="<why>" lets a release through and records why.
 if [ -n "${SKIP_SYNC_RECORDINGS:-}" ]; then
@@ -152,15 +158,13 @@ else
   RECORD+=("$SYNC_LINE")
 fi
 
-# One agent reads the release's diff for what no gate checks: sync and data loss, behaviour without
-# a test, the two apps diverging, privacy. Its findings are for reading before the sign-off below.
-# SKIP_DIFF_REVIEW="<why>" skips it and records why.
-if [ -n "${SKIP_DIFF_REVIEW:-}" ]; then
-  RECORD+=("Bypass: SKIP_DIFF_REVIEW, the release diff wasn't reviewed: ${SKIP_DIFF_REVIEW}")
+# The formal benchmark /speed publishes has to pass its gate and have measured this code.
+# SKIP_SPEED="<why>" lets a release that changes no product code through and records why.
+if [ -n "${SKIP_SPEED:-}" ]; then
+  RECORD+=("Bypass: SKIP_SPEED, the published benchmark wasn't checked: ${SKIP_SPEED}")
 else
-  DIFF_REVIEW=$(bash "$ROOT/scripts/review-release-diff.sh" | tail -1) || exit 1
-  echo "Release diff review: $DIFF_REVIEW. Read it before signing off."
-  RECORD+=("Release diff reviewed by an agent: $DIFF_REVIEW")
+  SPEED_LINE=$(node "$ROOT/scripts/check-speed-gate.mjs") || exit 1
+  RECORD+=("$SPEED_LINE")
 fi
 
 # Tagging triggers the publish pipeline and is irreversible, so a person signs off the notes first.
@@ -261,8 +265,19 @@ fi
 
 # The tag is out and building whatever happens here. CI checks the bump like any other change
 # before it merges; a red run leaves the pull request open to fix.
+# The body has the shape scripts/check-pr-body.mjs asks of every pull request.
+BUMP_BODY="This brings the version number and the dated release notes for ${TAG} onto main. The release itself is already tagged and building.
+
+## What changes
+
+- **The version is ${TAG}** in the app's manifests and lockfile.
+- **The release notes carry the date they shipped.**
+
+## Evidence
+
+- CI passed on the commit the release was cut from."
 PR_URL=$(gh pr create --base main --head "$RELEASE_BRANCH" --title "release: ${TAG}" \
-  --body "The version bump and dated release notes for ${TAG}, which is already tagged and building.")
+  --body "$BUMP_BODY")
 echo ""
 echo "Version bump: $PR_URL"
 # A fresh pull request reports no checks for a few seconds, which --watch reads as done.

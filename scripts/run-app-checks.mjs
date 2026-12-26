@@ -29,6 +29,7 @@ import {
   automatedRows,
   git,
   importGraph,
+  isInHistory,
   isTouched,
   readMaster,
   ROOT,
@@ -38,8 +39,16 @@ import {
 /** Script → the commit it last passed on, and the day. */
 const PASSES = join(ROOT, ".agent/qa/app-checks.json");
 
-/** What a network call can arrive in: the app's code, and the libraries it's built with. */
-const NETWORK_PATHS = [...SCREEN_PATHS.desktop, "Cargo.lock", "pnpm-lock.yaml"];
+/** What a network call can arrive in: the app's code, and the libraries it's built with. Beside
+ *  them, what the check itself is made of. */
+const NETWORK_PATHS = [
+  ...SCREEN_PATHS.desktop,
+  "Cargo.lock",
+  "pnpm-lock.yaml",
+  "scripts/check-egress.mjs",
+  "scripts/egress-hosts.py",
+  "apps/marketing/scripts",
+];
 
 /** They share one screen, and most share Pikos Verify, so they run one after another. One with
  *  `paths` is reached by any change under them, since no list of rows could name them all. */
@@ -103,9 +112,6 @@ export function parseArgs(argv) {
 
   return opts;
 }
-
-const isInHistory = (ancestor, commit) =>
-  spawnSync("git", ["-C", ROOT, "merge-base", "--is-ancestor", ancestor, commit]).status === 0;
 
 /** `reachedSince` for this checkout. Each commit's changes are worked out once, and the import graph
  *  they're followed through, which takes seconds, once for all of them. */
