@@ -3,13 +3,16 @@
 // is cleared, with no further DB write. Deleting the active page also clears the editor.
 
 import type { Folder, PageSummary } from "@pikos/core";
+import { storageErrorUserMessage, toStorageError } from "@pikos/core";
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 
 import type { ToastAction, ToastItem } from "@/shared/components/Toast";
 import { usePages } from "@/shared/context/PagesContext";
 import { useUI } from "@/shared/context/UIContext";
-import { subscribeNotices } from "@/shared/events/noticeBus";
+import { UnsavedWordsError } from "@/shared/context/useFolderWrites";
+import { postNotice, subscribeNotices } from "@/shared/events/noticeBus";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
+import { createLogger } from "@/shared/logger";
 import { captureListMotion } from "@/shared/motion/listMotion";
 import { quoteTitle } from "@/shared/utils/quoteTitle";
 import { usePageLookup } from "@/shared/viewCache/useHeldPages";
@@ -39,6 +42,8 @@ export interface UndoDeleteContextValue {
   /** @deprecated Use hiddenPageIds instead. */
   hiddenIds: Set<string>;
 }
+
+const log = createLogger("UndoDelete");
 
 const NOTICE_PREFIX = "notice:";
 const FOLDER_UNDO_PREFIX = "folder:";
@@ -158,6 +163,15 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
         label: `Deleted ${quoteTitle(folder.name)}${suffix}`,
       },
     ]);
+    deleted.catch((err: unknown) => {
+      log.error(`deleting folder ${folder.id} failed`, err);
+      handleToastDismiss(undoId);
+      postNotice(
+        err instanceof UnsavedWordsError
+          ? `${quoteTitle(folder.name)} wasn’t deleted, because a page in it has changes that aren’t saved.`
+          : storageErrorUserMessage(toStorageError(err), "deleting the folder")
+      );
+    });
   }
 
   function handleToastDismiss(id: string) {

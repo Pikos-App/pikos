@@ -192,6 +192,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     clearPageError,
     enqueue,
     flushPage,
+    hasUnsavedText,
     optimistic,
     pageErrors,
     updatePage,
@@ -224,7 +225,16 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     restoreFolder,
     softDeleteFolder,
     updateFolder,
-  } = useFolderWrites({ adapter, emit, foldersRef, optimistic, setFolders, setPages });
+  } = useFolderWrites({
+    adapter,
+    emit,
+    foldersRef,
+    hasUnsavedText,
+    optimistic,
+    pagesRef,
+    setFolders,
+    setPages,
+  });
 
   const {
     clearPendingDescription,

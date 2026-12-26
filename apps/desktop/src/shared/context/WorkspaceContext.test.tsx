@@ -7,6 +7,7 @@ import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usePages } from "@/shared/context/PagesContext";
+import { UnsavedWordsError } from "@/shared/context/useFolderWrites";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
 import { flushPendingWrites } from "@/shared/pendingWrites";
 import { useHeldPages } from "@/shared/viewCache/useHeldPages";
@@ -866,6 +867,38 @@ describe("softDeleteFolder", () => {
 
     expect(hook.result.current.folders.find((f) => f.id === folder.id)).toBeUndefined();
     expect(hook.result.current.pages.find((p) => p.id === folderPage.id)).toBeUndefined();
+  });
+});
+
+describe("softDeleteFolder with words a save couldn't store", () => {
+  it("leaves the folder and its page as they were", async () => {
+    const { hook } = await setup();
+    let folder!: Awaited<ReturnType<typeof hook.result.current.createFolder>>;
+    let page!: Page;
+    await act(async () => {
+      folder = await hook.result.current.createFolder({ name: "Trip" });
+    });
+    await act(async () => {
+      page = await hook.result.current.createPage({ folderId: folder.id, title: "Packing" });
+    });
+    const failing = vi
+      .spyOn(MockStorageAdapter.prototype, "updatePage")
+      .mockRejectedValue(new Error("disk full"));
+
+    act(() => hook.result.current.updatePage(page.id, { title: "Packing list" }));
+    let refusal: unknown = null;
+    await act(async () => {
+      refusal = await hook.result.current.softDeleteFolder(folder.id).catch((e: unknown) => e);
+    });
+
+    expect(refusal).toBeInstanceOf(UnsavedWordsError);
+    expect(hook.result.current.folders.some((f) => f.id === folder.id)).toBe(true);
+
+    failing.mockRestore();
+    await act(async () => {
+      await hook.result.current.softDeleteFolder(folder.id);
+    });
+    expect(hook.result.current.folders.some((f) => f.id === folder.id)).toBe(false);
   });
 });
 

@@ -19,22 +19,30 @@ export interface FolderWrites {
   patchFolderColor: (folderId: string, color: string) => void;
   reorderFolders: (orderedIds: string[]) => Promise<void>;
   restoreFolder: (id: string) => Promise<void>;
+  /** Rejects, with the folder left as it was, while words typed on one of its pages can't be saved. */
   softDeleteFolder: (id: string) => Promise<void>;
   updateFolder: (id: string, updates: FolderUpdate) => Promise<void>;
 }
+
+/** A folder's page holds words a save couldn't store, which a trashed page would lose. */
+export class UnsavedWordsError extends Error {}
 
 export function useFolderWrites({
   adapter,
   emit,
   foldersRef,
+  hasUnsavedText,
   optimistic,
+  pagesRef,
   setFolders,
   setPages,
 }: {
   adapter: StorageAdapter;
   emit: WorkspaceEventBus["emit"];
   foldersRef: RefObject<Folder[]>;
+  hasUnsavedText: (pageId: string) => boolean;
   optimistic: <T>(spec: OptimisticWrite<T>) => Promise<T | undefined>;
+  pagesRef: RefObject<PageSummary[]>;
   setFolders: Dispatch<SetStateAction<Folder[]>>;
   setPages: Dispatch<SetStateAction<PageSummary[]>>;
 }): FolderWrites {
@@ -73,6 +81,11 @@ export function useFolderWrites({
   async function softDeleteFolder(id: string) {
     // The folder's pages go with it, and a trashed page takes no more writes.
     await flushPendingWrites();
+    const isHoldingWords = pagesRef.current.some((p) => p.folderId === id && hasUnsavedText(p.id));
+    if (isHoldingWords) {
+      throw new UnsavedWordsError(`folder ${id} has a page whose words aren't saved`);
+    }
+
     await adapter.softDeleteFolder(id);
     setFolders((prev) => prev.filter((f) => f.id !== id));
     setPages((prev) => prev.filter((p) => p.folderId !== id));
