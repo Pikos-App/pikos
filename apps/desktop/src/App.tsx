@@ -217,6 +217,7 @@ function useMouseHistoryButtons() {
 
 export function useGlobalShortcuts() {
   const {
+    activePageId,
     rightPanel,
     setActivePage,
     setActiveViewId,
@@ -260,6 +261,7 @@ export function useGlobalShortcuts() {
     allowInInputs: true,
     group: "Pages",
     label: "Close page",
+    when: () => activePageId !== null,
   });
   useKeyboardShortcut("Mod+[", () => void stepHistory(-1), {
     allowInInputs: true,
