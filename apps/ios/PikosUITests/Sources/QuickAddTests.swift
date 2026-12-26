@@ -165,8 +165,7 @@ final class QuickAddTests: PikosUITestCase {
         app.typeText("Pack the charger")
         app.buttons["Add"].firstMatch.tap()
 
-        assertRowExists("Trip notes")
-        app.staticTexts["Trip notes"].firstMatch.tap()
+        openPage("Trip notes")
         XCTAssertTrue(
             app.webViews.firstMatch.staticTexts["Pack the charger"].exists(within: Self.timeout),
             "what was written in the editor opens as the page's body, typed up to the tap on Add")

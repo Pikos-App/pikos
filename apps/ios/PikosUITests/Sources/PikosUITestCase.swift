@@ -158,6 +158,23 @@ class PikosUITestCase: XCTestCase {
         app.launch()
     }
 
+    /// End the app with nothing run on the way out, as a crash or iOS short of memory does.
+    /// `XCUIApplication.terminate` isn't that: the app may still hear that it is leaving.
+    func kill(file: StaticString = #filePath, line: UInt = #line) {
+        guard let process = app.value(forKey: "processID") as? pid_t, process > 1 else {
+            XCTFail("the app isn't running", file: file, line: line)
+            return
+        }
+
+        XCTAssertEqual(Darwin.kill(process, SIGKILL), 0, "the app's process ends", file: file, line: line)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: Self.timeout), "the app is gone", file: file, line: line)
+    }
+
+    func killAndRelaunch(file: StaticString = #filePath, line: UInt = #line) {
+        kill(file: file, line: line)
+        app.launch()
+    }
+
     private var editorProcessFile: URL { workspaceDirectory.appendingPathComponent("editor-process.txt") }
 
     /// End the open editor's web process, as iOS does when memory runs short, leaving the app running.
@@ -169,7 +186,7 @@ class PikosUITestCase: XCTestCase {
         }
 
         try? FileManager.default.removeItem(at: editorProcessFile)
-        XCTAssertEqual(kill(process, SIGKILL), 0, "the editor's process ends", file: file, line: line)
+        XCTAssertEqual(Darwin.kill(process, SIGKILL), 0, "the editor's process ends", file: file, line: line)
     }
 
     /// Wait for an editor ended by `endEditorProcess` to have loaded again.
@@ -264,16 +281,20 @@ class PikosUITestCase: XCTestCase {
     }
 
     func pageColumn(_ column: String, titled title: String) -> String? {
+        pageColumn(column, where: "title", is: title)
+    }
+
+    func pageColumn(_ column: String, where key: String, is value: String) -> String? {
         var db: OpaquePointer?
         let path = workspaceDirectory.appendingPathComponent("pikos.sqlite").path
         guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { return nil }
         defer { sqlite3_close(db) }
 
         var statement: OpaquePointer?
-        let sql = "SELECT \(column) FROM pages WHERE title = ?1 LIMIT 1"
+        let sql = "SELECT \(column) FROM pages WHERE \(key) = ?1 LIMIT 1"
         guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else { return nil }
         defer { sqlite3_finalize(statement) }
-        sqlite3_bind_text(statement, 1, title, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+        sqlite3_bind_text(statement, 1, value, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
         guard sqlite3_step(statement) == SQLITE_ROW, let text = sqlite3_column_text(statement, 0) else { return nil }
         return String(cString: text)
     }
@@ -285,9 +306,12 @@ class PikosUITestCase: XCTestCase {
     func spokenFeedback() -> [String] { feedback(in: "spoken.txt") }
 
     private func feedback(in name: String) -> [String] {
-        let file = workspaceDirectory.appendingPathComponent(name)
-        let lines = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
-        return lines.split(separator: "\n").map(String.init)
+        (workspaceText(in: name) ?? "").split(separator: "\n").map(String.init)
+    }
+
+    /// A text file the app keeps beside the test's workspace, nil when there is none.
+    func workspaceText(in name: String) -> String? {
+        try? String(contentsOf: workspaceDirectory.appendingPathComponent(name), encoding: .utf8)
     }
 
     func wait(until isTrue: @escaping () -> Bool) {

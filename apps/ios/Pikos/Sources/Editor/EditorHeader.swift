@@ -32,9 +32,6 @@ struct EditorHeader: View {
     @State private var subtitle = SavedAsTyped("")
     @State private var isBylineOpen = false
 
-    /// The desktop editor's shortest save delay.
-    private static let typedSaveDelay: Duration = .milliseconds(800)
-
     /// The tick as the box was last set here, ahead of the page being read again. The list holds
     /// a ticked row for a beat before it re-reads, and the page waited on that re-read, so the box
     /// took about a second to fill. Cleared when the stored status changes, so a change from sync
@@ -118,15 +115,12 @@ struct EditorHeader: View {
         .onChange(of: page.subtitle) { _, new in
             subtitle.reread(new ?? "", isEditing: focus.wrappedValue == .subtitle)
         }
-        // Debounced by cancellation: each keystroke cancels the previous run.
-        .task(id: title.typed) {
-            try? await Task.sleep(for: Self.typedSaveDelay)
-            guard !Task.isCancelled, focus.wrappedValue == .title else { return }
+        .saveWhileTyping(title.typed) {
+            guard focus.wrappedValue == .title else { return }
             await saveTypedTitle()
         }
-        .task(id: subtitle.typed) {
-            try? await Task.sleep(for: Self.typedSaveDelay)
-            guard !Task.isCancelled, focus.wrappedValue == .subtitle else { return }
+        .saveWhileTyping(subtitle.typed) {
+            guard focus.wrappedValue == .subtitle else { return }
             await saveTypedSubtitle()
         }
         .onChange(of: focus.wrappedValue) { old, _ in

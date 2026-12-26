@@ -156,6 +156,7 @@ const UI_TEST_FILES = [
   "apps/ios/PikosUITests/Sources/ComingBackTests.swift",
   "apps/ios/PikosUITests/Sources/DateTests.swift",
   "apps/ios/PikosUITests/Sources/FolderTests.swift",
+  "apps/ios/PikosUITests/Sources/KilledTests.swift",
   "apps/ios/PikosUITests/Sources/LargeTextTests.swift",
   "apps/ios/PikosUITests/Sources/LinkTests.swift",
   "apps/ios/PikosUITests/Sources/ListTests.swift",

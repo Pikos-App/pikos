@@ -136,11 +136,8 @@ struct QuickAddSheet: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") {
-                            isFinished = true
-                            dismiss()
-                        }
-                        .keyboardShortcut(.cancelAction)
+                        Button("Cancel") { finish() }
+                            .keyboardShortcut(.cancelAction)
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Add") { Task { await save() } }
@@ -244,6 +241,11 @@ struct QuickAddSheet: View {
             if !line.isEmpty { reparse() }
         }
         .task { knownTags = await store.allTags() }
+        .saveWhileTyping(draft) {
+            // Until the page is written, the draft on disk is the only copy a kill leaves.
+            guard !isFinished else { return }
+            keepDraft()
+        }
         .onChange(of: scenePhase) { previous, _ in
             let isLeaving = previous == .active
             guard isLeaving else { return }
@@ -274,6 +276,13 @@ struct QuickAddSheet: View {
         } catch {
             Self.log.error("couldn't keep the draft for next time: \(FailureText.kind(error), privacy: .public)")
         }
+    }
+
+    /// Clears the draft before the sheet slides away, or a kill meanwhile would offer an added page again.
+    private func finish() {
+        isFinished = true
+        keepDraft()
+        dismiss()
     }
 
     private func editor(assetsURL: URL) -> some View {
@@ -762,7 +771,7 @@ struct QuickAddSheet: View {
             }
             if created.isEmpty { sayNothingWasSaved() }
             showWhereAdded(created)
-            dismiss()
+            finish()
             return
         }
 
@@ -777,7 +786,7 @@ struct QuickAddSheet: View {
             created.append(page)
         }
         showWhereAdded(created)
-        dismiss()
+        finish()
     }
 
     /// Show where a dated page landed: marked in place when the calendar is showing its day, and
