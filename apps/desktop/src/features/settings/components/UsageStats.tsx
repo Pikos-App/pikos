@@ -4,7 +4,7 @@ import {
   BellRing,
   BookOpen,
   Calendar,
-  CalendarSync,
+  CalendarClock,
   CheckCircle2,
   Clock,
   FileText,
@@ -229,7 +229,7 @@ export function UsageStats({
         <CardLabel icon={Layers}>Features used</CardLabel>
         <div className="mt-[10px] flex flex-wrap gap-[6px]">
           <FeatureBadge active={stats.total_words > 0} icon={BookOpen} label="Notes" />
-          <FeatureBadge active={stats.total_completed > 0} icon={CheckCircle2} label="Completed" />
+          <FeatureBadge active={stats.total_completed > 0} icon={CheckCircle2} label="Tasks" />
           <FeatureBadge active={stats.has_schedules} icon={Calendar} label="Scheduling" />
           <FeatureBadge active={stats.has_priorities} icon={Flag} label="Priorities" />
           <FeatureBadge active={stats.has_tags} icon={Hash} label="Tags" />
@@ -242,8 +242,8 @@ export function UsageStats({
           <FeatureBadge active={stats.has_focus_sessions} icon={Timer} label="Focus" />
           <FeatureBadge
             active={stats.has_calendar_sync}
-            icon={CalendarSync}
-            label="Calendar sync"
+            icon={CalendarClock}
+            label="Calendar accounts"
           />
         </div>
       </SettingsBlock>
