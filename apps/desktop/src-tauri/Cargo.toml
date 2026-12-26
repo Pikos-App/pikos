@@ -36,6 +36,7 @@ e2e-bridge = [
   "dep:http-body-util",
   "dep:hyper",
   "dep:hyper-util",
+  "pikos-db/shifted-clock",
   "tokio/net",
   "tokio/rt-multi-thread",
 ]

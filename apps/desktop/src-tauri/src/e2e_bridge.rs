@@ -264,7 +264,7 @@ impl Bridge {
             "bridge_daily_summary" => {
                 let counts = crate::notifications::scheduler::daily_summary_counts(
                     &pool,
-                    &chrono::Local::now(),
+                    &pikos_db::fresh::now().with_timezone(&chrono::Local),
                 )
                 .await
                 .map_err(|e| app_error(AppError::from(e)))?;
@@ -277,7 +277,7 @@ impl Bridge {
             // The app writes these beside the workspace in its data directory; here the
             // token's own folder stands in for it, so one test never lists another's.
             "backup_db_before_import" => {
-                let stamp = chrono::Utc::now().format("%Y-%m-%dT%H-%M-%S%.3f");
+                let stamp = pikos_db::fresh::now().format("%Y-%m-%dT%H-%M-%S%.3f");
                 let dir = pikos_db::backups_dir(&self.workspace_path(&db));
                 std::fs::create_dir_all(&dir).map_err(|e| app_error(AppError::from(e)))?;
                 let dest = dir
@@ -302,7 +302,7 @@ impl Bridge {
             }
             "export_markdown" => {
                 let include_synced: bool = arg(&mut args, "include_synced")?;
-                let stamp = chrono::Utc::now().format("%Y-%m-%dT%H-%M-%S");
+                let stamp = pikos_db::fresh::now().format("%Y-%m-%dT%H-%M-%S");
                 let base_dir = self
                     .downloads_dir(&db)
                     .join(format!("pikos-markdown-{stamp}"));

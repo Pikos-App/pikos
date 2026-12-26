@@ -1339,7 +1339,7 @@ pub async fn list_trashed_pages_impl(pool: &sqlx::SqlitePool) -> AppResult<Vec<T
 ///
 /// `days = 0` empties the trash now, through the same sweep.
 pub async fn purge_trashed_pages_older_than(pool: &sqlx::SqlitePool, days: i64) -> AppResult<i64> {
-    let cutoff = (chrono::Utc::now() - chrono::Duration::days(days.max(0)))
+    let cutoff = (crate::fresh::now() - chrono::Duration::days(days.max(0)))
         .format("%Y-%m-%dT%H:%M:%S%.3fZ")
         .to_string();
 
