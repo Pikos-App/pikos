@@ -1991,3 +1991,117 @@ async fn a_cleanup_spares_a_record_added_back_in_a_copy_this_device_cannot_read_
         assert!(!forgotten.contains(name), "{name} was deleted from iCloud");
     }
 }
+
+/// Reports everything `pool` has waiting as stored, without another device seeing it.
+async fn send_to_icloud(pool: &SqlitePool) {
+    let waiting = pending(pool, 1_000).await.unwrap();
+    let built = build(pool, &waiting).await.unwrap();
+    let stored: Vec<_> = built.into_iter().map(|b| (b.name, b.clock)).collect();
+    crate::replica::build::sent(pool, &stored).await.unwrap();
+}
+
+fn store_names(names: &[RecordName]) -> Vec<String> {
+    names.iter().map(RecordName::store_name).collect()
+}
+
+#[tokio::test]
+async fn a_row_added_back_before_a_late_cleanup_deleted_its_record_reaches_the_other_device() {
+    let AddedBack {
+        phone,
+        mac,
+        records,
+        names,
+        _clock,
+    } = added_back_after_retention().await;
+    let forgotten = crate::replica::expire(&phone).await.unwrap();
+    for name in &names {
+        assert!(forgotten.contains(name), "{name} wasn't cleaned up");
+    }
+    send_to_icloud(&mac).await;
+    let still_in_icloud: Vec<_> = records
+        .into_iter()
+        .filter(|(name, _)| !forgotten.contains(name))
+        .collect();
+    apply(&phone, &still_in_icloud).await.unwrap();
+
+    crate::replica::requeue_deleted(&mac, &store_names(&forgotten))
+        .await
+        .unwrap();
+    converge(&mac, &phone).await;
+
+    for name in &names {
+        assert!(
+            synced(&phone).await.contains_key(&name.to_string()),
+            "{name}"
+        );
+    }
+    assert_converged(&mac, &phone).await;
+}
+
+#[tokio::test]
+async fn a_live_row_is_found_by_a_store_name_that_was_escaped_or_cut() {
+    let mac = device().await;
+    let long = "x".repeat(400);
+    let tagged = created(
+        &mac,
+        NewPage {
+            tags: vec!["café ☕".into(), long.clone(), "errands".into()],
+            ..new_page("Groceries")
+        },
+    )
+    .await;
+    send_to_icloud(&mac).await;
+    let gone =
+        ["café ☕", &long].map(|tag| RecordName::live(Entity::PageTag, format!("{tagged}/{tag}")));
+
+    crate::replica::requeue_deleted(&mac, &store_names(&gone))
+        .await
+        .unwrap();
+
+    let mut waiting = pending(&mac, 100).await.unwrap();
+    waiting.sort_by_key(|name| name.key.len());
+    assert_eq!(waiting, gone);
+}
+
+#[tokio::test]
+async fn a_page_whose_record_was_deleted_goes_again_with_what_hangs_off_it() {
+    let mac = device().await;
+    let id = created(
+        &mac,
+        NewPage {
+            tags: vec!["errands".into()],
+            ..new_page("Groceries")
+        },
+    )
+    .await;
+    created(&mac, new_page("Untouched")).await;
+    send_to_icloud(&mac).await;
+
+    crate::replica::requeue_deleted(&mac, &[format!("page:{id}")])
+        .await
+        .unwrap();
+
+    let waiting = pending(&mac, 100).await.unwrap();
+    for name in [
+        RecordName::live(Entity::Page, &id),
+        RecordName::live(Entity::Body, &id),
+        RecordName::live(Entity::PageTag, format!("{id}/errands")),
+    ] {
+        assert!(waiting.contains(&name), "{name} isn't waiting to send");
+    }
+    assert!(waiting.iter().all(|name| name.key.starts_with(&id)));
+}
+
+#[tokio::test]
+async fn a_deleted_record_with_no_live_row_here_is_left_deleted() {
+    let mac = device().await;
+    let id = created(&mac, new_page("Old notes")).await;
+    hard_delete_page_impl(&mac, &id).await.unwrap();
+    send_to_icloud(&mac).await;
+
+    crate::replica::requeue_deleted(&mac, &[format!("page:{id}"), "future:x".into()])
+        .await
+        .unwrap();
+
+    assert_eq!(pending(&mac, 100).await.unwrap(), []);
+}

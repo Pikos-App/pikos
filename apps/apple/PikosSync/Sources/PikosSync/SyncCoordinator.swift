@@ -233,12 +233,38 @@ public actor SyncCoordinator {
         goneFromServer.insert(id.recordName)
     }
 
-    public func fetched(_ records: [CKRecord]) async throws {
+    /// `deleted` are records iCloud says are gone. They wait in `unapplied` until the workspace has
+    /// taken them, so a failure on either half has them asked for again.
+    public func fetched(_ records: [CKRecord], deleted: [CKRecord.ID] = []) async throws {
         guard paused == nil else { return }
+
+        let gone = deleted.filter(isInZone)
+        for id in gone {
+            unapplied[id] = applyFailures
+        }
 
         try await take(records)
         for record in records {
             unapplied[record.recordID] = nil
+        }
+
+        try await requeue(gone)
+        for id in gone {
+            unapplied[id] = nil
+        }
+    }
+
+    private func requeue(_ gone: [CKRecord.ID]) async throws {
+        guard !gone.isEmpty else { return }
+
+        do {
+            try await store.requeueDeleted(gone.map(\.recordName))
+        } catch {
+            keepUnapplied(gone, after: error)
+            throw error
+        }
+        for id in gone {
+            forgetServerCopy(id)
         }
     }
 
@@ -268,6 +294,7 @@ public actor SyncCoordinator {
             guard paused == nil else { return }
 
             try await take(refetched.records)
+            try await requeue(refetched.gone.filter(isInZone))
             // A newer change to the same record can fail while this one is fetched, and still waits.
             for id in refetched.records.map(\.recordID) + refetched.gone where unapplied[id] == waiting[id] {
                 unapplied[id] = nil
@@ -313,12 +340,16 @@ public actor SyncCoordinator {
         do {
             try await store.applyRecords(records)
         } catch {
-            applyFailures += 1
-            applyFailure = SyncFailure.status(for: error)
-            for id in ids {
-                unapplied[id] = applyFailures
-            }
+            keepUnapplied(ids, after: error)
             throw error
+        }
+    }
+
+    private func keepUnapplied(_ ids: [CKRecord.ID], after error: Error) {
+        applyFailures += 1
+        applyFailure = SyncFailure.status(for: error)
+        for id in ids {
+            unapplied[id] = applyFailures
         }
     }
 

@@ -985,6 +985,11 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
     func recordsSent(sent: [SentRecord]) async throws  -> [String]
     
     /**
+     * CloudKit no longer has these records, by store name: queues the ones still live here again.
+     */
+    func requeueDeleted(storeNames: [String]) async throws 
+    
+    /**
      * Tries every held record again. Call after an update, which may read a format the old build
      * couldn't.
      */
@@ -2236,6 +2241,25 @@ open func recordsSent(sent: [SentRecord])async throws  -> [String]  {
             completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
             freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
             liftFunc: FfiConverterSequenceString.lift,
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * CloudKit no longer has these records, by store name: queues the ones still live here again.
+     */
+open func requeueDeleted(storeNames: [String])async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_requeue_deleted(
+                        self.uniffiCloneHandle(),FfiConverterSequenceString.lower(storeNames)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
+            freeFunc: ffi_pikos_ffi_rust_future_free_void,
+            liftFunc: { $0 },
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -12188,6 +12212,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_records_sent() != 35806) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_requeue_deleted() != 6223) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_retry_held_records() != 3988) {

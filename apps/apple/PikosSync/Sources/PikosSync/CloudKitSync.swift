@@ -242,6 +242,8 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
 
         await retryUnapplied()
         await upkeep()
+        // A fetch can queue rows to send again, which no local write announces.
+        await localChangesHappened()
     }
 
     /// Runs whether or not this fetch brought anything, since the failed one may have been the
@@ -277,7 +279,8 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
                 let records = changes.modifications.map(\.record)
                 // A cleanup's delete can still be queued from before another device wrote the record again.
                 syncEngine.state.remove(pendingRecordZoneChanges: records.map { .deleteRecord($0.recordID) })
-                try await coordinator.fetched(records)
+                try await coordinator.fetched(records, deleted: changes.deletions.map(\.recordID))
+                await queuePending(retryingFull: false)
                 Self.log.info("written in \(Self.elapsed(since: writing), privacy: .public)")
                 received += changes.modifications.count + changes.deletions.count
                 onStatus(.syncing(received: received))

@@ -76,6 +76,13 @@ private actor FakeStore: ReplicaStore {
         return expiring
     }
 
+    private(set) var requeued: [String] = []
+
+    func requeueDeleted(_ storeNames: [String]) async throws {
+        if applyFails { throw CocoaError(.fileWriteUnknown) }
+        requeued.append(contentsOf: storeNames)
+    }
+
     var downloadsGone: [RecordAddress] = []
 
     func loseDownload(_ address: RecordAddress) { downloadsGone.append(address) }
@@ -547,6 +554,43 @@ final class SyncCoordinatorTests: XCTestCase {
         XCTAssertEqual(first?.recordType, "savedCopy")
         XCTAssertEqual(again?.recordType, "page")
         XCTAssertEqual(again?.encryptedValues["title_0"] as? String, "Groceries")
+    }
+
+    func testARecordDeletedFromICloudIsQueuedAgainAsANewOne() async throws {
+        let store = FakeStore()
+        await store.queue(page("p1", title: "Added back"), storeName: "page:p1")
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let ids = try await coordinator.pending()
+        _ = try await coordinator.saved([CKRecord(recordType: "savedCopy", recordID: ids[0])])
+        let elsewhere = CKRecord.ID(recordName: "page:p2", zoneID: otherDevicesZone)
+
+        try await coordinator.fetched([], deleted: [ids[0], elsewhere])
+        let again = try await coordinator.record(for: ids[0])
+        let isWaiting = await coordinator.hasUnapplied
+
+        let requeued = await store.requeued
+        XCTAssertEqual(requeued, ["page:p1"])
+        XCTAssertEqual(again?.recordType, "page")
+        XCTAssertFalse(isWaiting)
+    }
+
+    func testADeletionThatFailedToSaveIsTakenAtTheNextTry() async throws {
+        let store = FakeStore()
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let gone = CKRecord.ID(recordName: "page:old", zoneID: workspaceZone)
+        await store.failApplying()
+
+        try? await coordinator.fetched([fetchedPage("Groceries")], deleted: [gone])
+        try await coordinator.stateUpdated(Data("past the deletion".utf8))
+        let state = await store.state
+        await store.failApplying(false)
+        try await coordinator.retryUnapplied { ids in .init(gone: ids) }
+
+        XCTAssertNil(state)
+        let requeued = await store.requeued
+        XCTAssertTrue(requeued.contains("page:old"))
+        let settled = await coordinator.settled
+        XCTAssertEqual(settled, .upToDate)
     }
 
     func testUpkeepWaitsWhileSyncIsPausedSoNothingIsDeletedFromAnotherAccount() async throws {

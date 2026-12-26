@@ -381,6 +381,79 @@ pub async fn expire(pool: &SqlitePool) -> AppResult<Vec<pikos_replica::RecordNam
     Ok(forgotten)
 }
 
+/// Queues again the rows still live here whose records the transport's store no longer has, given by
+/// store name. A store deletes a record only when some device's [`expire`] forgot its tombstone, so
+/// a row live here was added back after that device last fetched, and this may be its only copy. A
+/// page takes what hangs off it along, since a device that purged the page lost those too. Rows go
+/// with the clocks they have, so a newer edit on its way from another device still wins.
+pub async fn requeue_deleted(pool: &SqlitePool, store_names: &[String]) -> AppResult<()> {
+    crate::tx::retry_on_busy(|| async {
+        let mut tx = pool.begin().await?;
+        for entity in manifest::ENTITIES {
+            for name in live_among(&mut tx, entity, store_names).await? {
+                if name.entity != pikos_replica::Entity::Page {
+                    apply::queue_whole(&mut tx, &name).await?;
+                    continue;
+                }
+
+                for row in apply::with_parts(&mut tx, &name).await? {
+                    apply::queue_whole(&mut tx, &row).await?;
+                }
+            }
+        }
+        tx.commit().await?;
+        Ok(())
+    })
+    .await
+}
+
+/// The entity's in-scope rows stored under any of `store_names`. A store name that was escaped or
+/// cut doesn't give its key back, so with one of those every row's store name is compared.
+async fn live_among(
+    conn: &mut sqlx::SqliteConnection,
+    entity: &manifest::EntityMap,
+    store_names: &[String],
+) -> AppResult<Vec<pikos_replica::RecordName>> {
+    let prefix = format!("{}:", entity.entity.prefix());
+    let keys: std::collections::HashSet<&str> = store_names
+        .iter()
+        .filter_map(|name| name.strip_prefix(&prefix))
+        .collect();
+    if keys.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let are_plain = keys.iter().all(|key| !key.contains(['%', '~']));
+    let narrowed = if are_plain {
+        format!("AND {} IN (SELECT value FROM json_each(?))", entity.key)
+    } else {
+        String::new()
+    };
+    let sql = format!(
+        "SELECT {} FROM {} AS t WHERE ({}) AND {} {narrowed}",
+        entity.key,
+        entity.table,
+        entity.covers.unwrap_or("1"),
+        entity.scope.sql(),
+    )
+    .replace("{row}", "t");
+    let mut query = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(sql.as_str()));
+    if are_plain {
+        query = query.bind(serde_json::json!(keys).to_string());
+    }
+    let rows = query.fetch_all(&mut *conn).await?;
+
+    Ok(rows
+        .into_iter()
+        .map(|key| pikos_replica::RecordName::live(entity.entity, key))
+        .filter(|name| {
+            name.store_name()
+                .strip_prefix(&prefix)
+                .is_some_and(|key| keys.contains(key))
+        })
+        .collect())
+}
+
 /// What turning sync on does when the account already holds a workspace.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Join {

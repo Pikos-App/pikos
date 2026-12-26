@@ -110,6 +110,10 @@ final class WorkspaceReplicaStore: ReplicaStore, @unchecked Sendable {
         try await call("expire") { try await workspace.expireSync() }.map(Self.address)
     }
 
+    func requeueDeleted(_ storeNames: [String]) async throws {
+        try await call("requeueDeleted") { try await workspace.requeueDeleted(storeNames: storeNames) }
+    }
+
     func retryHeld() async throws -> [PikosSync.RecordAddress] {
         let applied = try await call("retryHeld") { try await workspace.retryHeldRecords() }
         if applied.changed > 0 {

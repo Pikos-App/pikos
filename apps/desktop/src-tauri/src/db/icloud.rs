@@ -303,6 +303,9 @@ enum Request {
         user: String,
     },
     Expire {},
+    RequeueDeleted {
+        store_names: Vec<String>,
+    },
     RetryHeld {},
     SaveSystemFields {
         records: Vec<NamedData>,
@@ -422,6 +425,12 @@ async fn dispatch(op: &str, input: &[u8]) -> Result<serde_json::Value, String> {
         Request::Expire {} => {
             let forgotten = pikos_db::replica::expire(pool).await.map_err(failed)?;
             json(&forgotten.iter().map(address).collect::<Vec<_>>())
+        }
+        Request::RequeueDeleted { store_names } => {
+            pikos_db::replica::requeue_deleted(pool, &store_names)
+                .await
+                .map_err(failed)?;
+            Ok(serde_json::Value::Null)
         }
         Request::RetryHeld {} => {
             let applied = pikos_db::replica::apply::retry_held(pool)

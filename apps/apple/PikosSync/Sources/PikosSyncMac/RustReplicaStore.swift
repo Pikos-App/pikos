@@ -70,6 +70,10 @@
             return addresses.map(\.address)
         }
 
+        func requeueDeleted(_ storeNames: [String]) async throws {
+            let _: Empty? = try call("requeue_deleted", ["store_names": storeNames])
+        }
+
         func retryHeld() async throws -> [RecordAddress] {
             let applied: WireApplied = try call("retry_held", [String: Int]())
             return applied.refetch.map(\.address)

@@ -78,6 +78,8 @@ public protocol ReplicaStore: Sendable {
     func setAccountUser(_ user: String) async throws
     /// Forgets tombstones past retention and returns them, to delete from CloudKit too.
     func expire() async throws -> [RecordAddress]
+    /// CloudKit no longer has these records, by store name: queues the ones still live here again.
+    func requeueDeleted(_ storeNames: [String]) async throws
     /// Applies every held record this build can now read. Returns the held images whose download
     /// is gone, to fetch again: only a fresh download can land them.
     func retryHeld() async throws -> [RecordAddress]

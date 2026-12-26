@@ -352,6 +352,11 @@ impl Workspace {
         let forgotten = pikos_db::replica::expire(&self.pool).await?;
         Ok(forgotten.iter().map(address).collect())
     }
+
+    /// CloudKit no longer has these records, by store name: queues the ones still live here again.
+    pub async fn requeue_deleted(&self, store_names: Vec<String>) -> Result<(), WorkspaceError> {
+        Ok(pikos_db::replica::requeue_deleted(&self.pool, &store_names).await?)
+    }
 }
 
 #[cfg(test)]

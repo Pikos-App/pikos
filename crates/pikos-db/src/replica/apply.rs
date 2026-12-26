@@ -1248,7 +1248,7 @@ async fn reset_purged_body(conn: &mut SqliteConnection, page: &str, tomb: Hlc) -
 }
 
 /// Queues a record to send whole with the clocks it has.
-async fn queue_whole(conn: &mut SqliteConnection, name: &RecordName) -> AppResult<()> {
+pub(super) async fn queue_whole(conn: &mut SqliteConnection, name: &RecordName) -> AppResult<()> {
     let Some(entity) = entity_map(name.entity) else {
         return Ok(());
     };
@@ -1665,11 +1665,47 @@ async fn delete_row(conn: &mut SqliteConnection, entity: &EntityMap, key: &str) 
 async fn revive(conn: &mut SqliteConnection, name: &RecordName) -> AppResult<()> {
     let clock = advance_clock(conn).await?.to_string();
 
-    let reviving_page = name.entity == Entity::Page;
+    for row in with_parts(conn, name).await? {
+        let Some(entity) = entity_map(row.entity) else {
+            continue;
+        };
+        let all: i64 = (1i64 << entity.fields.len()) - 1;
+        let stamped = clock.repeat(entity.fields.len() + 1);
+        sqlx::query(
+            "INSERT INTO replica_clocks (entity, key, clocks) VALUES (?, ?, ?)
+             ON CONFLICT (entity, key) DO UPDATE SET clocks = excluded.clocks",
+        )
+        .bind(row.entity.prefix())
+        .bind(&row.key)
+        .bind(&stamped)
+        .execute(&mut *conn)
+        .await?;
+        sqlx::query(
+            "INSERT INTO replica_ops (entity, key, fields, deleted, clock) VALUES (?, ?, ?, 0, ?)
+             ON CONFLICT (entity, key) DO UPDATE SET fields = excluded.fields, deleted = 0,
+               clock = excluded.clock",
+        )
+        .bind(row.entity.prefix())
+        .bind(&row.key)
+        .bind(all)
+        .bind(&clock)
+        .execute(&mut *conn)
+        .await?;
+    }
+    Ok(())
+}
+
+/// The record's own row, if it's here, and for a page everything that hangs off it.
+pub(super) async fn with_parts(
+    conn: &mut SqliteConnection,
+    name: &RecordName,
+) -> AppResult<Vec<RecordName>> {
+    let is_page = name.entity == Entity::Page;
+    let mut rows = Vec::new();
     for entity in super::manifest::ENTITIES {
         let rows_sql = match (entity.entity == name.entity, entity.scope) {
             (true, _) => format!("{} = ?", entity.key),
-            (false, super::manifest::Scope::Page(column)) if reviving_page => {
+            (false, super::manifest::Scope::Page(column)) if is_page => {
                 format!("t.{column} = ?")
             }
             _ => continue,
@@ -1684,32 +1720,13 @@ async fn revive(conn: &mut SqliteConnection, name: &RecordName) -> AppResult<()>
             .bind(&name.key)
             .fetch_all(&mut *conn)
             .await?;
-        let all: i64 = (1i64 << entity.fields.len()) - 1;
-        let stamped = clock.repeat(entity.fields.len() + 1);
-        for key in keys {
-            sqlx::query(
-                "INSERT INTO replica_clocks (entity, key, clocks) VALUES (?, ?, ?)
-                 ON CONFLICT (entity, key) DO UPDATE SET clocks = excluded.clocks",
-            )
-            .bind(entity.entity.prefix())
-            .bind(&key)
-            .bind(&stamped)
-            .execute(&mut *conn)
-            .await?;
-            sqlx::query(
-                "INSERT INTO replica_ops (entity, key, fields, deleted, clock) VALUES (?, ?, ?, 0, ?)
-                 ON CONFLICT (entity, key) DO UPDATE SET fields = excluded.fields, deleted = 0,
-                   clock = excluded.clock",
-            )
-            .bind(entity.entity.prefix())
-            .bind(&key)
-            .bind(all)
-            .bind(&clock)
-            .execute(&mut *conn)
-            .await?;
-        }
+        rows.extend(
+            keys.into_iter()
+                .map(|key| RecordName::live(entity.entity, key)),
+        );
     }
-    Ok(())
+
+    Ok(rows)
 }
 
 #[cfg(test)]
