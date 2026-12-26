@@ -11,11 +11,21 @@ name: Validate
 on:
   workflow_call:
     inputs:
+      # Off runs verify and workflows alone, for a change scripts/ci-scope.mjs knows no other job
+      # here could catch.
+      app:
+        type: boolean
+        default: true
       # A new upstream advisory would otherwise turn every open PR red, whatever it changed.
       # Off only for a PR or push that left the lockfiles alone; the schedule and a release audit.
       audits:
         type: boolean
         default: true
+      # Also runs the real-writer tests as if it were each of HARD_TIMES in scripts/e2e-shard.mjs.
+      # Every other run starts at one fixed moment (apps/desktop/e2e/clock.ts).
+      hard-times:
+        type: boolean
+        default: false
 
 env:
   PNPM_VERSION: 10.30.3
@@ -169,6 +179,7 @@ jobs:
   # thresholds. Runs in parallel with `verify`.
   coverage:
     name: Coverage
+    if: inputs.app
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -228,6 +239,7 @@ jobs:
   # result, and this pass is cheap enough to run whole.
   unit-utc14:
     name: Unit tests (UTC+14)
+    if: inputs.app
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -263,6 +275,7 @@ jobs:
   # browsers, no download to stall on.
   editor-e2e:
     name: Mobile Editor E2E
+    if: inputs.app
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container:
@@ -306,6 +319,7 @@ jobs:
 
   e2e:
     name: E2E Tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
+    if: inputs.app
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Run in the official Playwright image: browsers + system deps are pre-baked,
@@ -365,7 +379,7 @@ jobs:
   # e2e job's own conclusion is what gates the run.
   e2e-report:
     name: E2E Report
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && inputs.app }}
     needs: [e2e, e2e-bridge]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -434,6 +448,7 @@ jobs:
   # through calendar sync. No GTK or WebKit, which keeps it fast enough for every push.
   rust-workspace:
     name: Rust Check (workspace)
+    if: inputs.app
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -525,13 +540,23 @@ jobs:
   # to start and only a build needs it.
   e2e-binaries-cached:
     name: E2E binaries, cached
+    if: inputs.app
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       hit: ${{ steps.cached.outputs.cache-hit }}
       key: ${{ steps.cached.outputs.cache-primary-key }}
+      lanes: ${{ steps.lanes.outputs.lanes }}
     steps:
       - uses: actions/checkout@v5
+
+      - name: Pick the lane's runners
+        id: lanes
+        env:
+          HARD_TIMES: ${{ inputs.hard-times && '--hard-times' || '' }}
+        run: |
+          lanes=$(node scripts/e2e-shard.mjs lanes ${HARD_TIMES:+"$HARD_TIMES"})
+          echo "lanes=$lanes" >> "$GITHUB_OUTPUT"
 
       # Every path either binary is compiled from. The prefix is bumped by hand when how they
       # are built changes.
@@ -540,7 +565,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: e2e-bin
-          key: e2e-bin-v1-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/**', 'crates/**', 'apps/desktop/src-tauri/**', 'apps/apple/PikosSync/**') }}
+          key: e2e-bin-v2-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/**', 'crates/**', 'apps/desktop/src-tauri/**', 'apps/apple/PikosSync/**') }}
 
       - uses: actions/upload-artifact@v7
         if: steps.cached.outputs.cache-hit == 'true'
@@ -593,7 +618,7 @@ jobs:
       - name: Build the binaries
         run: |
           (cd apps/desktop/src-tauri && cargo build --features e2e-bridge --bin pikos-e2e-bridge)
-          cargo build --release -p pikos-cli
+          cargo build --release -p pikos-cli --features shifted-clock
           mkdir -p e2e-bin
           cp apps/desktop/src-tauri/target/debug/pikos-e2e-bridge target/release/pikos e2e-bin/
 
@@ -624,22 +649,11 @@ jobs:
     timeout-minutes: 30
     container:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
-    # Eight shards, split by each test's recorded time (scripts/e2e-shard.mjs), since the slowest
-    # shard sets the lane's length. The four 20,000-page tests take over a minute each, so they get
-    # a runner of their own.
+    # The shards, and how they're split, are scripts/e2e-shard.mjs's.
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { lane: shard 1/8, shard: 1/8 }
-          - { lane: shard 2/8, shard: 2/8 }
-          - { lane: shard 3/8, shard: 3/8 }
-          - { lane: shard 4/8, shard: 4/8 }
-          - { lane: shard 5/8, shard: 5/8 }
-          - { lane: shard 6/8, shard: 6/8 }
-          - { lane: shard 7/8, shard: 7/8 }
-          - { lane: shard 8/8, shard: 8/8 }
-          - { lane: large workspace, args: --project bridge-large }
+        include: ${{ fromJSON(needs.e2e-binaries-cached.outputs.lanes) }}
     steps:
       - uses: actions/checkout@v5
 
@@ -693,7 +707,8 @@ jobs:
       - name: E2E tests against the real writer (Playwright)
         env:
           PLAYWRIGHT_BLOB_OUTPUT_NAME: report-bridge-${{ strategy.job-index }}.zip
-        run: pnpm --filter @pikos/desktop test:e2e:bridge ${{ matrix.args || '--project bridge --test-list e2e-shard.txt' }} --max-failures=10
+          PIKOS_E2E_NOW: ${{ matrix.now }}
+        run: pnpm --filter @pikos/desktop test:e2e:bridge ${{ matrix.shard && '--project bridge --test-list e2e-shard.txt' || '--project bridge-large' }} --max-failures=10
 
       # Merged with the mock lane's shards by `e2e-report`.
       - name: Upload blob report
@@ -706,6 +721,7 @@ jobs:
 
   rust:
     name: Rust Check
+    if: inputs.app
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
@@ -799,6 +815,7 @@ jobs:
   # artifact-freshness shape as the wasm job below.
   bindings:
     name: Bindings Freshness
+    if: inputs.app
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -840,6 +857,7 @@ jobs:
   # wasm output is host-dependent, and no flag pins that (see the script).
   wasm:
     name: Wasm Freshness
+    if: inputs.app
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

@@ -23,6 +23,10 @@ function scrollTopForHour(hour: number, geometry: CollapseGeometry): number {
  *  them, so a range that keeps reloading can't leave the grid at midnight. */
 const DAY_WAIT_MS = 400;
 
+/** On the grid once it has scrolled to where it opens, for a test to wait on: until then an hour
+ *  measured on screen can still move. */
+const OPENED_ATTRIBUTE = "data-scroll-opened";
+
 /** How far the now line stays above the grid's foot when the day's first block pulls the view up. */
 const NOW_CLEARANCE_PX = 48;
 
@@ -115,13 +119,19 @@ export function useScrollPersist({
   const restoredForSessionRef = useRef(false);
   const lastConsumedScrollTokenRef = useRef<number | null>(null);
   useEffect(() => {
+    const el = scrollRef.current;
     if (rightPanel !== "calendar") {
       restoredForSessionRef.current = false;
+      el?.removeAttribute(OPENED_ATTRIBUTE);
       return;
     }
     if (containerHeight === 0) return;
-    const el = scrollRef.current;
     if (!el) return;
+
+    const markOpened = () => {
+      restoredForSessionRef.current = true;
+      el.setAttribute(OPENED_ATTRIBUTE, "");
+    };
 
     if (
       calendarScrollRequest !== null &&
@@ -129,7 +139,7 @@ export function useScrollPersist({
     ) {
       el.scrollTop = scrollTopForHour(calendarScrollRequest.hour, geometry);
       lastConsumedScrollTokenRef.current = calendarScrollRequest.token;
-      restoredForSessionRef.current = true;
+      markOpened();
       return;
     }
 
@@ -139,10 +149,10 @@ export function useScrollPersist({
     const saved = raw !== null ? Number(raw) : NaN;
     const hasUsableSaved = Number.isFinite(saved) && saved >= MIN_USABLE_SAVED_HOUR;
     const open = () => {
-      restoredForSessionRef.current = true;
       el.scrollTop = hasUsableSaved
         ? scrollTopForHour(Math.min(saved, VISIBLE_HOURS), geometry)
         : openingScrollTop(firstOpenHour, new Date(), geometry, el.clientHeight);
+      markOpened();
     };
     if (hasUsableSaved || isDayLoaded) {
       open();
@@ -151,7 +161,7 @@ export function useScrollPersist({
 
     const timer = setTimeout(open, DAY_WAIT_MS);
     const keepTheirPlace = () => {
-      restoredForSessionRef.current = true;
+      markOpened();
       clearTimeout(timer);
     };
     el.addEventListener("scroll", keepTheirPlace, { once: true, passive: true });

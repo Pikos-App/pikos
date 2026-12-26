@@ -21,6 +21,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { pikosCli } from "./cli";
+import { testNow } from "./clock";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const CACHE = join(ROOT, "apps/desktop/.e2e-cache");
@@ -39,7 +40,7 @@ export function largeTemplatePath(zone: string): string {
     hash.update(file).update(readFileSync(join(migrations, file)));
   }
   hash.update(readFileSync(join(ROOT, "crates/pikos-cli/src/stress.rs")));
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date());
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(testNow());
   return join(CACHE, `large-${PAGES}-${today}-${hash.digest("hex").slice(0, 12)}.sqlite`);
 }
 

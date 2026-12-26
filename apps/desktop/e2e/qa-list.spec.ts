@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import type { Locator, Page } from "@playwright/test";
 
 import { pikosCli } from "./cli";
+import { testNow } from "./clock";
 import {
   answerMove,
   test as appTest,
@@ -1230,7 +1231,7 @@ appTest(
  *  event just after midnight, so today holds one of each that is already over. */
 async function seedTodayAgreement(app: Page) {
   appTest.skip(
-    new Date().getHours() === 0 && new Date().getMinutes() < 20,
+    testNow().getHours() === 0 && testNow().getMinutes() < 20,
     "the synced one-off has to be over"
   );
   await seedSynced(app);

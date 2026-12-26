@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { addDays, addMonths, format, parse } from "date-fns";
 
+import { testNow } from "./clock";
 import {
   test as appTest,
   bridgeCall,
@@ -94,7 +95,7 @@ async function firstDay(app: Page) {
 }
 
 function weekLater(day: string, weeks: number) {
-  return format(addDays(parse(day, "MMMM d", new Date()), 7 * weeks), "MMMM d");
+  return format(addDays(parse(day, "MMMM d", testNow()), 7 * weeks), "MMMM d");
 }
 
 appTest(
@@ -447,7 +448,7 @@ appTest(
       const heading = app.getByRole("heading", { name: "Visible month" });
       const thisMonth = (await heading.textContent()) ?? "";
       const monthLater = (months: number) =>
-        format(addMonths(parse(thisMonth, "MMMM yyyy", new Date()), months), "MMMM yyyy");
+        format(addMonths(parse(thisMonth, "MMMM yyyy", testNow()), months), "MMMM yyyy");
 
       await app.getByRole("button", { exact: true, name: "Next month" }).click();
       await expect(heading).toHaveText(monthLater(1));
@@ -631,7 +632,7 @@ appTest(
   { tag: ["@CAL-32:2"] },
   async ({ app }) => {
     const cells = allDayCells(app);
-    const now = new Date();
+    const now = testNow();
     const dayHeading = app.getByRole("heading", { name: "Visible day" });
     const dayTitle = (day: Date) => `${format(day, "MMMM yyyy")} ${format(day, "EEE, MMM d")}`;
     await openCalendarMode(app);
