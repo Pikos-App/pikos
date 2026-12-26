@@ -20,6 +20,7 @@ import { useKeyboardListener } from "@/shared/keyboard/useKeyboard";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
 import { QuickAddDialog } from "./QuickAddDialog";
+import { forgetQuickAddDraft, keepQuickAddDraft } from "./quickAddDraft";
 
 // A new block stays highlighted for longer than its test runs. Dropping the fake clock drops that
 // timer, which would otherwise fire after the file's window is gone and fail the run.
@@ -340,6 +341,27 @@ describe("QuickAddDialog — a draft closed without adding", () => {
     fireEvent.change(input, { target: { value: "call mum and dad" } });
 
     expect(screen.getByRole("button", { name: "Scheduled: Today" })).toBeTruthy();
+  });
+});
+
+describe("QuickAddDialog — a draft whose folder was deleted since", () => {
+  afterEach(forgetQuickAddDraft);
+
+  it("shows the Inbox and files the page there", async () => {
+    const create = vi.spyOn(MockStorageAdapter.prototype, "createPage");
+    keepQuickAddDraft({
+      folderId: { value: "deleted-folder" },
+      manualTags: [],
+      pickedSchedule: null,
+      priority: null,
+      rrule: null,
+      text: "call mum",
+    });
+
+    await quickAdd("call mum today");
+
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    expect(create.mock.calls[0]![0].folderId).toBeNull();
   });
 });
 

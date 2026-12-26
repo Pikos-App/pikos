@@ -215,7 +215,11 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose, ref }: QuickAddDia
   const priorityValue = pickedPriority ?? typedPriority;
   const [typedFolderId, setTypedFolderId] = useState(initialFolderId);
   const [pickedFolder, setPickedFolder] = useState(() => draft?.folderId ?? null);
-  const folderValue = pickedFolder ? pickedFolder.value : typedFolderId;
+  // A folder picked for a kept draft can be deleted before the draft is added.
+  const isPickedFolderHere =
+    pickedFolder !== null &&
+    (pickedFolder.value === null || creatableFolders.some((f) => f.id === pickedFolder.value));
+  const folderValue = isPickedFolderHere ? pickedFolder.value : typedFolderId;
   const [nlpTags, setNlpTags] = useState<string[]>([]);
   const [manualTags, setManualTags] = useState<string[]>(() => draft?.manualTags ?? []);
   const tagsValue = [...new Set([...nlpTags, ...manualTags])];
