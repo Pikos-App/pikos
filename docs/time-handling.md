@@ -213,13 +213,17 @@ e2e test is never the only proof of what happens at midnight, a month end or a c
 
 ### The zone each layer runs in
 
-| Layer            | Zone                                                                                                | Clock                            | Set in                                                                   |
-| ---------------- | --------------------------------------------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------ |
-| TS unit (vitest) | UTC, and a second CI pass at UTC+14                                                                 | real unless the test fixes it    | each package's `vitest.config.ts`, `PIKOS_TEST_TZ` in CI                 |
-| Rust tests       | the machine's: UTC in CI, the Mac's own locally; `pikos-db` reads its device zone as UTC under test | real unless the test injects one | `pikos-db`'s `device_zone` only, so a test never relies on the machine's |
-| e2e, mock lane   | the runner's: UTC in CI, the Mac's own locally                                                      | real, or pinned by the test      | `playwright.config.ts` sets none                                         |
-| e2e, real writer | America/New_York for browser, writer and runner alike                                               | real, always                     | `playwright.bridge.config.ts`                                            |
+| Layer            | Zone                                                                                                | Clock                              | Set in                                                                   |
+| ---------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------ |
+| TS unit (vitest) | UTC, and a second CI pass at UTC+14                                                                 | real unless the test fixes it      | each package's `vitest.config.ts`, `PIKOS_TEST_TZ` in CI                 |
+| Rust tests       | the machine's: UTC in CI, the Mac's own locally; `pikos-db` reads its device zone as UTC under test | real unless the test injects one   | `pikos-db`'s `device_zone` only, so a test never relies on the machine's |
+| e2e, mock lane   | the runner's: UTC in CI, the Mac's own locally                                                      | fixed start, or pinned by the test | `playwright.config.ts` sets no zone; `e2e/clock.ts` sets the start       |
+| e2e, real writer | America/New_York for browser, writer and runner alike                                               | fixed start                        | `playwright.bridge.config.ts`; `e2e/clock.ts` sets the start             |
 
+- **Every e2e run starts at the same moment.** The page, the writer and the CLI count on from one
+  fixed date and time, so a run can't pass in the morning and fail at night. The scheduled CI run
+  starts the suite again at the hard hours and days, which is where a test that only holds at the
+  usual moment shows itself; set `PIKOS_E2E_NOW` to run one there by hand.
 - **A test about zones names its zone.** A unit test passes the IANA zone to the function under
   test, or sets `process.env.TZ` around the case and restores it, as
   `calendarGeometry.clockChange.test.ts` does; it never leans on the zone the suite happens to run
@@ -263,7 +267,7 @@ A test of logic that depends on the date or time covers each of these that the l
 - **e2e mock lane: pin the clock when the moment is the subject.** `page.clock.install` makes a
   test `@mock-only`, since a pinned browser clock can't reach the real writer; use it for a clock
   change, a fixed weekday or a late-evening case, and nowhere a date counted from today would do.
-- **e2e real writer: the real clock, with dates that hold on any day.** Build every date from
+- **e2e real writer: dates that hold at any start.** Build every date from
   today with the helpers in `apps/desktop/e2e/fixtures.ts`, and where a case can't exist at this
   hour, skip it by name rather than assert something weaker.
 

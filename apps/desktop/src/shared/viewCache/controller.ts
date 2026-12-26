@@ -603,7 +603,12 @@ export class ViewCacheController {
     return () => this.listeners.delete(listener);
   };
 
-  private async loadFirst(key: ViewKey, limit = this.config.windowSize): Promise<void> {
+  /** `complete` also brings the ids of every row after the window, and shows them with it: a list
+   *  cut back to its window would draw the rows past it blank until the rest landed. */
+  private async loadFirst(
+    key: ViewKey,
+    { complete = false, limit = this.config.windowSize } = {}
+  ): Promise<void> {
     const name = viewName(key);
     const before = this.cache.entry(key)?.ids ?? [];
     const token = this.cache.begin(key, null, 0);
@@ -614,8 +619,11 @@ export class ViewCacheController {
       this.listFetches += 1;
       if (this.config.shadow) window.__PIKOS_LIST_FETCHES__ = this.listFetches;
       const page = await this.adapter.listView(key, null, limit);
+      const rest =
+        complete && page.next ? await this.adapter.listViewIds(key, page.next, null) : [];
       for (const row of page.rows) this.stale.delete(row.id);
       loaded = this.cache.receive(token, page, this.store);
+      if (loaded && complete) this.cache.extendIds(token, rest);
     } catch (e) {
       quiet.warn("loading a list failed", e);
       this.cache.fail(token);
@@ -690,30 +698,34 @@ export class ViewCacheController {
   }
 
   /**
-   * Refetch one shown list: its first window, then what's on screen past it. Within paging reach of
-   * the window, the windows `fill` loads bring their rows; far down, the ids give the order and
-   * the rows on screen come by id. Refetching every row loaded would read the whole list on each
-   * write once the screen had jumped down it, because a jump loads every id.
+   * Refetch one shown list. Within paging reach of the first window, one read brings every row
+   * down to the last on screen; far down, the ids give the order and the rows on screen come by id.
+   * Refetching every row loaded would read the whole list on each write once the screen had jumped
+   * down it, because a jump loads every id.
    */
   private async refreshView(key: ViewKey): Promise<{ before: string[]; keep: string[] }> {
     const before = this.cache.entry(key)?.ids ?? [];
     const size = this.config.windowSize;
-    await this.loadFirst(key);
-    // The ids past the first window may already be in: `fill` starts on them as the window lands.
-    const first = (this.cache.entry(key)?.ids ?? []).slice(0, size);
     const want = this.wanted.get(viewName(key));
-    if (!want || want.last < size) return { before, keep: first };
-    if (!this.farPast(want.last, size)) {
-      return { before, keep: [...first, ...before.slice(0, want.last + 1)] };
+    const lastOnScreen = want?.last ?? 0;
+
+    if (!want || !this.farPast(lastOnScreen, size)) {
+      const limit = Math.max(size, lastOnScreen + 1);
+      await this.loadFirst(key, { limit });
+      return { before, keep: (this.cache.entry(key)?.ids ?? []).slice(0, limit) };
     }
-    const onScreen = (await this.allIds(key)).slice(want.first, want.last + 1);
+
+    await this.loadFirst(key, { complete: true });
+    const ids = this.cache.entry(key)?.ids ?? [];
+    const onScreen = ids.slice(want.first, want.last + 1);
     try {
       this.confirm(await this.adapter.getPages(onScreen));
     } catch (e) {
       // The rows stay as held; the next refresh brings them.
       quiet.warn("refetching the rows on screen failed", e);
     }
-    return { before, keep: [...first, ...onScreen] };
+
+    return { before, keep: [...ids.slice(0, size), ...onScreen] };
   }
 
   /** Mark the rows a refresh held but didn't refetch, so a list refetches each when it's next on

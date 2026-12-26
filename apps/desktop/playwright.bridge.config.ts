@@ -1,5 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { clockTag, shiftClock } from "./e2e/clock";
 import type { StorageLane } from "./e2e/fixtures";
 import { largeTemplatePath } from "./e2e/largeWorkspace";
 import { MOCK_ONLY, OWN_CONFIG_TAGS, REAL_WRITER_ONLY } from "./e2e/tags";
@@ -14,6 +15,7 @@ const ZONE = "America/New_York";
 // And so must the runner: a spec that reads today in Node otherwise disagrees with the app for
 // the hours this machine's date differs from the lane's. Set here, before any worker starts.
 process.env["TZ"] = ZONE;
+shiftClock();
 // CI builds the bridge once per run and names it here, so a shard needs no Rust toolchain.
 const BRIDGE =
   process.env["PIKOS_E2E_BRIDGE_BIN"] ??
@@ -48,6 +50,7 @@ export default defineConfig<{ storage: StorageLane; tightCache: boolean }>({
     ? [["list"], ["blob"]]
     : [["list"], ["html", { open: "never", outputFolder: "playwright-report-bridge" }]],
   retries: process.env["CI"] ? 2 : 0,
+  ...clockTag(),
   testDir: "./e2e",
   timeout: 30_000,
   use: {

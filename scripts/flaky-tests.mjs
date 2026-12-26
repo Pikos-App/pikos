@@ -9,14 +9,18 @@
 import { appendFileSync, readFileSync, realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-/** "file › title (project)" for each test the report marks flaky, in report order. */
+/** "file › title (project)" for each test the report marks flaky, in report order. One from a run at
+ *  a time of its own names the time too, which `apps/desktop/e2e/clock.ts` tags it with. */
 export function flakyTests(report) {
   const found = [];
   const walk = (suite, file) => {
     const where = suite.file ?? file;
     for (const spec of suite.specs ?? []) {
       for (const test of spec.tests ?? []) {
-        if (test.status === "flaky") found.push(`${where} › ${spec.title} (${test.projectName})`);
+        if (test.status !== "flaky") continue;
+        const time = spec.tags?.find((tag) => tag.startsWith("at-"))?.slice("at-".length);
+        const run = time ? `${test.projectName} at ${time}` : test.projectName;
+        found.push(`${where} › ${spec.title} (${run})`);
       }
     }
     for (const child of suite.suites ?? []) walk(child, where);

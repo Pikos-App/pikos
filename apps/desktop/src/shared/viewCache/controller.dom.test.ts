@@ -88,6 +88,25 @@ describe("ViewCacheController", () => {
     expect(onScreen.every((id) => controller.store.has(id))).toBe(true);
   });
 
+  it.each([
+    ["within paging reach", 5, 4],
+    ["jumped far down", 20, 19],
+  ])("keeps every row on screen through a refresh of a list %s", async (_, pages, last) => {
+    const { adapter, controller } = await setup(pages);
+    controller.show([inbox], []);
+    await settle();
+    controller.want(inbox, last - 1, last);
+    await settle();
+    const shown: number[] = [];
+    controller.subscribe(() => shown.push(controller.cache.entry(inbox)?.ids.length ?? 0));
+
+    await adapter.createPage(newPage("Added"));
+    await settle();
+
+    expect(shown.length).toBeGreaterThan(0);
+    expect(Math.min(...shown)).toBeGreaterThan(last);
+  });
+
   it("brings a row a refresh didn't reach back current when it's next on screen", async () => {
     const { controller, raw } = await setup(20);
     controller.show([inbox], []);

@@ -54,7 +54,7 @@ pub struct ReconcileContext {
 
 /// The first day a sync reaches back to: [`crate::sync::BACKFILL_DAYS`] before today.
 pub fn backfill_window_start() -> chrono::NaiveDate {
-    chrono::Local::now().date_naive() - chrono::Days::new(crate::sync::BACKFILL_DAYS as u64)
+    crate::now_local_parts().1.date() - chrono::Days::new(crate::sync::BACKFILL_DAYS as u64)
 }
 
 /// What a reconcile surfaced for the engine: orphan masters needing a targeted fetch, and

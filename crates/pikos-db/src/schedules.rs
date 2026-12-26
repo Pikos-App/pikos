@@ -179,7 +179,7 @@ pub(crate) async fn refresh_schedule_denorm_conn(
 ) -> AppResult<()> {
     // Local wall-clock from Rust: `scheduled_start` is local, and SQLite's strftime('now') is
     // UTC, which misclassifies upcoming vs past by up to a day near midnight off-UTC.
-    let now = chrono::Local::now().naive_local();
+    let (_, now) = crate::now_local_parts();
     refresh_schedule_denorm_at(conn, page_id, &now.format("%Y-%m-%dT%H:%M:%S").to_string()).await
 }
 

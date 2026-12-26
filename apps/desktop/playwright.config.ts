@@ -1,8 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { shiftClock } from "./e2e/clock";
 import { OWN_CONFIG_TAGS, REAL_WRITER_ONLY } from "./e2e/tags";
 
 const E2E_PORT = 1421;
+shiftClock();
 
 export default defineConfig({
   expect: {

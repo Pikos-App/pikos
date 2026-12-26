@@ -8,7 +8,7 @@ Pikos is a desktop app for macOS and Linux in which a note, a task, and a calend
 
 - Category: Productivity / Notes / Task Management / Calendar
 - Platform: macOS and Linux
-- Pricing: Free desktop download (no limits, no trial). A Mac App Store version (with iCloud sync) and an iPhone app are planned, each a one-time purchase. No subscriptions.
+- Pricing: The desktop app is free and will stay free (no limits, no trial). An iPhone app, as a one-time purchase, and iCloud sync are planned. No subscriptions.
 - Data: Stored on the user's computer. Export any time to Markdown, CSV, or calendar files.
 - Privacy: No telemetry, no tracking cookies, no personal data collection.
 - Performance: measured, not claimed. With 500,000 pages, opening a page takes about 60 ms and a search about 27 ms on a MacBook Air, nearly the same as with fifty pages. In a single page of 100,000 words, a typed letter shows in about 17 ms. Method and the commands to reproduce it: https://pikos.app/speed

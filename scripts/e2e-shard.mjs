@@ -4,6 +4,7 @@
 // slow specs took twice as long as one that drew fast ones, and the slowest shard sets the lane.
 //
 //   node scripts/e2e-shard.mjs list 3/8 > shard.txt   the third shard's tests, for --test-list
+//   node scripts/e2e-shard.mjs lanes [--hard-times]   CI's runners for the lane, as a job matrix
 //   node scripts/e2e-shard.mjs record results.json    refresh the timings from a merged report,
 //                                                     which a run's e2e-results artifact holds
 //
@@ -20,6 +21,35 @@ const TIMINGS = resolve(DESKTOP, "e2e/shard-timings.json");
 const PROJECT = "bridge";
 // Playwright reads a test-list line as tokens split on this mark.
 const SEPARATOR = " › ";
+
+/** Eight, since the slowest shard sets how long every run waits. */
+const SHARDS = 8;
+/** Fewer for each hard time, which nobody waits for. */
+const HARD_TIME_SHARDS = 4;
+
+/** The local times the everyday run never meets, where a test that counts days or hours from now
+ *  breaks: the week's last day, the year's last half hour, and before the day has got going. */
+export const HARD_TIMES = [
+  { name: "a Saturday", now: "2026-09-19T10:05:00" },
+  { name: "New Year's Eve, 11:30pm", now: "2026-12-31T23:30:00" },
+  { name: "1am", now: "2026-09-16T01:00:00" },
+];
+
+/** One entry per runner. The 20,000-page tests get a runner of their own: each takes over a minute. */
+export function lanes({ hardTimes }) {
+  const shards = (total) => Array.from({ length: total }, (_, i) => `${i + 1}/${total}`);
+  const everyday = [
+    ...shards(SHARDS).map((shard) => ({ lane: `shard ${shard}`, now: "", shard })),
+    { lane: "large workspace", now: "", shard: "" },
+  ];
+  if (!hardTimes) return everyday;
+
+  const hard = HARD_TIMES.flatMap(({ name, now }) =>
+    shards(HARD_TIME_SHARDS).map((shard) => ({ lane: `${name}, shard ${shard}`, now, shard }))
+  );
+
+  return [...everyday, ...hard];
+}
 
 /** Each test in a Playwright JSON report, as "file › title path", with its project and duration. */
 export function reportTests(report) {
@@ -135,9 +165,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   const [command, arg] = process.argv.slice(2);
   try {
     if (command === "list") listShard(arg);
+    else if (command === "lanes")
+      console.log(JSON.stringify(lanes({ hardTimes: arg === "--hard-times" })));
     else if (command === "record") record(arg);
     else
-      throw new Error("usage: node scripts/e2e-shard.mjs list <n>/<total> | record <results.json>");
+      throw new Error(
+        "usage: node scripts/e2e-shard.mjs list <n>/<total> | lanes [--hard-times] | record <results.json>"
+      );
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);

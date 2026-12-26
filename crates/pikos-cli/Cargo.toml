@@ -9,6 +9,10 @@ description = "Pikos command-line interface — headless access to the local wor
 name = "pikos"
 path = "src/main.rs"
 
+[features]
+# The browser tests' build, which keeps the clock they set. See pikos-db.
+shifted-clock = ["pikos-db/shifted-clock"]
+
 [dependencies]
 pikos-db = { path = "../pikos-db" }
 pikos-core = { path = "../pikos-core" }

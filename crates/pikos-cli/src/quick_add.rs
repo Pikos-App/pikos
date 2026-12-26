@@ -5,7 +5,7 @@
 //! because agents read it over MCP: an absent field is left out rather than `null`, and
 //! `null` is kept for a cleared priority (`!0`).
 
-use chrono::{Local, NaiveDateTime, SubsecRound};
+use chrono::{NaiveDateTime, SubsecRound};
 use pikos_core::nlp::quick_add::{parse_input, ParseResult, ParsedInput};
 use serde::Serialize;
 use serde_json::Value;
@@ -19,7 +19,7 @@ pub fn parse(text: &str) -> ParseResult {
 /// To the second, as the phone's reference is, so a relative time lands on the same
 /// instant either way.
 fn now() -> NaiveDateTime {
-    Local::now().naive_local().trunc_subsecs(0)
+    pikos_db::now_local_parts().1.trunc_subsecs(0)
 }
 
 pub fn to_json(result: &ParseResult) -> Result<Value, CliError> {

@@ -199,26 +199,30 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose, ref }: QuickAddDia
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [addedFeedback, setAddedFeedback] = useState<string | null>(null);
 
-  // Each field has an NLP-set value and a "manually set" flag; runPreview updates only fields the user
-  // hasn't touched. Tags split into nlpTags and manualTags (union displayed).
+  // Each field holds what the words say apart from what was picked by hand, and a pick wins. In one
+  // value, a parse landing as something is picked would put the words' answer back over the pick.
+  // Tags show both.
 
   const [defaultDate] = useState<string | null>(() => (dateActiveToday ? viewDay : null));
   /** Set by hand, from the date chip or Cmd+T, and dropped when a date or time is typed after it. */
   const [pickedSchedule, setPickedSchedule] = useState<Schedule | null>(
     () => draft?.pickedSchedule ?? null
   );
-  const [priorityValue, setPriorityValue] = useState<PagePriority>(() => draft?.priority ?? 0);
-  const [folderValue, setFolderValue] = useState<string | null>(() =>
-    draft?.folderId ? draft.folderId.value : initialFolderId
+  const [typedPriority, setTypedPriority] = useState<PagePriority>(0);
+  const [pickedPriority, setPickedPriority] = useState<PagePriority | null>(
+    () => draft?.priority ?? null
   );
+  const priorityValue = pickedPriority ?? typedPriority;
+  const [typedFolderId, setTypedFolderId] = useState(initialFolderId);
+  const [pickedFolder, setPickedFolder] = useState(() => draft?.folderId ?? null);
+  const folderValue = pickedFolder ? pickedFolder.value : typedFolderId;
   const [nlpTags, setNlpTags] = useState<string[]>([]);
   const [manualTags, setManualTags] = useState<string[]>(() => draft?.manualTags ?? []);
   const tagsValue = [...new Set([...nlpTags, ...manualTags])];
 
-  const [priorityManual, setPriorityManual] = useState(() => draft?.priority != null);
-  const [folderManual, setFolderManual] = useState(() => draft?.folderId != null);
-  const [rruleValue, setRruleValue] = useState<string | null>(() => draft?.rrule?.value ?? null);
-  const [rruleManual, setRruleManual] = useState(() => draft?.rrule != null);
+  const [typedRrule, setTypedRrule] = useState<string | null>(null);
+  const [pickedRrule, setPickedRrule] = useState(() => draft?.rrule ?? null);
+  const rruleValue = pickedRrule ? pickedRrule.value : typedRrule;
   const [finiteLabel, setFiniteLabel] = useState<string | null>(null);
   // Preview only — reminders have no chip to set them from here (the picker
   // needs a page id), so the parse is the single source and submit re-reads it.
@@ -238,7 +242,7 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose, ref }: QuickAddDia
   /** Read from a parse rather than from `rruleValue`, whose debounce an Enter typed straight after the
    *  words can beat. */
   function ruleFor(result: ParseResult | undefined): string | null {
-    if (rruleManual) return rruleValue;
+    if (pickedRrule) return pickedRrule.value;
     return result?.type === "recurring" ? result.rrule : null;
   }
 
@@ -284,18 +288,9 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose, ref }: QuickAddDia
     if (pickedSchedule === from.pickedSchedule) setPickedSchedule(null);
     setManualTags((held) => held.filter((tag) => !from.manualTags.includes(tag)));
 
-    if (from.priority !== null && priorityValue === from.priority) {
-      setPriorityManual(false);
-      setPriorityValue(0);
-    }
-    if (from.folderId && folderValue === from.folderId.value) {
-      setFolderManual(false);
-      setFolderValue(initialFolderId);
-    }
-    if (from.rrule && rruleValue === from.rrule.value) {
-      setRruleManual(false);
-      setRruleValue(null);
-    }
+    if (pickedPriority === from.priority) setPickedPriority(null);
+    if (pickedFolder?.value === from.folderId?.value) setPickedFolder(null);
+    if (pickedRrule?.value === from.rrule?.value) setPickedRrule(null);
   }
 
   function handleInputChange(next: string) {
@@ -327,11 +322,11 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose, ref }: QuickAddDia
 
   useImperativeHandle(ref, () => ({
     draft: () => ({
-      folderId: folderManual ? { value: folderValue } : null,
+      folderId: pickedFolder,
       manualTags,
       pickedSchedule,
-      priority: priorityManual ? priorityValue : null,
-      rrule: rruleManual ? { value: rruleValue } : null,
+      priority: pickedPriority,
+      rrule: pickedRrule,
       text: inputValue,
     }),
   }));
@@ -348,10 +343,10 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose, ref }: QuickAddDia
   useEffect(() => {
     const timer = setTimeout(() => {
       if (!inputValue.trim()) {
-        if (!priorityManual) setPriorityValue(0);
-        if (!folderManual) setFolderValue(initialFolderId);
+        setTypedPriority(0);
+        setTypedFolderId(initialFolderId);
         setNlpTags([]);
-        if (!rruleManual) setRruleValue(null);
+        setTypedRrule(null);
         setFiniteLabel(null);
         setReminderPreview([]);
         return;
@@ -363,33 +358,28 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose, ref }: QuickAddDia
 
       // Finite recurrence stays a separate label: it produces N independent pages, not a rule.
       if (result.type === "recurring") {
-        if (!rruleManual) setRruleValue(result.rrule);
+        setTypedRrule(result.rrule);
         setFiniteLabel(null);
       } else if (result.type === "finite") {
-        if (!rruleManual) setRruleValue(null);
+        setTypedRrule(null);
         setFiniteLabel(`${result.count} occurrence${result.count === 1 ? "" : "s"}`);
       } else {
-        if (!rruleManual) setRruleValue(null);
+        setTypedRrule(null);
         setFiniteLabel(null);
       }
 
-      if (!priorityManual) {
-        setPriorityValue(
-          parsed.priority === undefined || parsed.priority === null
-            ? 0
-            : (NLP_PRIORITY_MAP[parsed.priority] ?? 0)
-        );
-      }
+      setTypedPriority(
+        parsed.priority === undefined || parsed.priority === null
+          ? 0
+          : (NLP_PRIORITY_MAP[parsed.priority] ?? 0)
+      );
 
-      if (!folderManual) {
-        if (parsed.folderQuery) {
-          const match = fuzzyMatchFolder(parsed.folderQuery, creatableFolders);
-          setFolderValue(
-            match ? match.id : parsed.folderQuery.toLowerCase() === "inbox" ? null : folderValue
-          );
-        } else {
-          setFolderValue(initialFolderId);
-        }
+      if (parsed.folderQuery) {
+        const match = fuzzyMatchFolder(parsed.folderQuery, creatableFolders);
+        const isInbox = parsed.folderQuery.toLowerCase() === "inbox";
+        setTypedFolderId((held) => (match ? match.id : isInbox ? null : held));
+      } else {
+        setTypedFolderId(initialFolderId);
       }
 
       setNlpTags(parsed.tags.length > 0 ? [...new Set(parsed.tags)] : []);
@@ -397,15 +387,7 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose, ref }: QuickAddDia
     }, 200);
 
     return () => clearTimeout(timer);
-  }, [
-    inputValue,
-    folders,
-    initialFolderId,
-    folderValue,
-    priorityManual,
-    folderManual,
-    rruleManual,
-  ]);
+  }, [inputValue, folders, initialFolderId]);
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Enter") {
@@ -560,14 +542,14 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose, ref }: QuickAddDia
     setAddedFeedback(result.page.title);
     setInputValue("");
     setPickedSchedule(null);
-    setPriorityValue(0);
+    setTypedPriority(0);
+    setPickedPriority(null);
     setNlpTags([]);
     setManualTags([]);
-    setRruleValue(null);
-    setRruleManual(false);
+    setTypedRrule(null);
+    setPickedRrule(null);
     setFiniteLabel(null);
     setReminderPreview([]);
-    setPriorityManual(false);
     setTimeout(() => {
       setAddedFeedback(null);
     }, 1000);
@@ -622,8 +604,7 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose, ref }: QuickAddDia
                   props: {
                     folders,
                     onChange: (id) => {
-                      setFolderValue(id);
-                      setFolderManual(true);
+                      setPickedFolder({ value: id });
                       // Synchronous refocus: onCloseAutoFocus fires later, and "pick folder, press Enter" needs focus on the
                       // input before the next keypress.
                       refocusInput();
@@ -660,8 +641,7 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose, ref }: QuickAddDia
                   props: {
                     anchorDate: schedule.start,
                     onChange: (rrule) => {
-                      setRruleValue(rrule);
-                      setRruleManual(true);
+                      setPickedRrule({ value: rrule });
                       refocusInput();
                     },
                     onClose: refocusInput,
@@ -694,10 +674,7 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose, ref }: QuickAddDia
                   kind: "priority",
                   props: {
                     onClose: refocusInput,
-                    onSelect: (p) => {
-                      setPriorityValue(p);
-                      setPriorityManual(true);
-                    },
+                    onSelect: setPickedPriority,
                     priority: priorityValue,
                     variant: "byline",
                   },

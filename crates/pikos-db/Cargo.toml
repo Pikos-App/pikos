@@ -43,6 +43,9 @@ ts-rs = { version = "12.0.1", features = ["no-serde-warnings"] }
 # their own copy. Enable via `pikos-db = { ..., features = ["test-support"] }`
 # in dev-dependencies — never in regular dependencies.
 test-support = []
+# Lets `PIKOS_CLOCK_SHIFT_MS` move the writer's clock. For the browser tests' bridge and CLI only, so
+# nothing in a person's environment can move the shipped app's.
+shifted-clock = []
 
 [dev-dependencies]
 # Reads the `.ics` export back, so the tests assert against a real iCalendar

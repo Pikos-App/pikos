@@ -15,7 +15,8 @@ on:
   # GitHub drops a cache nobody has read for seven days, and a run with none takes about 30
   # minutes instead of 12. main can go that long without a push, so this runs twice a week to
   # keep main's caches warm for the next push and every branch that reads them. It also catches
-  # a new stable Rust's lints before a push does.
+  # a new stable Rust's lints before a push does, and runs the browser tests at the hours and dates
+  # no other run meets.
   schedule:
     - cron: '41 9 * * 1,4'
 
@@ -33,8 +34,10 @@ jobs:
   #
   # `code` is false when the whole change is docs, and for a push that changed only docs on top
   # of a head whose CI passed, since that head's result still holds, and for a pull request whose
-  # tree a push run checks, since push-run takes that run's result. `audits` is true only when a
-  # lockfile changed, and on the schedule.
+  # tree a push run checks, since push-run takes that run's result. `app` is false for a pull
+  # request that touches nothing the app's tests could catch (scripts/ci-scope.mjs), which runs
+  # Verify and the build without them. `audits` is true only when a lockfile changed, and on the
+  # schedule.
   changes:
     name: What changed
     runs-on: ubuntu-latest
@@ -46,10 +49,12 @@ jobs:
       pull-requests: read
     outputs:
       code: ${{ github.event_name == 'schedule' || (steps.code.outputs.code == 'true' && steps.docs.outputs.code != 'false' && steps.push.outputs.run == '') }}
+      app: ${{ steps.scope.outputs.app != 'false' }}
       push_run: ${{ steps.push.outputs.run }}
       ios: ${{ github.event_name == 'schedule' || steps.filter.outputs.ios == 'true' }}
       audits: ${{ github.event_name == 'schedule' || steps.filter.outputs.locks == 'true' }}
       icon: ${{ steps.filter.outputs.icon }}
+      hard_times: ${{ github.event_name == 'schedule' || steps.filter.outputs.clock == 'true' }}
     steps:
       - uses: actions/checkout@v5
         if: github.event_name != 'schedule'
@@ -134,6 +139,10 @@ jobs:
         with:
           base: ${{ steps.base.outputs.sha }}
           filters: |
+            clock:
+              - 'apps/desktop/e2e/clock.ts'
+              - 'crates/pikos-db/src/fresh.rs'
+              - 'scripts/e2e-shard.mjs'
             icon:
               - 'apps/desktop/src-tauri/icons/**/*.icon/**'
               - 'scripts/compile-mac-icon.sh'
@@ -173,6 +182,20 @@ jobs:
               - '!**/*.md'
               - '!LICENSE'
 
+      # Anything that fails to resolve leaves `app` true.
+      - name: Does it touch the app?
+        id: scope
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)') || exit 0
+          app=$(node scripts/ci-scope.mjs <<<"$files") || exit 0
+          echo "Touches the app: $app"
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+
   # ── Validation ─────────────────────────────────────────────────────────────
   # verify + e2e + rust live in _validate.yml so release.yml can reuse them.
   validate:
@@ -182,7 +205,9 @@ jobs:
       contents: read
     uses: ./.github/workflows/_validate.yml
     with:
+      app: ${{ needs.changes.outputs.app == 'true' }}
       audits: ${{ needs.changes.outputs.audits == 'true' }}
+      hard-times: ${{ needs.changes.outputs.hard_times == 'true' }}
 
   # ── iOS ────────────────────────────────────────────────────────────────────
   # The only macOS runner in the repo, so it is its own workflow rather than a
