@@ -229,7 +229,7 @@ final class ListTests: PikosUITestCase {
     /// One press, two outcomes: still opens the menu, moving carries the page (the drag tests below).
     func testHoldingARowStillOpensItsMenu() {
         launch(with: ["Plan the offsite today"])
-        let title = app.staticTexts["Plan the offsite"].firstMatch
+        let title = app.collectionViews.staticTexts["Plan the offsite"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
 
         holdForMenu(title, duration: 1.2)
