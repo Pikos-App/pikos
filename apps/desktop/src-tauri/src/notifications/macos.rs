@@ -18,6 +18,7 @@
 
 use std::panic::AssertUnwindSafe;
 use std::ptr::NonNull;
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::OnceLock;
 
 use block2::{DynBlock, RcBlock};
@@ -32,6 +33,8 @@ use objc2_user_notifications::{
     UNUserNotificationCenterDelegate,
 };
 use tauri::AppHandle;
+
+use super::scheduler::Permission;
 
 /// Lets the leaked notification delegate route clicks back into the webview. Set once on the
 /// main thread before any notification is delivered.
@@ -176,13 +179,55 @@ pub async fn notifications_off() -> bool {
 }
 
 /// As `notifications_off`, but a person who hasn't yet answered is asked first, and the
-/// answer waits for them. For a moment Pikos has a reason to ask: a notification about to
-/// go out, or a switch turned on in Settings.
+/// answer waits for them. For a switch turned on in Settings.
 pub async fn notifications_off_asking_first() -> bool {
     match authorization_status().await {
         Some(UNAuthorizationStatus::NotDetermined) => !request_authorization().await,
         Some(UNAuthorizationStatus::Denied) => true,
         _ => false,
+    }
+}
+
+const NOT_ASKED: u8 = 0;
+const ASKING: u8 = 1;
+const NOT_GRANTED: u8 = 2;
+
+static PROMPT: AtomicU8 = AtomicU8::new(NOT_ASKED);
+static PROMPT_ANSWERED: tokio::sync::Notify = tokio::sync::Notify::const_new();
+
+/// Settles once the prompt `permission_asking_first` put up is answered.
+pub async fn permission_answered() {
+    PROMPT_ANSWERED.notified().await;
+}
+
+/// For a notification about to go out. A person who hasn't yet answered is asked, without waiting
+/// for them, because the reminder loop can't stand still for as long as a prompt goes ignored.
+pub async fn permission_asking_first() -> Permission {
+    match authorization_status().await {
+        Some(UNAuthorizationStatus::Denied) => Permission::Off,
+        Some(UNAuthorizationStatus::NotDetermined) => ask_once(),
+        _ => Permission::Allowed,
+    }
+}
+
+fn ask_once() -> Permission {
+    match PROMPT.load(Ordering::Acquire) {
+        ASKING => Permission::Waiting,
+        // Still undetermined, so the request failed rather than being refused. The next tick asks.
+        NOT_GRANTED => {
+            PROMPT.store(NOT_ASKED, Ordering::Release);
+            Permission::Off
+        }
+        _ => {
+            PROMPT.store(ASKING, Ordering::Release);
+            tauri::async_runtime::spawn(async {
+                let granted = request_authorization().await;
+                let outcome = if granted { NOT_ASKED } else { NOT_GRANTED };
+                PROMPT.store(outcome, Ordering::Release);
+                PROMPT_ANSWERED.notify_one();
+            });
+            Permission::Waiting
+        }
     }
 }
 
@@ -268,8 +313,8 @@ async fn request_authorization() -> bool {
 /// The read runs every tick, so a failure that persists is logged once per launch rather than
 /// every minute. Delivery goes ahead either way.
 fn note_settings_unread(why: &str) {
-    static LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    if !LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+    static LOGGED: AtomicBool = AtomicBool::new(false);
+    if !LOGGED.swap(true, Ordering::Relaxed) {
         log::warn!("un_settings_unread {why}; delivering as if notifications are on");
     }
 }

@@ -32,9 +32,7 @@ fn derivation_error(e: crate::error::AppError) -> sqlx::Error {
 /// tick's window and the next one's. A delivery survives that on its dedup row; a
 /// quiet-hours suppression writes none, so the silenced reminder would be listed twice.
 ///
-/// `start` is floored by the previous tick's end, not fixed 60 seconds back: tokio's timer
-/// doesn't advance while the machine sleeps, so after a wake two ticks can land seconds
-/// apart. It is still capped at 60 seconds, so a wake delivers nothing for the hours slept.
+/// How far back `start` reaches is the scheduler's to decide.
 #[derive(Clone, Copy, Debug)]
 pub struct ReminderWindow {
     start_local: chrono::NaiveDateTime,
@@ -48,15 +46,10 @@ pub struct ReminderWindow {
 const SQL_DATETIME: &str = "%Y-%m-%d %H:%M:%S";
 
 impl ReminderWindow {
-    /// `end` is this tick's clock. `previous_end` is the last *finished* tick's, absent on
-    /// the first tick of a run and after a tick that failed — which leaves its span open so
-    /// its reminders are retried rather than skipped.
-    pub fn ending_at(
+    pub fn between(
+        start: chrono::DateTime<chrono::Local>,
         end: chrono::DateTime<chrono::Local>,
-        previous_end: Option<chrono::DateTime<chrono::Local>>,
     ) -> Self {
-        let floor = end - chrono::Duration::seconds(60);
-        let start = previous_end.filter(|p| *p > floor).unwrap_or(floor);
         Self {
             start_local: start.naive_local(),
             end_local: end.naive_local(),
