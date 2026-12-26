@@ -165,7 +165,9 @@ export async function openCalendarMode(page: Page) {
   if ((await calendarBtn.getAttribute("aria-pressed")) !== "true") {
     await calendarBtn.click();
   }
-  await expect(page.getByRole("region", { name: "Week calendar" })).toBeVisible();
+  const calendar = page.getByRole("region", { name: "Week calendar" });
+  await expect(calendar).toBeVisible();
+  await expect(calendar.locator("[data-scroll-opened]")).toBeAttached();
 }
 
 /** Close Settings with Escape, once any list or dialog over it has finished leaving: one still
@@ -205,8 +207,8 @@ export async function hourLineY(page: Page, hour: number) {
  *  refuses scrollIntoViewIfNeeded in e2e for this reason. */
 export async function centreInView(target: Locator) {
   await target.waitFor();
-  // The calendar scrolls itself to the hour it opens on once its day has loaded, which can come
-  // after the block does, so the target counts as centred only once it holds still.
+  // A list or grid still filling in moves what's on screen, so the target counts as centred only
+  // once it holds still.
   await expect(async () => {
     // Typed by hand, as this file is also read without the DOM library, like the calls below.
     await target.evaluate(
