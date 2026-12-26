@@ -289,7 +289,7 @@ class PikosUITestCase: XCTestCase {
     /// whose trigger names one it doesn't know. With sync off, the one whose answer is stored is
     /// `pikos_writer`, which names who made the change.
     private func standInForTheAppsFunctions(on db: OpaquePointer?) {
-        for name in ["pikos_writer", "pikos_now_ms", "pikos_hlc_next", "pikos_utc", "pikos_title_key"] {
+        for name in ["pikos_writer", "pikos_now_ms", "pikos_hlc_next", "pikos_utc", "pikos_title_key", "pikos_chunk_text"] {
             let anyArguments: Int32 = -1
             sqlite3_create_function_v2(
                 db, name, anyArguments, SQLITE_UTF8 | SQLITE_INNOCUOUS, nil,

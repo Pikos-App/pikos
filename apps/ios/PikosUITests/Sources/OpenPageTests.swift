@@ -175,6 +175,33 @@ final class OpenPageTests: PikosUITestCase {
         wait(until: { self.pageColumn("subtitle", titled: "Errands") == "Before noon" })
     }
 
+    func testARenameFromElsewhereStaysWhenAFocusedFieldIsLeftUntouched() {
+        launch(with: ["Trip notes today"])
+        openPage("Trip notes")
+        let title = textInput("Title")
+        let subtitle = textInput("Subtitle")
+        title.tap()
+        assertHasKeyboardFocus(title)
+
+        alterWhileAway("UPDATE pages SET title = 'Lisbon notes' WHERE title = 'Trip notes'")
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
+        assertHasKeyboardFocus(title)
+        wait(until: { title.value as? String == "Lisbon notes" })
+        app.typeText("\n")
+        assertHasKeyboardFocus(subtitle)
+
+        alterWhileAway("UPDATE pages SET subtitle = 'Five days in May' WHERE title = 'Lisbon notes'")
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
+        assertHasKeyboardFocus(subtitle)
+        wait(until: { subtitle.value as? String == "Five days in May" })
+        app.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.isGone(within: Self.timeout))
+
+        app.navigationBars.buttons["Back"].tap()
+        assertRowExists("Lisbon notes", "leaving the title didn't put the old name back")
+        XCTAssertEqual(pageColumn("subtitle", titled: "Lisbon notes"), "Five days in May")
+    }
+
     // qa: IOS-65
     func testTheHeaderHidesInTheContentAndTheBarTitleBringsItBack() {
         launch(with: ["Trip notes today"])
@@ -349,6 +376,10 @@ final class OpenPageTests: PikosUITestCase {
         SELECT 'link', id, 'account', 'caldav', 'work', 'standup', 'standup', created_at
         FROM pages WHERE title = 'Standup'
         """
+
+    private func assertHasKeyboardFocus(_ field: XCUIElement) {
+        wait(until: { (field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false })
+    }
 
     private func openPageAlteredElsewhere(_ title: String, from line: String, _ sql: String) {
         launch(with: [line])

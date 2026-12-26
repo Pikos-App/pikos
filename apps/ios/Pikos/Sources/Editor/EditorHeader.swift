@@ -27,12 +27,9 @@ struct EditorHeader: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    @State private var title = ""
-    @State private var subtitle = ""
-    /// What the workspace holds: `page` until a save as typed, which `page` only catches up with
-    /// at the next refresh.
-    @State private var storedTitle = ""
-    @State private var storedSubtitle = ""
+    /// `page` only catches up with a save as typed at the next refresh.
+    @State private var title = SavedAsTyped("")
+    @State private var subtitle = SavedAsTyped("")
     @State private var isBylineOpen = false
 
     /// The desktop editor's shortest save delay.
@@ -61,7 +58,7 @@ struct EditorHeader: View {
             // field has no baseline of its own, so "Untitled" fell below the box.
             HStack(alignment: .top, spacing: 10) {
                 CompletionToggle(
-                    pageTitle: title, isDone: isDone, priority: PagePriority(stored: page.priority), textStyle: .title
+                    pageTitle: title.typed, isDone: isDone, priority: PagePriority(stored: page.priority), textStyle: .title
                 ) { done in
                     // A repeating page advances instead of finishing, so it waits for the write.
                     if !facts.isRecurring { tickedTo = done }
@@ -78,7 +75,7 @@ struct EditorHeader: View {
                 .padding(.top, checkboxTop)
                 .padding(.leading, -4)
                 TextField(
-                    "Untitled", text: $title.returnSubmits { focus.wrappedValue = .subtitle },
+                    "Untitled", text: $title.typed.returnSubmits { focus.wrappedValue = .subtitle },
                     prompt: .placeholder("Untitled"), axis: .vertical
                 )
                 .font(.pkDisplay)
@@ -92,7 +89,7 @@ struct EditorHeader: View {
             }
 
             TextField(
-                "Add a subtitle", text: $subtitle.returnSubmits { focus.wrappedValue = nil },
+                "Add a subtitle", text: $subtitle.typed.returnSubmits { focus.wrappedValue = nil },
                 prompt: .placeholder("Add a subtitle"), axis: .vertical
             )
             .font(.pkBody)
@@ -111,27 +108,23 @@ struct EditorHeader: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.surfacePrimary)
         .onAppear {
-            title = page.title
-            subtitle = page.subtitle ?? ""
-            storedTitle = title
-            storedSubtitle = subtitle
+            title = SavedAsTyped(page.title)
+            subtitle = SavedAsTyped(page.subtitle ?? "")
         }
         .onChange(of: page.status) { _, _ in tickedTo = nil }
         .onChange(of: page.title) { _, new in
-            storedTitle = new
-            if focus.wrappedValue != .title { title = new }
+            title.reread(new, isEditing: focus.wrappedValue == .title)
         }
         .onChange(of: page.subtitle) { _, new in
-            storedSubtitle = new ?? ""
-            if focus.wrappedValue != .subtitle { subtitle = new ?? "" }
+            subtitle.reread(new ?? "", isEditing: focus.wrappedValue == .subtitle)
         }
         // Debounced by cancellation: each keystroke cancels the previous run.
-        .task(id: title) {
+        .task(id: title.typed) {
             try? await Task.sleep(for: Self.typedSaveDelay)
             guard !Task.isCancelled, focus.wrappedValue == .title else { return }
             await saveTypedTitle()
         }
-        .task(id: subtitle) {
+        .task(id: subtitle.typed) {
             try? await Task.sleep(for: Self.typedSaveDelay)
             guard !Task.isCancelled, focus.wrappedValue == .subtitle else { return }
             await saveTypedSubtitle()
@@ -358,32 +351,31 @@ struct EditorHeader: View {
     /// An empty title isn't saved as typed, so clearing the field to retype it doesn't name the
     /// page nothing on the other devices meanwhile.
     private func saveTypedTitle() async {
-        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !page.scheduleLocked, !trimmed.isEmpty, trimmed != storedTitle else { return }
+        let trimmed = title.trimmed
+        guard !page.scheduleLocked, !trimmed.isEmpty, title.hasUnsavedTyping else { return }
 
-        storedTitle = trimmed
+        title.saved(trimmed)
         await store.saveTypedHeader(pageId: page.id, edit: PageEdit(title: trimmed))
     }
 
     private func saveTypedSubtitle() async {
-        let trimmed = subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed != storedSubtitle else { return }
+        let trimmed = subtitle.trimmed
+        guard subtitle.hasUnsavedTyping else { return }
 
-        storedSubtitle = trimmed
+        subtitle.saved(trimmed)
         await store.saveTypedHeader(pageId: page.id, edit: PageEdit(subtitle: trimmed))
     }
 
     /// A title already saved as typed is only refreshed, not written again: a rewrite of the same
     /// title still stamps its sync clock, and could beat a newer one from another device.
     private func commitTitle() {
-        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = title.trimmed
         guard !page.scheduleLocked, !trimmed.isEmpty else {
-            if trimmed.isEmpty { title = storedTitle }
+            if trimmed.isEmpty { title.typed = title.stored }
             return
         }
 
-        let isSavedAsTyped = trimmed == storedTitle
-        if !isSavedAsTyped {
+        if title.hasUnsavedTyping {
             Task { await store.renamePage(id: page.id, to: trimmed) }
         } else if trimmed != page.title {
             Task { await store.refresh() }
@@ -391,9 +383,8 @@ struct EditorHeader: View {
     }
 
     private func commitSubtitle() {
-        let trimmed = subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        let isSavedAsTyped = trimmed == storedSubtitle
-        if !isSavedAsTyped {
+        let trimmed = subtitle.trimmed
+        if subtitle.hasUnsavedTyping {
             Task { await store.setSubtitle(pageId: page.id, to: trimmed) }
         } else if trimmed != (page.subtitle ?? "") {
             Task { await store.refresh() }
