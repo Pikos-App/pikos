@@ -892,7 +892,9 @@ appTest(
         await expect(item("Stop repeating")).toBeVisible();
         await expect(item("Complete")).toHaveCount(0);
         await expect(item("Rename")).toHaveCount(0);
+        // "When…" is the date picker's, and "When" the submenu that holds No date.
         await expect(item("When…")).toHaveCount(0);
+        await expect(item("When")).toHaveCount(0);
         await expect(item("Repeat")).toHaveCount(0);
       }
     );

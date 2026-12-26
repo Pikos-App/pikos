@@ -69,7 +69,13 @@ export interface RecurringWrites {
     end?: string
   ) => Promise<PageSummary | null>;
   skipOccurrences: (pageId: string, dates: string[]) => Promise<() => Promise<void>>;
-  splitSeries: (ruleId: string, originalDate: string, start: string, end?: string) => Promise<void>;
+  /** The new series' page. */
+  splitSeries: (
+    ruleId: string,
+    originalDate: string,
+    start: string,
+    end?: string
+  ) => Promise<PageSummary>;
   uncompleteRecurringClone: (seriesId: string, occurrenceDate: string) => Promise<void>;
   uncompleteRecurringHead: (pageId: string) => Promise<boolean>;
   uncompleteRecurringOrFlip: (pageId: string) => Promise<void>;
@@ -241,7 +247,7 @@ export function useRecurringWrites({
     originalDate: string,
     start: string,
     end?: string
-  ): Promise<void> {
+  ): Promise<PageSummary> {
     const result = await adapter.splitSeries({
       originalDate,
       ruleId,
@@ -256,6 +262,7 @@ export function useRecurringWrites({
       result.restRule,
     ]);
     await patchRecomputedHead(result.endedRule.pageId);
+    return result.page;
   }
 
   function listOverridesForRules(ruleIds: string[]) {

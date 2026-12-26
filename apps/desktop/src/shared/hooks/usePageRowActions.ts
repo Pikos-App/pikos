@@ -106,9 +106,9 @@ export function usePageRowActions() {
     });
   }
 
-  /** Clears each page's date, ending a repeating page's repeat first. Undo gives a
-   *  plain page its date back and a repeating page its rule, skipped dates included, which brings
-   *  its date back with it. */
+  /** Clears each page's date, ending a repeating page's repeat first. Undo waits for the clearing,
+   *  then gives a plain page its date back and a repeating page its rule, skipped dates included,
+   *  which brings its date back with it. */
   function clearDates(pages: PageSummary[]): void {
     const dated = pages.filter((p) => p.scheduledStart);
     if (dated.length === 0) return;
@@ -116,7 +116,7 @@ export function usePageRowActions() {
     captureListMotion();
     const rules = dated.flatMap((p) => recurrenceRules.filter((r) => r.pageId === p.id));
     const plain = dated.filter((p) => !rules.some((r) => r.pageId === p.id));
-    void clearAll(dated, rules);
+    const clearing = clearAll(dated, rules);
 
     const previous = plain.map((p) => ({
       end: p.scheduledEnd ?? undefined,
@@ -127,18 +127,27 @@ export function usePageRowActions() {
     const lost = rules.length > 0 ? "no longer repeats or has a date" : "no longer has a date";
     const label =
       only && dated.length === 1 ? `${nameOf(only)} ${lost}` : `Cleared ${dated.length} dates`;
-    requestUndoableAction(`clear-date:${crypto.randomUUID()}`, label, () => {
-      void apply(previous);
-      for (const rule of rules) void recreateRule(rule);
-    });
+
+    async function undo(): Promise<void> {
+      const endedRules = await clearing;
+      await apply(previous);
+      for (const rule of endedRules) await restoreRule(rule);
+    }
+    requestUndoableAction(`clear-date:${crypto.randomUUID()}`, label, () => void undo());
   }
 
-  async function clearAll(pages: PageSummary[], rules: PageRecurrenceRule[]): Promise<void> {
+  /** The rules it ended, which leaves out one that failed to end. */
+  async function clearAll(
+    pages: PageSummary[],
+    rules: PageRecurrenceRule[]
+  ): Promise<PageRecurrenceRule[]> {
+    const ended: PageRecurrenceRule[] = [];
     for (const page of pages) {
       const rule = rules.find((r) => r.pageId === page.id);
       if (rule) {
         try {
           await deleteRecurrence(rule.id);
+          ended.push(rule);
         } catch (err) {
           log.error(`ending ${page.id}'s repeat to clear its date failed`, err);
           postNotice(storageErrorUserMessage(toStorageError(err), "clearing this page’s date"));
@@ -151,17 +160,24 @@ export function usePageRowActions() {
         log.error(`clearing ${page.id}'s date failed`, err)
       );
     }
+
+    return ended;
   }
 
-  function recreateRule(rule: PageRecurrenceRule): Promise<PageRecurrenceRule> {
-    return createRecurrence({
-      pageId: rule.pageId,
-      rrule: rule.rrule,
-      rruleExdates: rule.rruleExdates,
-      scheduledStart: rule.scheduledStart,
-      ...(rule.scheduledEnd ? { scheduledEnd: rule.scheduledEnd } : {}),
-      timezone: rule.timezone,
-    });
+  async function restoreRule(rule: PageRecurrenceRule): Promise<void> {
+    try {
+      await createRecurrence({
+        pageId: rule.pageId,
+        rrule: rule.rrule,
+        rruleExdates: rule.rruleExdates,
+        scheduledStart: rule.scheduledStart,
+        ...(rule.scheduledEnd ? { scheduledEnd: rule.scheduledEnd } : {}),
+        timezone: rule.timezone,
+      });
+    } catch (err) {
+      log.error(`bringing back the repeat of ${rule.pageId} failed`, err);
+      postNotice(storageErrorUserMessage(toStorageError(err), "bringing back a repeat"));
+    }
   }
 
   /** Files the pages in a folder, or the Inbox for null; Undo puts each back where it was. */
@@ -209,7 +225,7 @@ export function usePageRowActions() {
     requestUndoableAction(
       `stop-repeating:${crypto.randomUUID()}`,
       `${nameOf(page)} no longer repeats`,
-      () => void recreateRule(rule)
+      () => void restoreRule(rule)
     );
   }
 

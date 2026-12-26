@@ -98,6 +98,25 @@ describe("a Markdown import's [[links]]", () => {
     expect(targets).toEqual([readingList, undefined, byTitle("Paris").id]);
   });
 
+  it("keep a table's columns and the link when its cell holds an alias", async () => {
+    const { byTitle, linksIn } = await runImport([
+      {
+        content: "| Plan | Cost |\n| --- | --- |\n| [[Paris\\|the trip]] | 2 |",
+        path: "Budget.md",
+      },
+      { content: "", path: "Paris.md" },
+    ]);
+
+    const [, row] = linksIn("Budget");
+    expect(row?.content).toHaveLength(2);
+    expect(row?.content?.[0]?.content?.[0]?.content).toEqual([
+      {
+        attrs: { label: "the trip", pageId: byTitle("Paris").id, title: "Paris" },
+        type: "pageLink",
+      },
+    ]);
+  });
+
   it("leave a title no page has, or two pages share, as text and count it", async () => {
     const { linksIn, state } = await runImport([
       { content: "[[Nobody]] then [[Notes]]", path: "Inbox.md" },

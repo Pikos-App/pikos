@@ -12,11 +12,12 @@ import { useRecurringActions } from "../hooks/useRecurringActions";
 
 /**
  * A later date of your own series carries its first date's id, so these would act on the series from
- * the wrong date: Complete finishes its first open date, Today moves its first open date, the
- * date and repeat pickers read the date shown as the series' start, and the block's popover shows
- * the title read-only. The popover's own Date field moves just that date.
+ * the wrong date: Complete finishes its first open date, Today moves its first open date, No date
+ * ends every date, the date and repeat pickers read the date shown as the series' start, and the
+ * block's popover shows the title read-only. The popover's own Date field moves just that date.
  */
 const WITHHELD_ON_A_LATER_DATE: ReadonlySet<PageActionId> = new Set<PageActionId>([
+  "clear-date",
   "complete",
   "pick-date",
   "rename",
