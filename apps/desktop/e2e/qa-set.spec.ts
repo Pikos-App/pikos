@@ -439,7 +439,7 @@ appTest(
       await openSettings(app, "Your data");
       for (const feature of [
         "Notes",
-        "Completed",
+        "Tasks",
         "Scheduling",
         "Priorities",
         "Tags",
@@ -476,11 +476,11 @@ appTest(
     );
 
     await appTest.step("SET-11 the chips light for what is in use and no more", async () => {
-      for (const feature of ["Notes", "Completed", "Scheduling", "Priorities", "Tags", "Repeat"]) {
+      for (const feature of ["Notes", "Tasks", "Scheduling", "Priorities", "Tags", "Repeat"]) {
         await expect(chip(feature, "in use")).toBeVisible();
       }
       await expect(chip("Focus", "not used")).toBeVisible();
-      await expect(chip("Calendar sync", "not used")).toBeVisible();
+      await expect(chip("Calendar accounts", "not used")).toBeVisible();
     });
   }
 );

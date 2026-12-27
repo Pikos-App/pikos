@@ -17,7 +17,7 @@ appTest(
     const list = app.locator("[data-page-list-item]");
     const row = list.filter({ hasText: TITLE });
     const body = app.getByRole("textbox", { name: "Page content" });
-    const schedule = app.getByRole("button", { name: /^Scheduled: Today 2(:00)?\s?PM/i });
+    const schedule = app.getByRole("button", { name: /^Scheduled: Today · 2(:00)?\s?PM/i });
 
     await appTest.step(
       "GOLD-01 a page with a title and a few lines of body keeps its body",

@@ -103,7 +103,7 @@ appTest(
         });
         await app.getByRole("button", { name: `Tokyo sync, ${hour}–${hour}:30pm` }).click();
         await expect(app.getByRole("dialog")).toContainText(
-          new RegExp(`Today ${hour}:00pm · 30m|Now, until ${hour}:30pm`)
+          new RegExp(`Today · ${hour}:00pm · 30m|Now, until ${hour}:30pm`)
         );
         await app.keyboard.press("Escape");
       }
