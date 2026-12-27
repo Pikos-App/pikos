@@ -83,7 +83,7 @@ export function useFolderWrites({
     await flushPendingWrites();
     const isHoldingWords = pagesRef.current.some((p) => p.folderId === id && hasUnsavedText(p.id));
     if (isHoldingWords) {
-      throw new UnsavedWordsError(`folder ${id} has a page whose words aren't saved`);
+      throw new UnsavedWordsError(`folder ${id} has a page whose words aren’t saved`);
     }
 
     await adapter.softDeleteFolder(id);
