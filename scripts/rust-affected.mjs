@@ -46,6 +46,8 @@ const READ_ACROSS = [
   [/^packages\/core\/src\/types\.ts$/, ["pikos-db"]],
   // pikos-core's page menu is graded against the cases the TypeScript menu uses.
   [/^packages\/core\/src\/pages\/pageActions\.cases\.json$/, ["pikos-core"]],
+  // pikos-core's quick add compiles in the phrase table the TypeScript parser loads.
+  [/^packages\/core\/src\/nlp\/quickAddPhrases\.json$/, ["pikos-core"]],
   // pikos-db checks the CloudKit schema, and the desktop build links the Swift transport.
   [/^apps\/apple\/PikosSync\//, ["pikos-db", DESKTOP]],
   // The desktop crate's IPC tests read the read-command list out of the adapter.

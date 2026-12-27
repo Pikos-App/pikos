@@ -17,6 +17,7 @@ use chrono::{Datelike, NaiveDateTime};
 use fancy_regex::Regex;
 
 use super::text::{add_days, compile, group, replace_all_with};
+use super::tokens::WEEKDAY;
 
 /// Weekday numbering is RRULE's: Monday is 0, Sunday is 6. Deliberately not
 /// JavaScript's Sunday-first numbering, which the date engine uses — the two
@@ -97,7 +98,7 @@ pub fn weekday_from_word(word: &str) -> Option<Weekday> {
         "su" | "sun" | "sunday" => Weekday::Su,
         "t" | "tu" | "tue" | "tues" | "tuesday" => Weekday::Tu,
         "th" | "thu" | "thur" | "thurs" | "thursday" => Weekday::Th,
-        "w" | "we" | "wed" | "wednesday" => Weekday::We,
+        "w" | "we" | "wed" | "weds" | "wednesday" => Weekday::We,
         _ => return None,
     })
 }
@@ -129,10 +130,48 @@ pub enum Cadence {
         byday: Option<Vec<Weekday>>,
         interval: Option<u32>,
     },
+    /// A rule on days of the month: "every first monday", "every 1st and 15th".
+    MonthlyOn(MonthDays),
     /// A bare slash list — "m/w/f" with no "every".
     FiniteSlash { days: Vec<Weekday> },
     /// A bare "weekdays" with no "every".
     FiniteWeekdays,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MonthDays {
+    /// Which of the month's `day`s: 1 for the first, -1 for the last.
+    Weekday { position: i32, day: Weekday },
+    /// Days of the month, with -1 for its last day.
+    Dates(Vec<i32>),
+}
+
+impl Cadence {
+    /// The rule this cadence repeats by, or `None` for the finite forms, which have none.
+    pub fn rrule(&self, bound: Option<&Bound>) -> Option<String> {
+        match self {
+            Cadence::Infinite {
+                freq,
+                byday,
+                interval,
+            } => Some(to_rrule(*freq, byday.as_deref(), *interval, bound)),
+            Cadence::MonthlyOn(days) => {
+                let days = match days {
+                    MonthDays::Weekday { position, day } => {
+                        format!("BYDAY={};BYSETPOS={position}", day.code())
+                    }
+                    MonthDays::Dates(dates) => {
+                        let dates: Vec<String> = dates.iter().map(i32::to_string).collect();
+                        format!("BYMONTHDAY={}", dates.join(","))
+                    }
+                };
+                let mut parts = vec!["FREQ=MONTHLY".to_string(), days];
+                parts.extend(bound.map(bound_field));
+                Some(parts.join(";"))
+            }
+            Cadence::FiniteSlash { .. } | Cadence::FiniteWeekdays => None,
+        }
+    }
 }
 
 /// How far a cadence runs: "10 times", "through march 31", "for 2 weeks".
@@ -146,10 +185,10 @@ pub enum Window {
 /// Day words the bare "every <day>" rule accepts. No single letters: those
 /// belong to the slash list, and letting them in here would make "every m"
 /// swallow the "m" of "every morning".
-const DAY_WORD: &str = "(?:weekday|weekend|day|week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun|mo|tu|we|th|fr|sa|su)";
+const DAY_WORD: &str = "(?:weekday|weekend|day|week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thurs|thur|thu|fri|sat|sun|mo|tu|we|th|fr|sa|su)";
 /// Comma, "and", or ", and" — the separators a day list is written with.
-const SEP: &str = "(?:\\s*,\\s*|\\s+and\\s+|\\s*,\\s*and\\s+)";
-const SLASH_DAY: &str = "(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun|mo|tu|we|th|fr|sa|su|m|t|w|f)";
+const SEP: &str = "(?:\\s*,\\s*|\\s+(?:and|&)\\s+|\\s*,\\s*(?:and|&)\\s+)";
+const SLASH_DAY: &str = "(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thurs|thur|thu|fri|sat|sun|mo|tu|we|th|fr|sa|su|m|t|w|f)";
 const PLURAL_DAY: &str = "(?:mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|sundays)";
 
 fn pattern(cell: &'static OnceLock<Regex>, build: impl FnOnce() -> String) -> &'static Regex {
@@ -159,7 +198,7 @@ fn pattern(cell: &'static OnceLock<Regex>, build: impl FnOnce() -> String) -> &'
 /// Split a day list on its separators, the way the reference splits it.
 fn split_day_list(list: &str) -> Vec<String> {
     static SPLIT: OnceLock<Regex> = OnceLock::new();
-    let splitter = SPLIT.get_or_init(|| compile("\\s*,?\\s*and\\s+|\\s*,\\s*"));
+    let splitter = SPLIT.get_or_init(|| compile("\\s*,?\\s*(?:and|&)\\s+|\\s*,\\s*"));
     let mut parts = Vec::new();
     let lowered = list.to_lowercase();
     let mut cursor = 0usize;
@@ -186,6 +225,29 @@ fn split_day_list(list: &str) -> Vec<String> {
 pub fn detect(text: &str) -> (String, Option<Cadence>) {
     let mut cadence: Option<Cadence> = None;
     let mut text = text.to_string();
+
+    // The form `quickAddPhrases.json` writes "every first monday" and "every 1st and 15th" in.
+    static MONTHLY_ON: OnceLock<Regex> = OnceLock::new();
+    let monthly_on = pattern(&MONTHLY_ON, || {
+        format!("\\brepeatmonthly (?:weekday (-?\\d) ({WEEKDAY})|day (-1|\\d{{1,2}},\\d{{1,2}}))(?!\\w)")
+    });
+    text = replace_all_with(&text, monthly_on, |captures| {
+        let position = group(captures, 1).and_then(|digits| digits.parse().ok());
+        let day = group(captures, 2).and_then(weekday_from_word);
+        cadence = Some(Cadence::MonthlyOn(match (position, day) {
+            (Some(position), Some(day)) => MonthDays::Weekday { position, day },
+            _ => {
+                let mut dates: Vec<i32> = group(captures, 3)
+                    .unwrap_or_default()
+                    .split(',')
+                    .filter_map(|date| date.parse().ok())
+                    .collect();
+                dates.sort_unstable();
+                MonthDays::Dates(dates)
+            }
+        }));
+        " ".to_string()
+    });
 
     // "every N days" / "every other week". Before the day-word rule, so
     // "every 2 weeks" does not fall through to it and lose the interval.
@@ -328,7 +390,7 @@ pub fn detect(text: &str) -> (String, Option<Cadence>) {
             cadence = Some(Cadence::Infinite {
                 freq: Frequency::Weekly,
                 byday: Some(days),
-                interval: None,
+                interval: interval_of(&cadence),
             });
         } else {
             cadence = Some(Cadence::FiniteSlash { days });
@@ -359,7 +421,7 @@ pub fn detect(text: &str) -> (String, Option<Cadence>) {
             cadence = Some(Cadence::Infinite {
                 freq: Frequency::Weekly,
                 byday: Some(days),
-                interval: None,
+                interval: interval_of(&cadence),
             });
             return " ".to_string();
         }
@@ -388,6 +450,15 @@ fn read_interval(word: &str) -> u32 {
     word.parse().unwrap_or(1)
 }
 
+/// The interval of a weekly rule that a day list is about to complete, as in "every 2 weeks on
+/// mondays".
+fn interval_of(cadence: &Option<Cadence>) -> Option<u32> {
+    match cadence {
+        Some(Cadence::Infinite { interval, .. }) if is_weekly_without_days(cadence) => *interval,
+        _ => None,
+    }
+}
+
 fn is_weekly_without_days(cadence: &Option<Cadence>) -> bool {
     matches!(
         cadence,
@@ -397,6 +468,20 @@ fn is_weekly_without_days(cadence: &Option<Cadence>) -> bool {
             ..
         })
     )
+}
+
+/// The next date falling on `weekday`. Today never counts — "every monday"
+/// written on a Monday means the one coming, matching how a bare weekday reads
+/// once the day is under way.
+pub fn next_weekday_occurrence(
+    reference: NaiveDateTime,
+    weekday: Weekday,
+) -> Option<NaiveDateTime> {
+    let mut ahead = weekday.sunday_zero() - Weekday::of(reference).sunday_zero();
+    if ahead <= 0 {
+        ahead += 7;
+    }
+    add_days(reference, ahead)
 }
 
 /// Serialise an infinite cadence as the RRULE body — no `RRULE:` prefix and no
@@ -427,12 +512,15 @@ pub fn to_rrule(
         let codes: Vec<&str> = days.iter().map(|day| day.code()).collect();
         parts.push(format!("BYDAY={}", codes.join(",")));
     }
-    match bound {
-        Some(Bound::Count(count)) => parts.push(format!("COUNT={count}")),
-        Some(Bound::Until(until)) => parts.push(format!("UNTIL={}", format_until(*until))),
-        None => {}
-    }
+    parts.extend(bound.map(bound_field));
     parts.join(";")
+}
+
+fn bound_field(bound: &Bound) -> String {
+    match bound {
+        Bound::Count(count) => format!("COUNT={count}"),
+        Bound::Until(until) => format!("UNTIL={}", format_until(*until)),
+    }
 }
 
 pub enum Bound {
@@ -617,17 +705,14 @@ mod tests {
     }
 
     #[test]
-    fn a_plural_day_replaces_a_bare_weekly_rule_interval_and_all() {
-        // Faithful to the reference, quirk included: the plural day list
-        // rebuilds the cadence from scratch, so "every 2 weeks mondays" comes
-        // out as a plain weekly rule on Monday and the interval is lost.
+    fn a_plural_day_completes_a_bare_weekly_rule_and_keeps_its_interval() {
         let (_, cadence) = detect("gym every 2 weeks mondays");
         assert_eq!(
             cadence,
             Some(Cadence::Infinite {
                 freq: Frequency::Weekly,
                 byday: Some(vec![Weekday::Mo]),
-                interval: None,
+                interval: Some(2),
             })
         );
     }

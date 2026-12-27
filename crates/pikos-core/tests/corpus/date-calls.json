@@ -308,22 +308,8 @@
     {
       "input": "Call mum for five minutes",
       "ref": "sun_noon",
-      "result": {
-        "end": null,
-        "endCertain": [],
-        "index": 9,
-        "start": "2026-03-15T12:05:00",
-        "startCertain": [
-          "hour",
-          "minute",
-          "second",
-          "day",
-          "month",
-          "year"
-        ],
-        "text": "for five minutes"
-      },
-      "text": "Call mum for five minutes"
+      "result": null,
+      "text": "Call mum  "
     },
     {
       "input": "Call mum.",
@@ -880,7 +866,7 @@
       "result": {
         "end": null,
         "endCertain": [],
-        "index": 24,
+        "index": 26,
         "start": "2026-04-01T12:00:00",
         "startCertain": [
           "day",
@@ -889,7 +875,7 @@
         ],
         "text": "Apr 1 2026"
       },
-      "text": "Pay the gym membership  Apr 1 2026   "
+      "text": "Pay the gym membership    Apr 1 2026 "
     },
     {
       "input": "Ping team remind me in 2 days",
@@ -1854,7 +1840,7 @@
       "result": {
         "end": null,
         "endCertain": [],
-        "index": 31,
+        "index": 10,
         "start": "2026-03-16T12:00:00",
         "startCertain": [
           "day",
@@ -1863,7 +1849,7 @@
         ],
         "text": "tomorrow"
       },
-      "text": "check https://example.com/a//b tomorrow"
+      "text": "check \u0002\u0003\u0002 tomorrow"
     },
     {
       "input": "check within an hour",
@@ -2319,7 +2305,7 @@
       "input": "may day celebration",
       "ref": "sun_noon",
       "result": null,
-      "text": "may day celebration"
+      "text": "\u0002\u0003\u0002 day celebration"
     },
     {
       "input": "medication every 3 days 5 times",
@@ -2501,8 +2487,18 @@
     {
       "input": "meeting at 5p",
       "ref": "sun_noon",
-      "result": null,
-      "text": "meeting at 5p"
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 8,
+        "start": "2026-03-15T17:00:00",
+        "startCertain": [
+          "hour",
+          "minute"
+        ],
+        "text": "at 5pm"
+      },
+      "text": "meeting at 5pm"
     },
     {
       "input": "meeting from 3pm to 5pm",
@@ -2589,7 +2585,7 @@
         "end": null,
         "endCertain": [],
         "index": 8,
-        "start": "2026-03-15T20:00:00",
+        "start": "2026-03-15T21:00:00",
         "startCertain": [
           "hour",
           "minute",
@@ -2597,9 +2593,9 @@
           "month",
           "year"
         ],
-        "text": "today at 8pm"
+        "text": "today at 9pm"
       },
-      "text": "meeting today at 8pm at 9pm"
+      "text": "meeting today at 9pm"
     },
     {
       "input": "monday standup",
@@ -3081,7 +3077,7 @@
       "input": "review section 24",
       "ref": "sun_noon",
       "result": null,
-      "text": "review section 24"
+      "text": "review \u0002\u0003\u0002"
     },
     {
       "input": "review sprint weekdays at 9am 3 times",
@@ -3392,21 +3388,6 @@
         "text": "from 9am to 11am"
       },
       "text": "standup   from 9am to 11am"
-    },
-    {
-      "input": "standup every monday tuesday",
-      "ref": "sun_noon",
-      "result": {
-        "end": null,
-        "endCertain": [],
-        "index": 10,
-        "start": "2026-03-17T12:00:00",
-        "startCertain": [
-          "weekday"
-        ],
-        "text": "tuesday"
-      },
-      "text": "standup   tuesday"
     },
     {
       "input": "standup every week mondays and wednesdays at 9am",
@@ -3886,6 +3867,25 @@
       "text": "travel May 2 to 10"
     },
     {
+      "input": "travel May 2nd through 10th",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-05-10T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 7,
+        "start": "2026-05-02T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "May 2-10"
+      },
+      "text": "travel May 2-10"
+    },
+    {
       "input": "travel from May 2 to May 10",
       "ref": "sun_noon",
       "result": {
@@ -4258,9 +4258,9 @@
           "hour",
           "minute"
         ],
-        "text": "9am-5pm"
+        "text": "from 9am to 5pm"
       },
-      "text": "work   9am-5pm  "
+      "text": "work   from 9am to 5pm  "
     },
     {
       "input": "workshop from monday to friday",
@@ -4291,11 +4291,12 @@
         "index": 9,
         "start": "2026-03-15T12:00:00",
         "startCertain": [
-          "hour"
+          "hour",
+          "minute"
         ],
-        "text": "noon to 5pm"
+        "text": "from 12pm to 5pm"
       },
-      "text": "workshop noon to 5pm"
+      "text": "workshop from 12pm to 5pm"
     },
     {
       "input": "~",
@@ -4630,22 +4631,8 @@
     {
       "input": "Call mum for five minutes",
       "ref": "wed_noon",
-      "result": {
-        "end": null,
-        "endCertain": [],
-        "index": 9,
-        "start": "2026-03-18T12:05:00",
-        "startCertain": [
-          "hour",
-          "minute",
-          "second",
-          "day",
-          "month",
-          "year"
-        ],
-        "text": "for five minutes"
-      },
-      "text": "Call mum for five minutes"
+      "result": null,
+      "text": "Call mum  "
     },
     {
       "input": "Call mum.",
@@ -5202,7 +5189,7 @@
       "result": {
         "end": null,
         "endCertain": [],
-        "index": 24,
+        "index": 26,
         "start": "2026-04-01T12:00:00",
         "startCertain": [
           "day",
@@ -5211,7 +5198,7 @@
         ],
         "text": "Apr 1 2026"
       },
-      "text": "Pay the gym membership  Apr 1 2026   "
+      "text": "Pay the gym membership    Apr 1 2026 "
     },
     {
       "input": "Ping team remind me in 2 days",
@@ -6176,7 +6163,7 @@
       "result": {
         "end": null,
         "endCertain": [],
-        "index": 31,
+        "index": 10,
         "start": "2026-03-19T12:00:00",
         "startCertain": [
           "day",
@@ -6185,7 +6172,7 @@
         ],
         "text": "tomorrow"
       },
-      "text": "check https://example.com/a//b tomorrow"
+      "text": "check \u0002\u0003\u0002 tomorrow"
     },
     {
       "input": "check within an hour",
@@ -6641,7 +6628,7 @@
       "input": "may day celebration",
       "ref": "wed_noon",
       "result": null,
-      "text": "may day celebration"
+      "text": "\u0002\u0003\u0002 day celebration"
     },
     {
       "input": "medication every 3 days 5 times",
@@ -6823,8 +6810,18 @@
     {
       "input": "meeting at 5p",
       "ref": "wed_noon",
-      "result": null,
-      "text": "meeting at 5p"
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 8,
+        "start": "2026-03-18T17:00:00",
+        "startCertain": [
+          "hour",
+          "minute"
+        ],
+        "text": "at 5pm"
+      },
+      "text": "meeting at 5pm"
     },
     {
       "input": "meeting from 3pm to 5pm",
@@ -6911,7 +6908,7 @@
         "end": null,
         "endCertain": [],
         "index": 8,
-        "start": "2026-03-18T20:00:00",
+        "start": "2026-03-18T21:00:00",
         "startCertain": [
           "hour",
           "minute",
@@ -6919,9 +6916,9 @@
           "month",
           "year"
         ],
-        "text": "today at 8pm"
+        "text": "today at 9pm"
       },
-      "text": "meeting today at 8pm at 9pm"
+      "text": "meeting today at 9pm"
     },
     {
       "input": "monday standup",
@@ -7403,7 +7400,7 @@
       "input": "review section 24",
       "ref": "wed_noon",
       "result": null,
-      "text": "review section 24"
+      "text": "review \u0002\u0003\u0002"
     },
     {
       "input": "review sprint weekdays at 9am 3 times",
@@ -7714,21 +7711,6 @@
         "text": "from 9am to 11am"
       },
       "text": "standup   from 9am to 11am"
-    },
-    {
-      "input": "standup every monday tuesday",
-      "ref": "wed_noon",
-      "result": {
-        "end": null,
-        "endCertain": [],
-        "index": 10,
-        "start": "2026-03-24T12:00:00",
-        "startCertain": [
-          "weekday"
-        ],
-        "text": "tuesday"
-      },
-      "text": "standup   tuesday"
     },
     {
       "input": "standup every week mondays and wednesdays at 9am",
@@ -8208,6 +8190,25 @@
       "text": "travel May 2 to 10"
     },
     {
+      "input": "travel May 2nd through 10th",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-05-10T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 7,
+        "start": "2026-05-02T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "May 2-10"
+      },
+      "text": "travel May 2-10"
+    },
+    {
       "input": "travel from May 2 to May 10",
       "ref": "wed_noon",
       "result": {
@@ -8580,9 +8581,9 @@
           "hour",
           "minute"
         ],
-        "text": "9am-5pm"
+        "text": "from 9am to 5pm"
       },
-      "text": "work   9am-5pm  "
+      "text": "work   from 9am to 5pm  "
     },
     {
       "input": "workshop from monday to friday",
@@ -8613,11 +8614,12 @@
         "index": 9,
         "start": "2026-03-18T12:00:00",
         "startCertain": [
-          "hour"
+          "hour",
+          "minute"
         ],
-        "text": "noon to 5pm"
+        "text": "from 12pm to 5pm"
       },
-      "text": "workshop noon to 5pm"
+      "text": "workshop from 12pm to 5pm"
     },
     {
       "input": "~",
@@ -8952,22 +8954,8 @@
     {
       "input": "Call mum for five minutes",
       "ref": "mon_morning",
-      "result": {
-        "end": null,
-        "endCertain": [],
-        "index": 9,
-        "start": "2026-03-16T08:05:00",
-        "startCertain": [
-          "hour",
-          "minute",
-          "second",
-          "day",
-          "month",
-          "year"
-        ],
-        "text": "for five minutes"
-      },
-      "text": "Call mum for five minutes"
+      "result": null,
+      "text": "Call mum  "
     },
     {
       "input": "Call mum.",
@@ -9524,7 +9512,7 @@
       "result": {
         "end": null,
         "endCertain": [],
-        "index": 24,
+        "index": 26,
         "start": "2026-04-01T12:00:00",
         "startCertain": [
           "day",
@@ -9533,7 +9521,7 @@
         ],
         "text": "Apr 1 2026"
       },
-      "text": "Pay the gym membership  Apr 1 2026   "
+      "text": "Pay the gym membership    Apr 1 2026 "
     },
     {
       "input": "Ping team remind me in 2 days",
@@ -10517,7 +10505,7 @@
       "result": {
         "end": null,
         "endCertain": [],
-        "index": 31,
+        "index": 10,
         "start": "2026-03-17T08:00:00",
         "startCertain": [
           "day",
@@ -10526,7 +10514,7 @@
         ],
         "text": "tomorrow"
       },
-      "text": "check https://example.com/a//b tomorrow"
+      "text": "check \u0002\u0003\u0002 tomorrow"
     },
     {
       "input": "check within an hour",
@@ -10982,7 +10970,7 @@
       "input": "may day celebration",
       "ref": "mon_morning",
       "result": null,
-      "text": "may day celebration"
+      "text": "\u0002\u0003\u0002 day celebration"
     },
     {
       "input": "medication every 3 days 5 times",
@@ -11164,8 +11152,18 @@
     {
       "input": "meeting at 5p",
       "ref": "mon_morning",
-      "result": null,
-      "text": "meeting at 5p"
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 8,
+        "start": "2026-03-16T17:00:00",
+        "startCertain": [
+          "hour",
+          "minute"
+        ],
+        "text": "at 5pm"
+      },
+      "text": "meeting at 5pm"
     },
     {
       "input": "meeting from 3pm to 5pm",
@@ -11252,7 +11250,7 @@
         "end": null,
         "endCertain": [],
         "index": 8,
-        "start": "2026-03-16T20:00:00",
+        "start": "2026-03-16T21:00:00",
         "startCertain": [
           "hour",
           "minute",
@@ -11260,9 +11258,9 @@
           "month",
           "year"
         ],
-        "text": "today at 8pm"
+        "text": "today at 9pm"
       },
-      "text": "meeting today at 8pm at 9pm"
+      "text": "meeting today at 9pm"
     },
     {
       "input": "monday standup",
@@ -11744,7 +11742,7 @@
       "input": "review section 24",
       "ref": "mon_morning",
       "result": null,
-      "text": "review section 24"
+      "text": "review \u0002\u0003\u0002"
     },
     {
       "input": "review sprint weekdays at 9am 3 times",
@@ -12055,21 +12053,6 @@
         "text": "from 9am to 11am"
       },
       "text": "standup   from 9am to 11am"
-    },
-    {
-      "input": "standup every monday tuesday",
-      "ref": "mon_morning",
-      "result": {
-        "end": null,
-        "endCertain": [],
-        "index": 10,
-        "start": "2026-03-17T12:00:00",
-        "startCertain": [
-          "weekday"
-        ],
-        "text": "tuesday"
-      },
-      "text": "standup   tuesday"
     },
     {
       "input": "standup every week mondays and wednesdays at 9am",
@@ -12549,6 +12532,25 @@
       "text": "travel May 2 to 10"
     },
     {
+      "input": "travel May 2nd through 10th",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-05-10T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 7,
+        "start": "2026-05-02T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "May 2-10"
+      },
+      "text": "travel May 2-10"
+    },
+    {
       "input": "travel from May 2 to May 10",
       "ref": "mon_morning",
       "result": {
@@ -12921,9 +12923,9 @@
           "hour",
           "minute"
         ],
-        "text": "9am-5pm"
+        "text": "from 9am to 5pm"
       },
-      "text": "work   9am-5pm  "
+      "text": "work   from 9am to 5pm  "
     },
     {
       "input": "workshop from monday to friday",
@@ -12954,11 +12956,12 @@
         "index": 9,
         "start": "2026-03-16T12:00:00",
         "startCertain": [
-          "hour"
+          "hour",
+          "minute"
         ],
-        "text": "noon to 5pm"
+        "text": "from 12pm to 5pm"
       },
-      "text": "workshop noon to 5pm"
+      "text": "workshop from 12pm to 5pm"
     },
     {
       "input": "~",
@@ -13293,22 +13296,8 @@
     {
       "input": "Call mum for five minutes",
       "ref": "sat_late",
-      "result": {
-        "end": null,
-        "endCertain": [],
-        "index": 9,
-        "start": "2026-03-21T22:35:00",
-        "startCertain": [
-          "hour",
-          "minute",
-          "second",
-          "day",
-          "month",
-          "year"
-        ],
-        "text": "for five minutes"
-      },
-      "text": "Call mum for five minutes"
+      "result": null,
+      "text": "Call mum  "
     },
     {
       "input": "Call mum.",
@@ -13865,7 +13854,7 @@
       "result": {
         "end": null,
         "endCertain": [],
-        "index": 24,
+        "index": 26,
         "start": "2026-04-01T12:00:00",
         "startCertain": [
           "day",
@@ -13874,7 +13863,7 @@
         ],
         "text": "Apr 1 2026"
       },
-      "text": "Pay the gym membership  Apr 1 2026   "
+      "text": "Pay the gym membership    Apr 1 2026 "
     },
     {
       "input": "Ping team remind me in 2 days",
@@ -14801,7 +14790,7 @@
       "result": {
         "end": null,
         "endCertain": [],
-        "index": 31,
+        "index": 10,
         "start": "2026-03-22T22:30:00",
         "startCertain": [
           "day",
@@ -14810,7 +14799,7 @@
         ],
         "text": "tomorrow"
       },
-      "text": "check https://example.com/a//b tomorrow"
+      "text": "check \u0002\u0003\u0002 tomorrow"
     },
     {
       "input": "check within an hour",
@@ -15266,7 +15255,7 @@
       "input": "may day celebration",
       "ref": "sat_late",
       "result": null,
-      "text": "may day celebration"
+      "text": "\u0002\u0003\u0002 day celebration"
     },
     {
       "input": "medication every 3 days 5 times",
@@ -15448,8 +15437,18 @@
     {
       "input": "meeting at 5p",
       "ref": "sat_late",
-      "result": null,
-      "text": "meeting at 5p"
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 8,
+        "start": "2026-03-22T17:00:00",
+        "startCertain": [
+          "hour",
+          "minute"
+        ],
+        "text": "at 5pm"
+      },
+      "text": "meeting at 5pm"
     },
     {
       "input": "meeting from 3pm to 5pm",
@@ -15536,7 +15535,7 @@
         "end": null,
         "endCertain": [],
         "index": 8,
-        "start": "2026-03-22T20:00:00",
+        "start": "2026-03-22T21:00:00",
         "startCertain": [
           "hour",
           "minute",
@@ -15544,9 +15543,9 @@
           "month",
           "year"
         ],
-        "text": "tomorrow at 8pm"
+        "text": "tomorrow at 9pm"
       },
-      "text": "meeting tomorrow at 8pm at 9pm"
+      "text": "meeting tomorrow at 9pm"
     },
     {
       "input": "monday standup",
@@ -16028,7 +16027,7 @@
       "input": "review section 24",
       "ref": "sat_late",
       "result": null,
-      "text": "review section 24"
+      "text": "review \u0002\u0003\u0002"
     },
     {
       "input": "review sprint weekdays at 9am 3 times",
@@ -16339,21 +16338,6 @@
         "text": "from 9am to 11am"
       },
       "text": "standup   from 9am to 11am"
-    },
-    {
-      "input": "standup every monday tuesday",
-      "ref": "sat_late",
-      "result": {
-        "end": null,
-        "endCertain": [],
-        "index": 10,
-        "start": "2026-03-24T12:00:00",
-        "startCertain": [
-          "weekday"
-        ],
-        "text": "tuesday"
-      },
-      "text": "standup   tuesday"
     },
     {
       "input": "standup every week mondays and wednesdays at 9am",
@@ -16833,6 +16817,25 @@
       "text": "travel May 2 to 10"
     },
     {
+      "input": "travel May 2nd through 10th",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-05-10T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 7,
+        "start": "2026-05-02T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "May 2-10"
+      },
+      "text": "travel May 2-10"
+    },
+    {
       "input": "travel from May 2 to May 10",
       "ref": "sat_late",
       "result": {
@@ -17205,9 +17208,9 @@
           "hour",
           "minute"
         ],
-        "text": "9am-5pm"
+        "text": "from 9am to 5pm"
       },
-      "text": "work   9am-5pm  "
+      "text": "work   from 9am to 5pm  "
     },
     {
       "input": "workshop from monday to friday",
@@ -17238,11 +17241,12 @@
         "index": 9,
         "start": "2026-03-22T12:00:00",
         "startCertain": [
-          "hour"
+          "hour",
+          "minute"
         ],
-        "text": "noon to 5pm"
+        "text": "from 12pm to 5pm"
       },
-      "text": "workshop noon to 5pm"
+      "text": "workshop from 12pm to 5pm"
     },
     {
       "input": "~",
@@ -17577,22 +17581,8 @@
     {
       "input": "Call mum for five minutes",
       "ref": "dst_eve",
-      "result": {
-        "end": null,
-        "endCertain": [],
-        "index": 9,
-        "start": "2026-03-28T12:05:00",
-        "startCertain": [
-          "hour",
-          "minute",
-          "second",
-          "day",
-          "month",
-          "year"
-        ],
-        "text": "for five minutes"
-      },
-      "text": "Call mum for five minutes"
+      "result": null,
+      "text": "Call mum  "
     },
     {
       "input": "Call mum.",
@@ -18149,7 +18139,7 @@
       "result": {
         "end": null,
         "endCertain": [],
-        "index": 24,
+        "index": 26,
         "start": "2026-04-01T12:00:00",
         "startCertain": [
           "day",
@@ -18158,7 +18148,7 @@
         ],
         "text": "Apr 1 2026"
       },
-      "text": "Pay the gym membership  Apr 1 2026   "
+      "text": "Pay the gym membership    Apr 1 2026 "
     },
     {
       "input": "Ping team remind me in 2 days",
@@ -19123,7 +19113,7 @@
       "result": {
         "end": null,
         "endCertain": [],
-        "index": 31,
+        "index": 10,
         "start": "2026-03-29T12:00:00",
         "startCertain": [
           "day",
@@ -19132,7 +19122,7 @@
         ],
         "text": "tomorrow"
       },
-      "text": "check https://example.com/a//b tomorrow"
+      "text": "check \u0002\u0003\u0002 tomorrow"
     },
     {
       "input": "check within an hour",
@@ -19588,7 +19578,7 @@
       "input": "may day celebration",
       "ref": "dst_eve",
       "result": null,
-      "text": "may day celebration"
+      "text": "\u0002\u0003\u0002 day celebration"
     },
     {
       "input": "medication every 3 days 5 times",
@@ -19770,8 +19760,18 @@
     {
       "input": "meeting at 5p",
       "ref": "dst_eve",
-      "result": null,
-      "text": "meeting at 5p"
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 8,
+        "start": "2026-03-28T17:00:00",
+        "startCertain": [
+          "hour",
+          "minute"
+        ],
+        "text": "at 5pm"
+      },
+      "text": "meeting at 5pm"
     },
     {
       "input": "meeting from 3pm to 5pm",
@@ -19858,7 +19858,7 @@
         "end": null,
         "endCertain": [],
         "index": 8,
-        "start": "2026-03-28T20:00:00",
+        "start": "2026-03-28T21:00:00",
         "startCertain": [
           "hour",
           "minute",
@@ -19866,9 +19866,9 @@
           "month",
           "year"
         ],
-        "text": "today at 8pm"
+        "text": "today at 9pm"
       },
-      "text": "meeting today at 8pm at 9pm"
+      "text": "meeting today at 9pm"
     },
     {
       "input": "monday standup",
@@ -20350,7 +20350,7 @@
       "input": "review section 24",
       "ref": "dst_eve",
       "result": null,
-      "text": "review section 24"
+      "text": "review \u0002\u0003\u0002"
     },
     {
       "input": "review sprint weekdays at 9am 3 times",
@@ -20661,21 +20661,6 @@
         "text": "from 9am to 11am"
       },
       "text": "standup   from 9am to 11am"
-    },
-    {
-      "input": "standup every monday tuesday",
-      "ref": "dst_eve",
-      "result": {
-        "end": null,
-        "endCertain": [],
-        "index": 10,
-        "start": "2026-03-31T12:00:00",
-        "startCertain": [
-          "weekday"
-        ],
-        "text": "tuesday"
-      },
-      "text": "standup   tuesday"
     },
     {
       "input": "standup every week mondays and wednesdays at 9am",
@@ -21155,6 +21140,25 @@
       "text": "travel May 2 to 10"
     },
     {
+      "input": "travel May 2nd through 10th",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-05-10T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 7,
+        "start": "2026-05-02T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "May 2-10"
+      },
+      "text": "travel May 2-10"
+    },
+    {
       "input": "travel from May 2 to May 10",
       "ref": "dst_eve",
       "result": {
@@ -21527,9 +21531,9 @@
           "hour",
           "minute"
         ],
-        "text": "9am-5pm"
+        "text": "from 9am to 5pm"
       },
-      "text": "work   9am-5pm  "
+      "text": "work   from 9am to 5pm  "
     },
     {
       "input": "workshop from monday to friday",
@@ -21560,11 +21564,12 @@
         "index": 9,
         "start": "2026-03-28T12:00:00",
         "startCertain": [
-          "hour"
+          "hour",
+          "minute"
         ],
-        "text": "noon to 5pm"
+        "text": "from 12pm to 5pm"
       },
-      "text": "workshop noon to 5pm"
+      "text": "workshop from 12pm to 5pm"
     },
     {
       "input": "~",
@@ -21899,22 +21904,8 @@
     {
       "input": "Call mum for five minutes",
       "ref": "leap_day",
-      "result": {
-        "end": null,
-        "endCertain": [],
-        "index": 9,
-        "start": "2024-02-29T09:05:00",
-        "startCertain": [
-          "hour",
-          "minute",
-          "second",
-          "day",
-          "month",
-          "year"
-        ],
-        "text": "for five minutes"
-      },
-      "text": "Call mum for five minutes"
+      "result": null,
+      "text": "Call mum  "
     },
     {
       "input": "Call mum.",
@@ -22471,7 +22462,7 @@
       "result": {
         "end": null,
         "endCertain": [],
-        "index": 24,
+        "index": 26,
         "start": "2024-03-01T12:00:00",
         "startCertain": [
           "day",
@@ -22480,7 +22471,7 @@
         ],
         "text": "Mar 1 2024"
       },
-      "text": "Pay the gym membership  Mar 1 2024   "
+      "text": "Pay the gym membership    Mar 1 2024 "
     },
     {
       "input": "Ping team remind me in 2 days",
@@ -23445,7 +23436,7 @@
       "result": {
         "end": null,
         "endCertain": [],
-        "index": 31,
+        "index": 10,
         "start": "2024-03-01T09:00:00",
         "startCertain": [
           "day",
@@ -23454,7 +23445,7 @@
         ],
         "text": "tomorrow"
       },
-      "text": "check https://example.com/a//b tomorrow"
+      "text": "check \u0002\u0003\u0002 tomorrow"
     },
     {
       "input": "check within an hour",
@@ -23910,7 +23901,7 @@
       "input": "may day celebration",
       "ref": "leap_day",
       "result": null,
-      "text": "may day celebration"
+      "text": "\u0002\u0003\u0002 day celebration"
     },
     {
       "input": "medication every 3 days 5 times",
@@ -24092,8 +24083,18 @@
     {
       "input": "meeting at 5p",
       "ref": "leap_day",
-      "result": null,
-      "text": "meeting at 5p"
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 8,
+        "start": "2024-02-29T17:00:00",
+        "startCertain": [
+          "hour",
+          "minute"
+        ],
+        "text": "at 5pm"
+      },
+      "text": "meeting at 5pm"
     },
     {
       "input": "meeting from 3pm to 5pm",
@@ -24180,7 +24181,7 @@
         "end": null,
         "endCertain": [],
         "index": 8,
-        "start": "2024-02-29T20:00:00",
+        "start": "2024-02-29T21:00:00",
         "startCertain": [
           "hour",
           "minute",
@@ -24188,9 +24189,9 @@
           "month",
           "year"
         ],
-        "text": "today at 8pm"
+        "text": "today at 9pm"
       },
-      "text": "meeting today at 8pm at 9pm"
+      "text": "meeting today at 9pm"
     },
     {
       "input": "monday standup",
@@ -24672,7 +24673,7 @@
       "input": "review section 24",
       "ref": "leap_day",
       "result": null,
-      "text": "review section 24"
+      "text": "review \u0002\u0003\u0002"
     },
     {
       "input": "review sprint weekdays at 9am 3 times",
@@ -24970,21 +24971,6 @@
         "text": "from 9am to 11am"
       },
       "text": "standup   from 9am to 11am"
-    },
-    {
-      "input": "standup every monday tuesday",
-      "ref": "leap_day",
-      "result": {
-        "end": null,
-        "endCertain": [],
-        "index": 10,
-        "start": "2024-03-05T12:00:00",
-        "startCertain": [
-          "weekday"
-        ],
-        "text": "tuesday"
-      },
-      "text": "standup   tuesday"
     },
     {
       "input": "standup every week mondays and wednesdays at 9am",
@@ -25464,6 +25450,25 @@
       "text": "travel May 2 to 10"
     },
     {
+      "input": "travel May 2nd through 10th",
+      "ref": "leap_day",
+      "result": {
+        "end": "2024-05-10T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 7,
+        "start": "2024-05-02T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "May 2-10"
+      },
+      "text": "travel May 2-10"
+    },
+    {
       "input": "travel from May 2 to May 10",
       "ref": "leap_day",
       "result": {
@@ -25836,9 +25841,9 @@
           "hour",
           "minute"
         ],
-        "text": "9am-5pm"
+        "text": "from 9am to 5pm"
       },
-      "text": "work   9am-5pm  "
+      "text": "work   from 9am to 5pm  "
     },
     {
       "input": "workshop from monday to friday",
@@ -25869,11 +25874,12 @@
         "index": 9,
         "start": "2024-02-29T12:00:00",
         "startCertain": [
-          "hour"
+          "hour",
+          "minute"
         ],
-        "text": "noon to 5pm"
+        "text": "from 12pm to 5pm"
       },
-      "text": "workshop noon to 5pm"
+      "text": "workshop from 12pm to 5pm"
     },
     {
       "input": "~",
@@ -26208,22 +26214,8 @@
     {
       "input": "Call mum for five minutes",
       "ref": "year_end",
-      "result": {
-        "end": null,
-        "endCertain": [],
-        "index": 9,
-        "start": "2026-12-31T23:05:00",
-        "startCertain": [
-          "hour",
-          "minute",
-          "second",
-          "day",
-          "month",
-          "year"
-        ],
-        "text": "for five minutes"
-      },
-      "text": "Call mum for five minutes"
+      "result": null,
+      "text": "Call mum  "
     },
     {
       "input": "Call mum.",
@@ -26780,7 +26772,7 @@
       "result": {
         "end": null,
         "endCertain": [],
-        "index": 24,
+        "index": 26,
         "start": "2027-01-01T12:00:00",
         "startCertain": [
           "day",
@@ -26789,7 +26781,7 @@
         ],
         "text": "Jan 1 2027"
       },
-      "text": "Pay the gym membership  Jan 1 2027   "
+      "text": "Pay the gym membership    Jan 1 2027 "
     },
     {
       "input": "Ping team remind me in 2 days",
@@ -27716,7 +27708,7 @@
       "result": {
         "end": null,
         "endCertain": [],
-        "index": 31,
+        "index": 10,
         "start": "2027-01-01T23:00:00",
         "startCertain": [
           "day",
@@ -27725,7 +27717,7 @@
         ],
         "text": "tomorrow"
       },
-      "text": "check https://example.com/a//b tomorrow"
+      "text": "check \u0002\u0003\u0002 tomorrow"
     },
     {
       "input": "check within an hour",
@@ -28181,7 +28173,7 @@
       "input": "may day celebration",
       "ref": "year_end",
       "result": null,
-      "text": "may day celebration"
+      "text": "\u0002\u0003\u0002 day celebration"
     },
     {
       "input": "medication every 3 days 5 times",
@@ -28363,8 +28355,18 @@
     {
       "input": "meeting at 5p",
       "ref": "year_end",
-      "result": null,
-      "text": "meeting at 5p"
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 8,
+        "start": "2027-01-01T17:00:00",
+        "startCertain": [
+          "hour",
+          "minute"
+        ],
+        "text": "at 5pm"
+      },
+      "text": "meeting at 5pm"
     },
     {
       "input": "meeting from 3pm to 5pm",
@@ -28451,7 +28453,7 @@
         "end": null,
         "endCertain": [],
         "index": 8,
-        "start": "2027-01-01T20:00:00",
+        "start": "2027-01-01T21:00:00",
         "startCertain": [
           "hour",
           "minute",
@@ -28459,9 +28461,9 @@
           "month",
           "year"
         ],
-        "text": "tomorrow at 8pm"
+        "text": "tomorrow at 9pm"
       },
-      "text": "meeting tomorrow at 8pm at 9pm"
+      "text": "meeting tomorrow at 9pm"
     },
     {
       "input": "monday standup",
@@ -28943,7 +28945,7 @@
       "input": "review section 24",
       "ref": "year_end",
       "result": null,
-      "text": "review section 24"
+      "text": "review \u0002\u0003\u0002"
     },
     {
       "input": "review sprint weekdays at 9am 3 times",
@@ -29254,21 +29256,6 @@
         "text": "from 9am to 11am"
       },
       "text": "standup   from 9am to 11am"
-    },
-    {
-      "input": "standup every monday tuesday",
-      "ref": "year_end",
-      "result": {
-        "end": null,
-        "endCertain": [],
-        "index": 10,
-        "start": "2027-01-05T12:00:00",
-        "startCertain": [
-          "weekday"
-        ],
-        "text": "tuesday"
-      },
-      "text": "standup   tuesday"
     },
     {
       "input": "standup every week mondays and wednesdays at 9am",
@@ -29748,6 +29735,25 @@
       "text": "travel May 2 to 10"
     },
     {
+      "input": "travel May 2nd through 10th",
+      "ref": "year_end",
+      "result": {
+        "end": "2027-05-10T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 7,
+        "start": "2027-05-02T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "May 2-10"
+      },
+      "text": "travel May 2-10"
+    },
+    {
       "input": "travel from May 2 to May 10",
       "ref": "year_end",
       "result": {
@@ -30120,9 +30126,9 @@
           "hour",
           "minute"
         ],
-        "text": "9am-5pm"
+        "text": "from 9am to 5pm"
       },
-      "text": "work   9am-5pm  "
+      "text": "work   from 9am to 5pm  "
     },
     {
       "input": "workshop from monday to friday",
@@ -30153,11 +30159,12 @@
         "index": 9,
         "start": "2027-01-01T12:00:00",
         "startCertain": [
-          "hour"
+          "hour",
+          "minute"
         ],
-        "text": "noon to 5pm"
+        "text": "from 12pm to 5pm"
       },
-      "text": "workshop noon to 5pm"
+      "text": "workshop from 12pm to 5pm"
     },
     {
       "input": "~",

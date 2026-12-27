@@ -52,6 +52,12 @@ final class QuickAddHighlightTests: XCTestCase {
         XCTAssertEqual(tokens.map(\.1), [.when, .note])
     }
 
+    func testADateAfterAWebAddressIsLitAndTheAddressIsNotANote() {
+        let tokens = read("read https://example.com tomorrow", title: "read https://example.com")
+        XCTAssertEqual(tokens.map(\.0), ["tomorrow"])
+        XCTAssertEqual(tokens.map(\.1), [.when])
+    }
+
     func testALineTheParserLeftAloneHasNothingMarked() {
         XCTAssertTrue(read("Water the plants", title: "Water the plants").isEmpty)
         XCTAssertTrue(read("", title: "").isEmpty)

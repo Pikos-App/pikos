@@ -17,7 +17,8 @@ use std::sync::OnceLock;
 
 use chrono::{NaiveDateTime, Timelike};
 
-use super::recurrence::{weekday_from_word, Window};
+use super::phrases::{self, Rewrite, Stage};
+use super::recurrence::{next_weekday_occurrence, weekday_from_word, Window};
 use super::text::{
     add_days, add_months, compile, days_in_month, format_month_day_year, group, replace_all_with,
     start_of_day, with_day_at_midnight,
@@ -53,23 +54,35 @@ const CASUAL_TIMES: [(&str, &str, u32); 4] = [
     ("night", "8pm", 20),
 ];
 
-const PREFIX_DAY: &str = "(?:today|tomorrow|this|weekday|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)";
+const PREFIX_DAY: &str = "(?:today|tomorrow|this|weekday|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thurs|thur|thu|fri|sat|sun)";
 
-const WEEKDAY: &str = "(?:mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)";
+pub(super) const WEEKDAY: &str = "(?:mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)";
 
 /// Rewrite the phrasings the date engine cannot resolve on its own.
-pub fn rewrite(text: &str, reference: NaiveDateTime) -> String {
-    let mut text = text.to_string();
+pub fn rewrite(
+    text: &str,
+    reference: NaiveDateTime,
+    line: &str,
+    rewrites: &mut Vec<Rewrite>,
+) -> String {
+    let mut text = phrases::rewrite(text, Stage::Phrases, line, rewrites);
 
     // "tonight" is today at 8pm, unless 8pm has gone — a late-night quick-add
     // should not schedule into the past.
     static TONIGHT: OnceLock<fancy_regex::Regex> = OnceLock::new();
-    let tonight = TONIGHT.get_or_init(|| compile("\\btonight\\b"));
-    text = replace_all_with(&text, tonight, |_| {
-        if reference.hour() < 20 {
-            "today at 8pm".to_string()
+    let tonight =
+        TONIGHT.get_or_init(|| compile("\\btonight(?:\\s+at\\s+(\\d{1,2})((?::\\d{2})?)pm)?\\b"));
+    text = rewrite_with(&text, tonight, rewrites, |captures| {
+        let hour: Option<u32> = group(captures, 1).and_then(|hour| hour.parse().ok());
+        let clock = hour.map_or("8".to_string(), |hour| {
+            format!("{hour}{}", group(captures, 2).unwrap_or_default())
+        });
+        let start_hour = hour.unwrap_or(8) + 12;
+
+        if reference.hour() < start_hour {
+            format!("today at {clock}pm")
         } else {
-            "tomorrow at 8pm".to_string()
+            format!("tomorrow at {clock}pm")
         }
     });
 
@@ -82,7 +95,7 @@ pub fn rewrite(text: &str, reference: NaiveDateTime) -> String {
             "\\b({PREFIX_DAY})\\s+(morning|afternoon|evening|night)\\b"
         ))
     });
-    text = replace_all_with(&text, prefixed_period, |captures| {
+    text = rewrite_with(&text, prefixed_period, rewrites, |captures| {
         let prefix = group(captures, 1).unwrap_or_default();
         let period = group(captures, 2).unwrap_or_default().to_lowercase();
         let Some((_, clock, hour)) = CASUAL_TIMES.iter().find(|(name, _, _)| *name == period)
@@ -104,10 +117,8 @@ pub fn rewrite(text: &str, reference: NaiveDateTime) -> String {
     // "monday" and "next monday" and exactly wrong here, so the previous
     // occurrence is resolved to a concrete date instead.
     static LAST_WEEKDAY: OnceLock<fancy_regex::Regex> = OnceLock::new();
-    let last_weekday = LAST_WEEKDAY.get_or_init(|| {
-        compile("\\blast\\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b")
-    });
-    text = replace_all_with(&text, last_weekday, |captures| {
+    let last_weekday = LAST_WEEKDAY.get_or_init(|| compile(&format!("\\blast\\s+({WEEKDAY})\\b")));
+    text = rewrite_with(&text, last_weekday, rewrites, |captures| {
         let whole = captures.get(0).expect("group 0").as_str().to_string();
         let Some(day) = group(captures, 1).and_then(weekday_from_word) else {
             return whole;
@@ -131,7 +142,7 @@ pub fn rewrite(text: &str, reference: NaiveDateTime) -> String {
     let end_of_month = END_OF_MONTH.get_or_init(|| {
         compile("\\b(?:by\\s+)?(?:the\\s+)?end\\s+of\\s+(?:(the|this|next)\\s+)?month\\b")
     });
-    text = replace_all_with(&text, end_of_month, |captures| {
+    text = rewrite_with(&text, end_of_month, rewrites, |captures| {
         let whole = captures.get(0).expect("group 0").as_str().to_string();
         let is_next = group(captures, 1).is_some_and(|which| which.eq_ignore_ascii_case("next"));
         let month = if is_next {
@@ -145,6 +156,52 @@ pub fn rewrite(text: &str, reference: NaiveDateTime) -> String {
             .map_or(whole, |last| format!(" {} ", format_month_day_year(last)))
     });
 
+    static DATE_SPAN: OnceLock<fancy_regex::Regex> = OnceLock::new();
+    let date_span = DATE_SPAN.get_or_init(|| compile("\\bdates (\\d{1,2})\\.\\.(\\d{1,2})\\b"));
+    text = rewrite_with(&text, date_span, rewrites, |captures| {
+        let whole = captures.get(0).expect("group 0").as_str().to_string();
+        let day = |index| group(captures, index).and_then(|digits| digits.parse::<u32>().ok());
+        let (Some(first), Some(last)) = (day(1), day(2)) else {
+            return whole;
+        };
+        let Some(start) = resolve_day_of_month(first, reference) else {
+            return whole;
+        };
+        let end_month = if last > first {
+            Some(start)
+        } else {
+            add_months(start, 1)
+        };
+
+        end_month
+            .and_then(|month| with_day_at_midnight(month, last.min(days_in_month(month))))
+            .map_or(whole, |end| {
+                format!(
+                    " {} to {} ",
+                    start.format("%b %-d"),
+                    format_month_day_year(end)
+                )
+            })
+    });
+
+    static WEEKS_PAST: OnceLock<fancy_regex::Regex> = OnceLock::new();
+    let weeks_past =
+        WEEKS_PAST.get_or_init(|| compile(&format!("\\b(\\d) weeks past ({WEEKDAY})\\b")));
+    text = rewrite_with(&text, weeks_past, rewrites, |captures| {
+        let whole = captures.get(0).expect("group 0").as_str().to_string();
+        let weeks: i64 = group(captures, 1)
+            .and_then(|digits| digits.parse().ok())
+            .unwrap_or(0);
+
+        group(captures, 2)
+            .and_then(weekday_from_word)
+            .and_then(|day| next_weekday_occurrence(reference, day))
+            .and_then(|coming| add_days(coming, weeks * 7))
+            .map_or(whole, |target| {
+                format!(" {} ", format_month_day_year(target))
+            })
+    });
+
     // Bare day-of-month phrases. The engine reads "May 24" but not "on the
     // 24th" or "Sat 24", so each is resolved to a concrete date and
     // substituted — which also lets the title strip take the connector word
@@ -154,25 +211,48 @@ pub fn rewrite(text: &str, reference: NaiveDateTime) -> String {
     let on_the_nth = ON_THE_NTH.get_or_init(|| {
         compile("\\b(?:on|by)\\s+(?:the\\s+)?(3[01]|[12]\\d|0?[1-9])(?:st|nd|rd|th)(?:\\s+of(?=\\s+(?:every|each)\\b))?\\b")
     });
-    text = replace_all_with(&text, on_the_nth, |captures| {
+    text = rewrite_with(&text, on_the_nth, rewrites, |captures| {
         let whole = captures.get(0).expect("group 0").as_str().to_string();
         substitute_day_of_month(group(captures, 1), reference).unwrap_or(whole)
     });
 
     // "<weekday> N" — "Sat 24", "fri 13th". When the weekday and the number
     // disagree the number wins: it is the specific signal and the weekday a
-    // loose hint. The lookbehind keeps "every friday 13" out, so a recurrence
-    // phrase is not consumed here, and the lookahead keeps a number that starts
-    // a time ("thursday 2:30pm", "thursday 3-4pm") for the date engine.
+    // loose hint. The lookahead keeps a number that starts a time ("thursday
+    // 2:30pm", "thursday 3-4pm") for the date engine.
+    //
+    // A plain number an hour could be ("fri 7") is that day's number only when
+    // the day is the coming one, and otherwise the hour.
     static WEEKDAY_NTH: OnceLock<fancy_regex::Regex> = OnceLock::new();
     let weekday_nth = WEEKDAY_NTH.get_or_init(|| {
         compile(
-            "(?<!\\bevery\\s)\\b(?:mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\s+(3[01]|[12]\\d|0?[1-9])(?:st|nd|rd|th)?\\b(?!:\\d|\\s*[ap]\\.?m\\b|\\s*(?:-|–|to)\\s*\\d{1,2}(?::\\d{2})?\\s*[ap]\\.?m?\\b)",
+            "(\\bevery\\s+)?\\b(mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\s+(3[01]|[12]\\d|0?[1-9])(st|nd|rd|th)?\\b(?!:\\d|/|-\\d|\\s+times\\b|\\s*[ap]\\.?m\\b|\\s*(?:-|–|to)\\s*\\d{1,2}(?::\\d{2})?\\s*[ap]\\.?m?\\b)",
         )
     });
-    text = replace_all_with(&text, weekday_nth, |captures| {
+    text = rewrite_with(&text, weekday_nth, rewrites, |captures| {
         let whole = captures.get(0).expect("group 0").as_str().to_string();
-        substitute_day_of_month(group(captures, 1), reference).unwrap_or(whole)
+        let weekday = group(captures, 2).unwrap_or_default();
+        let digits = group(captures, 3).unwrap_or_default();
+        let day: u32 = digits.parse().unwrap_or(0);
+        let could_be_hour = day <= 12 && group(captures, 4).is_none() && !digits.starts_with('0');
+        if let Some(every) = group(captures, 1) {
+            return if could_be_hour {
+                format!("{every}{weekday} at {digits}")
+            } else {
+                whole
+            };
+        }
+
+        let target = resolve_day_of_month(day, reference);
+        let coming =
+            weekday_from_word(weekday).and_then(|day| next_weekday_occurrence(reference, day));
+        let is_coming_day =
+            target.map(|target| target.date()) == coming.map(|coming| coming.date());
+        if could_be_hour && !is_coming_day {
+            return format!("{weekday} at {digits}");
+        }
+
+        substitute_day_of_month(Some(digits), reference).unwrap_or(whole)
     });
 
     // "through", "until" and "till" after a date are a range like "to", but the
@@ -189,9 +269,9 @@ pub fn rewrite(text: &str, reference: NaiveDateTime) -> String {
     static CADENCE: OnceLock<fancy_regex::Regex> = OnceLock::new();
     let has_cadence = CADENCE
         .get_or_init(|| {
-            const SLASH_DAY: &str = "(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun|mo|tu|we|th|fr|sa|su|m|t|w|f)";
+            const SLASH_DAY: &str = "(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thurs|thur|thu|fri|sat|sun|mo|tu|we|th|fr|sa|su|m|t|w|f)";
             compile(&format!(
-                "\\b(?:every|daily|weekly|biweekly|fortnightly|monthly|bimonthly|yearly|annually|weekdays|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|sundays|{SLASH_DAY}(?:/{SLASH_DAY})+)\\b"
+                "\\b(?:every|repeatmonthly|daily|weekly|biweekly|fortnightly|monthly|bimonthly|yearly|annually|weekdays|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|sundays|{SLASH_DAY}(?:/{SLASH_DAY})+)\\b"
             ))
         })
         .is_match(&text)
@@ -202,7 +282,7 @@ pub fn rewrite(text: &str, reference: NaiveDateTime) -> String {
             "\\b({MONTH})\\s+(\\d{{1,2}})(?:st|nd|rd|th)?(?:,?\\s+(\\d{{4}}))?\\s+{RANGE_WORD}\\s+(?:{WEEKDAY},?\\s+)?({MONTH}\\s+)?(\\d{{1,2}})(?:st|nd|rd|th)?\\b(?:,?\\s+(\\d{{4}})\\b)?"
         ))
     });
-    text = replace_all_with(&text, month_range, |captures| {
+    text = rewrite_with(&text, month_range, rewrites, |captures| {
         let first_month = group(captures, 1).unwrap_or_default();
         let first_day = group(captures, 2).unwrap_or_default();
         let first_year = group(captures, 3);
@@ -239,14 +319,34 @@ pub fn rewrite(text: &str, reference: NaiveDateTime) -> String {
         static WEEKDAY_RANGE: OnceLock<fancy_regex::Regex> = OnceLock::new();
         let weekday_range = WEEKDAY_RANGE
             .get_or_init(|| compile(&format!("\\b({WEEKDAY})\\s+{RANGE_WORD}\\s+({WEEKDAY})\\b")));
-        text = replace_all_with(&text, weekday_range, |captures| {
+        text = rewrite_with(&text, weekday_range, rewrites, |captures| {
             let first = group(captures, 1).unwrap_or_default();
             let second = group(captures, 2).unwrap_or_default();
             format!("{first} to {second}")
         });
     }
 
-    text
+    phrases::rewrite(&text, Stage::Clock, line, rewrites)
+}
+
+/// `replace_all_with`, adding what it changed to `rewrites` for `phrases::restore`.
+fn rewrite_with(
+    text: &str,
+    pattern: &fancy_regex::Regex,
+    rewrites: &mut Vec<Rewrite>,
+    mut replacement: impl FnMut(&fancy_regex::Captures<'_, str>) -> String,
+) -> String {
+    replace_all_with(text, pattern, |captures| {
+        let from = group(captures, 0).unwrap_or_default();
+        let to = replacement(captures);
+        if to != from {
+            rewrites.push(Rewrite {
+                from: from.trim().to_string(),
+                to: to.trim().to_string(),
+            });
+        }
+        to
+    })
 }
 
 /// Resolve a bare day-of-month to a concrete date: this month if it has not
@@ -519,6 +619,10 @@ fn round_half_up(value: f64) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn rewrite(text: &str, reference: NaiveDateTime) -> String {
+        super::rewrite(text, reference, text, &mut Vec::new())
+    }
 
     fn sunday_noon() -> NaiveDateTime {
         "2026-03-15T12:00:00".parse().expect("valid")

@@ -14,6 +14,7 @@ import {
 
 import { formatDateOnly, formatLocalISO, isAllDayIso, parseLocalISO } from "../utils/dates";
 import { listOccurrences, type RecurrenceFreq } from "../utils/recurrence";
+import { restorePhrases, type Rewrite, rewritePhrases } from "./quickAddPhrases";
 
 type PagePriority = "urgent" | "high" | "medium" | "low";
 
@@ -49,6 +50,9 @@ const BARE_DURATION = new RegExp(
   "i"
 );
 
+/** The words before a date that go with it out of the title. */
+const CONNECTOR = /\b(?:from|on|at|by|for|before|after)\s+$/i;
+
 export interface ParsedInput {
   title: string;
   scheduledStart?: string; // ISO 8601 — date-only ("2026-03-16") or datetime ("2026-03-16T15:00:00")
@@ -70,6 +74,16 @@ export type ParseResult =
   | { type: "single"; input: ParsedInput }
   | { type: "finite"; inputs: ParsedInput[]; count: number }
   | { type: "recurring"; input: ParsedInput; rrule: string };
+
+interface RepeatRule {
+  freq: RecurrenceFreq;
+  byday?: Weekday[];
+  /** Which of the month's `byday` days: 1 for the first, -1 for the last. */
+  bysetpos?: number;
+  /** Days of the month, with -1 for its last day. */
+  bymonthday?: number[];
+  interval?: number;
+}
 
 /** rrule convention: 0 = Monday ... 6 = Sunday. */
 type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -113,6 +127,7 @@ const DAY_MAP: Record<string, Weekday> = {
   we: WE,
   wed: WE,
   wednesday: WE,
+  weds: WE,
 };
 
 const WEEKDAY_DAYS = [MO, TU, WE, TH, FR];
@@ -138,11 +153,21 @@ function nextWeekdayOccurrence(ref: Date, weekday: Weekday): Date {
   return addDays(ref, daysAhead);
 }
 
+/** The soonest of `weekdays` after `ref`'s own day, so "every weekday" typed on a Wednesday starts on
+ * Thursday and not the Monday it lists first. */
+function nextOccurrenceOfAny(ref: Date, weekdays: Weekday[]): Date {
+  const dates = weekdays.map((weekday) => nextWeekdayOccurrence(ref, weekday));
+
+  return dates.reduce((soonest, date) => (isBefore(date, soonest) ? date : soonest));
+}
+
 /** An RRULE string without "RRULE:" prefix or DTSTART, per the data-model convention. INTERVAL
  * is emitted only above 1. */
 function serializeRrule(opts: {
   freq: RecurrenceFreq;
   byweekday?: Weekday[] | undefined;
+  bysetpos?: number | undefined;
+  bymonthday?: number[] | undefined;
   interval?: number | undefined;
   count?: number | undefined;
   until?: string | undefined;
@@ -152,12 +177,21 @@ function serializeRrule(opts: {
   if (opts.byweekday && opts.byweekday.length > 0) {
     out += `;BYDAY=${opts.byweekday.map((d) => WEEKDAY_CODES[d]).join(",")}`;
   }
+  if (opts.bymonthday) out += `;BYMONTHDAY=${opts.bymonthday.join(",")}`;
+  if (opts.bysetpos !== undefined) out += `;BYSETPOS=${opts.bysetpos}`;
   if (opts.count != null) {
     out += `;COUNT=${opts.count}`;
   } else if (opts.until) {
     out += `;UNTIL=${opts.until}`;
   }
   return out;
+}
+
+function serializeRepeat(
+  rule: RepeatRule,
+  end: { count?: number | undefined; until?: string | undefined } = {}
+): string {
+  return serializeRrule({ ...end, ...rule, byweekday: rule.byday });
 }
 
 /** Compact UNTIL ("YYYYMMDDTHHMMSS") from local wall-clock fields. Floating, not UTC: the data
@@ -174,11 +208,19 @@ function untilFromLocalDate(d: Date, endOfDay: boolean): string {
 const WEEKDAY =
   "(?:mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)";
 const SLASH_DAY =
-  "(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun|mo|tu|we|th|fr|sa|su|m|t|w|f)";
+  "(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thurs|thur|thu|fri|sat|sun|mo|tu|we|th|fr|sa|su|m|t|w|f)";
 
 /** Date phrases chrono misreads or can't read, rewritten into forms it can. */
-function rewriteDatePhrases(input: string, ref: Date): string {
-  let text = input;
+function rewriteDatePhrases(input: string, ref: Date, line: string, rewrites: Rewrite[]): string {
+  let text = rewritePhrases(input, "phrases", line, rewrites);
+  const rewrite = (pattern: RegExp, replace: (...groups: string[]) => string) => {
+    text = text.replace(pattern, (...groups: string[]) => {
+      const from = groups[0]!;
+      const to = replace(...groups);
+      if (to !== from) rewrites.push({ from: from.trim(), to: to.trim() });
+      return to;
+    });
+  };
 
   // chrono sets a meridiem for "morning"/"evening" but not hour-certainty, so the hasTime branch
   // (gated on isCertain) skips them. Rewriting to explicit times (morning 9am, afternoon 3pm,
@@ -191,16 +233,19 @@ function rewriteDatePhrases(input: string, ref: Date): string {
   };
   // "tonight" is today 8pm if still future, else tomorrow, so a late-night quick-add doesn't
   // schedule into the past.
-  text = text.replace(/\btonight\b/gi, () => {
-    return ref.getHours() < 20 ? "today at 8pm" : "tomorrow at 8pm";
+  rewrite(/\btonight(?:\s+at\s+(\d{1,2})((?::\d{2})?)pm)?\b/gi, (_, hour, minutes) => {
+    const clock = hour === undefined ? "8" : `${hour}${minutes}`;
+    const startHour = hour === undefined ? 20 : Number(hour) + 12;
+
+    return ref.getHours() < startHour ? `today at ${clock}pm` : `tomorrow at ${clock}pm`;
   });
   // With "this" or "today" the parser shifts to tomorrow when the implied hour has passed in
   // `ref`; chrono can't make that call because it doesn't know our defaults.
   const PREFIX_DAY =
-    "(?:today|tomorrow|this|weekday|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)";
-  text = text.replace(
+    "(?:today|tomorrow|this|weekday|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thurs|thur|thu|fri|sat|sun)";
+  rewrite(
     new RegExp(`\\b(${PREFIX_DAY})\\s+(morning|afternoon|evening|night)\\b`, "gi"),
-    (_, prefix: string, period: string) => {
+    (_, prefix = "", period = "") => {
       const cfg = CASUAL_TIME_OF_DAY[period.toLowerCase()]!;
       const p = prefix.toLowerCase();
       if (p === "this" || p === "today") {
@@ -212,23 +257,20 @@ function rewriteDatePhrases(input: string, ref: Date): string {
 
   // forwardDate: true is right for "monday" but turns "last monday" into "next monday", so the
   // previous occurrence is resolved here and substituted as a concrete date.
-  text = text.replace(
-    /\blast\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/gi,
-    (_, weekday: string) => {
-      const day = DAY_MAP[weekday.toLowerCase()];
-      if (day === undefined) return _;
-      const targetJsDay = RRULE_TO_JS_DAY[day]!;
-      const current = ref.getDay();
-      let daysBack = current - targetJsDay;
-      if (daysBack <= 0) daysBack += 7;
-      const target = addDays(ref, -daysBack);
-      return formatDateOnly(target);
-    }
-  );
+  rewrite(new RegExp(`\\blast\\s+(${WEEKDAY})\\b`, "gi"), (match = "", weekday = "") => {
+    const day = DAY_MAP[weekday.toLowerCase()];
+    if (day === undefined) return match;
+    const targetJsDay = RRULE_TO_JS_DAY[day]!;
+    const current = ref.getDay();
+    let daysBack = current - targetJsDay;
+    if (daysBack <= 0) daysBack += 7;
+    const target = addDays(ref, -daysBack);
+    return formatDateOnly(target);
+  });
 
   // chrono reads "end of next month" as one month from today and leaves "by the end of" in the
   // title. Months only: where a week ends depends on a week-start setting the parser doesn't know.
-  text = text.replace(
+  rewrite(
     /\b(?:by\s+)?(?:the\s+)?end\s+of\s+(?:(the|this|next)\s+)?month\b/gi,
     (_, which: string | undefined) => {
       const month = which?.toLowerCase() === "next" ? addMonths(ref, 1) : ref;
@@ -257,21 +299,50 @@ function rewriteDatePhrases(input: string, ref: Date): string {
     }
     return null;
   };
+  rewrite(/\bdates (\d{1,2})\.\.(\d{1,2})\b/gi, (match = "", first, last) => {
+    const start = resolveDayOfMonth(Number(first));
+    if (!start) return match;
+
+    const endMonth = Number(last) > Number(first) ? start : addMonths(start, 1);
+    const end = set(endMonth, { date: Math.min(Number(last), getDaysInMonth(endMonth)) });
+    return ` ${format(start, "MMM d")} to ${format(end, "MMM d yyyy")} `;
+  });
+  rewrite(
+    new RegExp(`\\b(\\d) weeks past (${WEEKDAY})\\b`, "gi"),
+    (match = "", weeks, weekday = "") => {
+      const day = DAY_MAP[weekday.toLowerCase()];
+      if (day === undefined) return match;
+
+      const target = addDays(nextWeekdayOccurrence(ref, day), Number(weeks) * 7);
+      return ` ${format(target, "MMM d yyyy")} `;
+    }
+  );
   // "of" goes with it when a cadence follows ("on the 1st of every month"), or the cadence strip
   // strands it in the title.
-  text = text.replace(
+  rewrite(
     /\b(?:on|by)\s+(?:the\s+)?(3[01]|[12]\d|0?[1-9])(?:st|nd|rd|th)(?:\s+of(?=\s+(?:every|each)\b))?\b/gi,
-    (match, dayStr: string) => {
+    (match = "", dayStr = "") => {
       const target = resolveDayOfMonth(parseInt(dayStr, 10));
       return target ? ` ${format(target, "MMM d yyyy")} ` : match;
     }
   );
   // Guarded against a leading "every" so "every friday ..." isn't consumed here, and against a
   // number that starts a time ("thursday 2:30pm", "thursday 3-4pm"), which chrono reads itself.
-  text = text.replace(
-    /(?<!\bevery\s)\b(?:mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+(3[01]|[12]\d|0?[1-9])(?:st|nd|rd|th)?\b(?!:\d|\s*[ap]\.?m\b|\s*(?:-|–|to)\s*\d{1,2}(?::\d{2})?\s*[ap]\.?m?\b)/gi,
-    (match, dayStr: string) => {
-      const target = resolveDayOfMonth(parseInt(dayStr, 10));
+  //
+  // A plain number an hour could be ("fri 7") is that day's number only when the day is the coming
+  // one, and otherwise the hour.
+  rewrite(
+    /(\bevery\s+)?\b(mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+(3[01]|[12]\d|0?[1-9])(st|nd|rd|th)?\b(?!:\d|\/|-\d|\s+times\b|\s*[ap]\.?m\b|\s*(?:-|–|to)\s*\d{1,2}(?::\d{2})?\s*[ap]\.?m?\b)/gi,
+    (match = "", every, weekday = "", dayStr = "", suffix) => {
+      const day = Number(dayStr);
+      const target = resolveDayOfMonth(day);
+      const couldBeHour = day <= 12 && suffix === undefined && !dayStr.startsWith("0");
+      if (every) return couldBeHour ? `${every}${weekday} at ${dayStr}` : match;
+
+      const coming = nextWeekdayOccurrence(ref, DAY_MAP[weekday.toLowerCase()]!);
+      const isComingDay = target !== null && formatDateOnly(target) === formatDateOnly(coming);
+      if (couldBeHour && !isComingDay) return `${weekday} at ${dayStr}`;
+
       return target ? ` ${format(target, "MMM d yyyy")} ` : match;
     }
   );
@@ -286,24 +357,16 @@ function rewriteDatePhrases(input: string, ref: Date): string {
   // With a cadence the date after "until" is the repeat's end, as in "gym every monday from Jan 4
   // until Mar 29" or "every tuesday and thursday till friday".
   const CADENCE =
-    "every|daily|weekly|biweekly|fortnightly|monthly|bimonthly|yearly|annually|weekdays|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|sundays";
+    "every|repeatmonthly|daily|weekly|biweekly|fortnightly|monthly|bimonthly|yearly|annually|weekdays|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|sundays";
   const hasCadence = new RegExp(`\\b(?:${CADENCE}|${SLASH_DAY}(?:\\/${SLASH_DAY})+)\\b`, "i").test(
     text
   );
-  text = text.replace(
+  rewrite(
     new RegExp(
       `\\b(${MONTH})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?\\s+${RANGE_WORD}\\s+(?:${WEEKDAY},?\\s+)?(${MONTH}\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s+(\\d{4})\\b)?`,
       "gi"
     ),
-    (
-      match,
-      m1: string,
-      d1: string,
-      y1: string | undefined,
-      m2: string | undefined,
-      d2: string,
-      y2: string | undefined
-    ) => {
+    (match = "", m1, d1, y1: string | undefined, m2: string | undefined, d2, y2) => {
       if (hasCadence && m2) return match.replace(/\bthru\b/i, "through");
       // "Dec 28 until 11" names an hour, not the 11th.
       if (!m2 && Number(d2) <= Number(d1)) return match;
@@ -314,13 +377,48 @@ function rewriteDatePhrases(input: string, ref: Date): string {
     }
   );
   if (!hasCadence) {
-    text = text.replace(
+    rewrite(
       new RegExp(`\\b(${WEEKDAY})\\s+${RANGE_WORD}\\s+(${WEEKDAY})\\b`, "gi"),
-      "$1 to $2"
+      (_, first, last) => `${first} to ${last}`
     );
   }
 
-  return text;
+  return rewritePhrases(text, "clock", line, rewrites);
+}
+
+function namesTime(components: chrono.ParsedComponents): boolean {
+  return components.isCertain("hour") || components.isCertain("minute");
+}
+
+/** A bare weekday is certain on "weekday" but not "day". */
+function namesDate(components: chrono.ParsedComponents): boolean {
+  return (["day", "month", "year", "weekday"] as const).some((c) => components.isCertain(c));
+}
+
+/** The time a day is missing, or the day a time is, when other words sit between them: "friday
+ * dinner with ana at 7". A span of days has no one day to give the time to. */
+function findOtherHalf(
+  first: chrono.ParsedResult,
+  rest: chrono.ParsedResult[]
+): chrono.ParsedResult | undefined {
+  const isDayOnly = (r: chrono.ParsedResult) => namesDate(r.start) && !namesTime(r.start) && !r.end;
+  const isTimeOnly = (r: chrono.ParsedResult) => namesTime(r.start) && !namesDate(r.start);
+
+  if (isDayOnly(first)) return rest.find(isTimeOnly);
+  if (isTimeOnly(first)) return rest.find(isDayOnly);
+  return undefined;
+}
+
+/** `text` without a match and the connector before it. chrono includes one inconsistently ("on
+ * friday" yes, "on May 24" no), so a dangling one goes too, as does a dash that only set the date
+ * apart from the title ("dentist - tomorrow"). */
+function cutMatch(text: string, match: chrono.ParsedResult): string {
+  let before = text.substring(0, match.index).replace(CONNECTOR, "");
+  let after = text.substring(match.index + match.text.length);
+  if (!after.trim()) before = before.replace(/\s[-–—]\s*$/, "");
+  if (!before.trim()) after = after.replace(/^\s*[-–—]\s/, "");
+
+  return `${before} ${after}`;
 }
 
 export interface ParseOptions {
@@ -353,7 +451,10 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
     if (body) content = body;
   }
 
-  if (!rename) text = rewriteDatePhrases(text, ref);
+  const rewrites: Rewrite[] = [];
+  const line = text;
+  text = rewritePhrases(line, "words", line, rewrites);
+  if (!rename) text = rewriteDatePhrases(text, ref, line, rewrites);
 
   const tags: string[] = [];
   text = text.replace(/#(\w+)/g, (_, tag: string) => {
@@ -501,11 +602,33 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
   );
 
   type RecurrenceSpec =
-    | { kind: "infinite"; freq: RecurrenceFreq; byday?: Weekday[]; interval?: number }
+    | ({ kind: "infinite" } & RepeatRule)
     | { kind: "finite-slash"; days: Weekday[] }
     | { kind: "finite-weekdays" };
 
   let recurrenceSpec: RecurrenceSpec | undefined;
+
+  text = text.replace(
+    new RegExp(
+      `\\brepeatmonthly (?:weekday (-?\\d) (${WEEKDAY})|day (-1|\\d{1,2},\\d{1,2}))(?!\\w)`,
+      "gi"
+    ),
+    (_, position: string | undefined, weekday: string | undefined, days: string | undefined) => {
+      const byday = weekday ? DAY_MAP[weekday.toLowerCase()] : undefined;
+      recurrenceSpec =
+        byday === undefined
+          ? {
+              bymonthday: (days ?? "")
+                .split(",")
+                .map(Number)
+                .sort((a, b) => a - b),
+              freq: "MONTHLY",
+              kind: "infinite",
+            }
+          : { byday: [byday], bysetpos: Number(position), freq: "MONTHLY", kind: "infinite" };
+      return " ";
+    }
+  );
 
   // Before "every <day>", so "every 2 weeks" and "every other day" match here.
   const INTERVAL_UNIT_FREQ: Record<string, RecurrenceFreq> = {
@@ -539,13 +662,13 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
 
   // "every <day>" with comma, "and" and Oxford-comma separators.
   const DAY_WORD =
-    "(?:weekday|weekend|day|week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun|mo|tu|we|th|fr|sa|su)";
-  const SEP = "(?:\\s*,\\s*|\\s+and\\s+|\\s*,\\s*and\\s+)"; // comma, "and", or ", and"
+    "(?:weekday|weekend|day|week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thurs|thur|thu|fri|sat|sun|mo|tu|we|th|fr|sa|su)";
+  const SEP = "(?:\\s*,\\s*|\\s+(?:and|&)\\s+|\\s*,\\s*(?:and|&)\\s+)"; // comma, "and", or ", and"
   // The lookahead (?!\/) leaves a slash list ("every mon/wed/fri") to the slash-days rule; else
   // this eats "every mon" and strands "/wed/fri", turning an infinite rule into a finite series.
   const everyDayRe = new RegExp(`\\bevery\\s+(${DAY_WORD}(?:${SEP}${DAY_WORD})*)\\b(?!\\/)`, "gi");
   text = text.replace(everyDayRe, (_, dayStr: string) => {
-    const parts = dayStr.toLowerCase().split(/\s*,?\s*and\s+|\s*,\s*/);
+    const parts = dayStr.toLowerCase().split(/\s*,?\s*(?:and|&)\s+|\s*,\s*/);
     const allDays: Weekday[] = [];
     let freq: RecurrenceFreq | undefined;
     for (const part of parts) {
@@ -621,6 +744,15 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
     });
   }
 
+  /** The interval of a weekly rule that a day list completes, as in "every 2 weeks on mondays". */
+  const weeklyInterval = (): Pick<RepeatRule, "interval"> =>
+    recurrenceSpec?.kind === "infinite" &&
+    recurrenceSpec.freq === "WEEKLY" &&
+    !recurrenceSpec.byday &&
+    recurrenceSpec.interval !== undefined
+      ? { interval: recurrenceSpec.interval }
+      : {};
+
   // Slash-separated days (m/w/f, mon/wed/fri), word/word with no spaces. A leading "every " or an
   // existing infinite-weekly spec makes the list BYDAY on an infinite rule; otherwise it's finite.
   const slashDaysRe = new RegExp(`(\\bevery\\s+)?\\b((?:${SLASH_DAY}\\/)+${SLASH_DAY})\\b`, "gi");
@@ -639,7 +771,7 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
       !recurrenceSpec.byday;
 
     if (everyPrefix || isInfiniteWeeklyNoByday) {
-      recurrenceSpec = { byday: days, freq: "WEEKLY", kind: "infinite" };
+      recurrenceSpec = { ...weeklyInterval(), byday: days, freq: "WEEKLY", kind: "infinite" };
     } else if (rename) {
       return match;
     } else {
@@ -657,7 +789,7 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
       "gi"
     );
     text = text.replace(pluralDayRe, (match, dayStr: string) => {
-      const parts = dayStr.toLowerCase().split(/\s*,?\s*and\s+|\s*,\s*/);
+      const parts = dayStr.toLowerCase().split(/\s*,?\s*(?:and|&)\s+|\s*,\s*/);
       const days: Weekday[] = [];
       for (const part of parts) {
         const singular = part.trim().replace(/s$/, "");
@@ -673,7 +805,7 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
         !recurrenceSpec.byday;
 
       if (!recurrenceSpec || isInfiniteWeeklyNoByday) {
-        recurrenceSpec = { byday: days, freq: "WEEKLY", kind: "infinite" };
+        recurrenceSpec = { ...weeklyInterval(), byday: days, freq: "WEEKLY", kind: "infinite" };
         return " ";
       }
       // A spec is already set: leave the plural in the title.
@@ -694,53 +826,66 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
 
   let scheduledStart: string | undefined;
   let hasTime = false;
+  let matchedDate = false;
+  let statedWeekday: number | undefined;
   // From chrono's end component when a time range is parsed.
   let chronoEnd: Date | undefined;
   // A multi-day date range, applied to scheduledEnd date-only. Only when the start is date-only:
   // multi-day timed ranges are ambiguous and unsupported.
   let chronoEndDate: Date | undefined;
 
-  const result = rename
-    ? undefined
+  const matches = rename
+    ? []
     : chrono
         .parse(text, ref, { forwardDate: true })
-        .find(
+        .filter(
           (r) =>
             DATE_OR_TIME_COMPONENTS.some((c) => r.start.isCertain(c)) &&
             !BARE_DURATION.test(r.text.trim())
         );
+  const result = matches[0];
   if (result) {
-    const parsed = result.date();
+    const otherHalf = findOtherHalf(result, matches.slice(1));
+    const timeMatch = otherHalf && namesTime(otherHalf.start) ? otherHalf : result;
+    const dateMatch = timeMatch === otherHalf ? result : (otherHalf ?? result);
+    const time = timeMatch.date();
+    const parsed = otherHalf
+      ? set(dateMatch.date(), {
+          hours: time.getHours(),
+          milliseconds: 0,
+          minutes: time.getMinutes(),
+          seconds: 0,
+        })
+      : result.date();
 
-    if (result.end) {
-      const startHasTime = result.start.isCertain("hour") || result.start.isCertain("minute");
-      const endHasTime = result.end.isCertain("hour") || result.end.isCertain("minute");
-      const endHasDate = result.end.isCertain("day") || result.end.isCertain("weekday");
+    if (timeMatch.end) {
+      const startHasTime = namesTime(timeMatch.start);
+      const endHasTime = namesTime(timeMatch.end);
+      const endHasDate = timeMatch.end.isCertain("day") || timeMatch.end.isCertain("weekday");
       // "Dec 22 until Dec 29 at 9am" keeps its days; a time on the end alone has nothing to pair with.
       if (endHasTime && (startHasTime || !endHasDate)) {
-        chronoEnd = result.end.date();
+        chronoEnd = timeMatch.end.date();
       } else if (endHasDate) {
-        chronoEndDate = result.end.date();
+        chronoEndDate = timeMatch.end.date();
       }
     }
 
-    hasTime = result.start.isCertain("hour") || result.start.isCertain("minute");
-
-    // Bare weekday names are certain on "weekday" but not "day".
-    const hasDate =
-      result.start.isCertain("day") ||
-      result.start.isCertain("month") ||
-      result.start.isCertain("year") ||
-      result.start.isCertain("weekday");
+    hasTime = namesTime(timeMatch.start);
+    const hasDate = namesDate(dateMatch.start);
+    matchedDate = hasDate;
+    if (dateMatch.start.isCertain("weekday")) {
+      statedWeekday = dateMatch.start.get("weekday") ?? undefined;
+    }
 
     if (hasTime && !hasDate) {
       // A recurrence weekday anchors to that day's next occurrence, not today or tomorrow.
       if (
         recurrenceSpec?.kind === "infinite" &&
+        recurrenceSpec.freq === "WEEKLY" &&
         recurrenceSpec.byday &&
         recurrenceSpec.byday.length > 0
       ) {
-        const target = set(nextWeekdayOccurrence(ref, recurrenceSpec.byday[0]!), {
+        const target = set(nextOccurrenceOfAny(ref, recurrenceSpec.byday), {
           hours: parsed.getHours(),
           milliseconds: 0,
           minutes: parsed.getMinutes(),
@@ -768,13 +913,8 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
       scheduledStart = formatDateOnly(parsed);
     }
 
-    // chrono includes a leading connector inconsistently ("on friday" yes, "on May 24" no), so the
-    // strip extends back over a dangling one, or it leaks into the title.
-    let consumeStart = result.index;
-    const connectorPrefix = text.substring(0, result.index).match(/\b(?:from|on|at|by|for)\s+$/i);
-    if (connectorPrefix) consumeStart -= connectorPrefix[0].length;
-    text =
-      text.substring(0, consumeStart) + " " + text.substring(result.index + result.text.length);
+    const taken = otherHalf ? [result, otherHalf] : [result];
+    for (const match of taken.sort((a, b) => b.index - a.index)) text = cutMatch(text, match);
   }
 
   // "every week" plus a parsed weekday gets BYDAY, so the rrule says "every week on Monday".
@@ -782,10 +922,8 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
     recurrenceSpec?.kind === "infinite" &&
     recurrenceSpec.freq === "WEEKLY" &&
     !recurrenceSpec.byday &&
-    result &&
-    result.start.isCertain("weekday")
+    statedWeekday !== undefined
   ) {
-    const jsDay = result.start.get("weekday");
     // chrono's 0 = Sun maps to the rrule 0 = Mon index.
     const JS_TO_RRULE: Record<number, Weekday> = {
       0: SU,
@@ -796,9 +934,8 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
       5: FR,
       6: SA,
     };
-    if (jsDay !== undefined && jsDay !== null && JS_TO_RRULE[jsDay] !== undefined) {
-      recurrenceSpec = { ...recurrenceSpec, byday: [JS_TO_RRULE[jsDay]] };
-    }
+    const stated = JS_TO_RRULE[statedWeekday];
+    if (stated !== undefined) recurrenceSpec = { ...recurrenceSpec, byday: [stated] };
   }
 
   // A byday with no chrono date anchors to the next occurrence of the first weekday.
@@ -806,11 +943,24 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
     !rename &&
     !scheduledStart &&
     recurrenceSpec?.kind === "infinite" &&
+    recurrenceSpec.freq === "WEEKLY" &&
     recurrenceSpec.byday &&
     recurrenceSpec.byday.length > 0
   ) {
-    const target = nextWeekdayOccurrence(ref, recurrenceSpec.byday[0]!);
+    const target = nextOccurrenceOfAny(ref, recurrenceSpec.byday);
     scheduledStart = formatDateOnly(target);
+  }
+
+  // A rule on days of the month starts on the first of them that's still ahead.
+  const monthlyRule =
+    recurrenceSpec?.kind === "infinite" &&
+    (recurrenceSpec.bysetpos !== undefined || recurrenceSpec.bymonthday !== undefined)
+      ? recurrenceSpec
+      : undefined;
+  if (monthlyRule && !matchedDate) {
+    const from = scheduledStart ? parseLocalISO(scheduledStart) : startOfDay(ref);
+    const [first] = listOccurrences(serializeRepeat(monthlyRule), formatLocalISO(from), 1);
+    if (first) scheduledStart = hasTime ? first : formatDateOnly(parseLocalISO(first));
   }
 
   // Every reminder arm of the scheduler joins `page_schedules`, so a lead on an unscheduled page
@@ -837,10 +987,12 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
   //   - a trailing "." ended the sentence the tokens were in, not the title, so it goes
   //     ("call ." to "call"), while one the title ends with itself ("Call mum.") stays;
   //   - a trailing "!" or "?" carries meaning, so it stays and loses its gap ("ship it !");
+  //   - brackets a token was taken out of ("book club ( )") go, while a typed "()" stays;
   //   - separator punctuation (",", ";", ":") at the end goes, and mid-string when
   //     whitespace-isolated ("x , y" to "x y"), as leftover tag-list commas.
   // Mid-word punctuation like "!5" stays.
-  const title = text
+  const title = restorePhrases(text.replace(/\s+/g, " "), rewrites)
+    .replace(/\(\s+\)/g, "")
     .replace(/\s+/g, " ")
     .replace(/\s+\.\s*$/, "")
     .replace(/\s+([.!?])(?=\s|$)/g, "$1")
@@ -908,12 +1060,7 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
   if (isInfiniteRec && windowSpec) {
     // `windowSpec` is narrowed by the if; the alias keeps the inner branches readable.
     const win = windowSpec;
-    const spec = recurrenceSpec as {
-      kind: "infinite";
-      freq: RecurrenceFreq;
-      byday?: Weekday[];
-      interval?: number;
-    };
+    const spec = recurrenceSpec as RepeatRule;
 
     let count: number | undefined;
     let until: string | undefined;
@@ -933,12 +1080,7 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
         // "every saturday for 8 weeks" reads as ending on a Saturday. A rule here fires at
         // most daily, so the window's day count bounds the expansion.
         const inWindow = listOccurrences(
-          serializeRrule({
-            byweekday: spec.byday,
-            freq: spec.freq,
-            interval: spec.interval,
-            until: untilFromLocalDate(windowEnd, true),
-          }),
+          serializeRepeat(spec, { until: untilFromLocalDate(windowEnd, true) }),
           formatLocalISO(dtstart),
           win.count
         );
@@ -949,13 +1091,7 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
       until = untilFromLocalDate(boundary, true);
     }
 
-    const rruleStr = serializeRrule({
-      byweekday: spec.byday,
-      count,
-      freq: spec.freq,
-      interval: spec.interval,
-      until,
-    });
+    const rruleStr = serializeRepeat(spec, { count, until });
 
     return { input: baseInput, rrule: rruleStr, type: "recurring" };
   }
@@ -1025,18 +1161,9 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
   }
 
   if (isInfiniteRec && !windowSpec) {
-    const spec = recurrenceSpec as {
-      kind: "infinite";
-      freq: RecurrenceFreq;
-      byday?: Weekday[];
-      interval?: number;
-    };
+    const spec = recurrenceSpec as RepeatRule;
     // No DTSTART: the anchor lives on the page, as in `buildRrule()`.
-    const rruleStr = serializeRrule({
-      byweekday: spec.byday,
-      freq: spec.freq,
-      interval: spec.interval,
-    });
+    const rruleStr = serializeRepeat(spec);
 
     return {
       input: baseInput,

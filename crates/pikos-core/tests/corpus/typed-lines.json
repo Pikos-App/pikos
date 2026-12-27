@@ -1,0 +1,6107 @@
+{
+  "now": "2026-03-18T12:00:00",
+  "cases": [
+    {
+      "line": "dentist tues 3ish",
+      "title": "dentist",
+      "start": "2026-03-24T15:00:00"
+    },
+    {
+      "line": "rent every 1st",
+      "title": "rent",
+      "start": "2026-04-01",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "lunch w sam tmrw noon-1",
+      "title": "lunch w sam",
+      "start": "2026-03-19T12:00:00",
+      "end": "2026-03-19T13:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "dentist tuesday at 3",
+      "title": "dentist",
+      "start": "2026-03-24T15:00:00",
+      "why": "With no am or pm, 1 to 6 is the afternoon and 7 to 11 the morning."
+    },
+    {
+      "line": "call mom tmr",
+      "title": "call mom",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "call mom tmrw",
+      "title": "call mom",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "call mom tomorow",
+      "title": "call mom",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "call mom tommorow",
+      "title": "call mom",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "call mom tommorrow",
+      "title": "call mom",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "call mom 2moro",
+      "title": "call mom",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "call mum 2morrow",
+      "title": "call mum",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "gym tmrw 6am",
+      "title": "gym",
+      "start": "2026-03-19T06:00:00"
+    },
+    {
+      "line": "gym tmrw 6",
+      "title": "gym",
+      "start": "2026-03-19T18:00:00"
+    },
+    {
+      "line": "gym at 6",
+      "title": "gym",
+      "start": "2026-03-18T18:00:00",
+      "why": "With no am or pm, 1 to 6 is the afternoon and 7 to 11 the morning."
+    },
+    {
+      "line": "gym at 6 tomorrow",
+      "title": "gym",
+      "start": "2026-03-19T18:00:00"
+    },
+    {
+      "line": "gym tomorrow at 6",
+      "title": "gym",
+      "start": "2026-03-19T18:00:00"
+    },
+    {
+      "line": "dinner at 7",
+      "title": "dinner",
+      "start": "2026-03-18T19:00:00",
+      "why": "An evening word like dinner turns 5 to 11 into the evening, and breakfast turns 4 to 11 into the morning."
+    },
+    {
+      "line": "dinner friday 7",
+      "title": "dinner",
+      "start": "2026-03-20T19:00:00",
+      "why": "A number an hour could be is the hour, unless that day of the month is the coming one."
+    },
+    {
+      "line": "dinner fri 7pm",
+      "title": "dinner",
+      "start": "2026-03-20T19:00:00"
+    },
+    {
+      "line": "dinner fri @ 7",
+      "title": "dinner",
+      "start": "2026-03-20T19:00:00"
+    },
+    {
+      "line": "dinner fri @7pm",
+      "title": "dinner",
+      "start": "2026-03-20T19:00:00"
+    },
+    {
+      "line": "dinner @ 7pm fri",
+      "title": "dinner",
+      "start": "2026-03-20T19:00:00"
+    },
+    {
+      "line": "dinner with ana friday at 7:30",
+      "title": "dinner with ana",
+      "start": "2026-03-20T19:30:00"
+    },
+    {
+      "line": "dinner with ana friday 7:30",
+      "title": "dinner with ana",
+      "start": "2026-03-20T19:30:00"
+    },
+    {
+      "line": "dinner w/ ana fri 730pm",
+      "title": "dinner w/ ana",
+      "start": "2026-03-20T19:30:00"
+    },
+    {
+      "line": "dinner fri 7.30pm",
+      "title": "dinner",
+      "start": "2026-03-20T19:30:00"
+    },
+    {
+      "line": "coffee w jo thurs 10",
+      "title": "coffee w jo",
+      "start": "2026-03-19T10:00:00",
+      "why": "With no am or pm, 1 to 6 is the afternoon and 7 to 11 the morning."
+    },
+    {
+      "line": "coffee w jo thurs 10am",
+      "title": "coffee w jo",
+      "start": "2026-03-19T10:00:00"
+    },
+    {
+      "line": "coffee thurs 10-11",
+      "title": "coffee",
+      "start": "2026-03-19T10:00:00",
+      "end": "2026-03-19T11:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "coffee thurs 10-11am",
+      "title": "coffee",
+      "start": "2026-03-19T10:00:00",
+      "end": "2026-03-19T11:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "coffee thurs 10 - 11am",
+      "title": "coffee",
+      "start": "2026-03-19T10:00:00",
+      "end": "2026-03-19T11:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "coffee thurs 10 to 11am",
+      "title": "coffee",
+      "start": "2026-03-19T10:00:00",
+      "end": "2026-03-19T11:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "coffee thurs from 10 to 11",
+      "title": "coffee",
+      "start": "2026-03-19T10:00:00",
+      "end": "2026-03-19T11:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "coffee from 10-11 tomorrow",
+      "title": "coffee",
+      "start": "2026-03-19T10:00:00",
+      "end": "2026-03-19T11:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "standup 9-9:15",
+      "title": "standup",
+      "start": "2026-03-19T09:00:00",
+      "end": "2026-03-19T09:15:00",
+      "minutes": 15
+    },
+    {
+      "line": "standup 9:30-10 tmrw",
+      "title": "standup",
+      "start": "2026-03-19T09:30:00",
+      "end": "2026-03-19T10:00:00",
+      "minutes": 30
+    },
+    {
+      "line": "standup 9:30-9:45am tomorrow",
+      "title": "standup",
+      "start": "2026-03-19T09:30:00",
+      "end": "2026-03-19T09:45:00",
+      "minutes": 15
+    },
+    {
+      "line": "lunch noon",
+      "title": "lunch",
+      "start": "2026-03-19T12:00:00"
+    },
+    {
+      "line": "lunch at noon",
+      "title": "lunch",
+      "start": "2026-03-19T12:00:00"
+    },
+    {
+      "line": "lunch tomorrow noon",
+      "title": "lunch",
+      "start": "2026-03-19T12:00:00"
+    },
+    {
+      "line": "lunch 12-1",
+      "title": "lunch",
+      "start": "2026-03-19T12:00:00",
+      "end": "2026-03-19T13:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "lunch 12-1 tomorrow",
+      "title": "lunch",
+      "start": "2026-03-19T12:00:00",
+      "end": "2026-03-19T13:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "lunch tomorrow 12-1",
+      "title": "lunch",
+      "start": "2026-03-19T12:00:00",
+      "end": "2026-03-19T13:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "lunch tomorrow 12-1pm",
+      "title": "lunch",
+      "start": "2026-03-19T12:00:00",
+      "end": "2026-03-19T13:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "lunch tomorrow 12:30",
+      "title": "lunch",
+      "start": "2026-03-19T12:30:00"
+    },
+    {
+      "line": "lunch tomorrow 12:30-1:30",
+      "title": "lunch",
+      "start": "2026-03-19T12:30:00",
+      "end": "2026-03-19T13:30:00",
+      "minutes": 60
+    },
+    {
+      "line": "lunch noon-1pm tomorrow",
+      "title": "lunch",
+      "start": "2026-03-19T12:00:00",
+      "end": "2026-03-19T13:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "lunch noon to 1 friday",
+      "title": "lunch",
+      "start": "2026-03-20T12:00:00",
+      "end": "2026-03-20T13:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "lunch at noon for an hour",
+      "title": "lunch",
+      "start": "2026-03-19T12:00:00",
+      "end": "2026-03-19T13:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "meeting 11-noon friday",
+      "title": "meeting",
+      "start": "2026-03-20T11:00:00",
+      "end": "2026-03-20T12:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "meeting 11am-noon friday",
+      "title": "meeting",
+      "start": "2026-03-20T11:00:00",
+      "end": "2026-03-20T12:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "meeting 3-4 tomorrow",
+      "title": "meeting",
+      "start": "2026-03-19T15:00:00",
+      "end": "2026-03-19T16:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "meeting tomorrow 3-4",
+      "title": "meeting",
+      "start": "2026-03-19T15:00:00",
+      "end": "2026-03-19T16:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "meeting tomorrow 3-4pm",
+      "title": "meeting",
+      "start": "2026-03-19T15:00:00",
+      "end": "2026-03-19T16:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "meeting tomorrow 3pm-4pm",
+      "title": "meeting",
+      "start": "2026-03-19T15:00:00",
+      "end": "2026-03-19T16:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "meeting tomorrow 3 to 4pm",
+      "title": "meeting",
+      "start": "2026-03-19T15:00:00",
+      "end": "2026-03-19T16:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "meeting tomorrow between 3 and 4",
+      "title": "meeting",
+      "start": "2026-03-19T15:00:00",
+      "end": "2026-03-19T16:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "meeting tomorrow between 3 and 4pm",
+      "title": "meeting",
+      "start": "2026-03-19T15:00:00",
+      "end": "2026-03-19T16:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "meeting 1500 tomorrow",
+      "title": "meeting 1500",
+      "start": "2026-03-19",
+      "why": "A number with no unit or a stray decimal could be a price, a score or a version."
+    },
+    {
+      "line": "meeting tomorrow 15:00",
+      "title": "meeting",
+      "start": "2026-03-19T15:00:00"
+    },
+    {
+      "line": "meeting tomorrow 15h",
+      "title": "meeting",
+      "start": "2026-03-19T15:00:00"
+    },
+    {
+      "line": "meeting tomorrow 15h30",
+      "title": "meeting",
+      "start": "2026-03-19T15:30:00"
+    },
+    {
+      "line": "meeting tomorrow at 3 o'clock",
+      "title": "meeting",
+      "start": "2026-03-19T15:00:00"
+    },
+    {
+      "line": "meeting tomorrow at 3 oclock",
+      "title": "meeting",
+      "start": "2026-03-19T15:00:00"
+    },
+    {
+      "line": "meeting tomorrow at three",
+      "title": "meeting",
+      "start": "2026-03-19T15:00:00"
+    },
+    {
+      "line": "meeting tomorrow at three pm",
+      "title": "meeting",
+      "start": "2026-03-19T15:00:00"
+    },
+    {
+      "line": "meeting tomorrow at half past 3",
+      "title": "meeting",
+      "start": "2026-03-19T15:30:00"
+    },
+    {
+      "line": "meeting tomorrow at quarter to 4",
+      "title": "meeting",
+      "start": "2026-03-19T15:45:00"
+    },
+    {
+      "line": "meeting tomorrow at quarter past two",
+      "title": "meeting",
+      "start": "2026-03-19T14:15:00"
+    },
+    {
+      "line": "dentist 3ish tomorrow",
+      "title": "dentist",
+      "start": "2026-03-19T15:00:00"
+    },
+    {
+      "line": "dentist tomorrow around 3",
+      "title": "dentist",
+      "start": "2026-03-19T15:00:00"
+    },
+    {
+      "line": "dentist tomorrow around 3pm",
+      "title": "dentist",
+      "start": "2026-03-19T15:00:00"
+    },
+    {
+      "line": "dentist tomorrow about 3pm",
+      "title": "dentist",
+      "start": "2026-03-19T15:00:00"
+    },
+    {
+      "line": "dentist tomorrow 3pm ish",
+      "title": "dentist",
+      "start": "2026-03-19T15:00:00"
+    },
+    {
+      "line": "dentist tomorrow 3pmish",
+      "title": "dentist",
+      "start": "2026-03-19T15:00:00"
+    },
+    {
+      "line": "dentist tomorrow 3:30ish",
+      "title": "dentist",
+      "start": "2026-03-19T15:30:00"
+    },
+    {
+      "line": "dentist tomorrow ~3pm",
+      "title": "dentist",
+      "start": "2026-03-19T15:00:00"
+    },
+    {
+      "line": "dentist tues 3pm-ish",
+      "title": "dentist",
+      "start": "2026-03-24T15:00:00"
+    },
+    {
+      "line": "party sat 8ish",
+      "title": "party",
+      "start": "2026-03-21T20:00:00"
+    },
+    {
+      "line": "pick up kids at 3:15",
+      "title": "pick up kids",
+      "start": "2026-03-18T15:15:00"
+    },
+    {
+      "line": "pick up kids 3:15",
+      "title": "pick up kids",
+      "start": "2026-03-18T15:15:00"
+    },
+    {
+      "line": "pick up the kids at 3:15 today",
+      "title": "pick up the kids",
+      "start": "2026-03-18T15:15:00"
+    },
+    {
+      "line": "pick up kids 315pm",
+      "title": "pick up kids",
+      "start": "2026-03-18T15:15:00"
+    },
+    {
+      "line": "school run 8.30",
+      "title": "school run 8.30",
+      "why": "A number with no unit or a stray decimal could be a price, a score or a version."
+    },
+    {
+      "line": "rent on the 1st",
+      "title": "rent",
+      "start": "2026-04-01"
+    },
+    {
+      "line": "rent every month on the 1st",
+      "title": "rent",
+      "start": "2026-04-01",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "rent monthly on the 1st",
+      "title": "rent",
+      "start": "2026-04-01",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "rent on the 1st of every month",
+      "title": "rent",
+      "start": "2026-04-01",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "rent 1st of every month",
+      "title": "rent",
+      "start": "2026-04-01",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "rent 1st of the month",
+      "title": "rent",
+      "start": "2026-04-01"
+    },
+    {
+      "line": "rent the 1st of each month",
+      "title": "rent",
+      "start": "2026-04-01",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "rent every 1st of the month",
+      "title": "rent",
+      "start": "2026-04-01",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "rent every month",
+      "title": "rent",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "pay rent every 15th",
+      "title": "pay rent",
+      "start": "2026-04-15",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "pay rent every 1st and 15th",
+      "title": "pay rent",
+      "start": "2026-04-01",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=1,15"
+    },
+    {
+      "line": "credit card bill every 28th",
+      "title": "credit card bill",
+      "start": "2026-03-28",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "credit card every 28th of the month",
+      "title": "credit card",
+      "start": "2026-03-28",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "payday last day of every month",
+      "title": "payday",
+      "start": "2026-03-31",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=-1"
+    },
+    {
+      "line": "payday every last friday",
+      "title": "payday",
+      "start": "2026-03-27",
+      "rrule": "FREQ=MONTHLY;BYDAY=FR;BYSETPOS=-1"
+    },
+    {
+      "line": "book club first monday of every month",
+      "title": "book club",
+      "start": "2026-04-06",
+      "rrule": "FREQ=MONTHLY;BYDAY=MO;BYSETPOS=1"
+    },
+    {
+      "line": "book club every first monday",
+      "title": "book club",
+      "start": "2026-04-06",
+      "rrule": "FREQ=MONTHLY;BYDAY=MO;BYSETPOS=1"
+    },
+    {
+      "line": "book club every first monday of the month",
+      "title": "book club",
+      "start": "2026-04-06",
+      "rrule": "FREQ=MONTHLY;BYDAY=MO;BYSETPOS=1"
+    },
+    {
+      "line": "book club 2nd tuesday of every month",
+      "title": "book club",
+      "start": "2026-04-14",
+      "rrule": "FREQ=MONTHLY;BYDAY=TU;BYSETPOS=2"
+    },
+    {
+      "line": "bins every tues",
+      "title": "bins",
+      "start": "2026-03-24",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU"
+    },
+    {
+      "line": "bins every tuesday night",
+      "title": "bins",
+      "start": "2026-03-24T20:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU"
+    },
+    {
+      "line": "bins every tuesday evening",
+      "title": "bins",
+      "start": "2026-03-24T18:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU"
+    },
+    {
+      "line": "bins every other tues",
+      "title": "bins",
+      "start": "2026-03-24",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU"
+    },
+    {
+      "line": "bins every other wed",
+      "title": "bins",
+      "start": "2026-03-25",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=WE"
+    },
+    {
+      "line": "bins every 2nd tuesday",
+      "title": "bins",
+      "start": "2026-03-24",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU"
+    },
+    {
+      "line": "bins every second tuesday",
+      "title": "bins",
+      "start": "2026-03-24",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU"
+    },
+    {
+      "line": "bins every second week",
+      "title": "bins",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2"
+    },
+    {
+      "line": "bins tuesdays",
+      "title": "bins",
+      "start": "2026-03-24",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU"
+    },
+    {
+      "line": "bins each tuesday",
+      "title": "bins",
+      "start": "2026-03-24",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU"
+    },
+    {
+      "line": "bins on tuesdays",
+      "title": "bins",
+      "start": "2026-03-24",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU"
+    },
+    {
+      "line": "bins every tuesday and friday",
+      "title": "bins",
+      "start": "2026-03-20",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU,FR"
+    },
+    {
+      "line": "bins every tues & fri",
+      "title": "bins",
+      "start": "2026-03-20",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU,FR"
+    },
+    {
+      "line": "bins every tues/fri",
+      "title": "bins",
+      "start": "2026-03-20",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU,FR"
+    },
+    {
+      "line": "bins every tues, fri",
+      "title": "bins",
+      "start": "2026-03-20",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU,FR"
+    },
+    {
+      "line": "gym mon wed fri",
+      "title": "gym",
+      "starts": [
+        "2026-03-18",
+        "2026-03-20",
+        "2026-03-23"
+      ]
+    },
+    {
+      "line": "gym mon, wed, fri",
+      "title": "gym",
+      "starts": [
+        "2026-03-18",
+        "2026-03-20",
+        "2026-03-23"
+      ]
+    },
+    {
+      "line": "gym mon/wed/fri",
+      "title": "gym",
+      "starts": [
+        "2026-03-18",
+        "2026-03-20",
+        "2026-03-23"
+      ]
+    },
+    {
+      "line": "gym every mon wed fri",
+      "title": "gym",
+      "start": "2026-03-20",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR"
+    },
+    {
+      "line": "gym every mon wed fri 6am",
+      "title": "gym",
+      "start": "2026-03-20T06:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR"
+    },
+    {
+      "line": "gym every mon wed and fri at 6am",
+      "title": "gym",
+      "start": "2026-03-20T06:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR"
+    },
+    {
+      "line": "gym every m/w/f 6am",
+      "title": "gym",
+      "start": "2026-03-20T06:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR"
+    },
+    {
+      "line": "gym mwf 6am",
+      "title": "gym",
+      "starts": [
+        "2026-03-20T06:00:00",
+        "2026-03-23T06:00:00",
+        "2026-03-25T06:00:00"
+      ]
+    },
+    {
+      "line": "gym tu/th 6am",
+      "title": "gym",
+      "starts": [
+        "2026-03-19T06:00:00",
+        "2026-03-24T06:00:00"
+      ]
+    },
+    {
+      "line": "gym every morning",
+      "title": "gym",
+      "start": "2026-03-19T09:00:00",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "gym every morning at 7",
+      "title": "gym",
+      "start": "2026-03-19T07:00:00",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "gym every evening",
+      "title": "gym",
+      "start": "2026-03-18T18:00:00",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "run every weekday morning",
+      "title": "run",
+      "start": "2026-03-19T09:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
+    },
+    {
+      "line": "run every day at 6",
+      "title": "run",
+      "start": "2026-03-18T18:00:00",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "run every day at 6am",
+      "title": "run",
+      "start": "2026-03-19T06:00:00",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "run everyday",
+      "title": "run",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "run everyday at 6am",
+      "title": "run",
+      "start": "2026-03-19T06:00:00",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "run every weekday 6:30am",
+      "title": "run",
+      "start": "2026-03-19T06:30:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
+    },
+    {
+      "line": "run each morning 6am",
+      "title": "run",
+      "start": "2026-03-19T06:00:00",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "run daily 6am",
+      "title": "run",
+      "start": "2026-03-19T06:00:00",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "meds daily",
+      "title": "meds",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "meds twice a day",
+      "title": "meds twice a day",
+      "why": "Pikos has no repeat of more than once a day, and one of the times would be a wrong guess."
+    },
+    {
+      "line": "meds every 8 hours",
+      "title": "meds every 8 hours",
+      "why": "Pikos has no repeat of more than once a day, and one of the times would be a wrong guess."
+    },
+    {
+      "line": "meds every 12 hours",
+      "title": "meds every 12 hours",
+      "why": "Pikos has no repeat of more than once a day, and one of the times would be a wrong guess."
+    },
+    {
+      "line": "meds every day 8am for 10 days",
+      "title": "meds",
+      "start": "2026-03-19T08:00:00",
+      "rrule": "FREQ=DAILY;UNTIL=20260328T235959"
+    },
+    {
+      "line": "meds every night",
+      "title": "meds",
+      "start": "2026-03-18T20:00:00",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "meds every night at 9",
+      "title": "meds",
+      "start": "2026-03-18T21:00:00",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "meds 9pm every night",
+      "title": "meds",
+      "start": "2026-03-18T21:00:00",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "meds each night 9pm",
+      "title": "meds",
+      "start": "2026-03-18T21:00:00",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "vitamins nightly",
+      "title": "vitamins",
+      "start": "2026-03-18T20:00:00",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "backup weekly",
+      "title": "backup",
+      "rrule": "FREQ=WEEKLY"
+    },
+    {
+      "line": "backup once a week",
+      "title": "backup",
+      "rrule": "FREQ=WEEKLY"
+    },
+    {
+      "line": "newsletter every two weeks",
+      "title": "newsletter",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2"
+    },
+    {
+      "line": "newsletter every three weeks",
+      "title": "newsletter",
+      "rrule": "FREQ=WEEKLY;INTERVAL=3"
+    },
+    {
+      "line": "newsletter every 2 wks",
+      "title": "newsletter",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2"
+    },
+    {
+      "line": "newsletter every couple weeks",
+      "title": "newsletter",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2"
+    },
+    {
+      "line": "newsletter every fortnight",
+      "title": "newsletter",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2"
+    },
+    {
+      "line": "report every quarter",
+      "title": "report",
+      "rrule": "FREQ=MONTHLY;INTERVAL=3"
+    },
+    {
+      "line": "report quarterly",
+      "title": "report",
+      "rrule": "FREQ=MONTHLY;INTERVAL=3"
+    },
+    {
+      "line": "report every 3 months",
+      "title": "report",
+      "rrule": "FREQ=MONTHLY;INTERVAL=3"
+    },
+    {
+      "line": "report every six months",
+      "title": "report",
+      "rrule": "FREQ=MONTHLY;INTERVAL=6"
+    },
+    {
+      "line": "smoke alarm every 6 months",
+      "title": "smoke alarm",
+      "rrule": "FREQ=MONTHLY;INTERVAL=6"
+    },
+    {
+      "line": "passport every 10 years",
+      "title": "passport",
+      "rrule": "FREQ=YEARLY;INTERVAL=10"
+    },
+    {
+      "line": "taxes every year",
+      "title": "taxes",
+      "rrule": "FREQ=YEARLY"
+    },
+    {
+      "line": "taxes every april",
+      "title": "taxes every april",
+      "why": "No day of the month to repeat on."
+    },
+    {
+      "line": "taxes every april 15",
+      "title": "taxes",
+      "start": "2026-04-15",
+      "rrule": "FREQ=YEARLY"
+    },
+    {
+      "line": "taxes every year on april 15",
+      "title": "taxes",
+      "start": "2026-04-15",
+      "rrule": "FREQ=YEARLY"
+    },
+    {
+      "line": "taxes april 15",
+      "title": "taxes",
+      "start": "2026-04-15"
+    },
+    {
+      "line": "taxes by april 15",
+      "title": "taxes",
+      "start": "2026-04-15"
+    },
+    {
+      "line": "taxes due april 15th",
+      "title": "taxes due",
+      "start": "2026-04-15"
+    },
+    {
+      "line": "mums birthday may 3",
+      "title": "mums birthday",
+      "start": "2026-05-03"
+    },
+    {
+      "line": "mum's birthday 3 may",
+      "title": "mum's birthday",
+      "start": "2026-05-03"
+    },
+    {
+      "line": "mum's birthday 3rd may",
+      "title": "mum's birthday",
+      "start": "2026-05-03"
+    },
+    {
+      "line": "mum's birthday 3rd of may",
+      "title": "mum's birthday",
+      "start": "2026-05-03"
+    },
+    {
+      "line": "mum's birthday on the 3rd of may",
+      "title": "mum's birthday",
+      "start": "2026-05-03"
+    },
+    {
+      "line": "mum's birthday may 3rd every year",
+      "title": "mum's birthday",
+      "start": "2026-05-03",
+      "rrule": "FREQ=YEARLY"
+    },
+    {
+      "line": "mum's birthday every may 3",
+      "title": "mum's birthday",
+      "start": "2026-05-03",
+      "rrule": "FREQ=YEARLY"
+    },
+    {
+      "line": "mum's birthday every 3 may",
+      "title": "mum's birthday",
+      "start": "2026-05-03",
+      "rrule": "FREQ=YEARLY"
+    },
+    {
+      "line": "anniversary june 12 yearly",
+      "title": "anniversary",
+      "start": "2026-06-12",
+      "rrule": "FREQ=YEARLY"
+    },
+    {
+      "line": "anniversary 12/6",
+      "title": "anniversary",
+      "start": "2026-12-06"
+    },
+    {
+      "line": "flight 3/27",
+      "title": "flight",
+      "start": "2026-03-27"
+    },
+    {
+      "line": "flight 3/27 at 6am",
+      "title": "flight",
+      "start": "2026-03-27T06:00:00"
+    },
+    {
+      "line": "flight 27/3",
+      "title": "flight",
+      "start": "2026-03-27"
+    },
+    {
+      "line": "flight 27.3",
+      "title": "flight 27.3",
+      "why": "A number with no unit or a stray decimal could be a price, a score or a version."
+    },
+    {
+      "line": "flight 3-27",
+      "title": "flight 3-27",
+      "why": "A number with no unit or a stray decimal could be a price, a score or a version."
+    },
+    {
+      "line": "flight 2026-03-27",
+      "title": "flight",
+      "start": "2026-03-27"
+    },
+    {
+      "line": "flight 2026-03-27 06:00",
+      "title": "flight",
+      "start": "2026-03-27T06:00:00"
+    },
+    {
+      "line": "flight 3/27/26",
+      "title": "flight",
+      "start": "2026-03-27"
+    },
+    {
+      "line": "flight mar 27 6am",
+      "title": "flight",
+      "start": "2026-03-27T06:00:00"
+    },
+    {
+      "line": "flight 27 mar 6am",
+      "title": "flight",
+      "start": "2026-03-27T06:00:00"
+    },
+    {
+      "line": "flight mar 27 at 6:45",
+      "title": "flight",
+      "start": "2026-03-27T18:45:00",
+      "why": "With no am or pm, 1 to 6 is the afternoon and 7 to 11 the morning."
+    },
+    {
+      "line": "flight mar 27 6:45a",
+      "title": "flight",
+      "start": "2026-03-27T06:45:00"
+    },
+    {
+      "line": "flight friday 27th 6am",
+      "title": "flight",
+      "start": "2026-03-27T06:00:00"
+    },
+    {
+      "line": "flight fri 27 6am",
+      "title": "flight",
+      "start": "2026-03-27T06:00:00"
+    },
+    {
+      "line": "flight fri the 27th",
+      "title": "flight",
+      "start": "2026-03-27"
+    },
+    {
+      "line": "flight friday the 27th at 6am",
+      "title": "flight",
+      "start": "2026-03-27T06:00:00"
+    },
+    {
+      "line": "flight fri 27 mar",
+      "title": "flight",
+      "start": "2026-03-27"
+    },
+    {
+      "line": "flight fri mar 27",
+      "title": "flight",
+      "start": "2026-03-27"
+    },
+    {
+      "line": "flight friday, march 27 at 6:45am",
+      "title": "flight",
+      "start": "2026-03-27T06:45:00"
+    },
+    {
+      "line": "flight friday 27 march 2026",
+      "title": "flight",
+      "start": "2026-03-27"
+    },
+    {
+      "line": "trip apr 3-7",
+      "title": "trip",
+      "start": "2026-04-03",
+      "end": "2026-04-07"
+    },
+    {
+      "line": "trip apr 3 - apr 7",
+      "title": "trip",
+      "start": "2026-04-03",
+      "end": "2026-04-07"
+    },
+    {
+      "line": "trip apr 3 to 7",
+      "title": "trip",
+      "start": "2026-04-03",
+      "end": "2026-04-07"
+    },
+    {
+      "line": "trip april 3 through 7",
+      "title": "trip",
+      "start": "2026-04-03",
+      "end": "2026-04-07"
+    },
+    {
+      "line": "trip april 3 thru april 7",
+      "title": "trip",
+      "start": "2026-04-03",
+      "end": "2026-04-07"
+    },
+    {
+      "line": "trip 3-7 april",
+      "title": "trip",
+      "start": "2026-04-03",
+      "end": "2026-04-07"
+    },
+    {
+      "line": "trip 3rd to 7th april",
+      "title": "trip",
+      "start": "2026-04-03",
+      "end": "2026-04-07"
+    },
+    {
+      "line": "trip fri-sun",
+      "title": "trip",
+      "start": "2026-03-20",
+      "end": "2026-03-22"
+    },
+    {
+      "line": "trip fri to sun",
+      "title": "trip",
+      "start": "2026-03-20",
+      "end": "2026-03-22"
+    },
+    {
+      "line": "trip friday through sunday",
+      "title": "trip",
+      "start": "2026-03-20",
+      "end": "2026-03-22"
+    },
+    {
+      "line": "trip friday to sunday",
+      "title": "trip",
+      "start": "2026-03-20",
+      "end": "2026-03-22"
+    },
+    {
+      "line": "trip from friday to sunday",
+      "title": "trip",
+      "start": "2026-03-20",
+      "end": "2026-03-22"
+    },
+    {
+      "line": "trip from fri - mon",
+      "title": "trip",
+      "start": "2026-03-20",
+      "end": "2026-03-23"
+    },
+    {
+      "line": "trip next fri to sun",
+      "title": "trip",
+      "start": "2026-03-27",
+      "end": "2026-03-29"
+    },
+    {
+      "line": "conference mon-wed",
+      "title": "conference",
+      "start": "2026-03-23",
+      "end": "2026-03-25"
+    },
+    {
+      "line": "conference mon - wed",
+      "title": "conference",
+      "start": "2026-03-23",
+      "end": "2026-03-25"
+    },
+    {
+      "line": "conference 23-25 march",
+      "title": "conference",
+      "start": "2026-03-23",
+      "end": "2026-03-25"
+    },
+    {
+      "line": "conference march 23-25",
+      "title": "conference",
+      "start": "2026-03-23",
+      "end": "2026-03-25"
+    },
+    {
+      "line": "conference mar 30-apr 2",
+      "title": "conference",
+      "start": "2026-03-30",
+      "end": "2026-04-02"
+    },
+    {
+      "line": "conference mar 30 to apr 2",
+      "title": "conference",
+      "start": "2026-03-30",
+      "end": "2026-04-02"
+    },
+    {
+      "line": "holiday from the 3rd to the 10th",
+      "title": "holiday",
+      "start": "2026-04-03",
+      "end": "2026-04-10"
+    },
+    {
+      "line": "holiday 3rd-10th",
+      "title": "holiday",
+      "start": "2026-04-03",
+      "end": "2026-04-10"
+    },
+    {
+      "line": "holiday 3rd - 10th april",
+      "title": "holiday",
+      "start": "2026-04-03",
+      "end": "2026-04-10"
+    },
+    {
+      "line": "dog sitting sat and sun",
+      "title": "dog sitting",
+      "starts": [
+        "2026-03-21",
+        "2026-03-22"
+      ]
+    },
+    {
+      "line": "call the bank asap",
+      "title": "call the bank asap"
+    },
+    {
+      "line": "call the bank",
+      "title": "call the bank"
+    },
+    {
+      "line": "call the bank mon",
+      "title": "call the bank",
+      "start": "2026-03-23"
+    },
+    {
+      "line": "call the bank monday",
+      "title": "call the bank",
+      "start": "2026-03-23"
+    },
+    {
+      "line": "call the bank next monday",
+      "title": "call the bank",
+      "start": "2026-03-23"
+    },
+    {
+      "line": "call the bank next mon",
+      "title": "call the bank",
+      "start": "2026-03-23"
+    },
+    {
+      "line": "call the bank this monday",
+      "title": "call the bank",
+      "start": "2026-03-23"
+    },
+    {
+      "line": "call the bank on mon",
+      "title": "call the bank",
+      "start": "2026-03-23"
+    },
+    {
+      "line": "call the bank by monday",
+      "title": "call the bank",
+      "start": "2026-03-23"
+    },
+    {
+      "line": "call the bank before friday",
+      "title": "call the bank",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "call the bank after lunch",
+      "title": "call the bank after lunch"
+    },
+    {
+      "line": "call the bank after 5",
+      "title": "call the bank",
+      "start": "2026-03-18T17:00:00"
+    },
+    {
+      "line": "call the bank after 5pm",
+      "title": "call the bank",
+      "start": "2026-03-18T17:00:00"
+    },
+    {
+      "line": "call the bank before 5pm",
+      "title": "call the bank",
+      "start": "2026-03-18T17:00:00"
+    },
+    {
+      "line": "call the bank before 5pm tomorrow",
+      "title": "call the bank",
+      "start": "2026-03-19T17:00:00"
+    },
+    {
+      "line": "call the bank by 5pm",
+      "title": "call the bank",
+      "start": "2026-03-18T17:00:00"
+    },
+    {
+      "line": "call the bank by 5",
+      "title": "call the bank",
+      "start": "2026-03-18T17:00:00"
+    },
+    {
+      "line": "call the bank by 5pm friday",
+      "title": "call the bank",
+      "start": "2026-03-20T17:00:00"
+    },
+    {
+      "line": "call the bank by eod",
+      "title": "call the bank",
+      "start": "2026-03-18",
+      "why": "'End of day' names the day and not an hour."
+    },
+    {
+      "line": "call the bank by eod friday",
+      "title": "call the bank",
+      "start": "2026-03-20",
+      "why": "'End of day' names the day and not an hour."
+    },
+    {
+      "line": "call the bank eod",
+      "title": "call the bank",
+      "start": "2026-03-18"
+    },
+    {
+      "line": "call the bank by end of day",
+      "title": "call the bank",
+      "start": "2026-03-18"
+    },
+    {
+      "line": "call the bank end of the week",
+      "title": "call the bank end of the week",
+      "why": "Where a week ends depends on a setting the parser doesn't know."
+    },
+    {
+      "line": "call the bank by end of month",
+      "title": "call the bank",
+      "start": "2026-03-31"
+    },
+    {
+      "line": "call the bank first thing tomorrow",
+      "title": "call the bank",
+      "start": "2026-03-19T09:00:00"
+    },
+    {
+      "line": "call the bank first thing monday",
+      "title": "call the bank",
+      "start": "2026-03-23T09:00:00"
+    },
+    {
+      "line": "call the bank tomorrow first thing",
+      "title": "call the bank",
+      "start": "2026-03-19T09:00:00"
+    },
+    {
+      "line": "call the bank later",
+      "title": "call the bank later",
+      "why": "Vague on purpose, so no day is picked."
+    },
+    {
+      "line": "call the bank later today",
+      "title": "call the bank",
+      "start": "2026-03-18"
+    },
+    {
+      "line": "call the bank this afternoon",
+      "title": "call the bank",
+      "start": "2026-03-18T15:00:00"
+    },
+    {
+      "line": "call the bank tomorrow afternoon",
+      "title": "call the bank",
+      "start": "2026-03-19T15:00:00"
+    },
+    {
+      "line": "call the bank tomorrow morning",
+      "title": "call the bank",
+      "start": "2026-03-19T09:00:00"
+    },
+    {
+      "line": "call the bank tomorrow am",
+      "title": "call the bank",
+      "start": "2026-03-19T09:00:00"
+    },
+    {
+      "line": "call the bank tomorrow pm",
+      "title": "call the bank",
+      "start": "2026-03-19T15:00:00"
+    },
+    {
+      "line": "call the bank monday am",
+      "title": "call the bank",
+      "start": "2026-03-23T09:00:00"
+    },
+    {
+      "line": "call the bank mon morning",
+      "title": "call the bank",
+      "start": "2026-03-23T09:00:00"
+    },
+    {
+      "line": "call the bank mon arvo",
+      "title": "call the bank",
+      "start": "2026-03-23T15:00:00"
+    },
+    {
+      "line": "call the bank tonight",
+      "title": "call the bank",
+      "start": "2026-03-18T20:00:00"
+    },
+    {
+      "line": "call the bank 2nite",
+      "title": "call the bank",
+      "start": "2026-03-18T20:00:00"
+    },
+    {
+      "line": "call the bank tonite",
+      "title": "call the bank",
+      "start": "2026-03-18T20:00:00"
+    },
+    {
+      "line": "call the bank tonight at 9",
+      "title": "call the bank",
+      "start": "2026-03-18T21:00:00"
+    },
+    {
+      "line": "call the bank tonight 9pm",
+      "title": "call the bank",
+      "start": "2026-03-18T21:00:00"
+    },
+    {
+      "line": "call the bank tonight 9",
+      "title": "call the bank",
+      "start": "2026-03-18T21:00:00"
+    },
+    {
+      "line": "call the bank tonight at 7:30",
+      "title": "call the bank",
+      "start": "2026-03-18T19:30:00"
+    },
+    {
+      "line": "call the bank tomorrow night",
+      "title": "call the bank",
+      "start": "2026-03-19T20:00:00"
+    },
+    {
+      "line": "call the bank tomorrow night at 9",
+      "title": "call the bank",
+      "start": "2026-03-19T21:00:00"
+    },
+    {
+      "line": "call the bank tomorrow morning at 9",
+      "title": "call the bank",
+      "start": "2026-03-19T09:00:00"
+    },
+    {
+      "line": "call the bank tomorrow morning at 10:30",
+      "title": "call the bank",
+      "start": "2026-03-19T10:30:00"
+    },
+    {
+      "line": "call the bank tomorrow evening at 7",
+      "title": "call the bank",
+      "start": "2026-03-19T19:00:00"
+    },
+    {
+      "line": "call the bank tomorrow afternoon at 2",
+      "title": "call the bank",
+      "start": "2026-03-19T14:00:00"
+    },
+    {
+      "line": "call the bank monday morning at 8",
+      "title": "call the bank",
+      "start": "2026-03-23T08:00:00"
+    },
+    {
+      "line": "call the bank this evening at 7",
+      "title": "call the bank",
+      "start": "2026-03-18T19:00:00"
+    },
+    {
+      "line": "call the bank this morning",
+      "title": "call the bank",
+      "start": "2026-03-19T09:00:00"
+    },
+    {
+      "line": "call the bank today",
+      "title": "call the bank",
+      "start": "2026-03-18"
+    },
+    {
+      "line": "call the bank today at 4",
+      "title": "call the bank",
+      "start": "2026-03-18T16:00:00"
+    },
+    {
+      "line": "call the bank today at 3pm",
+      "title": "call the bank",
+      "start": "2026-03-18T15:00:00"
+    },
+    {
+      "line": "call the bank at 3pm today",
+      "title": "call the bank",
+      "start": "2026-03-18T15:00:00"
+    },
+    {
+      "line": "call the bank 3pm",
+      "title": "call the bank",
+      "start": "2026-03-18T15:00:00"
+    },
+    {
+      "line": "call the bank 9am",
+      "title": "call the bank",
+      "start": "2026-03-19T09:00:00"
+    },
+    {
+      "line": "call the bank next week",
+      "title": "call the bank",
+      "start": "2026-03-25"
+    },
+    {
+      "line": "call the bank next month",
+      "title": "call the bank",
+      "start": "2026-04-18"
+    },
+    {
+      "line": "call the bank next year",
+      "title": "call the bank",
+      "start": "2027-03-18"
+    },
+    {
+      "line": "call the bank this week",
+      "title": "call the bank this week",
+      "why": "Vague on purpose, so no day is picked."
+    },
+    {
+      "line": "call the bank this weekend",
+      "title": "call the bank",
+      "start": "2026-03-21"
+    },
+    {
+      "line": "call the bank next weekend",
+      "title": "call the bank",
+      "start": "2026-03-28"
+    },
+    {
+      "line": "call the bank at the weekend",
+      "title": "call the bank",
+      "start": "2026-03-21"
+    },
+    {
+      "line": "call the bank in the morning",
+      "title": "call the bank in the morning",
+      "why": "'In the morning' is as often a habit as it is tomorrow."
+    },
+    {
+      "line": "call the bank in the afternoon",
+      "title": "call the bank in the afternoon",
+      "why": "'In the morning' is as often a habit as it is tomorrow."
+    },
+    {
+      "line": "call the bank in 2 days",
+      "title": "call the bank",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "call the bank in two days",
+      "title": "call the bank",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "call the bank in a week",
+      "title": "call the bank",
+      "start": "2026-03-25"
+    },
+    {
+      "line": "call the bank in a few days",
+      "title": "call the bank",
+      "start": "2026-03-21"
+    },
+    {
+      "line": "call the bank in an hour",
+      "title": "call the bank",
+      "start": "2026-03-18T13:00:00"
+    },
+    {
+      "line": "call the bank in 20 min",
+      "title": "call the bank",
+      "start": "2026-03-18T12:20:00"
+    },
+    {
+      "line": "call the bank in 20",
+      "title": "call the bank in 20",
+      "why": "A bare number after 'in' has no unit."
+    },
+    {
+      "line": "call the bank in 2 hrs",
+      "title": "call the bank",
+      "start": "2026-03-18T14:00:00"
+    },
+    {
+      "line": "call the bank in half an hour",
+      "title": "call the bank",
+      "start": "2026-03-18T12:30:00"
+    },
+    {
+      "line": "call the bank in an hour and a half",
+      "title": "call the bank",
+      "start": "2026-03-18T13:30:00"
+    },
+    {
+      "line": "call the bank in 1.5 hours",
+      "title": "call the bank",
+      "start": "2026-03-18T13:30:00"
+    },
+    {
+      "line": "call the bank a week from monday",
+      "title": "call the bank",
+      "start": "2026-03-30"
+    },
+    {
+      "line": "call the bank a week from today",
+      "title": "call the bank",
+      "start": "2026-03-25"
+    },
+    {
+      "line": "call the bank two weeks from today",
+      "title": "call the bank",
+      "start": "2026-04-01"
+    },
+    {
+      "line": "call the bank 2 days from now",
+      "title": "call the bank",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "call the bank day after tomorrow",
+      "title": "call the bank",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "call the bank the day after tomorrow",
+      "title": "call the bank",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "call the bank tomorrow or friday",
+      "title": "call the bank tomorrow or friday",
+      "why": "Two days or two times are a choice the person hasn't made yet, so neither is picked."
+    },
+    {
+      "line": "call the bank monday or tuesday",
+      "title": "call the bank monday or tuesday",
+      "why": "Two days or two times are a choice the person hasn't made yet, so neither is picked."
+    },
+    {
+      "line": "call the bank wednesday week",
+      "title": "call the bank",
+      "start": "2026-04-01"
+    },
+    {
+      "line": "call the bank monday week",
+      "title": "call the bank",
+      "start": "2026-03-30"
+    },
+    {
+      "line": "call the bank on the 24th",
+      "title": "call the bank",
+      "start": "2026-03-24"
+    },
+    {
+      "line": "call the bank the 24th",
+      "title": "call the bank",
+      "start": "2026-03-24"
+    },
+    {
+      "line": "call the bank 24th",
+      "title": "call the bank 24th",
+      "why": "'the 24th' names a day; a bare '24th' could be a floor, a street or a birthday."
+    },
+    {
+      "line": "call the bank 24th march",
+      "title": "call the bank",
+      "start": "2026-03-24"
+    },
+    {
+      "line": "call the bank on 24th at 3",
+      "title": "call the bank",
+      "start": "2026-03-24T15:00:00"
+    },
+    {
+      "line": "call the bank on the 24th at 3pm",
+      "title": "call the bank",
+      "start": "2026-03-24T15:00:00"
+    },
+    {
+      "line": "call the bank 24 mar 3pm",
+      "title": "call the bank",
+      "start": "2026-03-24T15:00:00"
+    },
+    {
+      "line": "call the bank last friday",
+      "title": "call the bank",
+      "start": "2026-03-13"
+    },
+    {
+      "line": "call the bank yesterday",
+      "title": "call the bank",
+      "start": "2026-03-17"
+    },
+    {
+      "line": "call the bank thurs aft",
+      "title": "call the bank",
+      "start": "2026-03-19T15:00:00"
+    },
+    {
+      "line": "remind me to call mom tomorrow at 5",
+      "title": "remind me to call mom",
+      "start": "2026-03-19T17:00:00"
+    },
+    {
+      "line": "remind me to take the bins out tonight",
+      "title": "remind me to take the bins out",
+      "start": "2026-03-18T20:00:00"
+    },
+    {
+      "line": "remind me to pay the electric bill on friday",
+      "title": "remind me to pay the electric bill",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "remind me at 5 to call mom",
+      "title": "remind me to call mom",
+      "start": "2026-03-18T17:00:00"
+    },
+    {
+      "line": "schedule a meeting with raj next tuesday at two thirty",
+      "title": "schedule a meeting with raj",
+      "start": "2026-03-24T14:30:00"
+    },
+    {
+      "line": "meeting with raj tuesday at two thirty pm",
+      "title": "meeting with raj",
+      "start": "2026-03-24T14:30:00"
+    },
+    {
+      "line": "book a haircut for saturday at eleven am",
+      "title": "book a haircut",
+      "start": "2026-03-21T11:00:00"
+    },
+    {
+      "line": "add milk to the shopping list",
+      "title": "add milk to the shopping list"
+    },
+    {
+      "line": "dentist appointment on march twenty third at nine am",
+      "title": "dentist appointment",
+      "start": "2026-03-23T09:00:00"
+    },
+    {
+      "line": "call dad on sunday afternoon at four",
+      "title": "call dad",
+      "start": "2026-03-22T16:00:00"
+    },
+    {
+      "line": "set up a call with legal for thursday morning",
+      "title": "set up a call with legal",
+      "start": "2026-03-19T09:00:00"
+    },
+    {
+      "line": "take the car in for service next wednesday at 8 am",
+      "title": "take the car in for service",
+      "start": "2026-03-25T08:00:00"
+    },
+    {
+      "line": "pick up dry cleaning after work tomorrow",
+      "title": "pick up dry cleaning after work",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "buy flowers for mum before sunday",
+      "title": "buy flowers for mum",
+      "start": "2026-03-22"
+    },
+    {
+      "line": "team lunch next friday from twelve to one",
+      "title": "team lunch",
+      "start": "2026-03-27T12:00:00",
+      "end": "2026-03-27T13:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "lunch with sarah tomorrow at noon at the deli",
+      "title": "lunch with sarah at the deli",
+      "start": "2026-03-19T12:00:00"
+    },
+    {
+      "line": "water plants every sunday morning",
+      "title": "water plants",
+      "start": "2026-03-22T09:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=SU"
+    },
+    {
+      "line": "water plants sunday mornings",
+      "title": "water plants",
+      "start": "2026-03-22T09:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=SU"
+    },
+    {
+      "line": "water plants every 3 days",
+      "title": "water plants",
+      "rrule": "FREQ=DAILY;INTERVAL=3"
+    },
+    {
+      "line": "water plants every third day",
+      "title": "water plants",
+      "rrule": "FREQ=DAILY;INTERVAL=3"
+    },
+    {
+      "line": "water plants every few days",
+      "title": "water plants every few days",
+      "why": "No day of the month to repeat on."
+    },
+    {
+      "line": "take out recycling every other thursday night",
+      "title": "take out recycling",
+      "start": "2026-03-19T20:00:00",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=TH"
+    },
+    {
+      "line": "pay rent on the first of every month",
+      "title": "pay rent",
+      "start": "2026-04-01",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "pay rent first of the month",
+      "title": "pay rent",
+      "start": "2026-04-01"
+    },
+    {
+      "line": "pay rent on the first",
+      "title": "pay rent",
+      "start": "2026-04-01"
+    },
+    {
+      "line": "feed the cat twice a day",
+      "title": "feed the cat twice a day",
+      "why": "Pikos has no repeat of more than once a day, and one of the times would be a wrong guess."
+    },
+    {
+      "line": "parent teacher conference oct 14 at 4:15",
+      "title": "parent teacher conference",
+      "start": "2026-10-14T16:15:00"
+    },
+    {
+      "line": "flight to nyc 12/20 6:40am",
+      "title": "flight to nyc",
+      "start": "2026-12-20T06:40:00"
+    },
+    {
+      "line": "flight to nyc dec 20 6:40 am ua 482",
+      "title": "flight to nyc ua 482",
+      "start": "2026-12-20T06:40:00"
+    },
+    {
+      "line": "fly home sun 7:15pm",
+      "title": "fly home",
+      "start": "2026-03-22T19:15:00"
+    },
+    {
+      "line": "drop off car mon 8am",
+      "title": "drop off car",
+      "start": "2026-03-23T08:00:00"
+    },
+    {
+      "line": "drop off car mon 8",
+      "title": "drop off car",
+      "start": "2026-03-23T08:00:00"
+    },
+    {
+      "line": "hair fri 4:30",
+      "title": "hair",
+      "start": "2026-03-20T16:30:00"
+    },
+    {
+      "line": "hair fri 4:30p",
+      "title": "hair",
+      "start": "2026-03-20T16:30:00"
+    },
+    {
+      "line": "nails sat 11a",
+      "title": "nails",
+      "start": "2026-03-21T11:00:00"
+    },
+    {
+      "line": "nails sat 1130",
+      "title": "nails",
+      "start": "2026-03-21T11:30:00"
+    },
+    {
+      "line": "nails sat 1130am",
+      "title": "nails",
+      "start": "2026-03-21T11:30:00"
+    },
+    {
+      "line": "bbq sat 2pm-6pm",
+      "title": "bbq",
+      "start": "2026-03-21T14:00:00",
+      "end": "2026-03-21T18:00:00",
+      "minutes": 240
+    },
+    {
+      "line": "bbq sat 2-6",
+      "title": "bbq",
+      "start": "2026-03-21T14:00:00",
+      "end": "2026-03-21T18:00:00",
+      "minutes": 240
+    },
+    {
+      "line": "bbq sat 2 - 6pm",
+      "title": "bbq",
+      "start": "2026-03-21T14:00:00",
+      "end": "2026-03-21T18:00:00",
+      "minutes": 240
+    },
+    {
+      "line": "bbq sat 2pm til late",
+      "title": "bbq til late",
+      "start": "2026-03-21T14:00:00"
+    },
+    {
+      "line": "bbq sat from 2",
+      "title": "bbq",
+      "start": "2026-03-21T14:00:00"
+    },
+    {
+      "line": "bbq sat 2pm for 3 hours",
+      "title": "bbq",
+      "start": "2026-03-21T14:00:00",
+      "end": "2026-03-21T17:00:00",
+      "minutes": 180
+    },
+    {
+      "line": "bbq sat 2pm for 3h",
+      "title": "bbq",
+      "start": "2026-03-21T14:00:00",
+      "end": "2026-03-21T17:00:00",
+      "minutes": 180
+    },
+    {
+      "line": "bbq sat 2pm 3h",
+      "title": "bbq",
+      "start": "2026-03-21T14:00:00",
+      "end": "2026-03-21T17:00:00",
+      "minutes": 180
+    },
+    {
+      "line": "bbq sat 2pm for 3 hrs",
+      "title": "bbq",
+      "start": "2026-03-21T14:00:00",
+      "end": "2026-03-21T17:00:00",
+      "minutes": 180
+    },
+    {
+      "line": "work out 45 min tomorrow",
+      "title": "work out 45 min",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "work out tomorrow 6am 45 min",
+      "title": "work out",
+      "start": "2026-03-19T06:00:00",
+      "end": "2026-03-19T06:45:00",
+      "minutes": 45
+    },
+    {
+      "line": "work out for 45 min tomorrow",
+      "title": "work out",
+      "start": "2026-03-19",
+      "minutes": 45
+    },
+    {
+      "line": "deep work 9-11",
+      "title": "deep work 9-11",
+      "why": "A number with no unit or a stray decimal could be a price, a score or a version."
+    },
+    {
+      "line": "deep work 9-11am",
+      "title": "deep work",
+      "start": "2026-03-19T09:00:00",
+      "end": "2026-03-19T11:00:00",
+      "minutes": 120
+    },
+    {
+      "line": "deep work 9 to 11 tomorrow",
+      "title": "deep work",
+      "start": "2026-03-19T09:00:00",
+      "end": "2026-03-19T11:00:00",
+      "minutes": 120
+    },
+    {
+      "line": "deep work tomorrow 9-12",
+      "title": "deep work",
+      "start": "2026-03-19T09:00:00",
+      "end": "2026-03-19T12:00:00",
+      "minutes": 180
+    },
+    {
+      "line": "deep work tomorrow 9am-12",
+      "title": "deep work",
+      "start": "2026-03-19T09:00:00",
+      "end": "2026-03-19T12:00:00",
+      "minutes": 180
+    },
+    {
+      "line": "deep work tomorrow 9am to 12pm",
+      "title": "deep work",
+      "start": "2026-03-19T09:00:00",
+      "end": "2026-03-19T12:00:00",
+      "minutes": 180
+    },
+    {
+      "line": "deep work tomorrow 9-12pm",
+      "title": "deep work",
+      "start": "2026-03-19T09:00:00",
+      "end": "2026-03-19T12:00:00",
+      "minutes": 180
+    },
+    {
+      "line": "deep work tomorrow 11-1",
+      "title": "deep work",
+      "start": "2026-03-19T11:00:00",
+      "end": "2026-03-19T13:00:00",
+      "minutes": 120
+    },
+    {
+      "line": "deep work tomorrow 11-1pm",
+      "title": "deep work",
+      "start": "2026-03-19T11:00:00",
+      "end": "2026-03-19T13:00:00",
+      "minutes": 120
+    },
+    {
+      "line": "deep work tomorrow 11am-1pm",
+      "title": "deep work",
+      "start": "2026-03-19T11:00:00",
+      "end": "2026-03-19T13:00:00",
+      "minutes": 120
+    },
+    {
+      "line": "deep work tomorrow 11am - 1",
+      "title": "deep work",
+      "start": "2026-03-19T11:00:00",
+      "end": "2026-03-19T13:00:00",
+      "minutes": 120
+    },
+    {
+      "line": "deep work mon 1-3",
+      "title": "deep work",
+      "start": "2026-03-23T13:00:00",
+      "end": "2026-03-23T15:00:00",
+      "minutes": 120
+    },
+    {
+      "line": "deep work from 1 to 3 on monday",
+      "title": "deep work",
+      "start": "2026-03-23T13:00:00",
+      "end": "2026-03-23T15:00:00",
+      "minutes": 120
+    },
+    {
+      "line": "shift 9-5 tomorrow",
+      "title": "shift",
+      "start": "2026-03-19T09:00:00",
+      "end": "2026-03-19T17:00:00",
+      "minutes": 480,
+      "why": "With no am or pm, 1 to 6 is the afternoon and 7 to 11 the morning."
+    },
+    {
+      "line": "shift tomorrow 9-5pm",
+      "title": "shift",
+      "start": "2026-03-19T09:00:00",
+      "end": "2026-03-19T17:00:00",
+      "minutes": 480
+    },
+    {
+      "line": "shift fri 10pm-6am",
+      "title": "shift",
+      "start": "2026-03-20T22:00:00",
+      "end": "2026-03-21T06:00:00",
+      "minutes": 480
+    },
+    {
+      "line": "shift fri 10p-6a",
+      "title": "shift",
+      "start": "2026-03-20T22:00:00",
+      "end": "2026-03-21T06:00:00",
+      "minutes": 480
+    },
+    {
+      "line": "movie tonight at 8",
+      "title": "movie",
+      "start": "2026-03-18T20:00:00"
+    },
+    {
+      "line": "movie at 8 tonight",
+      "title": "movie",
+      "start": "2026-03-18T20:00:00"
+    },
+    {
+      "line": "movie 8 tonight",
+      "title": "movie",
+      "start": "2026-03-18T20:00:00"
+    },
+    {
+      "line": "movie 8pm tonight",
+      "title": "movie",
+      "start": "2026-03-18T20:00:00"
+    },
+    {
+      "line": "movie tonight 8:15",
+      "title": "movie",
+      "start": "2026-03-18T20:15:00"
+    },
+    {
+      "line": "movie at 8:15 tonight",
+      "title": "movie",
+      "start": "2026-03-18T20:15:00"
+    },
+    {
+      "line": "movie sat night",
+      "title": "movie",
+      "start": "2026-03-21T20:00:00"
+    },
+    {
+      "line": "movie sat night at 9",
+      "title": "movie",
+      "start": "2026-03-21T21:00:00"
+    },
+    {
+      "line": "movie sat 9",
+      "title": "movie",
+      "start": "2026-03-21T21:00:00"
+    },
+    {
+      "line": "date night friday",
+      "title": "date night",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "date night friday at 8",
+      "title": "date night",
+      "start": "2026-03-20T20:00:00"
+    },
+    {
+      "line": "party new years eve",
+      "title": "party new years eve",
+      "why": "Holidays aren't dates Pikos knows."
+    },
+    {
+      "line": "christmas shopping by dec 20",
+      "title": "christmas shopping",
+      "start": "2026-12-20"
+    },
+    {
+      "line": "buy christmas gifts dec 1",
+      "title": "buy christmas gifts",
+      "start": "2026-12-01"
+    },
+    {
+      "line": "mom bday 5/3",
+      "title": "mom bday",
+      "start": "2026-05-03"
+    },
+    {
+      "line": "mom bday 5/3 every year",
+      "title": "mom bday",
+      "start": "2026-05-03",
+      "rrule": "FREQ=YEARLY"
+    },
+    {
+      "line": "renew passport by june",
+      "title": "renew passport",
+      "start": "2026-06-01"
+    },
+    {
+      "line": "renew passport in june",
+      "title": "renew passport",
+      "start": "2026-06-01"
+    },
+    {
+      "line": "renew passport june 2027",
+      "title": "renew passport",
+      "start": "2027-06-01"
+    },
+    {
+      "line": "renew passport june 1 2027",
+      "title": "renew passport",
+      "start": "2027-06-01"
+    },
+    {
+      "line": "renew passport 1 june 2027",
+      "title": "renew passport",
+      "start": "2027-06-01"
+    },
+    {
+      "line": "renew passport 06/01/2027",
+      "title": "renew passport",
+      "start": "2027-06-01"
+    },
+    {
+      "line": "renew license before aug 3",
+      "title": "renew license",
+      "start": "2026-08-03"
+    },
+    {
+      "line": "tax return due jan 31",
+      "title": "tax return due",
+      "start": "2027-01-31"
+    },
+    {
+      "line": "tax return due 31 jan",
+      "title": "tax return due",
+      "start": "2027-01-31"
+    },
+    {
+      "line": "submit report by thurs",
+      "title": "submit report",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "submit report by thursday 5pm",
+      "title": "submit report",
+      "start": "2026-03-19T17:00:00"
+    },
+    {
+      "line": "submit report by thursday at 5",
+      "title": "submit report",
+      "start": "2026-03-19T17:00:00"
+    },
+    {
+      "line": "submit report thursday eod",
+      "title": "submit report",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "submit report cob friday",
+      "title": "submit report",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "submit report eow",
+      "title": "submit report eow",
+      "why": "Where a week ends depends on a setting the parser doesn't know."
+    },
+    {
+      "line": "submit report next tues 9:30",
+      "title": "submit report",
+      "start": "2026-03-24T09:30:00"
+    },
+    {
+      "line": "submit report tuesday next week",
+      "title": "submit report",
+      "start": "2026-03-24"
+    },
+    {
+      "line": "submit report next week tuesday",
+      "title": "submit report",
+      "start": "2026-03-24"
+    },
+    {
+      "line": "submit report next week on tuesday",
+      "title": "submit report",
+      "start": "2026-03-24"
+    },
+    {
+      "line": "submit report next week",
+      "title": "submit report",
+      "start": "2026-03-25"
+    },
+    {
+      "line": "submit report week after next",
+      "title": "submit report",
+      "start": "2026-04-01"
+    },
+    {
+      "line": "submit report the week of april 6",
+      "title": "submit report",
+      "start": "2026-04-06"
+    },
+    {
+      "line": "submit report in 3 weeks",
+      "title": "submit report",
+      "start": "2026-04-08"
+    },
+    {
+      "line": "submit report in three weeks",
+      "title": "submit report",
+      "start": "2026-04-08"
+    },
+    {
+      "line": "submit report 3 weeks from now",
+      "title": "submit report",
+      "start": "2026-04-08"
+    },
+    {
+      "line": "submit report in a month",
+      "title": "submit report",
+      "start": "2026-04-18"
+    },
+    {
+      "line": "submit report in 6 months",
+      "title": "submit report",
+      "start": "2026-09-18"
+    },
+    {
+      "line": "submit report in a couple days",
+      "title": "submit report",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "submit report in a couple of weeks",
+      "title": "submit report",
+      "start": "2026-04-01"
+    },
+    {
+      "line": "submit report within 2 days",
+      "title": "submit report",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "submit report on fri at 14:00",
+      "title": "submit report",
+      "start": "2026-03-20T14:00:00"
+    },
+    {
+      "line": "submit report fri 14:00",
+      "title": "submit report",
+      "start": "2026-03-20T14:00:00"
+    },
+    {
+      "line": "submit report fri 14h",
+      "title": "submit report",
+      "start": "2026-03-20T14:00:00"
+    },
+    {
+      "line": "submit report fri at 1400",
+      "title": "submit report",
+      "start": "2026-03-20T14:00:00"
+    },
+    {
+      "line": "submit report fri 1400hrs",
+      "title": "submit report",
+      "start": "2026-03-20T14:00:00"
+    },
+    {
+      "line": "read chapter 3",
+      "title": "read chapter 3"
+    },
+    {
+      "line": "read chapters 3-4",
+      "title": "read chapters 3-4"
+    },
+    {
+      "line": "read chapters 3-4 tomorrow",
+      "title": "read chapters 3-4",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "read pages 10-12 tonight",
+      "title": "read pages 10-12",
+      "start": "2026-03-18T20:00:00"
+    },
+    {
+      "line": "read ch 5 tonight",
+      "title": "read ch 5",
+      "start": "2026-03-18T20:00:00"
+    },
+    {
+      "line": "buy 2 lemons",
+      "title": "buy 2 lemons"
+    },
+    {
+      "line": "buy 6 eggs tomorrow",
+      "title": "buy 6 eggs",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "buy 12 eggs sat",
+      "title": "buy 12 eggs",
+      "start": "2026-03-21"
+    },
+    {
+      "line": "buy 3-4 lemons",
+      "title": "buy 3-4 lemons"
+    },
+    {
+      "line": "buy 3-4 lemons tomorrow",
+      "title": "buy 3-4 lemons",
+      "start": "2026-03-19",
+      "why": "A number with no unit or a stray decimal could be a price, a score or a version."
+    },
+    {
+      "line": "order 2x4s friday",
+      "title": "order 2x4s",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "email 5 leads by friday",
+      "title": "email 5 leads",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "email top 10 list monday",
+      "title": "email top 10 list",
+      "start": "2026-03-23"
+    },
+    {
+      "line": "invoice 1042",
+      "title": "invoice 1042"
+    },
+    {
+      "line": "invoice 1042 friday",
+      "title": "invoice 1042",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "pay invoice 2026",
+      "title": "pay invoice 2026"
+    },
+    {
+      "line": "pay $30 to sam friday",
+      "title": "pay $30 to sam",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "pay £7.30 to sam",
+      "title": "pay £7.30 to sam"
+    },
+    {
+      "line": "apartment 4b viewing sat 11",
+      "title": "apartment 4b viewing",
+      "start": "2026-03-21T11:00:00",
+      "why": "A number an hour could be is the hour, unless that day of the month is the coming one."
+    },
+    {
+      "line": "room 302 mtg 2pm",
+      "title": "room 302 mtg",
+      "start": "2026-03-18T14:00:00"
+    },
+    {
+      "line": "mtg room 5 at 2",
+      "title": "mtg room 5",
+      "start": "2026-03-18T14:00:00"
+    },
+    {
+      "line": "flight ba 117 at 10:30",
+      "title": "flight ba 117",
+      "start": "2026-03-19T10:30:00"
+    },
+    {
+      "line": "bus 42 at 8:05",
+      "title": "bus 42",
+      "start": "2026-03-19T08:05:00"
+    },
+    {
+      "line": "version 2.0 release friday",
+      "title": "version 2.0 release",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "v1.2 launch mar 30",
+      "title": "v1.2 launch",
+      "start": "2026-03-30"
+    },
+    {
+      "line": "q2 planning",
+      "title": "q2 planning"
+    },
+    {
+      "line": "q2 planning mon 10am",
+      "title": "q2 planning",
+      "start": "2026-03-23T10:00:00"
+    },
+    {
+      "line": "1:1 with sam",
+      "title": "1:1 with sam"
+    },
+    {
+      "line": "1:1 with sam tues 2",
+      "title": "1:1 with sam",
+      "start": "2026-03-24T14:00:00"
+    },
+    {
+      "line": "1:1 w/ sam weds 2pm",
+      "title": "1:1 w/ sam",
+      "start": "2026-03-18T14:00:00"
+    },
+    {
+      "line": "1:1 w/ sam weds 2-2:30",
+      "title": "1:1 w/ sam",
+      "start": "2026-03-18T14:00:00",
+      "end": "2026-03-18T14:30:00",
+      "minutes": 30
+    },
+    {
+      "line": "2nd interview wed 3pm",
+      "title": "2nd interview",
+      "start": "2026-03-18T15:00:00"
+    },
+    {
+      "line": "3rd draft due friday",
+      "title": "3rd draft due",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "second opinion from dr lee",
+      "title": "second opinion from dr lee"
+    },
+    {
+      "line": "first monday back",
+      "title": "first monday back"
+    },
+    {
+      "line": "one on one with priya thurs at 1",
+      "title": "one on one with priya",
+      "start": "2026-03-19T13:00:00"
+    },
+    {
+      "line": "five min call with ann",
+      "title": "five min call with ann"
+    },
+    {
+      "line": "five min call with ann at 3",
+      "title": "five min call with ann",
+      "start": "2026-03-18T15:00:00"
+    },
+    {
+      "line": "10 min walk",
+      "title": "10 min walk"
+    },
+    {
+      "line": "30 min run tomorrow",
+      "title": "30 min run",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "2 week notice",
+      "title": "2 week notice"
+    },
+    {
+      "line": "the week ahead",
+      "title": "the week ahead"
+    },
+    {
+      "line": "may need new tires",
+      "title": "may need new tires"
+    },
+    {
+      "line": "may day bbq may 1",
+      "title": "may day bbq",
+      "start": "2026-05-01"
+    },
+    {
+      "line": "march to the beat",
+      "title": "march to the beat",
+      "why": "April, May, June, August and Jan are names too, so a month alone needs 'in', 'by' or a day."
+    },
+    {
+      "line": "marching band practice",
+      "title": "marching band practice"
+    },
+    {
+      "line": "sat prep",
+      "title": "sat prep",
+      "why": "The day is part of a name."
+    },
+    {
+      "line": "sun screen",
+      "title": "sun screen",
+      "why": "The day is part of a name."
+    },
+    {
+      "line": "sunscreen",
+      "title": "sunscreen"
+    },
+    {
+      "line": "mon ami dinner",
+      "title": "mon ami dinner"
+    },
+    {
+      "line": "buy sun hat",
+      "title": "buy sun hat"
+    },
+    {
+      "line": "second hand shop",
+      "title": "second hand shop"
+    },
+    {
+      "line": "minute taking at board mtg",
+      "title": "minute taking at board mtg"
+    },
+    {
+      "line": "hour of code",
+      "title": "hour of code"
+    },
+    {
+      "line": "day trip planning",
+      "title": "day trip planning"
+    },
+    {
+      "line": "weekend plans",
+      "title": "weekend plans"
+    },
+    {
+      "line": "morning pages",
+      "title": "morning pages"
+    },
+    {
+      "line": "evening walk",
+      "title": "evening walk"
+    },
+    {
+      "line": "good morning email",
+      "title": "good morning email"
+    },
+    {
+      "line": "night shift handover",
+      "title": "night shift handover"
+    },
+    {
+      "line": "noon report",
+      "title": "report",
+      "start": "2026-03-19T12:00:00",
+      "why": "A day in front of a noun is still read, and lit as it's typed."
+    },
+    {
+      "line": "midnight snack",
+      "title": "midnight snack"
+    },
+    {
+      "line": "fix the 9am bug",
+      "title": "fix the 9am bug",
+      "why": "The hour names a thing."
+    },
+    {
+      "line": "review friday's notes",
+      "title": "review friday's notes",
+      "why": "The day is part of a name."
+    },
+    {
+      "line": "monday's agenda",
+      "title": "monday's agenda",
+      "why": "The day is part of a name."
+    },
+    {
+      "line": "friday standup notes",
+      "title": "standup notes",
+      "start": "2026-03-20",
+      "why": "A day in front of a noun is still read, and lit as it's typed."
+    },
+    {
+      "line": "sunday roast",
+      "title": "sunday roast",
+      "why": "The day is part of a name."
+    },
+    {
+      "line": "sunday roast sunday 1pm",
+      "title": "sunday roast",
+      "start": "2026-03-22T13:00:00"
+    },
+    {
+      "line": "black friday deals",
+      "title": "black friday deals",
+      "why": "The day is part of a name."
+    },
+    {
+      "line": "good friday service",
+      "title": "good friday service",
+      "why": "The day is part of a name."
+    },
+    {
+      "line": "ash wednesday",
+      "title": "ash wednesday"
+    },
+    {
+      "line": "super bowl sunday party",
+      "title": "super bowl sunday party"
+    },
+    {
+      "line": "call 555-1234",
+      "title": "call 555-1234"
+    },
+    {
+      "line": "call 555-1234 tomorrow",
+      "title": "call 555-1234",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "call +44 20 7946 0958 mon",
+      "title": "call +44 20 7946 0958",
+      "start": "2026-03-23"
+    },
+    {
+      "line": "call 0800 123 456 at 10",
+      "title": "call 0800 123 456",
+      "start": "2026-03-19T10:00:00"
+    },
+    {
+      "line": "24 hour fitness",
+      "title": "24 hour fitness"
+    },
+    {
+      "line": "7 11 run",
+      "title": "7 11 run"
+    },
+    {
+      "line": "9 to 5 poster",
+      "title": "9 to 5 poster"
+    },
+    {
+      "line": "4th of july fireworks",
+      "title": "fireworks",
+      "start": "2026-07-04"
+    },
+    {
+      "line": "4th july fireworks",
+      "title": "fireworks",
+      "start": "2026-07-04"
+    },
+    {
+      "line": "july 4th fireworks",
+      "title": "fireworks",
+      "start": "2026-07-04"
+    },
+    {
+      "line": "dinner w/ parents 4/5 @ 6:30",
+      "title": "dinner w/ parents",
+      "start": "2026-04-05T18:30:00"
+    },
+    {
+      "line": "dinner w/ parents sun 6ish",
+      "title": "dinner w/ parents",
+      "start": "2026-03-22T18:00:00"
+    },
+    {
+      "line": "dinner w/ parents sunday around 6",
+      "title": "dinner w/ parents",
+      "start": "2026-03-22T18:00:00"
+    },
+    {
+      "line": "brunch sun 11",
+      "title": "brunch",
+      "start": "2026-03-22T11:00:00"
+    },
+    {
+      "line": "brunch sunday at 11",
+      "title": "brunch",
+      "start": "2026-03-22T11:00:00"
+    },
+    {
+      "line": "breakfast w kim tues 8",
+      "title": "breakfast w kim",
+      "start": "2026-03-24T08:00:00"
+    },
+    {
+      "line": "breakfast tues at 6",
+      "title": "breakfast",
+      "start": "2026-03-24T06:00:00",
+      "why": "An evening word like dinner turns 5 to 11 into the evening, and breakfast turns 4 to 11 into the morning."
+    },
+    {
+      "line": "wake up at 6",
+      "title": "wake up",
+      "start": "2026-03-19T06:00:00",
+      "why": "An evening word like dinner turns 5 to 11 into the evening, and breakfast turns 4 to 11 into the morning."
+    },
+    {
+      "line": "wake up at 6 tomorrow",
+      "title": "wake up",
+      "start": "2026-03-19T06:00:00"
+    },
+    {
+      "line": "alarm 5:30 tomorrow",
+      "title": "alarm",
+      "start": "2026-03-19T05:30:00"
+    },
+    {
+      "line": "school play thurs @ 6",
+      "title": "school play",
+      "start": "2026-03-19T18:00:00"
+    },
+    {
+      "line": "swim lessons weds 4:15-5",
+      "title": "swim lessons",
+      "start": "2026-03-18T16:15:00",
+      "end": "2026-03-18T17:00:00",
+      "minutes": 45
+    },
+    {
+      "line": "swim lessons weds 4:15 to 5",
+      "title": "swim lessons",
+      "start": "2026-03-18T16:15:00",
+      "end": "2026-03-18T17:00:00",
+      "minutes": 45
+    },
+    {
+      "line": "swim lessons every weds 4:15",
+      "title": "swim lessons",
+      "start": "2026-03-25T16:15:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=WE"
+    },
+    {
+      "line": "swim lessons every weds at 4:15 for 45 min",
+      "title": "swim lessons",
+      "start": "2026-03-25T16:15:00",
+      "end": "2026-03-25T17:00:00",
+      "minutes": 45,
+      "rrule": "FREQ=WEEKLY;BYDAY=WE"
+    },
+    {
+      "line": "piano every thurs 5",
+      "title": "piano",
+      "start": "2026-03-19T17:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=TH"
+    },
+    {
+      "line": "piano every thurs at 5",
+      "title": "piano",
+      "start": "2026-03-19T17:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=TH"
+    },
+    {
+      "line": "piano every thurs at 5pm until june",
+      "title": "piano",
+      "start": "2026-03-19T17:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=TH;UNTIL=20260601T235959"
+    },
+    {
+      "line": "piano thurs 5pm weekly",
+      "title": "piano",
+      "start": "2026-03-19T17:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=TH"
+    },
+    {
+      "line": "piano thursdays 5pm",
+      "title": "piano",
+      "start": "2026-03-19T17:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=TH"
+    },
+    {
+      "line": "piano thurs 5pm every week",
+      "title": "piano",
+      "start": "2026-03-19T17:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=TH"
+    },
+    {
+      "line": "team sync every mon 10",
+      "title": "team sync",
+      "start": "2026-03-23T10:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO"
+    },
+    {
+      "line": "team sync every mon 10-10:30",
+      "title": "team sync",
+      "start": "2026-03-23T10:00:00",
+      "end": "2026-03-23T10:30:00",
+      "minutes": 30,
+      "rrule": "FREQ=WEEKLY;BYDAY=MO"
+    },
+    {
+      "line": "team sync every mon at 10am til may 1",
+      "title": "team sync",
+      "start": "2026-03-23T10:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20260501T235959"
+    },
+    {
+      "line": "team sync biweekly mon 10am",
+      "title": "team sync",
+      "start": "2026-03-23T10:00:00",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO"
+    },
+    {
+      "line": "team sync bi-weekly mon 10am",
+      "title": "team sync",
+      "start": "2026-03-23T10:00:00",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO"
+    },
+    {
+      "line": "team sync bi weekly on mondays",
+      "title": "team sync",
+      "start": "2026-03-23",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO"
+    },
+    {
+      "line": "team sync every 2 weeks on mon",
+      "title": "team sync",
+      "start": "2026-03-23",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO"
+    },
+    {
+      "line": "team sync alternate mondays",
+      "title": "team sync",
+      "start": "2026-03-23",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO"
+    },
+    {
+      "line": "team sync every monday except holidays",
+      "title": "team sync except holidays",
+      "start": "2026-03-23",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO"
+    },
+    {
+      "line": "yoga tues & thurs 6pm",
+      "title": "yoga",
+      "starts": [
+        "2026-03-19T18:00:00",
+        "2026-03-24T18:00:00"
+      ]
+    },
+    {
+      "line": "yoga tues/thurs 6pm",
+      "title": "yoga",
+      "starts": [
+        "2026-03-19T18:00:00",
+        "2026-03-24T18:00:00"
+      ]
+    },
+    {
+      "line": "yoga tues and thurs at 6pm",
+      "title": "yoga",
+      "starts": [
+        "2026-03-19T18:00:00",
+        "2026-03-24T18:00:00"
+      ]
+    },
+    {
+      "line": "yoga tuesday thursday 6pm",
+      "title": "yoga",
+      "starts": [
+        "2026-03-19T18:00:00",
+        "2026-03-24T18:00:00"
+      ]
+    },
+    {
+      "line": "yoga tuesday, thursday 6pm",
+      "title": "yoga",
+      "starts": [
+        "2026-03-19T18:00:00",
+        "2026-03-24T18:00:00"
+      ]
+    },
+    {
+      "line": "yoga every tues thurs 6pm",
+      "title": "yoga",
+      "start": "2026-03-19T18:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU,TH"
+    },
+    {
+      "line": "yoga every tuesday & thursday",
+      "title": "yoga",
+      "start": "2026-03-19",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU,TH"
+    },
+    {
+      "line": "yoga on tuesdays and thursdays 6pm",
+      "title": "yoga",
+      "start": "2026-03-19T18:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU,TH"
+    },
+    {
+      "line": "yoga weekends 9am",
+      "title": "yoga",
+      "start": "2026-03-21T09:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=SA,SU"
+    },
+    {
+      "line": "yoga every weekend",
+      "title": "yoga",
+      "start": "2026-03-21",
+      "rrule": "FREQ=WEEKLY;BYDAY=SA,SU"
+    },
+    {
+      "line": "yoga weekday mornings",
+      "title": "yoga",
+      "start": "2026-03-19T09:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
+    },
+    {
+      "line": "yoga weeknights 7pm",
+      "title": "yoga",
+      "start": "2026-03-19T19:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
+    },
+    {
+      "line": "trash every wed",
+      "title": "trash",
+      "start": "2026-03-25",
+      "rrule": "FREQ=WEEKLY;BYDAY=WE"
+    },
+    {
+      "line": "haircut every 6 weeks",
+      "title": "haircut",
+      "rrule": "FREQ=WEEKLY;INTERVAL=6"
+    },
+    {
+      "line": "haircut every six weeks sat 10am",
+      "title": "haircut",
+      "start": "2026-03-21T10:00:00",
+      "rrule": "FREQ=WEEKLY;INTERVAL=6;BYDAY=SA"
+    },
+    {
+      "line": "haircut every month",
+      "title": "haircut",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "dentist every 6 mos",
+      "title": "dentist",
+      "rrule": "FREQ=MONTHLY;INTERVAL=6"
+    },
+    {
+      "line": "dentist every six months",
+      "title": "dentist",
+      "rrule": "FREQ=MONTHLY;INTERVAL=6"
+    },
+    {
+      "line": "vet annually in may",
+      "title": "vet",
+      "start": "2026-05-01",
+      "rrule": "FREQ=YEARLY"
+    },
+    {
+      "line": "invoice clients monthly",
+      "title": "invoice clients",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "invoice clients last friday of the month",
+      "title": "invoice clients last friday of the month",
+      "why": "'of the month' could be this month's or every month's; 'every' settles it."
+    },
+    {
+      "line": "invoice clients last friday of every month",
+      "title": "invoice clients",
+      "start": "2026-03-27",
+      "rrule": "FREQ=MONTHLY;BYDAY=FR;BYSETPOS=-1"
+    },
+    {
+      "line": "invoice clients last day of the month",
+      "title": "invoice clients",
+      "start": "2026-03-31"
+    },
+    {
+      "line": "invoice clients on the last day of the month",
+      "title": "invoice clients",
+      "start": "2026-03-31"
+    },
+    {
+      "line": "invoice clients end of month",
+      "title": "invoice clients",
+      "start": "2026-03-31"
+    },
+    {
+      "line": "invoice clients every month end",
+      "title": "invoice clients",
+      "start": "2026-03-31",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=-1"
+    },
+    {
+      "line": "invoice clients monthly on the last friday",
+      "title": "invoice clients",
+      "start": "2026-03-27",
+      "rrule": "FREQ=MONTHLY;BYDAY=FR;BYSETPOS=-1"
+    },
+    {
+      "line": "invoice clients 3rd friday of the month",
+      "title": "invoice clients 3rd friday of the month",
+      "why": "'of the month' could be this month's or every month's; 'every' settles it."
+    },
+    {
+      "line": "all hands third thursday of every month 4pm",
+      "title": "all hands",
+      "start": "2026-03-19T16:00:00",
+      "rrule": "FREQ=MONTHLY;BYDAY=TH;BYSETPOS=3"
+    },
+    {
+      "line": "all hands first tues of each month at 10",
+      "title": "all hands",
+      "start": "2026-04-07T10:00:00",
+      "rrule": "FREQ=MONTHLY;BYDAY=TU;BYSETPOS=1"
+    },
+    {
+      "line": "timesheet every fri by 5pm",
+      "title": "timesheet",
+      "start": "2026-03-20T17:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=FR"
+    },
+    {
+      "line": "timesheet every friday 4:45pm #work !high",
+      "title": "timesheet",
+      "start": "2026-03-20T16:45:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=FR",
+      "tags": [
+        "work"
+      ],
+      "priority": "high"
+    },
+    {
+      "line": "timesheet fri #work ~admin !1",
+      "title": "timesheet",
+      "start": "2026-03-20",
+      "tags": [
+        "work"
+      ],
+      "folder": "admin",
+      "priority": "urgent"
+    },
+    {
+      "line": "#work email raj tmrw 9am",
+      "title": "email raj",
+      "start": "2026-03-19T09:00:00",
+      "tags": [
+        "work"
+      ]
+    },
+    {
+      "line": "email raj #work @tmrw 9am",
+      "title": "email raj",
+      "start": "2026-03-19T09:00:00",
+      "tags": [
+        "work"
+      ]
+    },
+    {
+      "line": "email raj tmrw 9am #work for 15m",
+      "title": "email raj",
+      "start": "2026-03-19T09:00:00",
+      "end": "2026-03-19T09:15:00",
+      "minutes": 15,
+      "tags": [
+        "work"
+      ]
+    },
+    {
+      "line": "email raj tmrw 9 #work",
+      "title": "email raj",
+      "start": "2026-03-19T09:00:00",
+      "tags": [
+        "work"
+      ]
+    },
+    {
+      "line": "call tom",
+      "title": "call tom"
+    },
+    {
+      "line": "call tom tomorrow",
+      "title": "call tom",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "call april",
+      "title": "call april",
+      "why": "April, May, June, August and Jan are names too, so a month alone needs 'in', 'by' or a day."
+    },
+    {
+      "line": "call april tomorrow",
+      "title": "call april",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "call may on may 3",
+      "title": "call may",
+      "start": "2026-05-03"
+    },
+    {
+      "line": "lunch with june",
+      "title": "lunch with june",
+      "why": "April, May, June, August and Jan are names too, so a month alone needs 'in', 'by' or a day."
+    },
+    {
+      "line": "lunch with june fri",
+      "title": "lunch with june",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "meet august 3pm fri",
+      "title": "meet august",
+      "start": "2026-03-20T15:00:00"
+    },
+    {
+      "line": "wknd trip sat-sun",
+      "title": "wknd trip",
+      "start": "2026-03-21",
+      "end": "2026-03-22"
+    },
+    {
+      "line": "wknd trip this wknd",
+      "title": "wknd trip",
+      "start": "2026-03-21"
+    },
+    {
+      "line": "cabin 4/3-4/6",
+      "title": "cabin",
+      "start": "2026-04-03",
+      "end": "2026-04-06"
+    },
+    {
+      "line": "cabin 4/3 - 4/6",
+      "title": "cabin",
+      "start": "2026-04-03",
+      "end": "2026-04-06"
+    },
+    {
+      "line": "cabin 4/3 to 4/6",
+      "title": "cabin",
+      "start": "2026-04-03",
+      "end": "2026-04-06"
+    },
+    {
+      "line": "cabin apr 3rd-6th",
+      "title": "cabin",
+      "start": "2026-04-03",
+      "end": "2026-04-06"
+    },
+    {
+      "line": "cabin apr 3rd to the 6th",
+      "title": "cabin",
+      "start": "2026-04-03",
+      "end": "2026-04-06"
+    },
+    {
+      "line": "cabin 3-6 apr",
+      "title": "cabin",
+      "start": "2026-04-03",
+      "end": "2026-04-06"
+    },
+    {
+      "line": "cabin mar 28 - apr 2",
+      "title": "cabin",
+      "start": "2026-03-28",
+      "end": "2026-04-02"
+    },
+    {
+      "line": "cabin 28 mar - 2 apr",
+      "title": "cabin",
+      "start": "2026-03-28",
+      "end": "2026-04-02"
+    },
+    {
+      "line": "cabin from sat 28 to mon 30",
+      "title": "cabin",
+      "start": "2026-03-28",
+      "end": "2026-03-30"
+    },
+    {
+      "line": "visit 5-7 may",
+      "title": "visit",
+      "start": "2026-05-05",
+      "end": "2026-05-07"
+    },
+    {
+      "line": "doctor wendsday 2pm",
+      "title": "doctor",
+      "start": "2026-03-18T14:00:00"
+    },
+    {
+      "line": "doctor wensday 2pm",
+      "title": "doctor",
+      "start": "2026-03-18T14:00:00"
+    },
+    {
+      "line": "doctor thrusday 2pm",
+      "title": "doctor",
+      "start": "2026-03-19T14:00:00"
+    },
+    {
+      "line": "doctor teusday 2pm",
+      "title": "doctor",
+      "start": "2026-03-24T14:00:00"
+    },
+    {
+      "line": "doctor saterday",
+      "title": "doctor",
+      "start": "2026-03-21"
+    },
+    {
+      "line": "doctor feburary 3",
+      "title": "doctor",
+      "start": "2027-02-03"
+    },
+    {
+      "line": "doctor tmrow 2pm",
+      "title": "doctor",
+      "start": "2026-03-19T14:00:00"
+    },
+    {
+      "line": "doctor tomoro 2pm",
+      "title": "doctor",
+      "start": "2026-03-19T14:00:00"
+    },
+    {
+      "line": "doctor Tomorrow At 2 PM",
+      "title": "doctor",
+      "start": "2026-03-19T14:00:00"
+    },
+    {
+      "line": "DOCTOR TMRW 2PM",
+      "title": "DOCTOR",
+      "start": "2026-03-19T14:00:00"
+    },
+    {
+      "line": "Doctor tomorrow at 2 p.m.",
+      "title": "Doctor",
+      "start": "2026-03-19T14:00:00"
+    },
+    {
+      "line": "doctor tomorrow at 2p",
+      "title": "doctor",
+      "start": "2026-03-19T14:00:00"
+    },
+    {
+      "line": "doctor tomorrow, 2pm",
+      "title": "doctor",
+      "start": "2026-03-19T14:00:00"
+    },
+    {
+      "line": "doctor tomorrow - 2pm",
+      "title": "doctor",
+      "start": "2026-03-19T14:00:00"
+    },
+    {
+      "line": "doctor: tomorrow 2pm",
+      "title": "doctor:",
+      "start": "2026-03-19T14:00:00"
+    },
+    {
+      "line": "doctor (tomorrow 2pm)",
+      "title": "doctor",
+      "start": "2026-03-19T14:00:00"
+    },
+    {
+      "line": "doctor tomorrow 2pm!",
+      "title": "doctor!",
+      "start": "2026-03-19T14:00:00"
+    },
+    {
+      "line": "doctor tomorrow 2pm.",
+      "title": "doctor",
+      "start": "2026-03-19T14:00:00"
+    },
+    {
+      "line": "doctor tomorrow 2pm?",
+      "title": "doctor?",
+      "start": "2026-03-19T14:00:00"
+    },
+    {
+      "line": "doctor 2pm tomorrow bring card",
+      "title": "doctor bring card",
+      "start": "2026-03-19T14:00:00"
+    },
+    {
+      "line": "doctor tomorrow 2pm bring card",
+      "title": "doctor bring card",
+      "start": "2026-03-19T14:00:00"
+    },
+    {
+      "line": "tomorrow 2pm doctor",
+      "title": "doctor",
+      "start": "2026-03-19T14:00:00"
+    },
+    {
+      "line": "tomorrow doctor at 2",
+      "title": "doctor",
+      "start": "2026-03-19T14:00:00"
+    },
+    {
+      "line": "at 3 call bob",
+      "title": "call bob",
+      "start": "2026-03-18T15:00:00"
+    },
+    {
+      "line": "at 3 tomorrow call bob",
+      "title": "call bob",
+      "start": "2026-03-19T15:00:00"
+    },
+    {
+      "line": "fri call bob",
+      "title": "call bob",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "friday: call bob",
+      "title": "call bob",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "fri 3pm call bob",
+      "title": "call bob",
+      "start": "2026-03-20T15:00:00"
+    },
+    {
+      "line": "in 10 min check oven",
+      "title": "check oven",
+      "start": "2026-03-18T12:10:00"
+    },
+    {
+      "line": "in 10 check oven",
+      "title": "in 10 check oven",
+      "why": "A bare number after 'in' has no unit."
+    },
+    {
+      "line": "in ten minutes check oven",
+      "title": "check oven",
+      "start": "2026-03-18T12:10:00"
+    },
+    {
+      "line": "check oven in 10 minutes",
+      "title": "check oven",
+      "start": "2026-03-18T12:10:00"
+    },
+    {
+      "line": "check oven in 10m",
+      "title": "check oven",
+      "start": "2026-03-18T12:10:00"
+    },
+    {
+      "line": "check oven in 1h",
+      "title": "check oven",
+      "start": "2026-03-18T13:00:00"
+    },
+    {
+      "line": "check oven in 1h30",
+      "title": "check oven",
+      "start": "2026-03-18T13:30:00"
+    },
+    {
+      "line": "check oven in 1 hr 15 min",
+      "title": "check oven",
+      "start": "2026-03-18T13:15:00"
+    },
+    {
+      "line": "check oven 10 min",
+      "title": "check oven 10 min"
+    },
+    {
+      "line": "stand up in five",
+      "title": "stand up in five",
+      "why": "A bare number after 'in' has no unit."
+    },
+    {
+      "line": "nap for an hour and a half at 2",
+      "title": "nap",
+      "start": "2026-03-18T14:00:00",
+      "end": "2026-03-18T15:30:00",
+      "minutes": 90
+    },
+    {
+      "line": "nap at 2 for 90 min",
+      "title": "nap",
+      "start": "2026-03-18T14:00:00",
+      "end": "2026-03-18T15:30:00",
+      "minutes": 90
+    },
+    {
+      "line": "nap at 2 for two hours",
+      "title": "nap",
+      "start": "2026-03-18T14:00:00",
+      "end": "2026-03-18T16:00:00",
+      "minutes": 120
+    },
+    {
+      "line": "nap at 2pm for twenty minutes",
+      "title": "nap",
+      "start": "2026-03-18T14:00:00",
+      "end": "2026-03-18T14:20:00",
+      "minutes": 20
+    },
+    {
+      "line": "nap at 2pm for half an hour",
+      "title": "nap",
+      "start": "2026-03-18T14:00:00",
+      "end": "2026-03-18T14:30:00",
+      "minutes": 30
+    },
+    {
+      "line": "nap at 2pm for 1h30m",
+      "title": "nap",
+      "start": "2026-03-18T14:00:00",
+      "end": "2026-03-18T15:30:00",
+      "minutes": 90
+    },
+    {
+      "line": "nap at 2pm for 1.5h",
+      "title": "nap",
+      "start": "2026-03-18T14:00:00",
+      "end": "2026-03-18T15:30:00",
+      "minutes": 90
+    },
+    {
+      "line": "nap 2pm 30min",
+      "title": "nap",
+      "start": "2026-03-18T14:00:00",
+      "end": "2026-03-18T14:30:00",
+      "minutes": 30
+    },
+    {
+      "line": "zoom w/ kai 3/20 4pm",
+      "title": "zoom w/ kai",
+      "start": "2026-03-20T16:00:00"
+    },
+    {
+      "line": "zoom w/ kai 20/3 4pm",
+      "title": "zoom w/ kai",
+      "start": "2026-03-20T16:00:00"
+    },
+    {
+      "line": "zoom w/ kai fri 3/20 4pm",
+      "title": "zoom w/ kai",
+      "start": "2026-03-20T16:00:00"
+    },
+    {
+      "line": "zoom w/ kai friday (3/20) 4pm",
+      "title": "zoom w/ kai",
+      "start": "2026-03-20T16:00:00"
+    },
+    {
+      "line": "zoom w/ kai 2026/03/20",
+      "title": "zoom w/ kai",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "zoom w/ kai 20 march at 4 in the afternoon",
+      "title": "zoom w/ kai",
+      "start": "2026-03-20T16:00:00"
+    },
+    {
+      "line": "zoom w/ kai fri at 9 in the morning",
+      "title": "zoom w/ kai",
+      "start": "2026-03-20T09:00:00"
+    },
+    {
+      "line": "zoom w/ kai at 9 in the morning tomorrow",
+      "title": "zoom w/ kai",
+      "start": "2026-03-19T09:00:00"
+    },
+    {
+      "line": "zoom w/ kai tomorrow in the morning",
+      "title": "zoom w/ kai",
+      "start": "2026-03-19T09:00:00"
+    },
+    {
+      "line": "zoom w/ kai tomorrow in the afternoon at 3",
+      "title": "zoom w/ kai",
+      "start": "2026-03-19T15:00:00"
+    },
+    {
+      "line": "zoom w/ kai mid april",
+      "title": "zoom w/ kai mid april",
+      "why": "Vague on purpose, so no day is picked."
+    },
+    {
+      "line": "zoom w/ kai early next week",
+      "title": "zoom w/ kai early",
+      "start": "2026-03-25"
+    },
+    {
+      "line": "zoom w/ kai sometime next week",
+      "title": "zoom w/ kai",
+      "start": "2026-03-25"
+    },
+    {
+      "line": "zoom w/ kai next week sometime",
+      "title": "zoom w/ kai",
+      "start": "2026-03-25"
+    },
+    {
+      "line": "zoom w/ kai soon",
+      "title": "zoom w/ kai soon",
+      "why": "Vague on purpose, so no day is picked."
+    },
+    {
+      "line": "zoom w/ kai at 12",
+      "title": "zoom w/ kai",
+      "start": "2026-03-19T12:00:00"
+    },
+    {
+      "line": "zoom w/ kai at 12 tomorrow",
+      "title": "zoom w/ kai",
+      "start": "2026-03-19T12:00:00"
+    },
+    {
+      "line": "zoom w/ kai at midnight",
+      "title": "zoom w/ kai",
+      "start": "2026-03-19T00:00:00"
+    },
+    {
+      "line": "zoom w/ kai fri midnight",
+      "title": "zoom w/ kai",
+      "start": "2026-03-20T00:00:00"
+    },
+    {
+      "line": "zoom w/ kai fri at 0900",
+      "title": "zoom w/ kai",
+      "start": "2026-03-20T09:00:00"
+    },
+    {
+      "line": "zoom w/ kai fri 09:00",
+      "title": "zoom w/ kai",
+      "start": "2026-03-20T09:00:00"
+    },
+    {
+      "line": "zoom w/ kai fri 9:00",
+      "title": "zoom w/ kai",
+      "start": "2026-03-20T09:00:00"
+    },
+    {
+      "line": "zoom w/ kai fri 9",
+      "title": "zoom w/ kai",
+      "start": "2026-03-20T09:00:00"
+    },
+    {
+      "line": "zoom w/ kai fri 9-930",
+      "title": "zoom w/ kai 9-930",
+      "start": "2026-03-20",
+      "why": "A number with no unit or a stray decimal could be a price, a score or a version."
+    },
+    {
+      "line": "zoom w/ kai fri 9:00-9:30",
+      "title": "zoom w/ kai",
+      "start": "2026-03-20T09:00:00",
+      "end": "2026-03-20T09:30:00",
+      "minutes": 30
+    },
+    {
+      "line": "zoom w/ kai fri 09:00-09:30",
+      "title": "zoom w/ kai",
+      "start": "2026-03-20T09:00:00",
+      "end": "2026-03-20T09:30:00",
+      "minutes": 30
+    },
+    {
+      "line": "zoom w/ kai fri 14:00-15:00",
+      "title": "zoom w/ kai",
+      "start": "2026-03-20T14:00:00",
+      "end": "2026-03-20T15:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "zoom w/ kai wed",
+      "title": "zoom w/ kai",
+      "start": "2026-03-18"
+    },
+    {
+      "line": "zoom w/ kai next wed",
+      "title": "zoom w/ kai",
+      "start": "2026-03-25"
+    },
+    {
+      "line": "zoom w/ kai this fri",
+      "title": "zoom w/ kai",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "zoom w/ kai coming friday",
+      "title": "zoom w/ kai",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "zoom w/ kai this coming friday",
+      "title": "zoom w/ kai",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "zoom w/ kai fri next week",
+      "title": "zoom w/ kai",
+      "start": "2026-03-27"
+    },
+    {
+      "line": "zoom w/ kai fri week",
+      "title": "zoom w/ kai",
+      "start": "2026-03-27"
+    },
+    {
+      "line": "zoom w/ kai a week on friday",
+      "title": "zoom w/ kai",
+      "start": "2026-03-27"
+    },
+    {
+      "line": "zoom w/ kai the friday after next",
+      "title": "zoom w/ kai the friday after next",
+      "why": "Vague on purpose, so no day is picked."
+    },
+    {
+      "line": "friday dinner with ana at 7",
+      "title": "dinner with ana",
+      "start": "2026-03-20T19:00:00"
+    },
+    {
+      "line": "fri lunch w sam 12:30",
+      "title": "lunch w sam",
+      "start": "2026-03-20T12:30:00"
+    },
+    {
+      "line": "saturday bbq at mikes 2-6",
+      "title": "bbq at mikes 2-6",
+      "start": "2026-03-21",
+      "why": "A number with no unit or a stray decimal could be a price, a score or a version."
+    },
+    {
+      "line": "at 3 call bob tomorrow",
+      "title": "call bob",
+      "start": "2026-03-19T15:00:00"
+    },
+    {
+      "line": "9-10 standup tomorrow",
+      "title": "9-10 standup",
+      "start": "2026-03-19",
+      "why": "A number with no unit or a stray decimal could be a price, a score or a version."
+    },
+    {
+      "line": "sunday call mum at 5 for 30 min",
+      "title": "call mum",
+      "start": "2026-03-22T17:00:00",
+      "end": "2026-03-22T17:30:00",
+      "minutes": 30
+    },
+    {
+      "line": "monday gym 6am",
+      "title": "gym",
+      "start": "2026-03-23T06:00:00"
+    },
+    {
+      "line": "next thursday book club at 7:30",
+      "title": "book club",
+      "start": "2026-03-26T19:30:00"
+    },
+    {
+      "line": "mar 24 dentist 9am",
+      "title": "dentist",
+      "start": "2026-03-24T09:00:00"
+    },
+    {
+      "line": "tomorrow at the office",
+      "title": "at the office",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "dinner for 6 tonight",
+      "title": "dinner for 6",
+      "start": "2026-03-18T20:00:00",
+      "why": "A quantity, not a time."
+    },
+    {
+      "line": "dinner for 6 friday at 8",
+      "title": "dinner for 6",
+      "start": "2026-03-20T20:00:00"
+    },
+    {
+      "line": "table for 4 at 7",
+      "title": "table for 4",
+      "start": "2026-03-18T19:00:00"
+    },
+    {
+      "line": "table for two at 7",
+      "title": "table for two",
+      "start": "2026-03-18T19:00:00"
+    },
+    {
+      "line": "gift for 2 yr old friday",
+      "title": "gift for 2 yr old",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "game night sat 7",
+      "title": "game night",
+      "start": "2026-03-21T19:00:00"
+    },
+    {
+      "line": "quiz night thurs 8pm",
+      "title": "quiz night",
+      "start": "2026-03-19T20:00:00"
+    },
+    {
+      "line": "season 2 finale tonight",
+      "title": "season 2 finale",
+      "start": "2026-03-18T20:00:00"
+    },
+    {
+      "line": "part 2 friday",
+      "title": "part 2",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "yoga on weekends",
+      "title": "yoga",
+      "start": "2026-03-21",
+      "rrule": "FREQ=WEEKLY;BYDAY=SA,SU"
+    },
+    {
+      "line": "vet in may",
+      "title": "vet",
+      "start": "2026-05-01"
+    },
+    {
+      "line": "vet by may",
+      "title": "vet",
+      "start": "2026-05-01"
+    },
+    {
+      "line": "trip in june 2027",
+      "title": "trip",
+      "start": "2027-06-01"
+    },
+    {
+      "line": "next week sometime call bob",
+      "title": "call bob",
+      "start": "2026-03-25"
+    },
+    {
+      "line": "this wknd clean garage",
+      "title": "clean garage",
+      "start": "2026-03-21"
+    },
+    {
+      "line": "clean garage this wknd",
+      "title": "clean garage",
+      "start": "2026-03-21"
+    },
+    {
+      "line": "every monday 9am standup",
+      "title": "standup",
+      "start": "2026-03-23T09:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO"
+    },
+    {
+      "line": "every tuesday and thursday gym 6-7am",
+      "title": "gym",
+      "start": "2026-03-19T06:00:00",
+      "end": "2026-03-19T07:00:00",
+      "minutes": 60,
+      "rrule": "FREQ=WEEKLY;BYDAY=TU,TH"
+    },
+    {
+      "line": "every other friday 1:1 with bo 2pm",
+      "title": "1:1 with bo",
+      "start": "2026-03-20T14:00:00",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=FR"
+    },
+    {
+      "line": "weekly review fri 4pm",
+      "title": "review",
+      "start": "2026-03-20T16:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=FR"
+    },
+    {
+      "line": "weekly review fridays 4pm",
+      "title": "review",
+      "start": "2026-03-20T16:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=FR"
+    },
+    {
+      "line": "daily standup 9:15",
+      "title": "standup",
+      "start": "2026-03-19T09:15:00",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "monthly report last day of the month",
+      "title": "report",
+      "start": "2026-03-31",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "quarterly taxes april 15",
+      "title": "quarterly taxes",
+      "start": "2026-04-15"
+    },
+    {
+      "line": "yearly physical oct 3",
+      "title": "physical",
+      "start": "2026-10-03",
+      "rrule": "FREQ=YEARLY"
+    },
+    {
+      "line": "morning run tomorrow 6",
+      "title": "morning run",
+      "start": "2026-03-19T18:00:00"
+    },
+    {
+      "line": "morning run every day 6am",
+      "title": "morning run",
+      "start": "2026-03-19T06:00:00",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "evening class tues 7",
+      "title": "evening class",
+      "start": "2026-03-24T19:00:00"
+    },
+    {
+      "line": "evening class weds 6-8",
+      "title": "evening class",
+      "start": "2026-03-18T18:00:00",
+      "end": "2026-03-18T20:00:00",
+      "minutes": 120
+    },
+    {
+      "line": "night out sat",
+      "title": "night out",
+      "start": "2026-03-21"
+    },
+    {
+      "line": "late night snack",
+      "title": "late night snack"
+    },
+    {
+      "line": "pick up at 5",
+      "title": "pick up",
+      "start": "2026-03-18T17:00:00"
+    },
+    {
+      "line": "pickup kids 3",
+      "title": "pickup kids 3",
+      "why": "A number with no unit or a stray decimal could be a price, a score or a version."
+    },
+    {
+      "line": "drop kids 8:30",
+      "title": "drop kids",
+      "start": "2026-03-19T08:30:00"
+    },
+    {
+      "line": "meet at 5 guys at noon",
+      "title": "meet at 5 guys",
+      "start": "2026-03-19T12:00:00",
+      "why": "The hour names a thing."
+    },
+    {
+      "line": "at home tomorrow",
+      "title": "at home",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "look at 2 flats sat",
+      "title": "look at 2 flats",
+      "start": "2026-03-21"
+    },
+    {
+      "line": "look at 3 bids by fri",
+      "title": "look at 3 bids",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "score 3-2",
+      "title": "score 3-2",
+      "why": "A number with no unit or a stray decimal could be a price, a score or a version."
+    },
+    {
+      "line": "review 3-2 result mon",
+      "title": "review 3-2 result",
+      "start": "2026-03-23"
+    },
+    {
+      "line": "bill due 15th",
+      "title": "bill due",
+      "start": "2026-04-15"
+    },
+    {
+      "line": "bill due the 15th",
+      "title": "bill due",
+      "start": "2026-04-15"
+    },
+    {
+      "line": "bill due on 15",
+      "title": "bill due on 15"
+    },
+    {
+      "line": "renew ins on the 30th",
+      "title": "renew ins",
+      "start": "2026-03-30"
+    },
+    {
+      "line": "gas bill 30th",
+      "title": "gas bill 30th",
+      "why": "'the 24th' names a day; a bare '24th' could be a floor, a street or a birthday."
+    },
+    {
+      "line": "anniversary dinner june 3 7pm",
+      "title": "anniversary dinner",
+      "start": "2026-06-03T19:00:00"
+    },
+    {
+      "line": "anniversary dinner june 3 at 7",
+      "title": "anniversary dinner",
+      "start": "2026-06-03T19:00:00"
+    },
+    {
+      "line": "anniversary dinner 3 june 7pm",
+      "title": "anniversary dinner",
+      "start": "2026-06-03T19:00:00"
+    },
+    {
+      "line": "flights june 3-10",
+      "title": "flights",
+      "start": "2026-06-03",
+      "end": "2026-06-10"
+    },
+    {
+      "line": "flights june 3 to june 10",
+      "title": "flights",
+      "start": "2026-06-03",
+      "end": "2026-06-10"
+    },
+    {
+      "line": "hotel fri-mon",
+      "title": "hotel",
+      "start": "2026-03-20",
+      "end": "2026-03-23"
+    },
+    {
+      "line": "hotel sat to tues",
+      "title": "hotel",
+      "start": "2026-03-21",
+      "end": "2026-03-24"
+    },
+    {
+      "line": "hotel 12-15 june",
+      "title": "hotel",
+      "start": "2026-06-12",
+      "end": "2026-06-15"
+    },
+    {
+      "line": "hotel jun 12-15",
+      "title": "hotel",
+      "start": "2026-06-12",
+      "end": "2026-06-15"
+    },
+    {
+      "line": "off work thu-fri",
+      "title": "off work",
+      "start": "2026-03-19",
+      "end": "2026-03-20"
+    },
+    {
+      "line": "off work thurs & fri",
+      "title": "off work",
+      "starts": [
+        "2026-03-19",
+        "2026-03-20"
+      ]
+    },
+    {
+      "line": "off fri",
+      "title": "off",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "sick day today",
+      "title": "sick day",
+      "start": "2026-03-18"
+    },
+    {
+      "line": "wfh tomorrow",
+      "title": "wfh",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "wfh fri",
+      "title": "wfh",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "ooo mon-wed",
+      "title": "ooo",
+      "start": "2026-03-23",
+      "end": "2026-03-25"
+    },
+    {
+      "line": "call back in 5",
+      "title": "call back in 5",
+      "why": "A bare number after 'in' has no unit."
+    },
+    {
+      "line": "call back in 5 min",
+      "title": "call back",
+      "start": "2026-03-18T12:05:00"
+    },
+    {
+      "line": "call back in 5 mins",
+      "title": "call back",
+      "start": "2026-03-18T12:05:00"
+    },
+    {
+      "line": "call back in an hr",
+      "title": "call back",
+      "start": "2026-03-18T13:00:00"
+    },
+    {
+      "line": "call back in a bit",
+      "title": "call back in a bit",
+      "why": "Vague on purpose, so no day is picked."
+    },
+    {
+      "line": "ring john 10 tomorrow",
+      "title": "ring john",
+      "start": "2026-03-19T10:00:00"
+    },
+    {
+      "line": "ring john at 10 tmrw",
+      "title": "ring john",
+      "start": "2026-03-19T10:00:00"
+    },
+    {
+      "line": "ring john tomorow at 10 am",
+      "title": "ring john",
+      "start": "2026-03-19T10:00:00"
+    },
+    {
+      "line": "ring john tmrw morn",
+      "title": "ring john",
+      "start": "2026-03-19T09:00:00"
+    },
+    {
+      "line": "ring john tmrw @10",
+      "title": "ring john",
+      "start": "2026-03-19T10:00:00"
+    },
+    {
+      "line": "ring john tmrw @ 10:30",
+      "title": "ring john",
+      "start": "2026-03-19T10:30:00"
+    },
+    {
+      "line": "ring john tomorrow, 10:30",
+      "title": "ring john",
+      "start": "2026-03-19T10:30:00"
+    },
+    {
+      "line": "ring john thursday,3pm",
+      "title": "ring john",
+      "start": "2026-03-19T15:00:00"
+    },
+    {
+      "line": "ring john thurs. 3pm",
+      "title": "ring john",
+      "start": "2026-03-19T15:00:00"
+    },
+    {
+      "line": "ring john tues. at 3",
+      "title": "ring john",
+      "start": "2026-03-24T15:00:00"
+    },
+    {
+      "line": "ring john mon.",
+      "title": "ring john",
+      "start": "2026-03-23"
+    },
+    {
+      "line": "standup 9.15am",
+      "title": "standup",
+      "start": "2026-03-19T09:15:00"
+    },
+    {
+      "line": "standup 9:15 am every weekday",
+      "title": "standup",
+      "start": "2026-03-19T09:15:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
+    },
+    {
+      "line": "standup every weekday 9:15",
+      "title": "standup",
+      "start": "2026-03-19T09:15:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
+    },
+    {
+      "line": "standup weekdays 9:15",
+      "title": "standup",
+      "starts": [
+        "2026-03-19T09:15:00",
+        "2026-03-20T09:15:00",
+        "2026-03-23T09:15:00",
+        "2026-03-24T09:15:00",
+        "2026-03-25T09:15:00"
+      ]
+    },
+    {
+      "line": "standup weekdays 9:15am",
+      "title": "standup",
+      "starts": [
+        "2026-03-19T09:15:00",
+        "2026-03-20T09:15:00",
+        "2026-03-23T09:15:00",
+        "2026-03-24T09:15:00",
+        "2026-03-25T09:15:00"
+      ]
+    },
+    {
+      "line": "standup mon-fri 9:15",
+      "title": "standup",
+      "starts": [
+        "2026-03-19T09:15:00",
+        "2026-03-20T09:15:00",
+        "2026-03-23T09:15:00",
+        "2026-03-24T09:15:00",
+        "2026-03-25T09:15:00"
+      ]
+    },
+    {
+      "line": "standup mon-fri 9am",
+      "title": "standup",
+      "start": "2026-03-23",
+      "end": "2026-03-27"
+    },
+    {
+      "line": "standup every mon-fri 9am",
+      "title": "standup",
+      "start": "2026-03-19T09:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
+    },
+    {
+      "line": "standup monday to friday 9am",
+      "title": "standup",
+      "start": "2026-03-23",
+      "end": "2026-03-27"
+    },
+    {
+      "line": "standup mon thru fri at 9",
+      "title": "standup",
+      "starts": [
+        "2026-03-19T09:00:00",
+        "2026-03-20T09:00:00",
+        "2026-03-23T09:00:00",
+        "2026-03-24T09:00:00",
+        "2026-03-25T09:00:00"
+      ]
+    },
+    {
+      "line": "class mon-thurs",
+      "title": "class",
+      "start": "2026-03-23",
+      "end": "2026-03-26"
+    },
+    {
+      "line": "class m-f 8am",
+      "title": "class",
+      "starts": [
+        "2026-03-19T08:00:00",
+        "2026-03-20T08:00:00",
+        "2026-03-23T08:00:00",
+        "2026-03-24T08:00:00",
+        "2026-03-25T08:00:00"
+      ]
+    },
+    {
+      "line": "class every mon-thurs 6pm",
+      "title": "class",
+      "start": "2026-03-19T18:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH"
+    },
+    {
+      "line": "class tues/thurs 10-11:30",
+      "title": "class",
+      "starts": [
+        "2026-03-19T10:00:00",
+        "2026-03-24T10:00:00"
+      ],
+      "end": "2026-03-19T11:30:00",
+      "minutes": 90
+    },
+    {
+      "line": "class t/th 10-11:30am",
+      "title": "class",
+      "starts": [
+        "2026-03-19T10:00:00",
+        "2026-03-24T10:00:00"
+      ],
+      "end": "2026-03-19T11:30:00",
+      "minutes": 90
+    },
+    {
+      "line": "class mon/wed 2",
+      "title": "class",
+      "starts": [
+        "2026-03-18T14:00:00",
+        "2026-03-23T14:00:00"
+      ]
+    },
+    {
+      "line": "class mon & wed 2-3:15",
+      "title": "class",
+      "starts": [
+        "2026-03-18T14:00:00",
+        "2026-03-23T14:00:00"
+      ],
+      "end": "2026-03-18T15:15:00",
+      "minutes": 75
+    },
+    {
+      "line": "office hours weds 1-3",
+      "title": "office hours",
+      "start": "2026-03-18T13:00:00",
+      "end": "2026-03-18T15:00:00",
+      "minutes": 120
+    },
+    {
+      "line": "office hours every wed 1-3",
+      "title": "office hours",
+      "start": "2026-03-25T13:00:00",
+      "end": "2026-03-25T15:00:00",
+      "minutes": 120,
+      "rrule": "FREQ=WEEKLY;BYDAY=WE"
+    },
+    {
+      "line": "office hours every wed 1-3pm",
+      "title": "office hours",
+      "start": "2026-03-25T13:00:00",
+      "end": "2026-03-25T15:00:00",
+      "minutes": 120,
+      "rrule": "FREQ=WEEKLY;BYDAY=WE"
+    },
+    {
+      "line": "office hours wednesdays 1-3pm",
+      "title": "office hours",
+      "start": "2026-03-25T13:00:00",
+      "end": "2026-03-25T15:00:00",
+      "minutes": 120,
+      "rrule": "FREQ=WEEKLY;BYDAY=WE"
+    },
+    {
+      "line": "call mom every sunday",
+      "title": "call mom",
+      "start": "2026-03-22",
+      "rrule": "FREQ=WEEKLY;BYDAY=SU"
+    },
+    {
+      "line": "call mom sundays at 6",
+      "title": "call mom",
+      "start": "2026-03-22T18:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=SU"
+    },
+    {
+      "line": "call mom every sun 6pm",
+      "title": "call mom",
+      "start": "2026-03-22T18:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=SU"
+    },
+    {
+      "line": "call mom sunday",
+      "title": "call mom",
+      "start": "2026-03-22"
+    },
+    {
+      "line": "call mom sun",
+      "title": "call mom",
+      "start": "2026-03-22"
+    },
+    {
+      "line": "call mom on sun at 6",
+      "title": "call mom",
+      "start": "2026-03-22T18:00:00"
+    },
+    {
+      "line": "visit grandma every other sunday",
+      "title": "visit grandma",
+      "start": "2026-03-22",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=SU"
+    },
+    {
+      "line": "visit grandma every other sun at 2",
+      "title": "visit grandma",
+      "start": "2026-03-22T14:00:00",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=SU"
+    },
+    {
+      "line": "visit grandma every second sunday",
+      "title": "visit grandma",
+      "start": "2026-03-22",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=SU"
+    },
+    {
+      "line": "visit grandma every second sunday of the month",
+      "title": "visit grandma",
+      "start": "2026-04-12",
+      "rrule": "FREQ=MONTHLY;BYDAY=SU;BYSETPOS=2"
+    },
+    {
+      "line": "visit grandma every 2 sundays",
+      "title": "visit grandma",
+      "start": "2026-03-22",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=SU"
+    },
+    {
+      "line": "visit grandma once a month",
+      "title": "visit grandma",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "visit grandma twice a week",
+      "title": "visit grandma twice a week",
+      "why": "Pikos has no repeat of more than once a day, and one of the times would be a wrong guess."
+    },
+    {
+      "line": "clean filter every 90 days",
+      "title": "clean filter",
+      "rrule": "FREQ=DAILY;INTERVAL=90"
+    },
+    {
+      "line": "clean filter every three months",
+      "title": "clean filter",
+      "rrule": "FREQ=MONTHLY;INTERVAL=3"
+    },
+    {
+      "line": "clean filter every month on the 5th",
+      "title": "clean filter",
+      "start": "2026-04-05",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "clean filter on the 5th every month",
+      "title": "clean filter",
+      "start": "2026-04-05",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "clean filter 5th of every month",
+      "title": "clean filter",
+      "start": "2026-04-05",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "clean filter monthly",
+      "title": "clean filter",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "clean filter the last sunday of every month",
+      "title": "clean filter",
+      "start": "2026-03-29",
+      "rrule": "FREQ=MONTHLY;BYDAY=SU;BYSETPOS=-1"
+    },
+    {
+      "line": "clean filter every 1st, 10th and 20th",
+      "title": "clean filter every 1st, 10th and 20th"
+    },
+    {
+      "line": "clean gutters every spring",
+      "title": "clean gutters every spring",
+      "why": "No day of the month to repeat on."
+    },
+    {
+      "line": "change oil every 5000 miles",
+      "title": "change oil every 5000 miles"
+    },
+    {
+      "line": "change batteries every jan 1",
+      "title": "change batteries",
+      "start": "2027-01-01",
+      "rrule": "FREQ=YEARLY"
+    },
+    {
+      "line": "change batteries every 1 jan",
+      "title": "change batteries",
+      "start": "2027-01-01",
+      "rrule": "FREQ=YEARLY"
+    },
+    {
+      "line": "change clocks sunday 2am",
+      "title": "change clocks",
+      "start": "2026-03-22T02:00:00"
+    },
+    {
+      "line": "submit timesheets every 15th and 30th",
+      "title": "submit timesheets",
+      "start": "2026-03-30",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=15,30"
+    },
+    {
+      "line": "submit timesheets on the 15th and 30th of every month",
+      "title": "submit timesheets",
+      "start": "2026-03-30",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=15,30"
+    },
+    {
+      "line": "submit hours every friday until june 1",
+      "title": "submit hours",
+      "start": "2026-03-20",
+      "rrule": "FREQ=WEEKLY;BYDAY=FR;UNTIL=20260601T235959"
+    },
+    {
+      "line": "submit hours every friday until the end of june",
+      "title": "submit hours",
+      "start": "2026-03-20",
+      "rrule": "FREQ=WEEKLY;BYDAY=FR;UNTIL=20260630T235959"
+    },
+    {
+      "line": "submit hours every friday for 6 weeks",
+      "title": "submit hours",
+      "start": "2026-03-20",
+      "rrule": "FREQ=WEEKLY;BYDAY=FR;UNTIL=20260424T235959"
+    },
+    {
+      "line": "submit hours every friday 6 times",
+      "title": "submit hours",
+      "start": "2026-03-20",
+      "rrule": "FREQ=WEEKLY;BYDAY=FR;COUNT=6"
+    },
+    {
+      "line": "pt appt mon 3:45",
+      "title": "pt appt",
+      "start": "2026-03-23T15:45:00"
+    },
+    {
+      "line": "pt appt 3:45 mon",
+      "title": "pt appt",
+      "start": "2026-03-23T15:45:00"
+    },
+    {
+      "line": "pt appt 3:45pm mon and wed",
+      "title": "pt appt",
+      "starts": [
+        "2026-03-18T15:45:00",
+        "2026-03-23T15:45:00"
+      ]
+    },
+    {
+      "line": "pt appt every mon and wed 3:45",
+      "title": "pt appt",
+      "start": "2026-03-23T15:45:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,WE"
+    },
+    {
+      "line": "dr appt 4/2 945am",
+      "title": "dr appt",
+      "start": "2026-04-02T09:45:00"
+    },
+    {
+      "line": "dr appt 4/2 9:45",
+      "title": "dr appt",
+      "start": "2026-04-02T09:45:00"
+    },
+    {
+      "line": "dr appt 4/2 at 10",
+      "title": "dr appt",
+      "start": "2026-04-02T10:00:00"
+    },
+    {
+      "line": "dr appt april 2nd 10a",
+      "title": "dr appt",
+      "start": "2026-04-02T10:00:00"
+    },
+    {
+      "line": "dr appt april 2nd 10",
+      "title": "dr appt",
+      "start": "2026-04-02T10:00:00"
+    },
+    {
+      "line": "dr appt apr 2 @ 10",
+      "title": "dr appt",
+      "start": "2026-04-02T10:00:00"
+    },
+    {
+      "line": "dr appt apr 2 10-11",
+      "title": "dr appt",
+      "start": "2026-04-02T10:00:00",
+      "end": "2026-04-02T11:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "dr appt thursday april 2 at 10",
+      "title": "dr appt",
+      "start": "2026-04-02T10:00:00"
+    },
+    {
+      "line": "dr appt thurs 4/2 10am",
+      "title": "dr appt",
+      "start": "2026-04-02T10:00:00"
+    },
+    {
+      "line": "dr appt next thursday 10am",
+      "title": "dr appt",
+      "start": "2026-03-26T10:00:00"
+    },
+    {
+      "line": "dr appt a week from thursday",
+      "title": "dr appt",
+      "start": "2026-03-26"
+    },
+    {
+      "line": "dr appt in 2 weeks",
+      "title": "dr appt",
+      "start": "2026-04-01"
+    },
+    {
+      "line": "dr appt 2 weeks from thurs",
+      "title": "dr appt",
+      "start": "2026-04-02"
+    },
+    {
+      "line": "dr appt in 2 weeks on thursday",
+      "title": "dr appt",
+      "start": "2026-04-02"
+    },
+    {
+      "line": "dr appt thurs in 2 weeks",
+      "title": "dr appt",
+      "start": "2026-04-02"
+    },
+    {
+      "line": "buy milk eggs bread",
+      "title": "buy milk eggs bread"
+    },
+    {
+      "line": "Buy milk, eggs, and bread",
+      "title": "Buy milk, eggs, and bread"
+    },
+    {
+      "line": "idea: app for dogs",
+      "title": "idea: app for dogs"
+    },
+    {
+      "line": "what if we moved to 3 sprints",
+      "title": "what if we moved to 3 sprints"
+    },
+    {
+      "line": "50% off sale ends friday",
+      "title": "50% off sale ends",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "90 day plan",
+      "title": "90 day plan"
+    },
+    {
+      "line": "q3 okrs due 6/30",
+      "title": "q3 okrs due",
+      "start": "2026-06-30"
+    },
+    {
+      "line": "q3 okrs due 30 june",
+      "title": "q3 okrs due",
+      "start": "2026-06-30"
+    },
+    {
+      "line": "gate 12 at 4:40",
+      "title": "gate 12",
+      "start": "2026-03-18T16:40:00"
+    },
+    {
+      "line": "bp 120/80",
+      "title": "bp 120/80"
+    },
+    {
+      "line": "run 5k",
+      "title": "run 5k"
+    },
+    {
+      "line": "run 5k sat 8am",
+      "title": "run 5k",
+      "start": "2026-03-21T08:00:00"
+    },
+    {
+      "line": "run 5k tomorrow 7",
+      "title": "run 5k",
+      "start": "2026-03-19T07:00:00"
+    },
+    {
+      "line": "run 10k in 50 min",
+      "title": "run 10k",
+      "start": "2026-03-18T12:50:00"
+    },
+    {
+      "line": "lift 3x10",
+      "title": "lift 3x10"
+    },
+    {
+      "line": "squat 3 sets of 5",
+      "title": "squat 3 sets of 5"
+    },
+    {
+      "line": "bake at 350",
+      "title": "bake at 350"
+    },
+    {
+      "line": "bake at 350 for 20 min",
+      "title": "bake at 350",
+      "minutes": 20
+    },
+    {
+      "line": "bake at 180 for 45 minutes",
+      "title": "bake at 180",
+      "minutes": 45
+    },
+    {
+      "line": "room 204 at 11",
+      "title": "room 204",
+      "start": "2026-03-19T11:00:00"
+    },
+    {
+      "line": "order #1042 pickup tomorrow",
+      "title": "order pickup",
+      "start": "2026-03-19",
+      "tags": [
+        "1042"
+      ]
+    },
+    {
+      "line": "order 66",
+      "title": "order 66"
+    },
+    {
+      "line": "1 on 1 with lee tues 11",
+      "title": "1 on 1 with lee",
+      "start": "2026-03-24T11:00:00"
+    },
+    {
+      "line": "1-1 with lee tues 11",
+      "title": "1-1 with lee",
+      "start": "2026-03-24T11:00:00"
+    },
+    {
+      "line": "1:1 lee tue 11-11:30",
+      "title": "1:1 lee",
+      "start": "2026-03-24T11:00:00",
+      "end": "2026-03-24T11:30:00",
+      "minutes": 30
+    },
+    {
+      "line": "10-12 people for dinner sat 7",
+      "title": "10-12 people for dinner",
+      "start": "2026-03-21T19:00:00"
+    },
+    {
+      "line": "24/7 support call mon",
+      "title": "24/7 support call",
+      "start": "2026-03-23",
+      "why": "The hour names a thing."
+    },
+    {
+      "line": "9/11 documentary",
+      "title": "documentary",
+      "start": "2026-09-11"
+    },
+    {
+      "line": "fourth of july party",
+      "title": "party",
+      "start": "2026-07-04"
+    },
+    {
+      "line": "read 1984",
+      "title": "read 1984"
+    },
+    {
+      "line": "watch 2001 tonight",
+      "title": "watch 2001",
+      "start": "2026-03-18T20:00:00"
+    },
+    {
+      "line": "watch mad men s2 e3 tonight",
+      "title": "watch mad men s2 e3",
+      "start": "2026-03-18T20:00:00"
+    },
+    {
+      "line": "mr 3000",
+      "title": "mr 3000"
+    },
+    {
+      "line": "ask about monday",
+      "title": "ask about",
+      "start": "2026-03-23"
+    },
+    {
+      "line": "ask tom about friday's game",
+      "title": "ask tom about friday's game"
+    },
+    {
+      "line": "prep for monday",
+      "title": "prep",
+      "start": "2026-03-23"
+    },
+    {
+      "line": "prep for monday's call today",
+      "title": "prep for monday's call",
+      "start": "2026-03-18"
+    },
+    {
+      "line": "prep for mon standup",
+      "title": "prep standup",
+      "start": "2026-03-23"
+    },
+    {
+      "line": "notes from tuesday",
+      "title": "notes",
+      "start": "2026-03-24"
+    },
+    {
+      "line": "plan next week",
+      "title": "plan",
+      "start": "2026-03-25"
+    },
+    {
+      "line": "plan trip to june lake",
+      "title": "plan trip to june lake"
+    },
+    {
+      "line": "plan june trip",
+      "title": "plan june trip",
+      "why": "April, May, June, August and Jan are names too, so a month alone needs 'in', 'by' or a day."
+    },
+    {
+      "line": "plan june trip tonight",
+      "title": "plan june trip",
+      "start": "2026-03-18T20:00:00"
+    },
+    {
+      "line": "print march invoices",
+      "title": "print march invoices"
+    },
+    {
+      "line": "send april newsletter",
+      "title": "send april newsletter"
+    },
+    {
+      "line": "send april newsletter friday",
+      "title": "send april newsletter",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "august rent",
+      "title": "august rent",
+      "why": "April, May, June, August and Jan are names too, so a month alone needs 'in', 'by' or a day."
+    },
+    {
+      "line": "may rent",
+      "title": "may rent"
+    },
+    {
+      "line": "jan retro",
+      "title": "jan retro"
+    },
+    {
+      "line": "decorate for christmas",
+      "title": "decorate for christmas",
+      "why": "Holidays aren't dates Pikos knows."
+    },
+    {
+      "line": "decorate for christmas dec 1",
+      "title": "decorate for christmas",
+      "start": "2026-12-01"
+    },
+    {
+      "line": "summer camp signup by fri",
+      "title": "summer camp signup",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "sign up for summer camp",
+      "title": "sign up for summer camp"
+    },
+    {
+      "line": "one day sale thurs",
+      "title": "one day sale",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "second dose april 9",
+      "title": "second dose",
+      "start": "2026-04-09"
+    },
+    {
+      "line": "second dose apr 9 11:20am",
+      "title": "second dose",
+      "start": "2026-04-09T11:20:00"
+    },
+    {
+      "line": "take pills at 8am and 8pm",
+      "title": "take pills at 8am and 8pm",
+      "why": "Two days or two times are a choice the person hasn't made yet, so neither is picked."
+    },
+    {
+      "line": "take pills 8am",
+      "title": "take pills",
+      "start": "2026-03-19T08:00:00"
+    },
+    {
+      "line": "take pills at 8 every morning",
+      "title": "take pills",
+      "start": "2026-03-19T08:00:00",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "take pills at 9 every night",
+      "title": "take pills",
+      "start": "2026-03-18T21:00:00",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "take pills every morning at 8:30",
+      "title": "take pills",
+      "start": "2026-03-19T08:30:00",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "take pills every morning and night",
+      "title": "take pills every morning and night",
+      "why": "Two days or two times are a choice the person hasn't made yet, so neither is picked."
+    },
+    {
+      "line": "take pills before bed",
+      "title": "take pills before bed"
+    },
+    {
+      "line": "take out bins tonight",
+      "title": "take out bins",
+      "start": "2026-03-18T20:00:00"
+    },
+    {
+      "line": "out of office monday til wed",
+      "title": "out of office",
+      "start": "2026-03-23",
+      "end": "2026-03-25"
+    },
+    {
+      "line": "store closes at 9",
+      "title": "store closes",
+      "start": "2026-03-19T09:00:00"
+    },
+    {
+      "line": "store closes at 9 tonight",
+      "title": "store closes",
+      "start": "2026-03-18T21:00:00"
+    },
+    {
+      "line": "train 17:42",
+      "title": "train",
+      "start": "2026-03-18T17:42:00"
+    },
+    {
+      "line": "train 17:42 fri",
+      "title": "train",
+      "start": "2026-03-20T17:42:00"
+    },
+    {
+      "line": "train at 7:05am",
+      "title": "train",
+      "start": "2026-03-19T07:05:00"
+    },
+    {
+      "line": "train at 7.05am",
+      "title": "train",
+      "start": "2026-03-19T07:05:00"
+    },
+    {
+      "line": "train at 0705",
+      "title": "train",
+      "start": "2026-03-19T07:05:00"
+    },
+    {
+      "line": "plane lands 11:55pm sat",
+      "title": "plane lands",
+      "start": "2026-03-21T23:55:00"
+    },
+    {
+      "line": "plane lands sat 11:55pm",
+      "title": "plane lands",
+      "start": "2026-03-21T23:55:00"
+    },
+    {
+      "line": "nye party dec 31 9pm",
+      "title": "nye party",
+      "start": "2026-12-31T21:00:00"
+    },
+    {
+      "line": "nye party dec 31 9pm-1am",
+      "title": "nye party",
+      "start": "2026-12-31T21:00:00",
+      "end": "2027-01-01T01:00:00",
+      "minutes": 240
+    },
+    {
+      "line": "concert 7:30 fri",
+      "title": "concert",
+      "start": "2026-03-20T19:30:00"
+    },
+    {
+      "line": "concert doors 7 show 8 fri",
+      "title": "concert doors 7 show 8",
+      "start": "2026-03-20",
+      "why": "A number with no unit or a stray decimal could be a price, a score or a version."
+    },
+    {
+      "line": "gig sat 9pm",
+      "title": "gig",
+      "start": "2026-03-21T21:00:00"
+    },
+    {
+      "line": "gig sat 9",
+      "title": "gig",
+      "start": "2026-03-21T21:00:00"
+    },
+    {
+      "line": "drinks thurs 6",
+      "title": "drinks",
+      "start": "2026-03-19T18:00:00"
+    },
+    {
+      "line": "drinks thurs 6:30ish",
+      "title": "drinks",
+      "start": "2026-03-19T18:30:00"
+    },
+    {
+      "line": "drinks thurs after work",
+      "title": "drinks after work",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "drinks after work thurs",
+      "title": "drinks after work",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "drinks w/ jess @ the anchor fri 7",
+      "title": "drinks w/ jess @ the anchor",
+      "start": "2026-03-20T19:00:00"
+    },
+    {
+      "line": "supper sun 5:30",
+      "title": "supper",
+      "start": "2026-03-22T17:30:00"
+    },
+    {
+      "line": "brekkie sat 9",
+      "title": "brekkie",
+      "start": "2026-03-21T09:00:00"
+    },
+    {
+      "line": "breakfast 7:30 tomorrow",
+      "title": "breakfast",
+      "start": "2026-03-19T07:30:00"
+    },
+    {
+      "line": "lunch 12:30",
+      "title": "lunch",
+      "start": "2026-03-18T12:30:00"
+    },
+    {
+      "line": "lunch 1",
+      "title": "lunch",
+      "start": "2026-03-18T13:00:00"
+    },
+    {
+      "line": "lunch at 1",
+      "title": "lunch",
+      "start": "2026-03-18T13:00:00"
+    },
+    {
+      "line": "lunch mon 1",
+      "title": "lunch",
+      "start": "2026-03-23T13:00:00"
+    },
+    {
+      "line": "lunch mon 11:45",
+      "title": "lunch",
+      "start": "2026-03-23T11:45:00"
+    },
+    {
+      "line": "lunch tues 1:15-2",
+      "title": "lunch",
+      "start": "2026-03-24T13:15:00",
+      "end": "2026-03-24T14:00:00",
+      "minutes": 45
+    },
+    {
+      "line": "tea at 4",
+      "title": "tea",
+      "start": "2026-03-18T16:00:00"
+    },
+    {
+      "line": "tea at four tomorrow",
+      "title": "tea",
+      "start": "2026-03-19T16:00:00"
+    },
+    {
+      "line": "haircut 10:15 wed",
+      "title": "haircut",
+      "start": "2026-03-25T10:15:00"
+    },
+    {
+      "line": "haircut wed 10:15",
+      "title": "haircut",
+      "start": "2026-03-25T10:15:00"
+    },
+    {
+      "line": "haircut today 5",
+      "title": "haircut",
+      "start": "2026-03-18T17:00:00"
+    },
+    {
+      "line": "haircut today 5:15",
+      "title": "haircut",
+      "start": "2026-03-18T17:15:00"
+    },
+    {
+      "line": "haircut this sat 10",
+      "title": "haircut",
+      "start": "2026-03-21T10:00:00"
+    },
+    {
+      "line": "haircut next sat 10",
+      "title": "haircut",
+      "start": "2026-03-28T10:00:00"
+    },
+    {
+      "line": "haircut this sat 10-11",
+      "title": "haircut",
+      "start": "2026-03-21T10:00:00",
+      "end": "2026-03-21T11:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "haircut next sat at 10",
+      "title": "haircut",
+      "start": "2026-03-28T10:00:00"
+    },
+    {
+      "line": "haircut 1st april",
+      "title": "haircut",
+      "start": "2026-04-01"
+    },
+    {
+      "line": "haircut april 1st",
+      "title": "haircut",
+      "start": "2026-04-01"
+    },
+    {
+      "line": "haircut april first",
+      "title": "haircut",
+      "start": "2026-04-01"
+    },
+    {
+      "line": "haircut april first at two",
+      "title": "haircut",
+      "start": "2026-04-01T14:00:00"
+    },
+    {
+      "line": "haircut on april the 1st",
+      "title": "haircut",
+      "start": "2026-04-01"
+    },
+    {
+      "line": "haircut the first of april",
+      "title": "haircut",
+      "start": "2026-04-01"
+    },
+    {
+      "line": "haircut the 1st of april at 9:30",
+      "title": "haircut",
+      "start": "2026-04-01T09:30:00"
+    },
+    {
+      "line": "pay visa 12th april",
+      "title": "pay visa",
+      "start": "2026-04-12"
+    },
+    {
+      "line": "pay visa april 12",
+      "title": "pay visa",
+      "start": "2026-04-12"
+    },
+    {
+      "line": "pay visa apr. 12",
+      "title": "pay visa",
+      "start": "2026-04-12"
+    },
+    {
+      "line": "pay visa 12 apr",
+      "title": "pay visa",
+      "start": "2026-04-12"
+    },
+    {
+      "line": "pay visa 12.4.",
+      "title": "pay visa 12.4.",
+      "why": "A number with no unit or a stray decimal could be a price, a score or a version."
+    },
+    {
+      "line": "pay visa by 12/4",
+      "title": "pay visa",
+      "start": "2026-12-04"
+    },
+    {
+      "line": "pay visa on the 12th",
+      "title": "pay visa",
+      "start": "2026-04-12"
+    },
+    {
+      "line": "pay visa on the twelfth",
+      "title": "pay visa on the twelfth"
+    },
+    {
+      "line": "pay visa monthly on the 12th",
+      "title": "pay visa",
+      "start": "2026-04-12",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "pay visa every month on the 12th",
+      "title": "pay visa",
+      "start": "2026-04-12",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "pay visa each month 12th",
+      "title": "pay visa",
+      "start": "2026-04-12",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "pay visa 12th monthly",
+      "title": "pay visa",
+      "start": "2026-04-12",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "pay visa 12th every month",
+      "title": "pay visa",
+      "start": "2026-04-12",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "moms appt tmr 215pm",
+      "title": "moms appt",
+      "start": "2026-03-19T14:15:00"
+    },
+    {
+      "line": "moms appt tmr 215",
+      "title": "moms appt",
+      "start": "2026-03-19T14:15:00"
+    },
+    {
+      "line": "moms appt tmr at 215",
+      "title": "moms appt",
+      "start": "2026-03-19T14:15:00"
+    },
+    {
+      "line": "moms appt 2:15 tmr",
+      "title": "moms appt",
+      "start": "2026-03-19T14:15:00"
+    },
+    {
+      "line": "moms appt 2:15tmr",
+      "title": "moms appt 2:15tmr",
+      "why": "Run together with no space, a word isn't taken apart."
+    },
+    {
+      "line": "moms appt tmr2pm",
+      "title": "moms appt tmr2pm",
+      "why": "Run together with no space, a word isn't taken apart."
+    },
+    {
+      "line": "moms appt 2pmtmr",
+      "title": "moms appt 2pmtmr",
+      "why": "Run together with no space, a word isn't taken apart."
+    },
+    {
+      "line": "get 6 tonight",
+      "title": "get 6",
+      "start": "2026-03-18T20:00:00"
+    },
+    {
+      "line": "feed 24 tonight",
+      "title": "feed 24",
+      "start": "2026-03-18T20:00:00"
+    },
+    {
+      "line": "order 3 pizzas friday 7pm",
+      "title": "order 3 pizzas",
+      "start": "2026-03-20T19:00:00"
+    },
+    {
+      "line": "dentist appointment next monday at 9 for an hour",
+      "title": "dentist appointment",
+      "start": "2026-03-23T09:00:00",
+      "end": "2026-03-23T10:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "dentist - tomorrow 2pm",
+      "title": "dentist",
+      "start": "2026-03-19T14:00:00"
+    },
+    {
+      "line": "tomorrow 2pm - dentist",
+      "title": "dentist",
+      "start": "2026-03-19T14:00:00"
+    },
+    {
+      "line": "dentist (fri)",
+      "title": "dentist",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "tmrw: dentist 2pm",
+      "title": "dentist",
+      "start": "2026-03-19T14:00:00"
+    },
+    {
+      "line": "Dentist Tues 3ish #health !high",
+      "title": "Dentist",
+      "start": "2026-03-24T15:00:00",
+      "tags": [
+        "health"
+      ],
+      "priority": "high"
+    },
+    {
+      "line": "gym at 6 !2 #fitness ~health",
+      "title": "gym",
+      "start": "2026-03-18T18:00:00",
+      "tags": [
+        "fitness"
+      ],
+      "folder": "health",
+      "priority": "high"
+    },
+    {
+      "line": "standup every weekday at 9:30 // bring notes at 5",
+      "title": "standup",
+      "start": "2026-03-19T09:30:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
+      "body": "bring notes at 5"
+    },
+    {
+      "line": "https://example.com/3/27 read tomorrow",
+      "title": "https://example.com/3/27 read",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "email john@acme.com friday",
+      "title": "email john@acme.com",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "email sam@home.com at 4",
+      "title": "email sam@home.com",
+      "start": "2026-03-18T16:00:00"
+    },
+    {
+      "line": "meet @ cafe nero 3pm",
+      "title": "meet @ cafe nero",
+      "start": "2026-03-18T15:00:00"
+    },
+    {
+      "line": "meet @ 3 @ cafe nero",
+      "title": "meet @ cafe nero",
+      "start": "2026-03-18T15:00:00"
+    },
+    {
+      "line": "physio 1st and 3rd tues of the month",
+      "title": "physio 1st and 3rd tues of the month",
+      "why": "'of the month' could be this month's or every month's; 'every' settles it."
+    },
+    {
+      "line": "physio 5 may 14:30",
+      "title": "physio",
+      "start": "2026-05-05T14:30:00"
+    },
+    {
+      "line": "physio on 5 may at 2:30 remind me 1h before",
+      "title": "physio",
+      "start": "2026-05-05T14:30:00",
+      "reminders": [
+        60
+      ]
+    },
+    {
+      "line": "call sam at 5 remind me 10 min before",
+      "title": "call sam",
+      "start": "2026-03-18T17:00:00",
+      "reminders": [
+        10
+      ]
+    },
+    {
+      "line": "call sam at 5 !r15",
+      "title": "call sam",
+      "start": "2026-03-18T17:00:00",
+      "reminders": [
+        15
+      ]
+    },
+    {
+      "line": "remind me tomorrow to call sam",
+      "title": "remind me to call sam",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "remind me in 2 hours to call sam",
+      "title": "remind me to call sam",
+      "start": "2026-03-18T14:00:00"
+    },
+    {
+      "line": "remind me about the party sat",
+      "title": "remind me about the party",
+      "start": "2026-03-21"
+    },
+    {
+      "line": "lunch 12:30 to 1:30 tmrw",
+      "title": "lunch",
+      "start": "2026-03-19T12:30:00",
+      "end": "2026-03-19T13:30:00",
+      "minutes": 60
+    },
+    {
+      "line": "lunch 1230 tmrw",
+      "title": "lunch 1230",
+      "start": "2026-03-19",
+      "why": "A number with no unit or a stray decimal could be a price, a score or a version."
+    },
+    {
+      "line": "lunch 12.30 tmrw",
+      "title": "lunch",
+      "start": "2026-03-19T12:30:00"
+    },
+    {
+      "line": "dinner 8 tomorrow",
+      "title": "dinner",
+      "start": "2026-03-19T20:00:00"
+    },
+    {
+      "line": "dinner 7-9 fri",
+      "title": "dinner",
+      "start": "2026-03-20T19:00:00",
+      "end": "2026-03-20T21:00:00",
+      "minutes": 120
+    },
+    {
+      "line": "dinner 7 to 9 fri",
+      "title": "dinner",
+      "start": "2026-03-20T19:00:00",
+      "end": "2026-03-20T21:00:00",
+      "minutes": 120
+    },
+    {
+      "line": "drinks 6-late fri",
+      "title": "drinks 6-late",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "breakfast 8-9 sat",
+      "title": "breakfast",
+      "start": "2026-03-21T08:00:00",
+      "end": "2026-03-21T09:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "gym 6-7",
+      "title": "gym 6-7",
+      "why": "A number with no unit or a stray decimal could be a price, a score or a version."
+    },
+    {
+      "line": "gym 6-7 tmrw",
+      "title": "gym",
+      "start": "2026-03-19T18:00:00",
+      "end": "2026-03-19T19:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "gym 6-7am tmrw",
+      "title": "gym",
+      "start": "2026-03-19T06:00:00",
+      "end": "2026-03-19T07:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "gym 6am-7 tmrw",
+      "title": "gym",
+      "start": "2026-03-19T06:00:00",
+      "end": "2026-03-19T07:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "flight 11:30pm-7am fri",
+      "title": "flight",
+      "start": "2026-03-20T23:30:00",
+      "end": "2026-03-21T07:00:00",
+      "minutes": 450
+    },
+    {
+      "line": "night bus 23:45",
+      "title": "night bus",
+      "start": "2026-03-18T23:45:00"
+    },
+    {
+      "line": "lunch 12pm",
+      "title": "lunch",
+      "start": "2026-03-19T12:00:00"
+    },
+    {
+      "line": "nap 12am",
+      "title": "nap",
+      "start": "2026-03-19T00:00:00"
+    },
+    {
+      "line": "meeting 9 am - 10 am mon",
+      "title": "meeting",
+      "start": "2026-03-23T09:00:00",
+      "end": "2026-03-23T10:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "meeting mon 9 am to 10 am",
+      "title": "meeting",
+      "start": "2026-03-23T09:00:00",
+      "end": "2026-03-23T10:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "meeting from 9am til noon mon",
+      "title": "meeting",
+      "start": "2026-03-23T09:00:00",
+      "end": "2026-03-23T12:00:00",
+      "minutes": 180
+    },
+    {
+      "line": "meeting noon-2 mon",
+      "title": "meeting",
+      "start": "2026-03-23T12:00:00",
+      "end": "2026-03-23T14:00:00",
+      "minutes": 120
+    },
+    {
+      "line": "meeting mon noon",
+      "title": "meeting",
+      "start": "2026-03-23T12:00:00"
+    },
+    {
+      "line": "meeting mon at noon",
+      "title": "meeting",
+      "start": "2026-03-23T12:00:00"
+    },
+    {
+      "line": "meeting mon @ noon",
+      "title": "meeting",
+      "start": "2026-03-23T12:00:00"
+    },
+    {
+      "line": "pay sam 20 fri",
+      "title": "pay sam 20",
+      "start": "2026-03-20",
+      "why": "A quantity, not a time."
+    },
+    {
+      "line": "pay sam 20 bucks fri",
+      "title": "pay sam 20 bucks",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "pay sam $20 at 5",
+      "title": "pay sam $20",
+      "start": "2026-03-18T17:00:00"
+    },
+    {
+      "line": "read for 20 min",
+      "title": "read",
+      "minutes": 20
+    },
+    {
+      "line": "read for 20 min every day",
+      "title": "read",
+      "minutes": 20,
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "read 20 min every night",
+      "title": "read 20 min",
+      "start": "2026-03-18T20:00:00",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "read every night for 20 min",
+      "title": "read",
+      "start": "2026-03-18T20:00:00",
+      "end": "2026-03-18T20:20:00",
+      "minutes": 20,
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "read every night at 10 for 20 minutes",
+      "title": "read",
+      "start": "2026-03-18T22:00:00",
+      "end": "2026-03-18T22:20:00",
+      "minutes": 20,
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "walk dog every morning and evening",
+      "title": "walk dog every morning and evening",
+      "why": "Two days or two times are a choice the person hasn't made yet, so neither is picked."
+    },
+    {
+      "line": "walk dog mornings",
+      "title": "walk dog mornings"
+    },
+    {
+      "line": "walk dog every day at noon",
+      "title": "walk dog",
+      "start": "2026-03-19T12:00:00",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "walk dog every day at 7am and 5pm",
+      "title": "walk dog at 7am and 5pm",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "walk dog twice daily",
+      "title": "walk dog twice daily",
+      "why": "Pikos has no repeat of more than once a day, and one of the times would be a wrong guess."
+    },
+    {
+      "line": "swim every tues and thurs morning",
+      "title": "swim",
+      "start": "2026-03-19T09:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU,TH"
+    },
+    {
+      "line": "swim tuesday mornings",
+      "title": "swim",
+      "start": "2026-03-24T09:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU"
+    },
+    {
+      "line": "swim tues mornings 7",
+      "title": "swim",
+      "start": "2026-03-24T07:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU"
+    },
+    {
+      "line": "swim tues & thurs mornings",
+      "title": "swim",
+      "start": "2026-03-19T09:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU,TH"
+    },
+    {
+      "line": "choir every wednesday 7:30-9pm",
+      "title": "choir",
+      "start": "2026-03-25T19:30:00",
+      "end": "2026-03-25T21:00:00",
+      "minutes": 90,
+      "rrule": "FREQ=WEEKLY;BYDAY=WE"
+    },
+    {
+      "line": "choir weds 7.30pm",
+      "title": "choir",
+      "start": "2026-03-18T19:30:00"
+    },
+    {
+      "line": "choir wed nights",
+      "title": "choir",
+      "start": "2026-03-25T20:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=WE"
+    },
+    {
+      "line": "choir wednesday nights at 8",
+      "title": "choir",
+      "start": "2026-03-25T20:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=WE"
+    },
+    {
+      "line": "church every sunday 10",
+      "title": "church",
+      "start": "2026-03-22T10:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=SU"
+    },
+    {
+      "line": "church sun 10-11:30",
+      "title": "church",
+      "start": "2026-03-22T10:00:00",
+      "end": "2026-03-22T11:30:00",
+      "minutes": 90
+    },
+    {
+      "line": "church sundays 10am",
+      "title": "church",
+      "start": "2026-03-22T10:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=SU"
+    },
+    {
+      "line": "book mot by end of april",
+      "title": "book mot",
+      "start": "2026-04-30"
+    },
+    {
+      "line": "book mot before end of month",
+      "title": "book mot",
+      "start": "2026-03-31"
+    },
+    {
+      "line": "book mot in april",
+      "title": "book mot",
+      "start": "2026-04-01"
+    },
+    {
+      "line": "book mot early april",
+      "title": "book mot early april",
+      "why": "Vague on purpose, so no day is picked."
+    },
+    {
+      "line": "book mot sometime in april",
+      "title": "book mot",
+      "start": "2026-04-01"
+    },
+    {
+      "line": "book mot this month",
+      "title": "book mot this month",
+      "why": "Vague on purpose, so no day is picked."
+    },
+    {
+      "line": "book mot next month",
+      "title": "book mot",
+      "start": "2026-04-18"
+    },
+    {
+      "line": "book mot next tuesday or wednesday",
+      "title": "book mot next tuesday or wednesday",
+      "why": "Two days or two times are a choice the person hasn't made yet, so neither is picked."
+    },
+    {
+      "line": "sat 4 april wedding",
+      "title": "wedding",
+      "start": "2026-04-04"
+    },
+    {
+      "line": "wedding sat 4 april 2pm",
+      "title": "wedding",
+      "start": "2026-04-04T14:00:00"
+    },
+    {
+      "line": "wedding saturday 4th april at 2",
+      "title": "wedding",
+      "start": "2026-04-04T14:00:00"
+    },
+    {
+      "line": "wedding 4th april",
+      "title": "wedding",
+      "start": "2026-04-04"
+    },
+    {
+      "line": "wedding 4 apr",
+      "title": "wedding",
+      "start": "2026-04-04"
+    },
+    {
+      "line": "wedding april 4 2026",
+      "title": "wedding",
+      "start": "2026-04-04"
+    },
+    {
+      "line": "wedding on the 4th of april 2026",
+      "title": "wedding",
+      "start": "2026-04-04"
+    },
+    {
+      "line": "wedding 04/04/2026",
+      "title": "wedding",
+      "start": "2026-04-04"
+    },
+    {
+      "line": "wedding 4.4.2026",
+      "title": "wedding",
+      "start": "2026-04-04"
+    },
+    {
+      "line": "fri 20",
+      "title": "",
+      "start": "2026-03-20",
+      "why": "A number an hour could be is the hour, unless that day of the month is the coming one."
+    },
+    {
+      "line": "mon 23 dentist",
+      "title": "dentist",
+      "start": "2026-03-23"
+    },
+    {
+      "line": "mon 23rd dentist 9",
+      "title": "dentist 9",
+      "start": "2026-03-23"
+    },
+    {
+      "line": "mon 30 dentist 9am",
+      "title": "dentist",
+      "start": "2026-03-30T09:00:00"
+    },
+    {
+      "line": "wed 1 april dentist",
+      "title": "dentist",
+      "start": "2026-04-01"
+    },
+    {
+      "line": "dentist wed 1",
+      "title": "dentist",
+      "start": "2026-03-18T13:00:00"
+    },
+    {
+      "line": "dentist fri 27 9:15",
+      "title": "dentist",
+      "start": "2026-03-27T09:15:00"
+    },
+    {
+      "line": "dentist fri 27 at 9",
+      "title": "dentist",
+      "start": "2026-03-27T09:00:00"
+    },
+    {
+      "line": "dentist fri 27 @ 9",
+      "title": "dentist",
+      "start": "2026-03-27T09:00:00"
+    },
+    {
+      "line": "dentist mar 27 @ 9",
+      "title": "dentist",
+      "start": "2026-03-27T09:00:00"
+    },
+    {
+      "line": "dentist mar 27 9-10",
+      "title": "dentist",
+      "start": "2026-03-27T09:00:00",
+      "end": "2026-03-27T10:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "dentist mar 27 from 9 to 10",
+      "title": "dentist",
+      "start": "2026-03-27T09:00:00",
+      "end": "2026-03-27T10:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "dentist mar 27 2-3",
+      "title": "dentist",
+      "start": "2026-03-27T14:00:00",
+      "end": "2026-03-27T15:00:00",
+      "minutes": 60
+    },
+    {
+      "line": "dentist 27 march 2",
+      "title": "dentist 2",
+      "start": "2026-03-27"
+    },
+    {
+      "line": "lunch 1 tomorrow",
+      "title": "lunch",
+      "start": "2026-03-19T13:00:00"
+    },
+    {
+      "line": "dinner 7",
+      "title": "dinner",
+      "start": "2026-03-18T19:00:00"
+    },
+    {
+      "line": "dinner 7 sat",
+      "title": "dinner",
+      "start": "2026-03-21T19:00:00"
+    },
+    {
+      "line": "pay sam 10 fri",
+      "title": "pay sam 10",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "invoice due march 20 friday",
+      "title": "invoice due",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "meds 3 times a day",
+      "title": "meds 3 times a day",
+      "why": "Pikos has no repeat of more than once a day, and one of the times would be a wrong guess."
+    },
+    {
+      "line": "meds 3x a day",
+      "title": "meds 3x a day",
+      "why": "Pikos has no repeat of more than once a day, and one of the times would be a wrong guess."
+    },
+    {
+      "line": "meds twice daily",
+      "title": "meds twice daily",
+      "why": "Pikos has no repeat of more than once a day, and one of the times would be a wrong guess."
+    },
+    {
+      "line": "stretch 2 times per week",
+      "title": "stretch 2 times per week",
+      "why": "Pikos has no repeat of more than once a day, and one of the times would be a wrong guess."
+    },
+    {
+      "line": "swim tues, thurs evenings",
+      "title": "swim",
+      "start": "2026-03-19T18:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU,TH"
+    },
+    {
+      "line": "read https://example.com/a/2026/03/20#work tonight",
+      "title": "read https://example.com/a/2026/03/20#work",
+      "start": "2026-03-18T20:00:00"
+    },
+    {
+      "line": "movie tonight",
+      "now": "2026-03-18T22:30:00",
+      "title": "movie",
+      "start": "2026-03-19T20:00:00"
+    },
+    {
+      "line": "movie tonight at 9",
+      "now": "2026-03-18T22:30:00",
+      "title": "movie",
+      "start": "2026-03-19T21:00:00"
+    },
+    {
+      "line": "movie tonight at 11",
+      "now": "2026-03-18T22:30:00",
+      "title": "movie",
+      "start": "2026-03-18T23:00:00"
+    },
+    {
+      "line": "call bob at 3",
+      "now": "2026-03-18T22:30:00",
+      "title": "call bob",
+      "start": "2026-03-19T15:00:00"
+    },
+    {
+      "line": "gym tmrw 6am",
+      "now": "2026-03-18T22:30:00",
+      "title": "gym",
+      "start": "2026-03-19T06:00:00"
+    },
+    {
+      "line": "dentist at 3",
+      "now": "2026-03-18T07:00:00",
+      "title": "dentist",
+      "start": "2026-03-18T15:00:00"
+    },
+    {
+      "line": "gym this morning at 8",
+      "now": "2026-03-18T07:00:00",
+      "title": "gym",
+      "start": "2026-03-18T08:00:00"
+    },
+    {
+      "line": "call bob at 8",
+      "now": "2026-03-18T07:00:00",
+      "title": "call bob",
+      "start": "2026-03-18T08:00:00"
+    },
+    {
+      "line": "rent every 1st",
+      "now": "2026-12-31T23:00:00",
+      "title": "rent",
+      "start": "2027-01-01",
+      "rrule": "FREQ=MONTHLY"
+    },
+    {
+      "line": "gym tmrw 7",
+      "now": "2026-12-31T23:00:00",
+      "title": "gym",
+      "start": "2027-01-01T07:00:00"
+    },
+    {
+      "line": "holiday from the 3rd to the 10th",
+      "now": "2026-12-31T23:00:00",
+      "title": "holiday",
+      "start": "2027-01-03",
+      "end": "2027-01-10"
+    },
+    {
+      "line": "trip from the 29th to the 2nd",
+      "now": "2026-03-28T12:00:00",
+      "title": "trip",
+      "start": "2026-03-29",
+      "end": "2026-04-02"
+    },
+    {
+      "line": "rent every last friday",
+      "now": "2026-03-30T09:00:00",
+      "title": "rent",
+      "start": "2026-04-24",
+      "rrule": "FREQ=MONTHLY;BYDAY=FR;BYSETPOS=-1"
+    },
+    {
+      "line": "dinner fri 7",
+      "now": "2026-03-20T09:00:00",
+      "title": "dinner",
+      "start": "2026-03-20T19:00:00"
+    },
+    {
+      "line": "standup every weekday 9:15",
+      "now": "2026-03-20T09:00:00",
+      "title": "standup",
+      "start": "2026-03-23T09:15:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
+    },
+    {
+      "line": "dentist fri 3",
+      "now": "2026-04-01T12:00:00",
+      "title": "dentist",
+      "start": "2026-04-03",
+      "why": "A number an hour could be is the hour, unless that day of the month is the coming one."
+    },
+    {
+      "line": "write about 6,000 words",
+      "title": "write about 6,000 words"
+    },
+    {
+      "line": "raise around 12,000 by friday",
+      "title": "raise around 12,000",
+      "start": "2026-03-20"
+    },
+    {
+      "line": "pay at 5,000",
+      "title": "pay at 5,000"
+    },
+    {
+      "line": "snack box for each day",
+      "title": "snack box for each day",
+      "why": "'For each' counts things, and doesn't say when to do this."
+    },
+    {
+      "line": "stretch each day",
+      "title": "stretch",
+      "rrule": "FREQ=DAILY"
+    },
+    {
+      "line": "fix parse() tomorrow",
+      "title": "fix parse()",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "book club (thursday)",
+      "title": "book club",
+      "start": "2026-03-19"
+    },
+    {
+      "line": "one photo in each month row",
+      "title": "one photo in each month row"
+    },
+    {
+      "line": "transfer 2,500 fri at 3",
+      "title": "transfer 2,500",
+      "start": "2026-03-20T15:00:00"
+    }
+  ]
+}

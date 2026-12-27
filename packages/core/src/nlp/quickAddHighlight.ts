@@ -23,7 +23,8 @@ interface Word {
   start: number;
 }
 
-const NOTE_MARKER = "//";
+/** Set apart by whitespace, as the parser reads it, so a web address isn't a note. */
+const NOTE_MARKER = /(?<!\S)\/\/(?!\S)/;
 
 export function quickAddHighlightTokens(line: string, title: string): QuickAddHighlightToken[] {
   const words = splitWords(line);
@@ -31,7 +32,7 @@ export function quickAddHighlightTokens(line: string, title: string): QuickAddHi
 
   const tokens: QuickAddHighlightToken[] = [];
   let considered = words;
-  const markerAt = line.indexOf(NOTE_MARKER);
+  const markerAt = line.search(NOTE_MARKER);
   const hasNote = markerAt !== -1;
   if (hasNote) {
     tokens.push({ end: line.length, kind: "note", start: markerAt });

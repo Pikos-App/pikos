@@ -22,13 +22,16 @@ public enum QuickAddHighlight {
         public let kind: Kind
     }
 
+    /// Set apart by whitespace, as the parser reads it, so a web address isn't a note.
+    private static let noteMarker = #"(?<!\S)//(?!\S)"#
+
     public static func tokens(in line: String, title: String) -> [Token] {
         let words = split(line)
         guard !words.isEmpty else { return [] }
 
         var tokens: [Token] = []
         var considered = words
-        if let marker = line.range(of: "//") {
+        if let marker = line.range(of: noteMarker, options: .regularExpression) {
             tokens.append(Token(range: marker.lowerBound..<line.endIndex, kind: .note))
             considered = words.filter { $0.range.upperBound <= marker.lowerBound }
         }

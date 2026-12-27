@@ -514,7 +514,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "Call mum for five minutes"
+            "title": "Call mum",
+            "durationMinutes": 5
           },
           "type": "single"
         }
@@ -3623,7 +3624,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "meeting at 5p"
+            "title": "meeting",
+            "scheduledStart": "2026-03-15T17:00:00"
           },
           "type": "single"
         }
@@ -3713,8 +3715,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "meeting at 9pm",
-            "scheduledStart": "2026-03-15T20:00:00"
+            "title": "meeting",
+            "scheduledStart": "2026-03-15T21:00:00"
           },
           "type": "single"
         }
@@ -5413,9 +5415,9 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2026-03-17"
+            "scheduledStart": "2026-03-16"
           },
-          "rrule": "FREQ=WEEKLY;BYDAY=MO",
+          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU",
           "type": "recurring"
         }
       }
@@ -7567,7 +7569,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "Call mum for five minutes"
+            "title": "Call mum",
+            "durationMinutes": 5
           },
           "type": "single"
         }
@@ -10013,7 +10016,7 @@
           "input": {
             "tags": [],
             "title": "",
-            "scheduledStart": "2026-03-23"
+            "scheduledStart": "2026-03-19"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
           "type": "recurring"
@@ -10164,7 +10167,7 @@
           "input": {
             "tags": [],
             "title": "gym",
-            "scheduledStart": "2026-03-24T18:00:00"
+            "scheduledStart": "2026-03-19T18:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=TU,TH",
           "type": "recurring"
@@ -10180,7 +10183,7 @@
           "input": {
             "tags": [],
             "title": "gym",
-            "scheduledStart": "2026-03-24T18:00:00"
+            "scheduledStart": "2026-03-19T18:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=TU,TH",
           "type": "recurring"
@@ -10196,9 +10199,9 @@
           "input": {
             "tags": [],
             "title": "gym",
-            "scheduledStart": "2026-03-24T18:00:00"
+            "scheduledStart": "2026-03-19T18:00:00"
           },
-          "rrule": "FREQ=WEEKLY;BYDAY=TU,TH;UNTIL=20260402T235959",
+          "rrule": "FREQ=WEEKLY;BYDAY=TU,TH;UNTIL=20260331T235959",
           "type": "recurring"
         }
       }
@@ -10212,7 +10215,7 @@
           "input": {
             "tags": [],
             "title": "gym",
-            "scheduledStart": "2026-03-23T06:00:00"
+            "scheduledStart": "2026-03-19T06:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20260601T235959",
           "type": "recurring"
@@ -10336,7 +10339,7 @@
           "input": {
             "tags": [],
             "title": "gym",
-            "scheduledStart": "2026-03-24T18:00:00"
+            "scheduledStart": "2026-03-19T18:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=TU,TH",
           "type": "recurring"
@@ -10670,7 +10673,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "meeting at 5p"
+            "title": "meeting",
+            "scheduledStart": "2026-03-18T17:00:00"
           },
           "type": "single"
         }
@@ -10760,8 +10764,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "meeting at 9pm",
-            "scheduledStart": "2026-03-18T20:00:00"
+            "title": "meeting",
+            "scheduledStart": "2026-03-18T21:00:00"
           },
           "type": "single"
         }
@@ -11639,7 +11643,7 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2026-03-23T15:00:00"
+            "scheduledStart": "2026-03-20T15:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,FR",
           "type": "recurring"
@@ -11655,7 +11659,7 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2026-03-23T15:00:00"
+            "scheduledStart": "2026-03-20T15:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
           "type": "recurring"
@@ -11671,7 +11675,7 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2026-03-23T15:00:00"
+            "scheduledStart": "2026-03-20T15:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
           "type": "recurring"
@@ -11719,7 +11723,7 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2026-03-23"
+            "scheduledStart": "2026-03-20"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
           "type": "recurring"
@@ -11735,7 +11739,7 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2026-03-23"
+            "scheduledStart": "2026-03-20"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,FR",
           "type": "recurring"
@@ -11751,9 +11755,9 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2026-03-23"
+            "scheduledStart": "2026-03-20"
           },
-          "rrule": "FREQ=WEEKLY;BYDAY=MO,FR;UNTIL=20260529T235959",
+          "rrule": "FREQ=WEEKLY;BYDAY=MO,FR;UNTIL=20260525T235959",
           "type": "recurring"
         }
       }
@@ -12176,7 +12180,7 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2026-03-23T09:00:00"
+            "scheduledStart": "2026-03-20T09:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
           "type": "recurring"
@@ -12460,9 +12464,9 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2026-03-24"
+            "scheduledStart": "2026-03-23"
           },
-          "rrule": "FREQ=WEEKLY;BYDAY=MO",
+          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU",
           "type": "recurring"
         }
       }
@@ -12508,7 +12512,7 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2026-03-23T09:00:00"
+            "scheduledStart": "2026-03-20T09:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
           "type": "recurring"
@@ -12619,9 +12623,9 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2026-03-23T09:00:00"
+            "scheduledStart": "2026-03-19T09:00:00"
           },
-          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20260403T235959",
+          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20260401T235959",
           "type": "recurring"
         }
       }
@@ -12635,7 +12639,7 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2026-03-23T09:00:00"
+            "scheduledStart": "2026-03-19T09:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
           "type": "recurring"
@@ -14009,11 +14013,11 @@
           "input": {
             "tags": [],
             "title": "work",
-            "scheduledStart": "2026-03-23T09:00:00",
-            "scheduledEnd": "2026-03-23T17:00:00",
+            "scheduledStart": "2026-03-19T09:00:00",
+            "scheduledEnd": "2026-03-19T17:00:00",
             "durationMinutes": 480
           },
-          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20260403T235959",
+          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20260401T235959",
           "type": "recurring"
         }
       }
@@ -14609,7 +14613,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "Call mum for five minutes"
+            "title": "Call mum",
+            "durationMinutes": 5
           },
           "type": "single"
         }
@@ -17055,7 +17060,7 @@
           "input": {
             "tags": [],
             "title": "",
-            "scheduledStart": "2026-03-23"
+            "scheduledStart": "2026-03-17"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
           "type": "recurring"
@@ -17254,7 +17259,7 @@
           "input": {
             "tags": [],
             "title": "gym",
-            "scheduledStart": "2026-03-23T06:00:00"
+            "scheduledStart": "2026-03-17T06:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20260601T235959",
           "type": "recurring"
@@ -17718,7 +17723,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "meeting at 5p"
+            "title": "meeting",
+            "scheduledStart": "2026-03-16T17:00:00"
           },
           "type": "single"
         }
@@ -17808,8 +17814,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "meeting at 9pm",
-            "scheduledStart": "2026-03-16T20:00:00"
+            "title": "meeting",
+            "scheduledStart": "2026-03-16T21:00:00"
           },
           "type": "single"
         }
@@ -18687,7 +18693,7 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2026-03-23T15:00:00"
+            "scheduledStart": "2026-03-20T15:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,FR",
           "type": "recurring"
@@ -18703,7 +18709,7 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2026-03-23T15:00:00"
+            "scheduledStart": "2026-03-18T15:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
           "type": "recurring"
@@ -18719,7 +18725,7 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2026-03-23T15:00:00"
+            "scheduledStart": "2026-03-18T15:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
           "type": "recurring"
@@ -18767,7 +18773,7 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2026-03-23"
+            "scheduledStart": "2026-03-18"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
           "type": "recurring"
@@ -18783,7 +18789,7 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2026-03-23"
+            "scheduledStart": "2026-03-20"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,FR",
           "type": "recurring"
@@ -18799,9 +18805,9 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2026-03-23"
+            "scheduledStart": "2026-03-20"
           },
-          "rrule": "FREQ=WEEKLY;BYDAY=MO,FR;UNTIL=20260529T235959",
+          "rrule": "FREQ=WEEKLY;BYDAY=MO,FR;UNTIL=20260525T235959",
           "type": "recurring"
         }
       }
@@ -19224,7 +19230,7 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2026-03-23T09:00:00"
+            "scheduledStart": "2026-03-18T09:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
           "type": "recurring"
@@ -19510,7 +19516,7 @@
             "title": "standup",
             "scheduledStart": "2026-03-17"
           },
-          "rrule": "FREQ=WEEKLY;BYDAY=MO",
+          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU",
           "type": "recurring"
         }
       }
@@ -19556,7 +19562,7 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2026-03-23T09:00:00"
+            "scheduledStart": "2026-03-18T09:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
           "type": "recurring"
@@ -19651,7 +19657,7 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2026-03-23T09:00:00"
+            "scheduledStart": "2026-03-18T09:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,WE",
           "type": "recurring"
@@ -19667,9 +19673,9 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2026-03-23T09:00:00"
+            "scheduledStart": "2026-03-17T09:00:00"
           },
-          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20260403T235959",
+          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20260330T235959",
           "type": "recurring"
         }
       }
@@ -19683,7 +19689,7 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2026-03-23T09:00:00"
+            "scheduledStart": "2026-03-17T09:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
           "type": "recurring"
@@ -21062,11 +21068,11 @@
           "input": {
             "tags": [],
             "title": "work",
-            "scheduledStart": "2026-03-23T09:00:00",
-            "scheduledEnd": "2026-03-23T17:00:00",
+            "scheduledStart": "2026-03-17T09:00:00",
+            "scheduledEnd": "2026-03-17T17:00:00",
             "durationMinutes": 480
           },
-          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20260403T235959",
+          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20260330T235959",
           "type": "recurring"
         }
       }
@@ -21662,7 +21668,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "Call mum for five minutes"
+            "title": "Call mum",
+            "durationMinutes": 5
           },
           "type": "single"
         }
@@ -23336,7 +23343,7 @@
           "input": {
             "tags": [],
             "title": "brunch",
-            "scheduledStart": "2026-03-28T09:00:00"
+            "scheduledStart": "2026-03-22T09:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=SA,SU",
           "type": "recurring"
@@ -24753,7 +24760,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "meeting at 5p"
+            "title": "meeting",
+            "scheduledStart": "2026-03-22T17:00:00"
           },
           "type": "single"
         }
@@ -24843,8 +24851,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "meeting at 9pm",
-            "scheduledStart": "2026-03-22T20:00:00"
+            "title": "meeting",
+            "scheduledStart": "2026-03-22T21:00:00"
           },
           "type": "single"
         }
@@ -25253,7 +25261,7 @@
           "input": {
             "tags": [],
             "title": "relax",
-            "scheduledStart": "2026-03-28"
+            "scheduledStart": "2026-03-22"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=SA,SU",
           "type": "recurring"
@@ -26543,9 +26551,9 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2026-03-24"
+            "scheduledStart": "2026-03-23"
           },
-          "rrule": "FREQ=WEEKLY;BYDAY=MO",
+          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU",
           "type": "recurring"
         }
       }
@@ -28686,7 +28694,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "Call mum for five minutes"
+            "title": "Call mum",
+            "durationMinutes": 5
           },
           "type": "single"
         }
@@ -30360,7 +30369,7 @@
           "input": {
             "tags": [],
             "title": "brunch",
-            "scheduledStart": "2026-04-04T09:00:00"
+            "scheduledStart": "2026-03-29T09:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=SA,SU",
           "type": "recurring"
@@ -31759,7 +31768,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "meeting at 5p"
+            "title": "meeting",
+            "scheduledStart": "2026-03-28T17:00:00"
           },
           "type": "single"
         }
@@ -31849,8 +31859,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "meeting at 9pm",
-            "scheduledStart": "2026-03-28T20:00:00"
+            "title": "meeting",
+            "scheduledStart": "2026-03-28T21:00:00"
           },
           "type": "single"
         }
@@ -32259,7 +32269,7 @@
           "input": {
             "tags": [],
             "title": "relax",
-            "scheduledStart": "2026-04-04"
+            "scheduledStart": "2026-03-29"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=SA,SU",
           "type": "recurring"
@@ -33549,9 +33559,9 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2026-03-31"
+            "scheduledStart": "2026-03-30"
           },
-          "rrule": "FREQ=WEEKLY;BYDAY=MO",
+          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU",
           "type": "recurring"
         }
       }
@@ -35692,7 +35702,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "Call mum for five minutes"
+            "title": "Call mum",
+            "durationMinutes": 5
           },
           "type": "single"
         }
@@ -38138,7 +38149,7 @@
           "input": {
             "tags": [],
             "title": "",
-            "scheduledStart": "2024-03-04"
+            "scheduledStart": "2024-03-01"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
           "type": "recurring"
@@ -38337,7 +38348,7 @@
           "input": {
             "tags": [],
             "title": "gym",
-            "scheduledStart": "2024-03-04T06:00:00"
+            "scheduledStart": "2024-03-01T06:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20240601T235959",
           "type": "recurring"
@@ -38837,7 +38848,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "meeting at 5p"
+            "title": "meeting",
+            "scheduledStart": "2024-02-29T17:00:00"
           },
           "type": "single"
         }
@@ -38927,8 +38939,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "meeting at 9pm",
-            "scheduledStart": "2024-02-29T20:00:00"
+            "title": "meeting",
+            "scheduledStart": "2024-02-29T21:00:00"
           },
           "type": "single"
         }
@@ -39806,7 +39818,7 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2024-03-04T15:00:00"
+            "scheduledStart": "2024-03-01T15:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,FR",
           "type": "recurring"
@@ -39822,7 +39834,7 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2024-03-04T15:00:00"
+            "scheduledStart": "2024-03-01T15:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
           "type": "recurring"
@@ -39838,7 +39850,7 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2024-03-04T15:00:00"
+            "scheduledStart": "2024-03-01T15:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
           "type": "recurring"
@@ -39886,7 +39898,7 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2024-03-04"
+            "scheduledStart": "2024-03-01"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
           "type": "recurring"
@@ -39902,7 +39914,7 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2024-03-04"
+            "scheduledStart": "2024-03-01"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,FR",
           "type": "recurring"
@@ -39918,9 +39930,9 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2024-03-04"
+            "scheduledStart": "2024-03-01"
           },
-          "rrule": "FREQ=WEEKLY;BYDAY=MO,FR;UNTIL=20240510T235959",
+          "rrule": "FREQ=WEEKLY;BYDAY=MO,FR;UNTIL=20240506T235959",
           "type": "recurring"
         }
       }
@@ -40340,7 +40352,7 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2024-03-04T09:00:00"
+            "scheduledStart": "2024-03-01T09:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
           "type": "recurring"
@@ -40624,9 +40636,9 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2024-03-05"
+            "scheduledStart": "2024-03-04"
           },
-          "rrule": "FREQ=WEEKLY;BYDAY=MO",
+          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU",
           "type": "recurring"
         }
       }
@@ -40672,7 +40684,7 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2024-03-04T09:00:00"
+            "scheduledStart": "2024-03-01T09:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
           "type": "recurring"
@@ -40783,9 +40795,9 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2024-03-04T09:00:00"
+            "scheduledStart": "2024-03-01T09:00:00"
           },
-          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20240315T235959",
+          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20240314T235959",
           "type": "recurring"
         }
       }
@@ -40799,7 +40811,7 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2024-03-04T09:00:00"
+            "scheduledStart": "2024-03-01T09:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
           "type": "recurring"
@@ -42208,11 +42220,11 @@
           "input": {
             "tags": [],
             "title": "work",
-            "scheduledStart": "2024-03-04T09:00:00",
-            "scheduledEnd": "2024-03-04T17:00:00",
+            "scheduledStart": "2024-03-01T09:00:00",
+            "scheduledEnd": "2024-03-01T17:00:00",
             "durationMinutes": 480
           },
-          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20240315T235959",
+          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20240314T235959",
           "type": "recurring"
         }
       }
@@ -42808,7 +42820,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "Call mum for five minutes"
+            "title": "Call mum",
+            "durationMinutes": 5
           },
           "type": "single"
         }
@@ -45336,7 +45349,7 @@
           "input": {
             "tags": [],
             "title": "",
-            "scheduledStart": "2027-01-04"
+            "scheduledStart": "2027-01-01"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
           "type": "recurring"
@@ -45535,7 +45548,7 @@
           "input": {
             "tags": [],
             "title": "gym",
-            "scheduledStart": "2027-01-04T06:00:00"
+            "scheduledStart": "2027-01-01T06:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20270601T235959",
           "type": "recurring"
@@ -46185,7 +46198,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "meeting at 5p"
+            "title": "meeting",
+            "scheduledStart": "2027-01-01T17:00:00"
           },
           "type": "single"
         }
@@ -46275,8 +46289,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "meeting at 9pm",
-            "scheduledStart": "2027-01-01T20:00:00"
+            "title": "meeting",
+            "scheduledStart": "2027-01-01T21:00:00"
           },
           "type": "single"
         }
@@ -47154,7 +47168,7 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2027-01-04T15:00:00"
+            "scheduledStart": "2027-01-01T15:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,FR",
           "type": "recurring"
@@ -47170,7 +47184,7 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2027-01-04T15:00:00"
+            "scheduledStart": "2027-01-01T15:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
           "type": "recurring"
@@ -47186,7 +47200,7 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2027-01-04T15:00:00"
+            "scheduledStart": "2027-01-01T15:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
           "type": "recurring"
@@ -47234,7 +47248,7 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2027-01-04"
+            "scheduledStart": "2027-01-01"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
           "type": "recurring"
@@ -47250,7 +47264,7 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2027-01-04"
+            "scheduledStart": "2027-01-01"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,FR",
           "type": "recurring"
@@ -47266,9 +47280,9 @@
           "input": {
             "tags": [],
             "title": "run",
-            "scheduledStart": "2027-01-04"
+            "scheduledStart": "2027-01-01"
           },
-          "rrule": "FREQ=WEEKLY;BYDAY=MO,FR;UNTIL=20270312T235959",
+          "rrule": "FREQ=WEEKLY;BYDAY=MO,FR;UNTIL=20270308T235959",
           "type": "recurring"
         }
       }
@@ -47691,7 +47705,7 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2027-01-04T09:00:00"
+            "scheduledStart": "2027-01-01T09:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
           "type": "recurring"
@@ -47975,9 +47989,9 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2027-01-05"
+            "scheduledStart": "2027-01-04"
           },
-          "rrule": "FREQ=WEEKLY;BYDAY=MO",
+          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU",
           "type": "recurring"
         }
       }
@@ -48023,7 +48037,7 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2027-01-04T09:00:00"
+            "scheduledStart": "2027-01-01T09:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
           "type": "recurring"
@@ -48134,9 +48148,9 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2027-01-04T09:00:00"
+            "scheduledStart": "2027-01-01T09:00:00"
           },
-          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20270115T235959",
+          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20270114T235959",
           "type": "recurring"
         }
       }
@@ -48150,7 +48164,7 @@
           "input": {
             "tags": [],
             "title": "standup",
-            "scheduledStart": "2027-01-04T09:00:00"
+            "scheduledStart": "2027-01-01T09:00:00"
           },
           "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
           "type": "recurring"
@@ -49684,11 +49698,11 @@
           "input": {
             "tags": [],
             "title": "work",
-            "scheduledStart": "2027-01-04T09:00:00",
-            "scheduledEnd": "2027-01-04T17:00:00",
+            "scheduledStart": "2027-01-01T09:00:00",
+            "scheduledEnd": "2027-01-01T17:00:00",
             "durationMinutes": 480
           },
-          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20270115T235959",
+          "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20270114T235959",
           "type": "recurring"
         }
       }

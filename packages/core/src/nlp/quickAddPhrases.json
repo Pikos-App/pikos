@@ -1,0 +1,1205 @@
+{
+  "parts": {
+    "WD": "(?:monday|mon|tuesday|tues|tue|wednesday|weds|wed|thursday|thurs|thur|thu|friday|fri|saturday|sat|sunday|sun)",
+    "DAY": "(?:today|tomorrow|{WD})",
+    "MONTH": "(?:january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec)",
+    "HOUR": "(?:1[0-2]|[1-9])",
+    "TIME": "(?:{HOUR}(?::[0-5]\\d)?)",
+    "MERIDIEM": "(?:[ap]\\.?m\\b\\.?|[ap]\\b)",
+    "DASH": "(?:-|–|to|until|till)",
+    "NTH": "(?:3[01]|[12]\\d|0?[1-9])(?:st|nd|rd|th)",
+    "AT": "(?:(?:at|around|about|from)\\s+|@\\s*)?",
+    "NOT_MORE_TIME": "(?!\\s*{MERIDIEM}|[\\d:/]|[.,]\\d|\\s*{DASH}\\s*\\d|\\s+(?:in\\s+the|at)\\s+(?:morning|afternoon|evening|night)|\\s*%|(?:x|k|st|nd|rd|th)\\b)",
+    "END": "(?=\\s*(?:$|[#~!@;?)\\u0002]|[.,](?!\\d)|//|[-–]\\s|(?:and|on|for|every|each|with|w|at|in|next|this|today|tonight|tomorrow|{WD}|daily|weekly|biweekly|monthly|yearly|weekdays|until|till|by|from|remind)\\b))",
+    "NUMBER": "(?:\\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
+  },
+  "words": [
+    {
+      "find": "\\b\\d{1,3}(?:,\\d{3})+\\b",
+      "keep": true
+    },
+    {
+      "find": "\\bhttps?://\\S+|\\b[\\w.+-]+@[\\w-]+\\.\\w[\\w.]*",
+      "keep": true
+    },
+    {
+      "find": "\\b(?:once\\s+or\\s+twice|twice|thrice|(?:\\d+|two|three|four|five|six)\\s*(?:x|times))\\s+(?:(?:an?|per|each|every)\\s+(?:day|night|week|month|year)|daily|nightly|weekly|monthly|yearly)\\b",
+      "keep": true
+    },
+    {
+      "find": "\\b(?:tmrw?|tmw|tmrow|tmorrow|tomorow|tommorow|tommorrow|tomorrrow|tommorw|tomorro|tomoro|tomoz|2moro|2morrow|2mrw)\\b",
+      "to": "tomorrow"
+    },
+    {
+      "find": "\\b(?:tonite|2nite|2night|tonigt|tonght)\\b",
+      "to": "tonight"
+    },
+    {
+      "find": "\\b(?:tues|teusday|tuseday|tusday|tuesdy)\\b",
+      "to": "tuesday"
+    },
+    {
+      "find": "\\b(?:weds|wensday|wendsday|wednsday|wedensday|wednesdy)\\b",
+      "to": "wednesday"
+    },
+    {
+      "find": "\\b(?:thurday|thrusday|thursdy|thusday|thursay)\\b",
+      "to": "thursday"
+    },
+    {
+      "find": "\\b(?:firday|firdy|friady)\\b",
+      "to": "friday"
+    },
+    {
+      "find": "\\b(?:saterday|saturdy|satuday)\\b",
+      "to": "saturday"
+    },
+    {
+      "find": "\\b(?:febuary|feburary)\\b",
+      "to": "february"
+    },
+    {
+      "find": "\\bwknd\\b",
+      "to": "weekend"
+    },
+    {
+      "find": "\\btil\\b",
+      "to": "till"
+    },
+    {
+      "find": "\\bbi[- ](weekly|monthly)\\b",
+      "to": "bi$1"
+    },
+    {
+      "find": "(?<!for )(?<!in )\\beach\\s+(day|week|month|year|weekday|weekend|morning|afternoon|evening|night|{WD}|{NTH}|other|first|last)\\b",
+      "to": "every $1"
+    },
+    {
+      "find": "\\beveryday\\b{END}",
+      "to": "every day"
+    },
+    {
+      "find": "\\balternat(?:e|ing)\\s+(day|week|month|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\\b",
+      "to": "every other $1"
+    },
+    {
+      "find": "\\bevery\\s+(?:second|2nd)\\s+(day|week|month|year)\\b",
+      "to": "every other $1"
+    },
+    {
+      "find": "\\bevery\\s+(?:third|3rd)\\s+(day|week|month|year)\\b",
+      "to": "every 3 $1s"
+    },
+    {
+      "find": "\\bevery\\s+(?:second|2nd)\\s+({WD})\\b(?!\\s+(?:of|in)\\b)",
+      "to": "every other $1"
+    },
+    {
+      "find": "\\bevery\\s+two\\s+(days?|weeks?|wks?|months?|mos?|years?|yrs?)\\b",
+      "to": "every 2 $1"
+    },
+    {
+      "find": "\\bevery\\s+three\\s+(days?|weeks?|wks?|months?|mos?|years?|yrs?)\\b",
+      "to": "every 3 $1"
+    },
+    {
+      "find": "\\bevery\\s+four\\s+(days?|weeks?|wks?|months?|mos?|years?|yrs?)\\b",
+      "to": "every 4 $1"
+    },
+    {
+      "find": "\\bevery\\s+five\\s+(days?|weeks?|wks?|months?|mos?|years?|yrs?)\\b",
+      "to": "every 5 $1"
+    },
+    {
+      "find": "\\bevery\\s+six\\s+(days?|weeks?|wks?|months?|mos?|years?|yrs?)\\b",
+      "to": "every 6 $1"
+    },
+    {
+      "find": "\\bevery\\s+seven\\s+(days?|weeks?|wks?|months?|mos?|years?|yrs?)\\b",
+      "to": "every 7 $1"
+    },
+    {
+      "find": "\\bevery\\s+eight\\s+(days?|weeks?|wks?|months?|mos?|years?|yrs?)\\b",
+      "to": "every 8 $1"
+    },
+    {
+      "find": "\\bevery\\s+nine\\s+(days?|weeks?|wks?|months?|mos?|years?|yrs?)\\b",
+      "to": "every 9 $1"
+    },
+    {
+      "find": "\\bevery\\s+ten\\s+(days?|weeks?|wks?|months?|mos?|years?|yrs?)\\b",
+      "to": "every 10 $1"
+    },
+    {
+      "find": "\\bevery\\s+eleven\\s+(days?|weeks?|wks?|months?|mos?|years?|yrs?)\\b",
+      "to": "every 11 $1"
+    },
+    {
+      "find": "\\bevery\\s+twelve\\s+(days?|weeks?|wks?|months?|mos?|years?|yrs?)\\b",
+      "to": "every 12 $1"
+    },
+    {
+      "find": "\\bevery\\s+(?:a\\s+)?couple\\s+(?:of\\s+)?(day|week|month|year)s\\b",
+      "to": "every 2 $1s"
+    },
+    {
+      "find": "\\bevery\\s+(\\d+)\\s*wks?\\b",
+      "to": "every $1 weeks"
+    },
+    {
+      "find": "\\bevery\\s+(\\d+)\\s*mos?\\b",
+      "to": "every $1 months"
+    },
+    {
+      "find": "\\bevery\\s+(\\d+)\\s*yrs?\\b",
+      "to": "every $1 years"
+    },
+    {
+      "find": "\\bevery\\s+fortnight\\b",
+      "to": "every 2 weeks"
+    },
+    {
+      "find": "\\bevery\\s+quarter\\b(?!\\s+(?:past|to|after|of|hour|mile))",
+      "to": "every 3 months"
+    },
+    {
+      "find": "\\bevery\\s+(?:monday|mon)\\s*(?:-|–|to|through|thru)\\s*(?:friday|fri)\\b",
+      "to": "every weekday"
+    },
+    {
+      "find": "\\bevery\\s+(?:monday|mon)\\s*(?:-|–|to|through|thru)\\s*(?:thursday|thurs?|thu)\\b",
+      "to": "every mon/tue/wed/thu"
+    },
+    {
+      "find": "\\bquarterly\\b{END}",
+      "to": "every 3 months"
+    },
+    {
+      "find": "\\bonce\\s+(?:a|per)\\s+(day|week|month|year)\\b",
+      "to": "every $1"
+    },
+    {
+      "find": "\\bevery\\s+(other|\\d+)\\s+(?:mon)\\b",
+      "to": "every $1 monday"
+    },
+    {
+      "find": "\\bevery\\s+(other|\\d+)\\s+(?:tue)\\b",
+      "to": "every $1 tuesday"
+    },
+    {
+      "find": "\\bevery\\s+(other|\\d+)\\s+(?:wed)\\b",
+      "to": "every $1 wednesday"
+    },
+    {
+      "find": "\\bevery\\s+(other|\\d+)\\s+(?:thurs?|thu)\\b",
+      "to": "every $1 thursday"
+    },
+    {
+      "find": "\\bevery\\s+(other|\\d+)\\s+(?:fri)\\b",
+      "to": "every $1 friday"
+    },
+    {
+      "find": "\\bevery\\s+(other|\\d+)\\s+(?:sat)\\b",
+      "to": "every $1 saturday"
+    },
+    {
+      "find": "\\bevery\\s+(other|\\d+)\\s+(?:sun)\\b",
+      "to": "every $1 sunday"
+    },
+    {
+      "find": "\\bevery\\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)s\\b",
+      "to": "every $1"
+    },
+    {
+      "find": "\\b(?:on\\s+)?weekends\\b(?:{END}|(?=\\s+\\d))",
+      "to": "every weekend"
+    }
+  ],
+  "phrases": [
+    {
+      "find": "\\+\\d[\\d ().-]{6,}\\d|\\b\\d{3}[-. ]\\d{3}[-. ]\\d{4}\\b|\\b0\\d{2,4} \\d{3} \\d{3,4}\\b|(?<![\\d-])\\d{3}-\\d{4}\\b",
+      "keep": true
+    },
+    {
+      "find": "\\b(?:{DAY}|tonight|(?:this|next|last)\\s+(?:week|weekend|month|year))['’]s\\b",
+      "keep": true
+    },
+    {
+      "find": "\\b(?:black|good)\\s+friday\\b|\\bcyber\\s+monday\\b|\\beaster\\s+(?:sunday|monday)\\b|\\bash\\s+wednesday\\b|\\bsuper\\s+bowl\\s+sunday\\b|\\b(?:palm|mothering)\\s+sunday\\b|\\bsunday\\s+(?:roast|school)\\b|\\bmidnight\\s+snacks?\\b|\\bmon\\s+ami\\b",
+      "keep": true
+    },
+    {
+      "find": "\\bsun(?=\\s+(?:hats?|screen|cream|block|glasses|dress|loungers?|salutations?)\\b)|\\bsat(?=\\s+(?:prep|exams?|tests?|tutor(?:ing)?|scores?|nav)\\b)",
+      "keep": true
+    },
+    {
+      "find": "\\b(?:chapters?|ch|pages?|pp?|sections?|questions?|units?|episodes?|eps?|levels?|verses?|items?|grades?|ages?|sizes?|steps?|parts?|rooms?|reps|seasons?)\\.?\\s+\\d+(?:\\s*(?:-|–|to|and|&)\\s*\\d+)?\\b(?![/:.-]\\d|\\s*(?:{MERIDIEM}|{MONTH}))",
+      "keep": true
+    },
+    {
+      "find": "\\b(?:the|my|our|his|her|their|your)\\s+{TIME}\\s?[ap]m\\b",
+      "keep": true
+    },
+    {
+      "find": "\\b1\\s+to\\s+(?:1|5|10)\\b(?!\\s*(?:{MERIDIEM}|:))",
+      "keep": true
+    },
+    {
+      "find": "\\blook(?:ing|ed)?\\s+at\\s+\\d+\\b|\\b5\\s+guys\\b|\\b24/7\\b",
+      "keep": true
+    },
+    {
+      "find": "\\b(?:at\\s+)?{TIME}\\s*[ap]m\\s+(?:and|&)\\s+(?:at\\s+)?{TIME}\\s*[ap]m\\b|\\bevery\\s+morning\\s+(?:and|&)\\s+(?:evening|night)\\b",
+      "keep": true
+    },
+    {
+      "find": "\\bfor\\s+(?:\\d+|two|three|four|five|six|eight|ten)\\b(?!\\s*{MERIDIEM}|:){END}",
+      "keep": true
+    },
+    {
+      "find": "(?<!every )(?<!the )\\bfirst\\s+{WD}\\b(?!\\s+(?:of|in)\\b)",
+      "keep": true
+    },
+    {
+      "find": "\\b({MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?),?\\s+{WD}\\b(?!\\s*{DASH}\\s*(?:{MONTH}|{WD}))",
+      "to": "$1"
+    },
+    {
+      "find": "\\b(?:buy|get|order|send|bring|need|pack|print|bake|make)\\s+\\d+(?=\\s+(?:tonight|{DAY})\\b)|(?<![\\d:/.-])(?<!at )\\b(?:1[3-9]|[2-9]\\d)(?=\\s+(?:tonight|{DAY})\\b)|(?<![\\d:/.-])(?<!at )\\b12(?=\\s+tonight\\b)",
+      "keep": true
+    },
+    {
+      "find": "\\b(?:pay|owe|give|lend|send|transfer)\\s+\\w+\\s+\\d+(?=\\s+(?:tonight|{DAY})\\b)",
+      "keep": true
+    },
+    {
+      "find": "\\b(?:(?:on|next|this)\\s+)?{DAY}(?:\\s+{AT}{TIME}\\s*{MERIDIEM}?)?\\s+or\\s+(?:on\\s+)?{DAY}\\b",
+      "keep": true
+    },
+    {
+      "find": "\\b(?:at\\s+)?{TIME}\\s*{MERIDIEM}?\\s+or\\s+{TIME}\\b(?:\\s*{MERIDIEM})?",
+      "keep": true
+    },
+    {
+      "find": "\\b(?:the\\s+)?{WD}\\s+after\\s+next\\b",
+      "keep": true
+    },
+    {
+      "find": "\\bevery\\s+(?:third|3rd|fourth|4th|fifth|5th)\\s+{WD}\\b(?!\\s+(?:of|in)\\b)",
+      "keep": true
+    },
+    {
+      "find": "\\bevery\\s+{NTH}(?:(?:\\s*,\\s*|\\s+(?:and|&)\\s+){NTH}){2,}",
+      "keep": true
+    },
+    {
+      "find": "\\bevery\\s+{MONTH}\\b(?!\\s*\\d)",
+      "keep": true
+    },
+    {
+      "find": "\\b{NTH}\\s+of\\s+next\\s+month\\b",
+      "keep": true
+    },
+    {
+      "find": "\\bevery\\s+(?:first|1st)\\s+({WD})(?:\\s+(?:of|in)\\s+(?:the|every)\\s+month)?\\b",
+      "to": "repeatmonthly weekday 1 $1"
+    },
+    {
+      "find": "\\b(?:on\\s+)?(?:the\\s+)?(?:first|1st)\\s+({WD})\\s+(?:of|in)\\s+every\\s+month\\b",
+      "to": "repeatmonthly weekday 1 $1"
+    },
+    {
+      "find": "\\b(?:monthly|every\\s+month)\\s+(?:on\\s+)?(?:the\\s+)?(?:first|1st)\\s+({WD})\\b",
+      "to": "repeatmonthly weekday 1 $1"
+    },
+    {
+      "find": "\\bevery\\s+(?:second|2nd)\\s+({WD})\\s+(?:of|in)\\s+(?:the|every)\\s+month\\b",
+      "to": "repeatmonthly weekday 2 $1"
+    },
+    {
+      "find": "\\b(?:on\\s+)?(?:the\\s+)?(?:second|2nd)\\s+({WD})\\s+(?:of|in)\\s+every\\s+month\\b",
+      "to": "repeatmonthly weekday 2 $1"
+    },
+    {
+      "find": "\\b(?:monthly|every\\s+month)\\s+(?:on\\s+)?(?:the\\s+)?(?:second|2nd)\\s+({WD})\\b",
+      "to": "repeatmonthly weekday 2 $1"
+    },
+    {
+      "find": "\\bevery\\s+(?:third|3rd)\\s+({WD})\\s+(?:of|in)\\s+(?:the|every)\\s+month\\b",
+      "to": "repeatmonthly weekday 3 $1"
+    },
+    {
+      "find": "\\b(?:on\\s+)?(?:the\\s+)?(?:third|3rd)\\s+({WD})\\s+(?:of|in)\\s+every\\s+month\\b",
+      "to": "repeatmonthly weekday 3 $1"
+    },
+    {
+      "find": "\\b(?:monthly|every\\s+month)\\s+(?:on\\s+)?(?:the\\s+)?(?:third|3rd)\\s+({WD})\\b",
+      "to": "repeatmonthly weekday 3 $1"
+    },
+    {
+      "find": "\\bevery\\s+(?:fourth|4th)\\s+({WD})\\s+(?:of|in)\\s+(?:the|every)\\s+month\\b",
+      "to": "repeatmonthly weekday 4 $1"
+    },
+    {
+      "find": "\\b(?:on\\s+)?(?:the\\s+)?(?:fourth|4th)\\s+({WD})\\s+(?:of|in)\\s+every\\s+month\\b",
+      "to": "repeatmonthly weekday 4 $1"
+    },
+    {
+      "find": "\\b(?:monthly|every\\s+month)\\s+(?:on\\s+)?(?:the\\s+)?(?:fourth|4th)\\s+({WD})\\b",
+      "to": "repeatmonthly weekday 4 $1"
+    },
+    {
+      "find": "\\bevery\\s+(?:last)\\s+({WD})(?:\\s+(?:of|in)\\s+(?:the|every)\\s+month)?\\b",
+      "to": "repeatmonthly weekday -1 $1"
+    },
+    {
+      "find": "\\b(?:on\\s+)?(?:the\\s+)?(?:last)\\s+({WD})\\s+(?:of|in)\\s+every\\s+month\\b",
+      "to": "repeatmonthly weekday -1 $1"
+    },
+    {
+      "find": "\\b(?:monthly|every\\s+month)\\s+(?:on\\s+)?(?:the\\s+)?(?:last)\\s+({WD})\\b",
+      "to": "repeatmonthly weekday -1 $1"
+    },
+    {
+      "find": "\\b(?:first|1st|second|2nd|third|3rd|fourth|4th|last)\\s+{WD}\\s+(?:of|in)\\s+(?:(?:the|this|next)\\s+month|{MONTH})\\b",
+      "keep": true
+    },
+    {
+      "find": "\\b(?:on\\s+)?(?:the\\s+|every\\s+)?last\\s+day\\s+of\\s+every\\s+month\\b|\\bevery\\s+last\\s+day\\s+of\\s+the\\s+month\\b|\\b(?:monthly|every\\s+month)\\s+on\\s+the\\s+last\\s+day\\b|\\bevery\\s+month[- ]end\\b",
+      "to": "repeatmonthly day -1"
+    },
+    {
+      "find": "\\bevery\\s+(\\d{1,2})(?:st|nd|rd|th)(?:\\s*,\\s*|\\s+(?:and|&)\\s+)(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)(?:\\s+of\\s+(?:the|every)\\s+month)?\\b|\\b(?:on\\s+)?(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)(?:\\s*,\\s*|\\s+(?:and|&)\\s+)(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)\\s+of\\s+every\\s+month\\b|\\b(?:monthly|every\\s+month)\\s+on\\s+the\\s+(\\d{1,2})(?:st|nd|rd|th)(?:\\s*,\\s*|\\s+(?:and|&)\\s+)(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)\\b",
+      "to": "repeatmonthly day $1$3$5,$2$4$6"
+    },
+    {
+      "find": "\\b({MONTH}\\s+\\d{1,2})(?:st|nd|rd|th)?\\s*(?:-|–|to|through|thru|until|till)\\s*(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)\\b",
+      "to": "$1-$2"
+    },
+    {
+      "find": "\\b(?:from\\s+)?(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)\\s*(?:-|–|to|through|thru|until|till)\\s*(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)\\b{END}",
+      "to": "dates $1..$2"
+    },
+    {
+      "find": "(?<!every )\\b(?:in\\s+)?(?:a|1|one)\\s+week\\s+(?:from|on|after)\\s+(?:next\\s+)?({WD})\\b",
+      "to": "1 weeks past $1"
+    },
+    {
+      "find": "\\b({WD})\\s+in\\s+(?:2|two)\\s+weeks\\b",
+      "to": "2 weeks past $1"
+    },
+    {
+      "find": "(?<!every )\\b(?:in\\s+)?(?:2|two)\\s+weeks\\s+(?:from|on|after)\\s+(?:next\\s+)?({WD})\\b",
+      "to": "2 weeks past $1"
+    },
+    {
+      "find": "(?<!every )\\b({WD})\\s+week\\b{END}",
+      "to": "1 weeks past $1"
+    },
+    {
+      "find": "\\b(?:the\\s+)?end\\s+of\\s+(january|jan)\\b",
+      "to": "$1 31"
+    },
+    {
+      "find": "\\b(?:the\\s+)?end\\s+of\\s+(february|feb)\\b",
+      "to": "$1 28"
+    },
+    {
+      "find": "\\b(?:the\\s+)?end\\s+of\\s+(march|mar)\\b",
+      "to": "$1 31"
+    },
+    {
+      "find": "\\b(?:the\\s+)?end\\s+of\\s+(april|apr)\\b",
+      "to": "$1 30"
+    },
+    {
+      "find": "\\b(?:the\\s+)?end\\s+of\\s+(may)\\b",
+      "to": "$1 31"
+    },
+    {
+      "find": "\\b(?:the\\s+)?end\\s+of\\s+(june|jun)\\b",
+      "to": "$1 30"
+    },
+    {
+      "find": "\\b(?:the\\s+)?end\\s+of\\s+(july|jul)\\b",
+      "to": "$1 31"
+    },
+    {
+      "find": "\\b(?:the\\s+)?end\\s+of\\s+(august|aug)\\b",
+      "to": "$1 31"
+    },
+    {
+      "find": "\\b(?:the\\s+)?end\\s+of\\s+(september|sept|sep)\\b",
+      "to": "$1 30"
+    },
+    {
+      "find": "\\b(?:the\\s+)?end\\s+of\\s+(october|oct)\\b",
+      "to": "$1 31"
+    },
+    {
+      "find": "\\b(?:the\\s+)?end\\s+of\\s+(november|nov)\\b",
+      "to": "$1 30"
+    },
+    {
+      "find": "\\b(?:the\\s+)?end\\s+of\\s+(december|dec)\\b",
+      "to": "$1 31"
+    },
+    {
+      "find": "\\b({MONTH})\\s+the\\s+({NTH})\\b",
+      "to": "$1 $2"
+    },
+    {
+      "find": "\\bfirst\\s+of\\s+({MONTH})\\b",
+      "to": "1st of $1"
+    },
+    {
+      "find": "\\b({WD}),?\\s+\\(?(\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)\\b\\)?",
+      "to": "$2"
+    },
+    {
+      "find": "(?<![\\d/])(\\d{1,2}/\\d{1,2})-(\\d{1,2}/\\d{1,2})(?![\\d/])",
+      "to": "$1 - $2"
+    },
+    {
+      "find": "\\bfourth\\s+of\\s+july\\b",
+      "to": "july 4"
+    },
+    {
+      "find": "\\bevery\\s+(?:({MONTH})\\s+(\\d{1,2})(?:st|nd|rd|th)?|(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?({MONTH}))\\b",
+      "to": "yearly on $1$4 $2$3"
+    },
+    {
+      "find": "\\b(?:on\\s+)?(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)\\s+of\\s+({MONTH})\\b",
+      "to": "$2 $1"
+    },
+    {
+      "find": "\\b{WD},?\\s+(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+({MONTH})(?:,?\\s+(\\d{4}))?\\b",
+      "to": "$2 $1 $3"
+    },
+    {
+      "find": "\\b({MONTH}\\s+\\d{1,2})\\s+to\\s+(\\d{1,2})\\b(?!\\s*{MERIDIEM}|:)",
+      "to": "$1-$2"
+    },
+    {
+      "find": "\\b(?:the\\s+)?week\\s+of\\s+({MONTH}\\s+\\d{1,2})\\b",
+      "to": "$1"
+    },
+    {
+      "find": "\\bsome\\s?time\\s+(in|on)\\s+(?=(?:{MONTH}|{WD})\\b)",
+      "to": "$1 "
+    },
+    {
+      "find": "\\b(?:in|during)\\s+({MONTH}\\s+\\d{4})\\b",
+      "to": "by $1"
+    },
+    {
+      "find": "\\b(?:in|during|by)\\s+({MONTH})\\b(?!\\s+(?:\\d|the\\b))",
+      "to": "by $1 1"
+    },
+    {
+      "find": "(?<!by )(?<!next )(?<!this )(?<!last )(?<!until )(?<!till )(?<!through )(?<!thru )(?<!from )(?<!before )(?<!after )(?<!of )(?<!\\d)(?<!\\d )(?<!\\d\\. )(?<!\\dst )(?<!\\dnd )(?<!\\drd )(?<!\\dth )(?<![/@-])\\b(?:april|may|june|august|jan)\\b(?!\\.?,?\\s*(?:\\d|the\\s+\\d|(?:twenty|thirty|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth)\\b))",
+      "keep": true
+    },
+    {
+      "find": "(?<!by )(?<!next )(?<!this )(?<!last )(?<!until )(?<!till )(?<!through )(?<!thru )(?<!from )(?<!before )(?<!after )(?<!of )(?<!\\d)(?<!\\d )(?<!\\d\\. )(?<!\\dst )(?<!\\dnd )(?<!\\drd )(?<!\\dth )(?<![/@-])\\b{MONTH}\\b(?!\\s*(?:$|[#~!]))(?!\\.?,?\\s*(?:\\d|the\\s+\\d|(?:twenty|thirty|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth)\\b))",
+      "keep": true
+    },
+    {
+      "find": "(?<!the )\\bday\\s+after\\s+tomorrow\\b",
+      "to": "the day after tomorrow"
+    },
+    {
+      "find": "\\bnext\\s+week\\s+(?:on\\s+)?({WD})\\b",
+      "to": "$1 next week"
+    },
+    {
+      "find": "\\b(?:the\\s+)?week\\s+after\\s+next\\b",
+      "to": "in 2 weeks"
+    },
+    {
+      "find": "\\b(?:a|1|one)\\s+week\\s+from\\s+tomorrow\\b",
+      "to": "in 8 days"
+    },
+    {
+      "find": "\\b({NUMBER}\\s+(?:days?|weeks?|months?))\\s+from\\s+today\\b",
+      "to": "in $1"
+    },
+    {
+      "find": "\\b(?:this\\s+)?coming\\s+({WD})\\b",
+      "to": "this $1"
+    },
+    {
+      "find": "\\bsome\\s?time\\s+((?:this|next)\\s+(?:week|weekend|month)|tomorrow|today)\\b",
+      "to": "$1"
+    },
+    {
+      "find": "\\b((?:this|next)\\s+(?:week|weekend|month))\\s+some\\s?time\\b",
+      "to": "$1"
+    },
+    {
+      "find": "\\b(?:at|on|over)\\s+the\\s+weekend\\b",
+      "to": "this weekend"
+    },
+    {
+      "find": "(?<!this )(?<!next )(?<!last )(?<!every )(?<!the )\\bweekend\\b(?!\\s+(?:morning|afternoon|evening|night))(?!{END})",
+      "keep": true
+    },
+    {
+      "find": "\\b(?:on\\s+|by\\s+)?(?:the\\s+)?last\\s+day\\s+of\\s+(the|this|next)\\s+month\\b",
+      "to": "end of $1 month"
+    },
+    {
+      "find": "(?<!of )\\bthis\\s+(?:month|year)\\b",
+      "keep": true
+    },
+    {
+      "find": "\\bfirst\\s+of\\s+(the|every)\\s+month\\b",
+      "to": "1st of $1 month"
+    },
+    {
+      "find": "\\b(on|by)\\s+the\\s+first\\b{END}",
+      "to": "$1 the 1st"
+    },
+    {
+      "find": "\\bevery\\s+({NTH})(?:\\s+of\\s+(?:the|every)\\s+month)?\\b(?!\\s*(?:,|and|&)\\s*\\d)(?!\\s+{WD})",
+      "to": "monthly on the $1"
+    },
+    {
+      "find": "\\b(?:on\\s+)?(?:the\\s+)?({NTH})\\s+of\\s+every\\s+month\\b",
+      "to": "monthly on the $1"
+    },
+    {
+      "find": "\\b(?:on\\s+|by\\s+)?(?:the\\s+)?({NTH})\\s+of\\s+the\\s+month\\b",
+      "to": "on the $1"
+    },
+    {
+      "find": "\\b(?:on\\s+)?(?:the\\s+)?({NTH})\\s+(?:monthly|every\\s+month)\\b",
+      "to": "monthly on the $1"
+    },
+    {
+      "find": "\\b(?:monthly|every\\s+month)\\s+(?:the\\s+)?({NTH})\\b",
+      "to": "monthly on the $1"
+    },
+    {
+      "find": "\\bdue\\s+(?:the\\s+)?({NTH})\\b{END}",
+      "to": "due on the $1"
+    },
+    {
+      "find": "\\b({WD}),?\\s+the\\s+({NTH})\\b",
+      "to": "$1 $2"
+    },
+    {
+      "find": "\\b(?:(?:on|by|for)\\s+)?the\\s+((?:3[01]|[12]\\d|[4-9])(?:st|nd|rd|th))\\b{END}",
+      "to": "on the $1"
+    },
+    {
+      "find": "\\b(?:monday|mon)(?:\\s*(?:-|–)\\s*|\\s+(?:to|through|thru)\\s+)(?:friday|fri)\\b(?=,?\\s+(?:(?:at|from)\\s+|@\\s*)?{TIME}\\b)|\\bm\\s?-\\s?f\\b",
+      "to": "weekdays"
+    },
+    {
+      "find": "\\b(?:monday|mon)(?:\\s*(?:-|–)\\s*|\\s+(?:to|through|thru)\\s+)(?:thursday|thurs?|thu)\\b(?=,?\\s+(?:(?:at|from)\\s+|@\\s*)?{TIME}\\b)",
+      "to": "mon/tue/wed/thu"
+    },
+    {
+      "find": "\\bmwf\\b",
+      "to": "m/w/f"
+    },
+    {
+      "find": "\\b(?:tth|tuth)\\b",
+      "to": "t/th"
+    },
+    {
+      "find": "\\b({WD})(?:\\s*,\\s*(?:(?:and|&)\\s+)?|\\s+(?:and|&|\\+)\\s+|\\s+)(?={WD}\\b(?!['’]|\\s*(?:-|–|to\\b|through\\b|until\\b|till\\b)|\\s+(?:1[3-9]|[23]\\d)\\b))",
+      "to": "$1/"
+    },
+    {
+      "find": "\\b(at|from|to|past|until|till|by|around|between|and)\\s+one\\b(?=\\s+(?:thirty|fifteen|forty|to|and|until|till)\\b|\\s*{MERIDIEM}|\\s+o['’]?\\s?clock|{END})",
+      "to": "$1 1"
+    },
+    {
+      "find": "\\b(at|from|to|past|until|till|by|around|between|and)\\s+two\\b(?=\\s+(?:thirty|fifteen|forty|to|and|until|till)\\b|\\s*{MERIDIEM}|\\s+o['’]?\\s?clock|{END})",
+      "to": "$1 2"
+    },
+    {
+      "find": "\\b(at|from|to|past|until|till|by|around|between|and)\\s+three\\b(?=\\s+(?:thirty|fifteen|forty|to|and|until|till)\\b|\\s*{MERIDIEM}|\\s+o['’]?\\s?clock|{END})",
+      "to": "$1 3"
+    },
+    {
+      "find": "\\b(at|from|to|past|until|till|by|around|between|and)\\s+four\\b(?=\\s+(?:thirty|fifteen|forty|to|and|until|till)\\b|\\s*{MERIDIEM}|\\s+o['’]?\\s?clock|{END})",
+      "to": "$1 4"
+    },
+    {
+      "find": "\\b(at|from|to|past|until|till|by|around|between|and)\\s+five\\b(?=\\s+(?:thirty|fifteen|forty|to|and|until|till)\\b|\\s*{MERIDIEM}|\\s+o['’]?\\s?clock|{END})",
+      "to": "$1 5"
+    },
+    {
+      "find": "\\b(at|from|to|past|until|till|by|around|between|and)\\s+six\\b(?=\\s+(?:thirty|fifteen|forty|to|and|until|till)\\b|\\s*{MERIDIEM}|\\s+o['’]?\\s?clock|{END})",
+      "to": "$1 6"
+    },
+    {
+      "find": "\\b(at|from|to|past|until|till|by|around|between|and)\\s+seven\\b(?=\\s+(?:thirty|fifteen|forty|to|and|until|till)\\b|\\s*{MERIDIEM}|\\s+o['’]?\\s?clock|{END})",
+      "to": "$1 7"
+    },
+    {
+      "find": "\\b(at|from|to|past|until|till|by|around|between|and)\\s+eight\\b(?=\\s+(?:thirty|fifteen|forty|to|and|until|till)\\b|\\s*{MERIDIEM}|\\s+o['’]?\\s?clock|{END})",
+      "to": "$1 8"
+    },
+    {
+      "find": "\\b(at|from|to|past|until|till|by|around|between|and)\\s+nine\\b(?=\\s+(?:thirty|fifteen|forty|to|and|until|till)\\b|\\s*{MERIDIEM}|\\s+o['’]?\\s?clock|{END})",
+      "to": "$1 9"
+    },
+    {
+      "find": "\\b(at|from|to|past|until|till|by|around|between|and)\\s+ten\\b(?=\\s+(?:thirty|fifteen|forty|to|and|until|till)\\b|\\s*{MERIDIEM}|\\s+o['’]?\\s?clock|{END})",
+      "to": "$1 10"
+    },
+    {
+      "find": "\\b(at|from|to|past|until|till|by|around|between|and)\\s+eleven\\b(?=\\s+(?:thirty|fifteen|forty|to|and|until|till)\\b|\\s*{MERIDIEM}|\\s+o['’]?\\s?clock|{END})",
+      "to": "$1 11"
+    },
+    {
+      "find": "\\b(at|from|to|past|until|till|by|around|between|and)\\s+twelve\\b(?=\\s+(?:thirty|fifteen|forty|to|and|until|till)\\b|\\s*{MERIDIEM}|\\s+o['’]?\\s?clock|{END})",
+      "to": "$1 12"
+    },
+    {
+      "find": "\\b(at|from|to|until|till|by|around)\\s+({HOUR})\\s+thirty\\b",
+      "to": "$1 $2:30"
+    },
+    {
+      "find": "\\b(at|from|to|until|till|by|around)\\s+({HOUR})\\s+fifteen\\b",
+      "to": "$1 $2:15"
+    },
+    {
+      "find": "\\b(at|from|to|until|till|by|around)\\s+({HOUR})\\s+forty[- ]five\\b",
+      "to": "$1 $2:45"
+    },
+    {
+      "find": "\\b(?:at\\s+)?half\\s+past\\s+({HOUR})\\b",
+      "to": "at $1:30"
+    },
+    {
+      "find": "\\b(?:at\\s+)?(?:a\\s+)?quarter\\s+(?:past|after)\\s+({HOUR})\\b",
+      "to": "at $1:15"
+    },
+    {
+      "find": "\\b(?:at\\s+)?(?:a\\s+)?quarter\\s+to\\s+12\\b",
+      "to": "at 11:45"
+    },
+    {
+      "find": "\\b(?:at\\s+)?(?:a\\s+)?quarter\\s+to\\s+11\\b",
+      "to": "at 10:45"
+    },
+    {
+      "find": "\\b(?:at\\s+)?(?:a\\s+)?quarter\\s+to\\s+10\\b",
+      "to": "at 9:45"
+    },
+    {
+      "find": "\\b(?:at\\s+)?(?:a\\s+)?quarter\\s+to\\s+9\\b",
+      "to": "at 8:45"
+    },
+    {
+      "find": "\\b(?:at\\s+)?(?:a\\s+)?quarter\\s+to\\s+8\\b",
+      "to": "at 7:45"
+    },
+    {
+      "find": "\\b(?:at\\s+)?(?:a\\s+)?quarter\\s+to\\s+7\\b",
+      "to": "at 6:45"
+    },
+    {
+      "find": "\\b(?:at\\s+)?(?:a\\s+)?quarter\\s+to\\s+6\\b",
+      "to": "at 5:45"
+    },
+    {
+      "find": "\\b(?:at\\s+)?(?:a\\s+)?quarter\\s+to\\s+5\\b",
+      "to": "at 4:45"
+    },
+    {
+      "find": "\\b(?:at\\s+)?(?:a\\s+)?quarter\\s+to\\s+4\\b",
+      "to": "at 3:45"
+    },
+    {
+      "find": "\\b(?:at\\s+)?(?:a\\s+)?quarter\\s+to\\s+3\\b",
+      "to": "at 2:45"
+    },
+    {
+      "find": "\\b(?:at\\s+)?(?:a\\s+)?quarter\\s+to\\s+2\\b",
+      "to": "at 1:45"
+    },
+    {
+      "find": "\\b(?:at\\s+)?(?:a\\s+)?quarter\\s+to\\s+1\\b",
+      "to": "at 12:45"
+    },
+    {
+      "find": "\\b(?:at\\s+)?({HOUR})\\s*o['’]?\\s?clock\\b",
+      "to": "at $1"
+    },
+    {
+      "find": "(?<![\\d.$£€])({HOUR})\\.([0-5]\\d)\\s*([ap]m)\\b",
+      "to": "$1:$2$3"
+    },
+    {
+      "find": "\\bat\\s+({HOUR})\\.([0-5]\\d)\\b",
+      "to": "at $1:$2"
+    },
+    {
+      "find": "\\b({HOUR}:[0-5]\\d)\\s?([ap])\\b",
+      "to": "$1$2m"
+    },
+    {
+      "find": "\\b({DAY}|at|{MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}/\\d{1,2})\\s+({HOUR})([ap])\\b",
+      "to": "$1 $2$3m"
+    },
+    {
+      "find": "(?<![\\w~])~\\s*({TIME}\\s*[ap]m)\\b",
+      "to": "at $1"
+    },
+    {
+      "find": "\\bnoonish\\b",
+      "to": "noon"
+    },
+    {
+      "find": "(?<!for )\\b(?:at\\s+|around\\s+|about\\s+)?({TIME})(\\s*[ap]m)?\\s?-?ish\\b{END}",
+      "to": "at $1$2"
+    },
+    {
+      "find": "\\b(?:at\\s+)?(?:around|about|approx(?:imately)?|roughly)\\s+({TIME}\\s*[ap]m|noon|midnight)\\b",
+      "to": "at $1"
+    },
+    {
+      "find": "\\b(?:at\\s+)?(?:around|about)\\s+({TIME})\\b{NOT_MORE_TIME}{END}",
+      "to": "at $1"
+    },
+    {
+      "find": "(?<!\\S)@\\s*(?=\\d{1,2}(?::\\d{2})?\\s*{MERIDIEM}|{TIME}\\b{NOT_MORE_TIME}{END})|(?<!\\S)@\\s+(?=noon\\b|midnight\\b)",
+      "to": "at "
+    },
+    {
+      "find": "\\bat\\s+([01]\\d|2[0-3])([0-5]\\d)\\b{END}",
+      "to": "at $1:$2"
+    },
+    {
+      "find": "\\b(?:at\\s+)?([01]\\d|2[0-3])([0-5]\\d)\\s?(?:hrs|hours|h)\\b{END}",
+      "to": "at $1:$2"
+    },
+    {
+      "find": "\\b(?:at\\s+)?(1[3-9]|2[0-3])h([0-5]\\d)\\b",
+      "to": "at $1:$2"
+    },
+    {
+      "find": "\\b({DAY}|at)\\s+(1[3-9]|2[0-3])h\\b",
+      "to": "$1 at $2:00"
+    },
+    {
+      "find": "\\bat\\s+at\\b",
+      "to": "at"
+    },
+    {
+      "find": "\\b({WD}|tomorrow|today)\\s+(?:at\\s+)?({HOUR})([0-5]\\d)\\b(?!\\s*{MERIDIEM}|[\\d:/-]){END}",
+      "to": "$1 at $2:$3"
+    },
+    {
+      "find": "\\bfor\\s+(?:an|1|one)\\s+hour\\s+and\\s+(?:a\\s+)?half\\b",
+      "to": "for 90 minutes"
+    },
+    {
+      "find": "\\bin\\s+(?:an|1|one)\\s+hour\\s+and\\s+(?:a\\s+)?half\\b",
+      "to": "in 90 minutes"
+    },
+    {
+      "find": "\\bfor\\s+(?:a\\s+)?half\\s+(?:an\\s+)?hour\\b",
+      "to": "for 30 minutes"
+    },
+    {
+      "find": "\\b(for|in)\\s+1\\s*(?:h|hr|hrs|hour|hours)\\s*(?:and\\s+)?15\\s*(?:m|min|mins|minutes)?\\b",
+      "to": "$1 75 minutes"
+    },
+    {
+      "find": "\\b(for|in)\\s+1\\s*(?:h|hr|hrs|hour|hours)\\s*(?:and\\s+)?30\\s*(?:m|min|mins|minutes)?\\b",
+      "to": "$1 90 minutes"
+    },
+    {
+      "find": "\\b(for|in)\\s+1\\s*(?:h|hr|hrs|hour|hours)\\s*(?:and\\s+)?45\\s*(?:m|min|mins|minutes)?\\b",
+      "to": "$1 105 minutes"
+    },
+    {
+      "find": "\\b(for|in)\\s+2\\s*(?:h|hr|hrs|hour|hours)\\s*(?:and\\s+)?15\\s*(?:m|min|mins|minutes)?\\b",
+      "to": "$1 135 minutes"
+    },
+    {
+      "find": "\\b(for|in)\\s+2\\s*(?:h|hr|hrs|hour|hours)\\s*(?:and\\s+)?30\\s*(?:m|min|mins|minutes)?\\b",
+      "to": "$1 150 minutes"
+    },
+    {
+      "find": "\\b(for|in)\\s+2\\s*(?:h|hr|hrs|hour|hours)\\s*(?:and\\s+)?45\\s*(?:m|min|mins|minutes)?\\b",
+      "to": "$1 165 minutes"
+    },
+    {
+      "find": "\\b(for|in)\\s+3\\s*(?:h|hr|hrs|hour|hours)\\s*(?:and\\s+)?15\\s*(?:m|min|mins|minutes)?\\b",
+      "to": "$1 195 minutes"
+    },
+    {
+      "find": "\\b(for|in)\\s+3\\s*(?:h|hr|hrs|hour|hours)\\s*(?:and\\s+)?30\\s*(?:m|min|mins|minutes)?\\b",
+      "to": "$1 210 minutes"
+    },
+    {
+      "find": "\\b(for|in)\\s+3\\s*(?:h|hr|hrs|hour|hours)\\s*(?:and\\s+)?45\\s*(?:m|min|mins|minutes)?\\b",
+      "to": "$1 225 minutes"
+    },
+    {
+      "find": "\\bfor\\s+two\\s+(hours?|minutes?|mins?)\\b",
+      "to": "for 2 $1"
+    },
+    {
+      "find": "\\bfor\\s+three\\s+(hours?|minutes?|mins?)\\b",
+      "to": "for 3 $1"
+    },
+    {
+      "find": "\\bfor\\s+four\\s+(hours?|minutes?|mins?)\\b",
+      "to": "for 4 $1"
+    },
+    {
+      "find": "\\bfor\\s+five\\s+(hours?|minutes?|mins?)\\b",
+      "to": "for 5 $1"
+    },
+    {
+      "find": "\\bfor\\s+six\\s+(hours?|minutes?|mins?)\\b",
+      "to": "for 6 $1"
+    },
+    {
+      "find": "\\bfor\\s+seven\\s+(hours?|minutes?|mins?)\\b",
+      "to": "for 7 $1"
+    },
+    {
+      "find": "\\bfor\\s+eight\\s+(hours?|minutes?|mins?)\\b",
+      "to": "for 8 $1"
+    },
+    {
+      "find": "\\bfor\\s+nine\\s+(hours?|minutes?|mins?)\\b",
+      "to": "for 9 $1"
+    },
+    {
+      "find": "\\bfor\\s+ten\\s+(hours?|minutes?|mins?)\\b",
+      "to": "for 10 $1"
+    },
+    {
+      "find": "\\bfor\\s+eleven\\s+(hours?|minutes?|mins?)\\b",
+      "to": "for 11 $1"
+    },
+    {
+      "find": "\\bfor\\s+twelve\\s+(hours?|minutes?|mins?)\\b",
+      "to": "for 12 $1"
+    },
+    {
+      "find": "\\bfor\\s+fifteen\\s+(hours?|minutes?|mins?)\\b",
+      "to": "for 15 $1"
+    },
+    {
+      "find": "\\bfor\\s+twenty\\s+(hours?|minutes?|mins?)\\b",
+      "to": "for 20 $1"
+    },
+    {
+      "find": "\\bfor\\s+thirty\\s+(hours?|minutes?|mins?)\\b",
+      "to": "for 30 $1"
+    },
+    {
+      "find": "\\bfor\\s+forty[- ]five\\s+(hours?|minutes?|mins?)\\b",
+      "to": "for 45 $1"
+    },
+    {
+      "find": "((?<![\\d:]){TIME}\\s*[ap]m)\\s+(\\d+(?:\\.\\d+)?\\s*(?:h|hrs?|hours?|m|mins?|minutes?))\\b{END}",
+      "to": "$1 for $2"
+    },
+    {
+      "find": "\\b(?:by\\s+)?(?:the\\s+)?(?:eod|cob|end\\s+of\\s+(?:the\\s+)?day)\\s+(?:on\\s+)?({DAY})\\b",
+      "to": "$1"
+    },
+    {
+      "find": "\\b({DAY})\\s+(?:by\\s+)?(?:eod|cob)\\b",
+      "to": "$1"
+    },
+    {
+      "find": "\\bby\\s+(?:the\\s+)?(?:eod|cob|end\\s+of\\s+(?:the\\s+)?day)\\b|\\b(?:eod|cob)\\b{END}",
+      "to": "today"
+    },
+    {
+      "find": "\\blater\\s+(today|this\\s+(?:morning|afternoon|evening))\\b",
+      "to": "$1"
+    },
+    {
+      "find": "\\bfirst\\s+thing\\s+(?:on\\s+)?({DAY})(?:\\s+morning)?\\b",
+      "to": "$1 morning"
+    },
+    {
+      "find": "\\b({DAY})(?:\\s+morning)?,?\\s+first\\s+thing\\b",
+      "to": "$1 morning"
+    },
+    {
+      "find": "\\b({DAY})\\s+in\\s+the\\s+(morning|afternoon|evening)\\b",
+      "to": "$1 $2"
+    },
+    {
+      "find": "\\b({DAY}|this)\\s+(?:arvo|aft)\\b",
+      "to": "$1 afternoon"
+    },
+    {
+      "find": "\\b({DAY}|this)\\s+morn\\b",
+      "to": "$1 morning"
+    },
+    {
+      "find": "\\b({DAY})\\s+am\\b(?!\\s+i\\b)",
+      "to": "$1 morning"
+    },
+    {
+      "find": "\\b({DAY})\\s+pm\\b",
+      "to": "$1 afternoon"
+    },
+    {
+      "find": "\\b(?:every\\s+|on\\s+)?({WD}(?:(?:\\s*(?:,|&|/)\\s*|\\s+and\\s+){WD})+)\\s+(morning|afternoon|evening|night)s\\b",
+      "to": "every $1 $2"
+    },
+    {
+      "find": "\\b(?:every\\s+|on\\s+)?({WD}|weekday)\\s+(morning|afternoon|evening|night)s\\b",
+      "to": "every $1 $2"
+    },
+    {
+      "find": "\\b(?:every\\s+)?weeknights?\\b(?=\\s+{AT}\\d)",
+      "to": "every weekday"
+    },
+    {
+      "find": "\\b(?:every\\s+)?weeknights\\b{END}|\\bevery\\s+weeknight\\b",
+      "to": "every weekday night"
+    },
+    {
+      "find": "\\bthis\\s+(morning|afternoon|evening)(?=,?\\s+{AT}\\d)",
+      "to": "today $1"
+    },
+    {
+      "find": "\\b({DAY}|weekday|weekend)\\s+(?:evening|night),?\\s+{AT}({TIME})\\s*{DASH}\\s*({TIME})(?:\\s*pm)?\\b",
+      "to": "$1 from $2pm to $3pm"
+    },
+    {
+      "find": "\\btonight,?\\s+{AT}({TIME})\\s*{DASH}\\s*({TIME})(?:\\s*pm)?\\b",
+      "to": "today from $1pm to $2pm"
+    },
+    {
+      "find": "\\b({DAY}|weekday|weekend)\\s+(?:morning|afternoon),?\\s+(?:from\\s+)?(?={TIME}\\s*{DASH}\\s*{TIME})",
+      "to": "$1 from "
+    },
+    {
+      "find": "\\b({DAY}|weekday|weekend)\\s+morning,?\\s+{AT}({TIME})(?:\\s*am\\b)?{NOT_MORE_TIME}",
+      "to": "$1 at $2am"
+    },
+    {
+      "find": "\\b({DAY}|weekday|weekend)\\s+(?:evening|night),?\\s+{AT}((?:[4-9]|1[01])(?::[0-5]\\d)?)(?:\\s*pm\\b)?{NOT_MORE_TIME}",
+      "to": "$1 at $2pm"
+    },
+    {
+      "find": "\\b({DAY}|weekday|weekend)\\s+afternoon,?\\s+{AT}((?:12|[1-6])(?::[0-5]\\d)?)(?:\\s*pm\\b)?{NOT_MORE_TIME}",
+      "to": "$1 at $2pm"
+    },
+    {
+      "find": "\\bevery\\s+morning,?\\s+{AT}({TIME})(?:\\s*am\\b)?{NOT_MORE_TIME}",
+      "to": "every day at $1am"
+    },
+    {
+      "find": "\\bevery\\s+(?:evening|night),?\\s+{AT}((?:[4-9]|1[01])(?::[0-5]\\d)?)(?:\\s*pm\\b)?{NOT_MORE_TIME}",
+      "to": "every day at $1pm"
+    },
+    {
+      "find": "\\bevery\\s+afternoon,?\\s+{AT}((?:12|[1-6])(?::[0-5]\\d)?)(?:\\s*pm\\b)?{NOT_MORE_TIME}",
+      "to": "every day at $1pm"
+    },
+    {
+      "find": "\\b({TIME}\\s*[ap]m)\\s+every\\s+(?:morning|afternoon|evening|night)\\b",
+      "to": "$1 every day"
+    },
+    {
+      "find": "\\bat\\s+({TIME})\\s+every\\s+morning\\b",
+      "to": "at $1am every day"
+    },
+    {
+      "find": "\\bat\\s+({TIME})\\s+every\\s+(?:evening|night)\\b",
+      "to": "at $1pm every day"
+    },
+    {
+      "find": "\\bevery\\s+morning\\b",
+      "to": "every day at 9am"
+    },
+    {
+      "find": "\\bevery\\s+afternoon\\b",
+      "to": "every day at 3pm"
+    },
+    {
+      "find": "\\bevery\\s+evening\\b",
+      "to": "every day at 6pm"
+    },
+    {
+      "find": "\\bevery\\s+night\\b|\\bnightly\\b(?=\\s*$)",
+      "to": "every day at 8pm"
+    },
+    {
+      "find": "\\btonight,?\\s+(?:at\\s+)?12\\b(?!:)|\\bat\\s+12\\s+tonight\\b|\\btonight\\s+at\\s+midnight\\b|\\b(?:at\\s+)?midnight\\s+tonight\\b",
+      "to": "tomorrow at 12am"
+    },
+    {
+      "find": "\\btonight,?\\s+{AT}((?:[4-9]|1[01])(?::[0-5]\\d)?)(?:\\s*pm\\b)?{NOT_MORE_TIME}",
+      "to": "tonight at $1pm"
+    },
+    {
+      "find": "(?<![\\d:/.-])(?:at\\s+)?((?:[4-9]|1[01])(?::[0-5]\\d)?)\\s*(?:pm)?\\s+tonight\\b",
+      "to": "tonight at $1pm"
+    },
+    {
+      "find": "(?<![\\d:/.-])(?:at\\s+)?({TIME})\\s*(?:am)?\\s+({DAY}|weekday|weekend|this)\\s+morning\\b",
+      "to": "$2 morning at $1am"
+    },
+    {
+      "find": "(?<![\\d:/.-])(?:at\\s+)?((?:[4-9]|1[01])(?::[0-5]\\d)?)\\s*(?:pm)?\\s+({DAY}|weekday|weekend|this)\\s+(?:evening|night)\\b",
+      "to": "$2 evening at $1pm"
+    },
+    {
+      "find": "\\bthis\\s+(?:morning|evening)\\s+at\\s+({TIME}[ap]m)\\b",
+      "to": "today at $1"
+    },
+    {
+      "find": "\\b({DAY}|weekday|weekend)\\s+(?:morning|evening)\\s+at\\s+({TIME}[ap]m)\\b",
+      "to": "$1 at $2"
+    },
+    {
+      "find": "(?<!at )\\bnight(?=\\s+{DAY}\\b)",
+      "keep": true
+    },
+    {
+      "find": "\\bbetween\\s+(?=({TIME})\\s*{MERIDIEM}?\\s+and\\s+{TIME})",
+      "to": "from "
+    },
+    {
+      "find": "\\bfrom\\s+({TIME}\\s*{MERIDIEM}?)\\s+and\\s+(?={TIME})",
+      "to": "from $1 to "
+    },
+    {
+      "find": "\\b(?:(?:from|at)\\s+)?noon\\s*{DASH}\\s*({TIME})(?:\\s*pm)?\\b(?!:)",
+      "to": "from 12pm to $1pm"
+    },
+    {
+      "find": "(?<![\\d:/.$£€-])(?:\\b(?:from|at)\\s+)?\\b({TIME})\\s*(?:am)?\\s*{DASH}\\s*noon\\b",
+      "to": "from $1am to 12pm"
+    },
+    {
+      "find": "(?<![\\d:/.$£€-])(?:\\b(?:from|at)\\s+)?\\b((?:[7-9]|1[01])(?::[0-5]\\d)?)\\s*(?:am)?\\s*{DASH}\\s*((?:12|[1-6])(?::[0-5]\\d)?)\\s*pm\\b",
+      "to": "from $1am to $2pm"
+    },
+    {
+      "find": "(?<![\\d:/.$£€-])(?:\\b(?:from|at)\\s+)?\\b({TIME})\\s*am\\s*{DASH}\\s*((?:12|[1-6])(?::[0-5]\\d)?)\\b(?!\\s*{MERIDIEM}|[\\d:/])",
+      "to": "from $1am to $2pm"
+    },
+    {
+      "find": "\\b({DAY}|{MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?)(,?)\\s+(?:(?:from|at)\\s+)?({TIME})\\s*{DASH}\\s*({TIME})\\b(?!\\s*{MERIDIEM}|[\\d:/-]|\\.\\d)(?!\\s*(?:{MONTH}|(?:days?|weeks?|months?|years?|people|st|nd|rd|th)\\b|%)){END}",
+      "to": "$1$2 from $3 to $4"
+    },
+    {
+      "find": "(?<![\\d:/.$£€-])(?<!from )(?<!at )\\b({TIME})\\s*{DASH}\\s*({TIME})(?=\\s+(?:on\\s+|next\\s+|this\\s+)?{DAY}\\b)",
+      "to": "from $1 to $2"
+    },
+    {
+      "find": "(?<![\\d:/.$£€-])(?:\\b(?:from|at)\\s+)?\\b({HOUR}:[0-5]\\d)\\s*{DASH}\\s*({TIME})\\b(?!\\s*{MERIDIEM}|[\\d:/-]|\\.\\d)",
+      "to": "from $1 to $2"
+    },
+    {
+      "find": "(?<![\\d:/.$£€-])(?:\\b(?:from|at)\\s+)?\\b({TIME})\\s*{DASH}\\s*({HOUR}:[0-5]\\d)\\b(?!\\s*{MERIDIEM}|[\\d:/-]|\\.\\d)",
+      "to": "from $1 to $2"
+    },
+    {
+      "find": "(?<![\\d:/.$£€-])\\bat\\s+({TIME})\\s*{DASH}\\s*({TIME})\\b(?!\\s*{MERIDIEM}|[\\d:/-]|\\.\\d)(?!\\s*(?:{MONTH}|(?:days?|weeks?|months?|years?|people|st|nd|rd|th)\\b|%))",
+      "to": "from $1 to $2"
+    },
+    {
+      "when": "\\b(?:lunch|brunch)\\b",
+      "find": "(?<![\\d:/.$£€-])(?<!from )\\b((?:11|12)(?::[0-5]\\d)?)\\s*{DASH}\\s*([1-3](?::[0-5]\\d)?)\\b(?!\\s*{MERIDIEM}|[\\d:/-]|\\.\\d){END}",
+      "to": "from $1 to $2"
+    },
+    {
+      "find": "(?<![\\d:/.$£€-])(?<!from )(?<!at )\\b({TIME})\\s+(?:to|until|till)\\s+({TIME})\\b(?!\\s*{MERIDIEM}|[\\d:/-]|\\.\\d)(?!\\s*(?:{MONTH}|(?:days?|weeks?|months?|years?|people|st|nd|rd|th)\\b|%)){END}",
+      "to": "from $1 to $2"
+    },
+    {
+      "find": "(?<![\\d:/.$£€-])(?<!from )(?<!at )\\b({TIME})\\s+to\\s+({TIME})\\b(?!\\s*{MERIDIEM}|[\\d:/-]|\\.\\d)(?!\\s*(?:{MONTH}|(?:days?|weeks?|months?|years?|people|st|nd|rd|th)\\b|%))",
+      "keep": true
+    },
+    {
+      "find": "\\b(today|tomorrow)\\s+({TIME})\\b{NOT_MORE_TIME}{END}",
+      "to": "$1 at $2"
+    },
+    {
+      "find": "\\b(lunch|brunch|breakfast|dinner|supper|drinks)\\s+({TIME})\\b{NOT_MORE_TIME}{END}",
+      "to": "$1 at $2"
+    }
+  ],
+  "clock": [
+    {
+      "find": "\\b(?:by|from)\\s+({TIME})\\b{NOT_MORE_TIME}{END}",
+      "to": "at $1"
+    },
+    {
+      "find": "\\b(before|after)\\s+({TIME})\\b{NOT_MORE_TIME}{END}",
+      "to": "$1 at $2"
+    },
+    {
+      "when": "\\b(?:dinner|supper|drinks|cinema|movies?|concert|gig|party|pub|date|evening|night|table\\s+for|book\\s+club)\\b",
+      "find": "\\bfrom\\s+((?:[5-9]|1[01])(?::[0-5]\\d)?)\\s*{DASH}\\s*((?:[6-9]|1[01])(?::[0-5]\\d)?)\\b(?!\\s*{MERIDIEM}|[\\d:/-]|\\.\\d)(?!\\s*(?:{MONTH}|(?:days?|weeks?|months?|years?|people|st|nd|rd|th)\\b|%))",
+      "to": "from $1pm to $2pm"
+    },
+    {
+      "when": "\\b(?:breakfast|wake|alarm|sunrise)\\b",
+      "find": "\\bfrom\\s+([4-9](?::[0-5]\\d)?)\\s*{DASH}\\s*((?:[5-9]|1[01])(?::[0-5]\\d)?)\\b(?!\\s*{MERIDIEM}|[\\d:/-]|\\.\\d)(?!\\s*(?:{MONTH}|(?:days?|weeks?|months?|years?|people|st|nd|rd|th)\\b|%))",
+      "to": "from $1am to $2am"
+    },
+    {
+      "find": "\\bfrom\\s+([1-6](?::[0-5]\\d)?)\\s*{DASH}\\s*((?:[1-9]|1[01])(?::[0-5]\\d)?)\\b(?!\\s*{MERIDIEM}|[\\d:/-]|\\.\\d)(?!\\s*(?:{MONTH}|(?:days?|weeks?|months?|years?|people|st|nd|rd|th)\\b|%))",
+      "to": "from $1pm to $2pm"
+    },
+    {
+      "find": "\\bfrom\\s+(12(?::[0-5]\\d)?)\\s*{DASH}\\s*((?:12|[1-9]|1[01])(?::[0-5]\\d)?)\\b(?!\\s*{MERIDIEM}|[\\d:/-]|\\.\\d)(?!\\s*(?:{MONTH}|(?:days?|weeks?|months?|years?|people|st|nd|rd|th)\\b|%))",
+      "to": "from $1pm to $2pm"
+    },
+    {
+      "find": "\\bfrom\\s+((?:9|1[01])(?::[0-5]\\d)?)\\s*{DASH}\\s*([78](?::[0-5]\\d)?)\\b(?!\\s*{MERIDIEM}|[\\d:/-]|\\.\\d)(?!\\s*(?:{MONTH}|(?:days?|weeks?|months?|years?|people|st|nd|rd|th)\\b|%))",
+      "to": "from $1am to $2pm"
+    },
+    {
+      "find": "\\bfrom\\s+((?:[7-9]|1[01])(?::[0-5]\\d)?)\\s*{DASH}\\s*((?:12|[1-6])(?::[0-5]\\d)?)\\b(?!\\s*{MERIDIEM}|[\\d:/-]|\\.\\d)(?!\\s*(?:{MONTH}|(?:days?|weeks?|months?|years?|people|st|nd|rd|th)\\b|%))",
+      "to": "from $1am to $2pm"
+    },
+    {
+      "find": "\\bfrom\\s+((?:[7-9]|1[01])(?::[0-5]\\d)?)\\s*{DASH}\\s*((?:[7-9]|1[01])(?::[0-5]\\d)?)\\b(?!\\s*{MERIDIEM}|[\\d:/-]|\\.\\d)(?!\\s*(?:{MONTH}|(?:days?|weeks?|months?|years?|people|st|nd|rd|th)\\b|%))",
+      "to": "from $1am to $2am"
+    },
+    {
+      "when": "\\b(?:dinner|supper|drinks|cinema|movies?|concert|gig|party|pub|date|evening|night|table\\s+for|book\\s+club)\\b",
+      "find": "\\bat\\s+((?:[5-9]|1[01])(?::[0-5]\\d)?)\\b{NOT_MORE_TIME}",
+      "to": "at $1pm"
+    },
+    {
+      "when": "\\b(?:breakfast|wake|alarm|sunrise)\\b",
+      "find": "\\bat\\s+((?:[4-9]|1[01])(?::[0-5]\\d)?)\\b{NOT_MORE_TIME}",
+      "to": "at $1am"
+    },
+    {
+      "find": "\\bat\\s+([1-6](?::[0-5]\\d)?)\\b{NOT_MORE_TIME}",
+      "to": "at $1pm"
+    },
+    {
+      "when": "\\b(?:dinner|supper|drinks|cinema|movies?|concert|gig|party|pub|date|evening|night|table\\s+for|book\\s+club)\\b",
+      "find": "(?<![\\d:/.-])\\b((?:[5-9]|1[01]):[0-5]\\d)\\b{NOT_MORE_TIME}",
+      "to": "$1pm"
+    },
+    {
+      "when": "\\b(?:breakfast|wake|alarm|sunrise)\\b",
+      "find": "(?<![\\d:/.-])\\b([4-9]:[0-5]\\d)\\b{NOT_MORE_TIME}",
+      "to": "$1am"
+    },
+    {
+      "find": "(?<![\\d:/.-])\\b([1-6]:[0-5]\\d)\\b{NOT_MORE_TIME}",
+      "to": "$1pm"
+    }
+  ]
+}

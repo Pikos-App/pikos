@@ -29,12 +29,12 @@ pub fn replace_all_with(
     let mut search_from = 0usize;
 
     while search_from <= text.len() {
-        let Ok(Some(captures)) = pattern.captures(&text[search_from..]) else {
+        // Searched from a position and not on a slice, so a lookbehind sees the text before it.
+        let Ok(Some(captures)) = pattern.captures_from_pos(text, search_from) else {
             break;
         };
         let whole = captures.get(0).expect("group 0");
-        let start = search_from + whole.start();
-        let end = search_from + whole.end();
+        let (start, end) = (whole.start(), whole.end());
 
         out.push_str(&text[cursor..start]);
         out.push_str(&replacement(&captures));

@@ -211,4 +211,5 @@ that are open, and Inbox is `folder_id IS NULL`. Neither is a real folder row.
 
 **Quick Add**: the `Cmd+N` modal with the natural-language parser. The desktop runs the
 TypeScript parser in `packages/core`; the phone and the CLI run its Rust port in
-`crates/pikos-core/src/nlp/quick_add`, which is graded against it.
+`crates/pikos-core/src/nlp/quick_add`, which is graded against it. Both load the phrases people
+type from `packages/core/src/nlp/quickAddPhrases.json`.

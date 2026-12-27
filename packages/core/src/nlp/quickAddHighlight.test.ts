@@ -68,6 +68,12 @@ describe("quickAddHighlightTokens", () => {
     ]);
   });
 
+  it("lights the date after a web address, which isn't a note", () => {
+    expect(read("read https://example.com tomorrow", "read https://example.com")).toEqual([
+      ["tomorrow", "when"],
+    ]);
+  });
+
   it("marks nothing on a line the parser left alone", () => {
     expect(read("Water the plants", "Water the plants")).toEqual([]);
     expect(read("", "")).toEqual([]);

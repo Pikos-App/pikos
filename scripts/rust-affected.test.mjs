@@ -104,6 +104,9 @@ test("the TypeScript core reaches Rust only through the files Rust tests read", 
 
   const cases = pick("packages/core/src/pages/pageActions.cases.json");
   assert.ok(names(cases).includes("pikos-core"), "pikos-core reads the page menu cases");
+
+  const phrases = pick("packages/core/src/nlp/quickAddPhrases.json");
+  assert.ok(names(phrases).includes("pikos-core"), "pikos-core compiles in the phrase table");
 });
 
 test("files read across crate boundaries select their readers", () => {

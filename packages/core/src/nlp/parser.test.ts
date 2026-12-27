@@ -3473,7 +3473,7 @@ describe("a length of time typed without 'in' is part of the title", () => {
     },
     {
       expected: {
-        input: { title: "Call mum for five minutes" },
+        input: { durationMinutes: 5, title: "Call mum" },
         inputAbsent: ["scheduledStart"],
         type: "single",
       },

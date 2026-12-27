@@ -19,6 +19,7 @@
 //! Cadence has to be read before the date, because "every tuesday" would
 //! otherwise be consumed as the date "tuesday" and the recurrence lost.
 
+mod phrases;
 mod recurrence;
 mod text;
 mod tokens;
@@ -28,15 +29,16 @@ use std::sync::OnceLock;
 use chrono::{NaiveDateTime, Timelike};
 
 use crate::dates::{format_date_only, format_local_iso, is_all_day_iso, parse_local_iso};
-use crate::nlp::{parse, Granularity};
+use crate::nlp::{parse, DateMatch, Granularity, MatchedDate};
 
 pub use recurrence::Weekday;
 pub use tokens::Priority;
 
-use recurrence::{Bound, Cadence, Frequency, Window, WEEKDAY_DAYS};
+use phrases::{Rewrite, Stage};
+use recurrence::{next_weekday_occurrence, Bound, Cadence, Frequency, Window, WEEKDAY_DAYS};
 use text::{
     add_days, add_minutes, compile, difference_in_minutes, group, nearest_minute, replace_all_with,
-    with_time,
+    start_of_day, with_time,
 };
 
 /// One page's worth of parsed input. Every field beyond the title is optional
@@ -137,7 +139,9 @@ pub fn parse_input(raw: &str, reference: NaiveDateTime) -> ParseResult {
     // the pipeline below, so a "#word" in a note stays literal text.
     let (head, content) = split_body(raw);
 
-    let text = tokens::rewrite(head, reference);
+    let mut rewrites: Vec<Rewrite> = Vec::new();
+    let text = phrases::rewrite(head, Stage::Words, head, &mut rewrites);
+    let text = tokens::rewrite(&text, reference, head, &mut rewrites);
     let (text, tokens) = tokens::extract(&text, reference);
     let (text, mut cadence) = recurrence::detect(&text);
 
@@ -149,10 +153,14 @@ pub fn parse_input(raw: &str, reference: NaiveDateTime) -> ParseResult {
         group(captures, 1).unwrap_or_default().to_string()
     });
 
-    let matched = parse(&text, reference).into_iter().find(|found| {
+    let mut matches = parse(&text, reference).into_iter().filter(|found| {
         DATE_OR_TIME.iter().any(|g| found.start.is_certain(*g))
             && !bare_duration().is_match(found.text.trim()).unwrap_or(false)
     });
+    let matched = matches.next();
+    let other_half = matched
+        .as_ref()
+        .and_then(|first| find_other_half(first, matches));
 
     let mut scheduled_start: Option<String> = None;
     let mut has_time = false;
@@ -161,33 +169,44 @@ pub fn parse_input(raw: &str, reference: NaiveDateTime) -> ParseResult {
     let mut range_end_time: Option<NaiveDateTime> = None;
     let mut range_end_date: Option<NaiveDateTime> = None;
 
+    let mut has_matched_date = false;
+    let mut stated_weekday: Option<Weekday> = None;
+
     if let Some(matched) = &matched {
-        if let Some(end) = &matched.end {
-            let start_has_time = matched.start.is_certain(Granularity::Hour)
-                || matched.start.is_certain(Granularity::Minute);
-            let end_has_time =
-                end.is_certain(Granularity::Hour) || end.is_certain(Granularity::Minute);
+        let (date_match, time_match) = match &other_half {
+            Some(other) if names_time(&other.start) => (matched, other),
+            Some(other) => (other, matched),
+            None => (matched, matched),
+        };
+        if let Some(end) = &time_match.end {
+            let end_has_time = names_time(end);
             let end_has_date =
                 end.is_certain(Granularity::Day) || end.is_certain(Granularity::Weekday);
             // "Dec 22 until Dec 29 at 9am" keeps its days; a time on the end
             // alone has nothing to pair with.
-            if end_has_time && (start_has_time || !end_has_date) {
+            if end_has_time && (names_time(&time_match.start) || !end_has_date) {
                 range_end_time = Some(end.at);
             } else if end_has_date {
                 range_end_date = Some(end.at);
             }
         }
 
-        has_time = matched.start.is_certain(Granularity::Hour)
-            || matched.start.is_certain(Granularity::Minute);
-        // A bare weekday is certain about the weekday but not the day, which
-        // still counts as having named a date.
-        let has_date = matched.start.is_certain(Granularity::Day)
-            || matched.start.is_certain(Granularity::Month)
-            || matched.start.is_certain(Granularity::Year)
-            || matched.start.is_certain(Granularity::Weekday);
+        has_time = names_time(&time_match.start);
+        let has_date = names_date(&date_match.start);
+        has_matched_date = has_date;
+        // The weekday the text named, not the one the resolved date falls on.
+        // "every 2 weeks on friday dec 28" states Friday over a Monday, and the
+        // rule repeats on the stated day.
+        stated_weekday = date_match
+            .start
+            .stated_weekday
+            .and_then(|weekday| Weekday::from_sunday_zero(i64::from(weekday)));
 
-        let parsed = matched.start.at;
+        let time = time_match.start.at;
+        let parsed = match &other_half {
+            Some(_) => with_time(date_match.start.at, time.hour(), time.minute()).unwrap_or(time),
+            None => matched.start.at,
+        };
         if has_time && !has_date {
             // A time with no date. When the cadence names a weekday, anchor to
             // that weekday rather than defaulting to today or tomorrow —
@@ -195,7 +214,7 @@ pub fn parse_input(raw: &str, reference: NaiveDateTime) -> ParseResult {
             let anchor = match &cadence {
                 Some(Cadence::Infinite {
                     byday: Some(days), ..
-                }) if !days.is_empty() => next_weekday_occurrence(reference, days[0]),
+                }) => next_occurrence_of_any(reference, days),
                 _ => None,
             };
             scheduled_start = match anchor {
@@ -218,21 +237,11 @@ pub fn parse_input(raw: &str, reference: NaiveDateTime) -> ParseResult {
             scheduled_start = Some(format_date_only(&parsed));
         }
 
-        // Cut the date out of the title. The engine's match sometimes absorbs
-        // a leading connector ("on friday", "at 9am") and sometimes does not
-        // ("on May 24", "from <date>"), so a dangling one is swallowed here —
-        // otherwise it leaks into the title.
-        let mut consume_start = matched.index;
-        static CONNECTOR: OnceLock<fancy_regex::Regex> = OnceLock::new();
-        let connector = CONNECTOR.get_or_init(|| compile("\\b(?:from|on|at|by|for)\\s+$"));
-        if let Ok(Some(found)) = connector.find(&text[..matched.index]) {
-            consume_start = found.start();
+        let mut taken: Vec<&DateMatch> = other_half.iter().chain([matched]).collect();
+        taken.sort_by_key(|found| std::cmp::Reverse(found.index));
+        for found in taken {
+            text = cut_match(&text, found);
         }
-        text = format!(
-            "{} {}",
-            &text[..consume_start],
-            &text[matched.end_index()..]
-        );
     }
 
     // "every week" plus a weekday read as a date ("every week on monday")
@@ -243,19 +252,10 @@ pub fn parse_input(raw: &str, reference: NaiveDateTime) -> ParseResult {
             byday: byday @ None,
             ..
         }),
-        Some(matched),
-    ) = (cadence.as_mut(), &matched)
+        Some(day),
+    ) = (cadence.as_mut(), stated_weekday)
     {
-        // The weekday the text named, not the one the resolved date falls on.
-        // "every 2 weeks on friday dec 28" states Friday over a Monday, and the
-        // rule repeats on the stated day.
-        if let Some(day) = matched
-            .start
-            .stated_weekday
-            .and_then(|weekday| Weekday::from_sunday_zero(i64::from(weekday)))
-        {
-            *byday = Some(vec![day]);
-        }
+        *byday = Some(vec![day]);
     }
 
     // A cadence that names weekdays but no date at all starts on the next such
@@ -265,10 +265,28 @@ pub fn parse_input(raw: &str, reference: NaiveDateTime) -> ParseResult {
             byday: Some(days), ..
         }) = &cadence
         {
-            if let Some(first) = days.first() {
-                scheduled_start =
-                    next_weekday_occurrence(reference, *first).map(|at| format_date_only(&at));
-            }
+            scheduled_start =
+                next_occurrence_of_any(reference, days).map(|at| format_date_only(&at));
+        }
+    }
+
+    // A rule on days of the month starts on the first of them that's still ahead.
+    if let (Some(monthly @ Cadence::MonthlyOn(_)), false) = (&cadence, has_matched_date) {
+        let from = scheduled_start
+            .as_deref()
+            .and_then(parse_local_iso)
+            .unwrap_or_else(|| start_of_day(reference));
+        let first = monthly.rrule(None).and_then(|rrule| {
+            pikos_recurrence::list_occurrences(&rrule, &format_local_iso(&from), 1)
+                .first()
+                .and_then(|at| parse_local_iso(at))
+        });
+        if let Some(first) = first {
+            scheduled_start = Some(if has_time {
+                format_local_iso(&first)
+            } else {
+                format_date_only(&first)
+            });
         }
     }
 
@@ -306,7 +324,7 @@ pub fn parse_input(raw: &str, reference: NaiveDateTime) -> ParseResult {
         }
     }
 
-    let title = clean_title(&text);
+    let title = clean_title(&text, &rewrites);
     let mut base = ParsedInput {
         title,
         tags: tokens.tags.clone(),
@@ -367,28 +385,20 @@ pub fn parse_input(raw: &str, reference: NaiveDateTime) -> ParseResult {
     }
 
     match (cadence, tokens.window) {
-        (
-            Some(Cadence::Infinite {
-                freq,
-                byday,
-                interval,
-            }),
-            window,
-        ) => {
+        (Some(repeat @ (Cadence::Infinite { .. } | Cadence::MonthlyOn(_))), window) => {
             let start = scheduled_start
                 .as_deref()
                 .and_then(parse_local_iso)
                 .unwrap_or(reference);
-            let bound =
-                window.map(|window| bound_for(window, start, freq, byday.as_deref(), interval));
-            let rrule = recurrence::to_rrule(freq, byday.as_deref(), interval, bound.as_ref());
+            let bound = window.map(|window| bound_for(window, start, &repeat));
+            let rrule = repeat.rrule(bound.as_ref()).unwrap_or_default();
             ParseResult::Recurring { input: base, rrule }
         }
         (Some(finite), window) => {
             let days: Vec<Weekday> = match &finite {
                 Cadence::FiniteWeekdays => WEEKDAY_DAYS.to_vec(),
                 Cadence::FiniteSlash { days } => days.clone(),
-                Cadence::Infinite { .. } => unreachable!("matched above"),
+                Cadence::Infinite { .. } | Cadence::MonthlyOn(_) => unreachable!("matched above"),
             };
             let window_start = scheduled_start
                 .as_deref()
@@ -459,13 +469,7 @@ pub fn parse_input(raw: &str, reference: NaiveDateTime) -> ParseResult {
 /// A window of days ends on the rule's last occurrence inside it, not the window's
 /// last day, so "every saturday for 8 weeks" ends on a Saturday. A rule here fires
 /// at most daily, so the window's day count bounds the expansion.
-fn bound_for(
-    window: Window,
-    start: NaiveDateTime,
-    freq: Frequency,
-    byday: Option<&[Weekday]>,
-    interval: Option<u32>,
-) -> Bound {
+fn bound_for(window: Window, start: NaiveDateTime, repeat: &Cadence) -> Bound {
     match window {
         Window::Count(count) => Bound::Count(count),
         Window::Until(until) => Bound::Until(until),
@@ -474,8 +478,9 @@ fn bound_for(
                 return Bound::Until(start);
             };
 
-            let in_window =
-                recurrence::to_rrule(freq, byday, interval, Some(&Bound::Until(window_end)));
+            let in_window = repeat
+                .rrule(Some(&Bound::Until(window_end)))
+                .unwrap_or_default();
             let last_in_window =
                 pikos_recurrence::list_occurrences(&in_window, &format_local_iso(&start), count)
                     .last()
@@ -486,22 +491,72 @@ fn bound_for(
     }
 }
 
-fn weekday_of(date: NaiveDateTime) -> i64 {
-    i64::from(chrono::Datelike::weekday(&date).num_days_from_sunday())
+/// The soonest of `weekdays` after the reference's own day, so "every weekday" typed on a Wednesday
+/// starts on Thursday and not the Monday it lists first.
+fn next_occurrence_of_any(reference: NaiveDateTime, weekdays: &[Weekday]) -> Option<NaiveDateTime> {
+    weekdays
+        .iter()
+        .filter_map(|weekday| next_weekday_occurrence(reference, *weekday))
+        .min()
 }
 
-/// The next date falling on `weekday`. Today never counts — "every monday"
-/// written on a Monday means the one coming, matching how a bare weekday reads
-/// once the day is under way.
-fn next_weekday_occurrence(reference: NaiveDateTime, weekday: Weekday) -> Option<NaiveDateTime> {
-    let mut ahead = weekday.sunday_zero() - weekday_of(reference);
-    if ahead < 0 {
-        ahead += 7;
+fn names_time(date: &MatchedDate) -> bool {
+    date.is_certain(Granularity::Hour) || date.is_certain(Granularity::Minute)
+}
+
+/// A bare weekday is certain about the weekday but not the day.
+fn names_date(date: &MatchedDate) -> bool {
+    [
+        Granularity::Day,
+        Granularity::Month,
+        Granularity::Year,
+        Granularity::Weekday,
+    ]
+    .iter()
+    .any(|granularity| date.is_certain(*granularity))
+}
+
+/// The time a day is missing, or the day a time is, when other words sit between them: "friday
+/// dinner with ana at 7". A span of days has no one day to give the time to.
+fn find_other_half(
+    first: &DateMatch,
+    mut rest: impl Iterator<Item = DateMatch>,
+) -> Option<DateMatch> {
+    let is_day_only = |found: &DateMatch| {
+        names_date(&found.start) && !names_time(&found.start) && found.end.is_none()
+    };
+    let is_time_only = |found: &DateMatch| names_time(&found.start) && !names_date(&found.start);
+
+    if is_day_only(first) {
+        rest.find(is_time_only)
+    } else if is_time_only(first) {
+        rest.find(is_day_only)
+    } else {
+        None
     }
-    if ahead == 0 {
-        ahead = 7;
+}
+
+/// `text` without a match and the connector before it. The engine includes one inconsistently ("on
+/// friday" yes, "on May 24" no), so a dangling one goes too, as does a dash that only set the date
+/// apart from the title ("dentist - tomorrow").
+fn cut_match(text: &str, found: &DateMatch) -> String {
+    static CONNECTOR: OnceLock<fancy_regex::Regex> = OnceLock::new();
+    static CLOSING_DASH: OnceLock<fancy_regex::Regex> = OnceLock::new();
+    static OPENING_DASH: OnceLock<fancy_regex::Regex> = OnceLock::new();
+    let connector = CONNECTOR.get_or_init(|| compile("\\b(?:from|on|at|by|for|before|after)\\s+$"));
+    let closing_dash = CLOSING_DASH.get_or_init(|| compile("\\s[-–—]\\s*$"));
+    let opening_dash = OPENING_DASH.get_or_init(|| compile("^\\s*[-–—]\\s"));
+
+    let mut before = replace_all_with(&text[..found.index], connector, |_| String::new());
+    let mut after = text[found.end_index()..].to_string();
+    if after.trim().is_empty() {
+        before = replace_all_with(&before, closing_dash, |_| String::new());
     }
-    add_days(reference, ahead)
+    if before.trim().is_empty() {
+        after = replace_all_with(&after, opening_dash, |_| String::new());
+    }
+
+    format!("{before} {after}")
 }
 
 /// Split a line at its first `//` that sits on a whitespace boundary (or a
@@ -536,22 +591,30 @@ fn split_body(raw: &str) -> (&str, Option<String>) {
 /// title, so it goes ("call ." becomes "call"); one the title ends with itself
 /// has no gap before it and stays. Other sentence punctuation keeps its place
 /// but loses the gap ("ship it !" becomes "ship it!"); separators that were only
-/// there to divide tokens are dropped ("note ," becomes "note"). Punctuation
+/// there to divide tokens are dropped ("note ," becomes "note"), and so are the
+/// brackets a token was taken out of ("club ( )"), but not a typed "()". Punctuation
 /// inside a word is never touched — only whitespace-isolated orphans.
-fn clean_title(text: &str) -> String {
+fn clean_title(text: &str, rewrites: &[Rewrite]) -> String {
     static WHITESPACE: OnceLock<fancy_regex::Regex> = OnceLock::new();
+    static EMPTY_BRACKETS: OnceLock<fancy_regex::Regex> = OnceLock::new();
     static CLOSING_STOP: OnceLock<fancy_regex::Regex> = OnceLock::new();
     static SENTENCE_ORPHAN: OnceLock<fancy_regex::Regex> = OnceLock::new();
     static SEPARATOR_ORPHAN: OnceLock<fancy_regex::Regex> = OnceLock::new();
     static LEADING: OnceLock<fancy_regex::Regex> = OnceLock::new();
 
     let whitespace = WHITESPACE.get_or_init(|| compile("\\s+"));
+    let empty_brackets = EMPTY_BRACKETS.get_or_init(|| compile("\\(\\s+\\)"));
     let closing_stop = CLOSING_STOP.get_or_init(|| compile("\\s+\\.\\s*$"));
     let sentence_orphan = SENTENCE_ORPHAN.get_or_init(|| compile("\\s+([.!?])(?=\\s|$)"));
     let separator_orphan = SEPARATOR_ORPHAN.get_or_init(|| compile("\\s+[,;:]+(?=\\s|$)"));
     let leading = LEADING.get_or_init(|| compile("^[\\s,;:]+"));
 
-    let collapsed = replace_all_with(text, whitespace, |_| " ".to_string());
+    let restored = phrases::restore(
+        &replace_all_with(text, whitespace, |_| " ".to_string()),
+        rewrites,
+    );
+    let unbracketed = replace_all_with(&restored, empty_brackets, |_| String::new());
+    let collapsed = replace_all_with(&unbracketed, whitespace, |_| " ".to_string());
     let unstopped = replace_all_with(&collapsed, closing_stop, |_| String::new());
     let kept = replace_all_with(&unstopped, sentence_orphan, |captures| {
         group(captures, 1).unwrap_or_default().to_string()
@@ -874,11 +937,7 @@ mod tests {
 
     #[test]
     fn a_series_longer_than_a_few_years_is_not_silently_truncated() {
-        // "fri 10" resolves to a date, leaving "2026  times" behind, which the
-        // window rule reads as a count of 2026. Absurd, and exactly the
-        // reference's behaviour — the point here is that the series is 2,026
-        // pages and not some smaller number an internal limit chose.
-        let ParseResult::Finite { inputs } = parse_input("mon/wed/fri 10 times", sunday_noon())
+        let ParseResult::Finite { inputs } = parse_input("mon/wed/fri 2026 times", sunday_noon())
         else {
             panic!("expected a finite series");
         };
@@ -886,17 +945,17 @@ mod tests {
     }
 
     #[test]
-    fn a_capitalised_connector_does_not_merge_a_date_with_a_time() {
+    fn a_count_after_a_weekday_is_a_count_and_not_a_day_of_the_month() {
         let ParseResult::Recurring { input, rrule } =
-            parse_input("NOON ON FRIDAY 10 TIMES DEC 28 TO JAN 3", sunday_noon())
+            parse_input("NOON ON FRIDAY 10 TIMES", sunday_noon())
         else {
             panic!("expected a recurring page");
         };
-        assert_eq!(rrule, "FREQ=DAILY;COUNT=2026");
-        assert_eq!(input.title, "ON Apr 10 DEC 28 TO JAN 3");
+        assert_eq!(rrule, "FREQ=DAILY;COUNT=10");
+        assert_eq!(input.title, "");
         assert_eq!(
             input.scheduled_start.as_deref(),
-            Some("2026-03-16T12:00:00")
+            Some("2026-03-20T12:00:00")
         );
     }
 
