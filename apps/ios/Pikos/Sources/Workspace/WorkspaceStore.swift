@@ -706,13 +706,13 @@ public final class WorkspaceStore {
             loadedRows = window.earlier.pages.count
             let todayPages = window.slippedToday + window.today
             // A heading only when there is something under it, and none at all
-            // when nothing has slipped: a lone "Today" over the only list on screen labels nothing.
+            // when nothing has slipped: a lone "Scheduled" over the only list on screen labels nothing.
             guard !window.earlier.pages.isEmpty else {
                 return [Section(id: "today", title: nil, pages: todayPages)]
             }
             return [
                 Section(id: "overdue", title: String(localized: "Overdue"), pages: window.earlier.pages),
-                Section(id: "today", title: String(localized: "Today"), pages: todayPages),
+                Section(id: "today", title: String(localized: "Scheduled"), pages: todayPages),
             ].filter { !$0.pages.isEmpty }
 
         case .upcoming:

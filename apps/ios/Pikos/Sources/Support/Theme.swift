@@ -43,6 +43,10 @@ extension ShapeStyle where Self == Color {
     static var statusDone: Color { Color(PikosToken.statusDone) }
 
     static var priorityUrgent: Color { Color(PikosToken.priorityUrgent) }
+
+    static var iconToday: Color { Color(PikosToken.iconToday) }
+    static var iconUpcoming: Color { Color(PikosToken.iconUpcoming) }
+    static var iconInbox: Color { Color(PikosToken.iconInbox) }
 }
 
 /// The desktop's type scale on a phone: each step is the desktop size × 1.15, snapped to the

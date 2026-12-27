@@ -18,6 +18,7 @@ struct ScopeSwitcher: View {
     @Environment(Route.self) private var route
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    @State private var hoveredFolderId: String?
     @State private var counts = WorkspaceStore.ViewCounts()
     @State private var isNamingFolder = false
     @State private var newFolderName = ""
@@ -47,10 +48,10 @@ struct ScopeSwitcher: View {
     private var rows: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 2) {
-                row(.today, title: "Today", systemImage: "sun.max", count: counts.today)
+                row(.today, title: "Today", systemImage: "sun.max", color: .iconToday, count: counts.today)
                     .modifier(TakesDroppedPage(target: .today))
-                row(.upcoming, title: "Upcoming", systemImage: "calendar", count: counts.upcoming)
-                row(.inbox, title: "Inbox", systemImage: "tray", count: counts.inbox)
+                row(.upcoming, title: "Upcoming", systemImage: "calendar", color: .iconUpcoming, count: counts.upcoming)
+                row(.inbox, title: "Inbox", systemImage: "tray", color: .iconInbox, count: counts.inbox)
                     .modifier(TakesDroppedPage(target: .folder(nil)))
 
                 sectionLabel("Folders") {
@@ -183,7 +184,7 @@ struct ScopeSwitcher: View {
     // MARK: - Rows
 
     private func row(
-        _ scope: WorkspaceStore.Scope, title: LocalizedStringKey, systemImage: String, count: Int
+        _ scope: WorkspaceStore.Scope, title: LocalizedStringKey, systemImage: String, color: Color, count: Int
     ) -> some View {
         let isActive = store.scope == scope
         return Button {
@@ -192,7 +193,7 @@ struct ScopeSwitcher: View {
             rowLabel {
                 Image(systemName: systemImage)
                     .symbolSize(15, beside: .callout)
-                    .foregroundStyle(isActive ? Color.textAction : Color.textTertiary)
+                    .foregroundStyle(color)
             } title: {
                 Text(title)
             } trailing: {
@@ -206,19 +207,31 @@ struct ScopeSwitcher: View {
     private func folderRow(_ folder: Folder) -> some View {
         let scope = WorkspaceStore.Scope.folder(id: folder.id, name: folder.name)
         let isActive = store.scope == scope
+        let name = folder.name.isEmpty ? String(localized: "Untitled") : folder.name
+        let count = counts.folders[folder.id] ?? 0
+
         return Button {
             choose(scope)
         } label: {
             rowLabel {
                 FolderDot(Color(hex: folder.color) ?? .textDisabled, beside: .callout)
             } title: {
-                Text(folder.name.isEmpty ? String(localized: "Untitled") : folder.name)
+                Text(name)
             } trailing: {
-                countLabel(counts.folders[folder.id] ?? 0)
+                countLabel(count)
+                    .opacity(showsCount(of: folder, isActive: isActive) ? 1 : 0)
             }
         }
         .buttonStyle(SwitcherRowStyle(isActive: isActive))
+        .accessibilityLabel(count > 0 ? "\(name), \(countText(count))" : name)
         .accessibilityAddTraits(isActive ? .isSelected : [])
+        .onHover { isOver in
+            if isOver {
+                hoveredFolderId = folder.id
+            } else if hoveredFolderId == folder.id {
+                hoveredFolderId = nil
+            }
+        }
         .contextMenu {
             // The drawer closes on a delete, since the notice and its Undo are drawn under it.
             FolderMenu(folder: folder) {
@@ -228,6 +241,13 @@ struct ScopeSwitcher: View {
                 route.isSwitcherPresented = false
             }
         }
+    }
+
+    /// Always in view beside the list, a folder's count shows as the Mac's sidebar shows it: on the
+    /// selected row or under a pointer. The drawer is opened to choose from and a finger can't hover,
+    /// so it shows them all, as the Mac's switcher does in a narrow window.
+    private func showsCount(of folder: Folder, isActive: Bool) -> Bool {
+        style == .drawer || isActive || hoveredFolderId == folder.id
     }
 
     private func rowLabel<Icon: View, Title: View, Trailing: View>(
@@ -252,12 +272,14 @@ struct ScopeSwitcher: View {
     @ViewBuilder
     private func countLabel(_ count: Int) -> some View {
         if count > 0 {
-            Text(count > 99 ? "99+" : "\(count)")
+            Text(countText(count))
                 .font(.pkUISm)
                 .monospacedDigit()
                 .foregroundStyle(.textTertiary)
         }
     }
+
+    private func countText(_ count: Int) -> String { count > 99 ? "99+" : "\(count)" }
 
     private func sectionLabel<Trailing: View>(_ title: LocalizedStringKey, @ViewBuilder trailing: () -> Trailing)
         -> some View

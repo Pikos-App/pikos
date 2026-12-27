@@ -206,7 +206,9 @@ struct CalendarGrid: View {
             bottomTrailingRadius: bar.continuesRight ? 0 : 4, topTrailingRadius: bar.continuesRight ? 0 : 4)
 
         return HStack(spacing: 5) {
-            if let entry, !entry.isRecurring {
+            if let entry, PageFacts(entry).waitsForEarlierDay {
+                RepeatMark(size: 11)
+            } else if entry != nil {
                 TaskCheckboxMark(status: status, stroke: tint, size: 11, beside: .caption)
             }
             Text(entry.map { $0.title.isEmpty ? String(localized: "Untitled") : $0.title } ?? "")

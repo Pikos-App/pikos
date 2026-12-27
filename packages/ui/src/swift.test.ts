@@ -46,6 +46,18 @@ describe("Swift palette", () => {
     );
   });
 
+  it("carries the smart lists' icon colours in both schemes", () => {
+    expect(swift).toContain(
+      "public static let iconToday = TokenColor(light: 0xA8741AFF, dark: 0xD99A2BFF)"
+    );
+    expect(swift).toContain(
+      "public static let iconUpcoming = TokenColor(light: 0xC06A58FF, dark: 0xD18270FF)"
+    );
+    expect(swift).toContain(
+      "public static let iconInbox = TokenColor(light: 0x14896CFF, dark: 0x2DD4A8FF)"
+    );
+  });
+
   it("carries the type scale and radii", () => {
     expect(swift).toContain("public static let typeUiSm = TokenType(size: 11, weight: 500");
     expect(swift).toContain("public static let radiusMd: Double = 6");

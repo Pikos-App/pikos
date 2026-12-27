@@ -96,6 +96,18 @@ final class ScreenShapeTests: PikosUITestCase {
         XCTAssertTrue(switcher.isHittable, "and the list stays beside it")
     }
 
+    func testTheIPadsSidebarSaysAFoldersCountWhetherOrNotItShows() throws {
+        try requirePad()
+        launch(inFolders: ["Errands": ["Buy stamps"], "Reading": ["Read the essay"]])
+        rotate(to: .landscapeLeft)
+
+        let errands = app.buttons["Errands, 1"].firstMatch
+        XCTAssertTrue(errands.waitForHittable(), "said while another list is chosen, when it isn't drawn")
+        errands.tap()
+        wait(until: { errands.isSelected })
+        XCTAssertTrue(app.buttons["Reading, 1"].firstMatch.exists, "and the others still say theirs")
+    }
+
     func testNarrowingTheWindowKeepsTheOpenPageTheCalendarDayAndAHalfTypedLine() throws {
         try requirePad()
         launch(with: ["Trip notes"], animated: true)

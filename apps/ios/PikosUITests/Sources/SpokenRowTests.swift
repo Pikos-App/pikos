@@ -50,7 +50,7 @@ final class SpokenRowTests: PikosUITestCase {
 
     // qa: IOS-162
     func testASectionsTitleAndCountAreOneElementBesideAPlainMoveToToday() {
-        launch(with: ["Pay rent today", "Book the car in today"])
+        launch(with: ["Pay rent today", "Book the car in today", "Buy stamps today"])
         for title in ["Pay rent", "Book the car in"] {
             XCTAssertTrue(app.buttons["\(title), Today"].exists(within: Self.timeout))
         }
@@ -67,5 +67,8 @@ final class SpokenRowTests: PikosUITestCase {
         let button = app.buttons["Move to today"].firstMatch
         XCTAssertTrue(button.exists)
         XCTAssertFalse(heading.frame.intersects(button.frame), "with the button apart from it")
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(identifier: "Scheduled, 1").firstMatch.exists,
+            "today's own pages are headed as on the Mac")
     }
 }

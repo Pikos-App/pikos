@@ -30,6 +30,9 @@ export const NATIVE_SEMANTIC_GROUPS = [
   "Priority",
 ] as const;
 
+/** Tokens a native renderer needs from a group that is otherwise web-only. */
+const NATIVE_TOKENS = ["icon-today", "icon-upcoming", "icon-inbox"] as const;
+
 const TRANSPARENT: Rgba = { a: 0, b: 0, g: 0, r: 0 };
 
 function parseHex(hex: string): Rgba {
@@ -95,11 +98,18 @@ export function swiftName(tokenName: string): string {
 }
 
 function nativeSemanticTokens(): TokenDefinition[] {
-  return NATIVE_SEMANTIC_GROUPS.flatMap((title) => {
+  const grouped = NATIVE_SEMANTIC_GROUPS.flatMap((title) => {
     const group = SEMANTIC_GROUPS.find((g) => g.comment?.[0] === title);
     if (!group) throw new Error(`tokens.ts has no semantic group named ${title}`);
     return [...group.tokens];
   });
+  const named = NATIVE_TOKENS.map((name) => {
+    const token = SEMANTIC_GROUPS.flatMap((g) => g.tokens).find((t) => t.name === name);
+    if (!token) throw new Error(`tokens.ts has no semantic token named ${name}`);
+    return token;
+  });
+
+  return [...grouped, ...named];
 }
 
 function primitiveGroup(prefix: string): readonly TokenDefinition[] {

@@ -64,10 +64,7 @@ struct CalendarBlockView: View {
     @ViewBuilder
     private var leadingMark: some View {
         if isRecurring && !showsCheckbox {
-            Image(systemName: "repeat")
-                .symbolSize(9, weight: .semibold, beside: .caption)
-                .foregroundStyle(Color(CalendarBlockColor.detail))
-                .frame(width: markSize, height: markSize)
+            RepeatMark(size: 12)
         } else if showsCheckbox {
             TaskCheckboxMark(status: status, stroke: tint, size: 12, beside: .caption)
                 .frame(width: markSize + 10, height: markSize + 10)
@@ -76,6 +73,23 @@ struct CalendarBlockView: View {
                 .padding(-5)
                 .accessibilityHidden(true)
         }
+    }
+}
+
+/// A repeating page's mark on a date that can't be ticked yet, drawn in the checkbox's place and at
+/// its size, so its title starts where the others do.
+struct RepeatMark: View {
+    @ScaledMetric private var size: CGFloat
+
+    init(size: CGFloat) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: .caption)
+    }
+
+    var body: some View {
+        Image(systemName: "repeat")
+            .font(.system(size: size * 0.75, weight: .semibold))
+            .foregroundStyle(Color(CalendarBlockColor.detail))
+            .frame(width: size, height: size)
     }
 }
 

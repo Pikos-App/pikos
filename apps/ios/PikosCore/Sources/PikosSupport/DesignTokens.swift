@@ -38,6 +38,9 @@ public enum PikosToken {
     public static let statusOpen = TokenColor(light: 0x3B82F6FF, dark: 0x60A5FAFF)
     public static let statusDone = TokenColor(light: 0x10B981FF, dark: 0x34D399FF)
     public static let priorityUrgent = TokenColor(light: 0x7C3AEDFF, dark: 0xA78BFAFF)
+    public static let iconToday = TokenColor(light: 0xA8741AFF, dark: 0xD99A2BFF)
+    public static let iconUpcoming = TokenColor(light: 0xC06A58FF, dark: 0xD18270FF)
+    public static let iconInbox = TokenColor(light: 0x14896CFF, dark: 0x2DD4A8FF)
 
     public static let folderRed = TokenColor(light: 0xD9577AFF, dark: 0xD9577AFF)
     public static let folderOrange = TokenColor(light: 0xE09B4AFF, dark: 0xE09B4AFF)
