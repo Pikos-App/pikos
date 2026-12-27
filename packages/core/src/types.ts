@@ -42,7 +42,7 @@ export type { ViewScope } from "./generated/ViewScope";
 export type { ViewSort } from "./generated/ViewSort";
 export type { ViewWindow } from "./generated/ViewWindow";
 
-export type PageStatus = "not_started" | "done";
+export type PageStatus = "not_started" | "done" | "skipped";
 
 // 0 none, 1 urgent, 2 high, 3 medium, 4 low
 export type PagePriority = 0 | 1 | 2 | 3 | 4;
@@ -165,7 +165,8 @@ export interface CompletedPagesFilter {
 
 export interface CompletedPagesResponse {
   pages: PageSummary[];
-  total: number; // matching count, ignoring limit/offset
+  total: number; // matching count, done and skipped, ignoring limit/offset
+  done: number; // the done ones alone, which is the count to show
 }
 
 export interface SyncAccount {

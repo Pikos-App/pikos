@@ -59,7 +59,7 @@ pub struct SearchResult {
     pub excerpt: String,
     #[ts(type = "'title' | 'content' | 'subtitle' | 'both'")]
     pub match_source: String,
-    #[ts(type = "'not_started' | 'done'")]
+    #[ts(type = "'not_started' | 'done' | 'skipped'")]
     pub status: String,
     pub subtitle: Option<String>,
     pub scheduled_date: Option<String>,
@@ -455,9 +455,12 @@ async fn search_window(
     let at = cursor.unwrap_or(SearchCursor { before: 0, skip: 0 });
     let below = if at.before == 0 { i64::MAX } else { at.before };
     let (status_filter, done_last) = if include_completed {
-        ("", "CASE WHEN pages.status = 'done' THEN 1 ELSE 0 END,")
+        (
+            "",
+            "CASE WHEN pages.status <> 'not_started' THEN 1 ELSE 0 END,",
+        )
     } else {
-        ("AND pages.status != 'done'", "")
+        ("AND pages.status = 'not_started'", "")
     };
     let spread = spread_cte(query.words.len());
     let win = newest_cte("win", "?1", !query.words.is_empty());
@@ -497,7 +500,7 @@ async fn search_window(
         "{window_sql}
          SELECT (SELECT COUNT(*) FROM win) AS scored,
                 (SELECT COUNT(*) FROM matched AS pages WHERE 1 {status_filter}) AS shown,
-                (SELECT COUNT(*) FROM matched WHERE status = 'done') AS completed,
+                (SELECT COUNT(*) FROM matched WHERE status <> 'not_started') AS completed,
                 (SELECT MIN(r) FROM win) AS floor"
     );
     let facts = query
@@ -835,19 +838,25 @@ async fn ranked_search(
     let rows = ranked
         .into_iter()
         .map(|r| r.row)
-        .filter(|row| include_completed || row.status != "done")
+        .filter(|row| include_completed || row.status == "not_started")
         .collect();
     Ok((rows, completed))
 }
 
 /// [`ranked_search`]'s statement. The matches drive the join to their pages, and `CROSS JOIN`
-/// fixes that order: without table statistics SQLite started the completed count from the status
-/// index and probed the index once per done page, 3 s at 500,000 pages.
+/// fixes that order: without table statistics SQLite can start the completed count from the
+/// closed pages and probe the search index once for each, 3 s at 500,000 pages.
 fn ranked_sql(query: &Query, is_capped: bool, include_completed: bool) -> String {
     let (done_first, done_last) = if include_completed {
-        ("", "CASE WHEN pages.status = 'done' THEN 1 ELSE 0 END,")
+        (
+            "",
+            "CASE WHEN pages.status <> 'not_started' THEN 1 ELSE 0 END,",
+        )
     } else {
-        ("CASE WHEN pages.status = 'done' THEN 1 ELSE 0 END,", "")
+        (
+            "CASE WHEN pages.status <> 'not_started' THEN 1 ELSE 0 END,",
+            "",
+        )
     };
     let spread = spread_cte(query.words.len());
     let body = newest_cte("body", "?1", !query.words.is_empty());
@@ -870,7 +879,7 @@ fn ranked_sql(query: &Query, is_capped: bool, include_completed: bool) -> String
              FROM candidates CROSS JOIN pages ON pages.rowid = candidates.r
              WHERE pages.deleted_at IS NULL)
          SELECT {SEARCH_COLUMNS},
-                (SELECT COUNT(*) FROM live WHERE status = 'done') AS completed_count
+                (SELECT COUNT(*) FROM live WHERE status <> 'not_started') AS completed_count
          FROM live AS pages
          ORDER BY {done_first} pages.tier, pages.score, {done_last} pages.updated_at DESC
          LIMIT {RESULT_LIMIT}"

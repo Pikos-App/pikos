@@ -176,6 +176,24 @@ describe("useCompletedPages — pagination", () => {
   });
 });
 
+describe("useCompletedPages — skipped pages", () => {
+  it("lists a skipped page without counting it as done", async () => {
+    const hook = await setup("inbox");
+    const statuses = ["done", "skipped"] as const;
+
+    await act(async () => {
+      for (const status of statuses) {
+        const page = await hook.result.current.pages.createPage({ folderId: null, title: status });
+        hook.result.current.pages.updatePage(page.id, { completedAt: nowLocalISO(), status });
+      }
+    });
+
+    const { completedPages, total } = hook.result.current.completed;
+    expect(new Set(completedPages.map((p) => p.title))).toEqual(new Set(statuses));
+    expect(total).toBe(1);
+  });
+});
+
 describe("useCompletedPages — per-view isolation", () => {
   it("a page completed in folder A does not appear in folder B's Completed list", async () => {
     const hook = await setup("folder-a");

@@ -689,7 +689,7 @@ export class MockStorageAdapter implements StorageAdapter {
 
     const total = all.length;
     const pages = all.slice(filter.offset, filter.offset + filter.limit).map(toSummary);
-    return Promise.resolve({ pages, total });
+    return Promise.resolve({ done: total, pages, total });
   }
 
   /** Open and done pages that aren't trashed, as the database's list reads see them. */

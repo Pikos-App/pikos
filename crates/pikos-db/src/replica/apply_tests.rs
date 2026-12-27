@@ -144,6 +144,38 @@ async fn edits_to_different_fields_on_two_devices_both_survive() {
     assert_eq!(merged.status, "done");
 }
 
+#[tokio::test]
+async fn a_page_skipped_on_one_device_is_skipped_on_the_other_and_reopens_there_too() {
+    let (mac, phone) = (device().await, device().await);
+    let page = create_page_impl(&mac, new_page("Write proposal"))
+        .await
+        .unwrap();
+    let ids = [page.id.clone()];
+    set_pages_status_impl(&mac, &ids, "skipped", Some("2026-10-16T21:00:00"))
+        .await
+        .unwrap();
+    converge(&mac, &phone).await;
+
+    let on_phone = get_page(&phone, &page.id).await.unwrap().unwrap();
+    assert_eq!(on_phone.status, "skipped");
+    assert_eq!(
+        on_phone.completed_at.as_deref(),
+        Some("2026-10-16T21:00:00")
+    );
+
+    set_pages_status_impl(&phone, &ids, "not_started", None)
+        .await
+        .unwrap();
+    converge(&mac, &phone).await;
+
+    let on_mac = get_page(&mac, &page.id).await.unwrap().unwrap();
+    assert_eq!(
+        (on_mac.status.as_str(), on_mac.completed_at),
+        ("not_started", None)
+    );
+    assert_converged(&mac, &phone).await;
+}
+
 fn body_of(lines: &[&str]) -> String {
     let blocks: Vec<serde_json::Value> = lines
         .iter()

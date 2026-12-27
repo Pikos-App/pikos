@@ -5,7 +5,7 @@ export type PageFilter = {
    * None = no folder filter; Value::Null = inbox (folder_id IS NULL); Value::String = specific folder
    */
   folderId?: string | null;
-  status?: "not_started" | "done";
+  status?: "not_started" | "done" | "skipped";
   priority?: number;
   tags?: Array<string> | null;
   query?: string | null;
@@ -17,11 +17,7 @@ export type PageFilter = {
    */
   hasSchedule?: boolean | null;
   /**
-   * When Some(true), restrict to pages that are not finished — the SQL form
-   * of `isOpen`.
-   *
-   * A negation rather than `status = 'not_started'`, so a new status widens the list of open
-   * work instead of silently dropping every page carrying it.
+   * When Some(true), restrict to pages neither done nor skipped, the SQL form of `isOpen`.
    */
   openOnly?: boolean | null;
 };

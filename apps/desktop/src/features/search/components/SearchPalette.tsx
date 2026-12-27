@@ -16,6 +16,7 @@ import {
   buildSearchFilter,
   ftsTokens,
   isDone,
+  isOpen as isPageOpen,
   parseSearchQuery,
   PRIORITY_LABELS,
   viewerStart,
@@ -169,9 +170,9 @@ async function runFilteredSearch(
   }
 
   return {
-    completedCount: rows.filter(isDone).length,
+    completedCount: rows.filter((r) => !isPageOpen(r)).length,
     completedCountCapped: false,
-    results: opts.includeCompleted ? rows : rows.filter((r) => !isDone(r)),
+    results: opts.includeCompleted ? rows : rows.filter(isPageOpen),
   };
 }
 

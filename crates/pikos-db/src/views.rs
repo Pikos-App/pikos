@@ -303,7 +303,7 @@ async fn read_stream(
     // sql-ok: the select list, key expressions and filters are compile-time constants
     let mut builder = QueryBuilder::<Sqlite>::new(format!(
         "SELECT {select}, {key_text} AS view_key FROM pages \
-         WHERE deleted_at IS NULL AND status <> 'done'{}",
+         WHERE deleted_at IS NULL AND status = 'not_started'{}",
         stream.filter()
     ));
     push_scope(&mut builder, &key.scope);
@@ -455,14 +455,66 @@ fn folder_key(scope: &ViewScope) -> &str {
     }
 }
 
-/// A folder's open and done counts, from the table triggers keep.
-async fn folder_counts(pool: &SqlitePool, scope: &ViewScope) -> AppResult<(i64, i64)> {
-    let counts: Option<(i64, i64)> =
-        sqlx::query_as("SELECT open, done FROM folder_counts WHERE folder_key = ?")
+/// Pages closed in a view, by how they closed.
+#[derive(Debug, Default, Clone, Copy, sqlx::FromRow)]
+pub(crate) struct ClosedCounts {
+    pub done: i64,
+    pub skipped: i64,
+}
+
+impl ClosedCounts {
+    pub fn total(self) -> i64 {
+        self.done + self.skipped
+    }
+}
+
+/// How many open pages a folder holds, from the table triggers keep.
+async fn folder_open_count(pool: &SqlitePool, scope: &ViewScope) -> AppResult<i64> {
+    let open: Option<i64> =
+        sqlx::query_scalar("SELECT open FROM folder_counts WHERE folder_key = ?")
             .bind(folder_key(scope))
             .fetch_optional(pool)
             .await?;
-    Ok(counts.unwrap_or_default())
+    Ok(open.unwrap_or_default())
+}
+
+/// How many pages closed in a view, `scope` and `since` as [`list_completed`] takes them. A whole
+/// folder is one row of the table triggers keep; anything else is counted.
+pub(crate) async fn closed_counts(
+    pool: &SqlitePool,
+    scope: Option<&ViewScope>,
+    since: Option<&str>,
+) -> AppResult<ClosedCounts> {
+    if let (Some(scope), None) = (scope, since) {
+        let kept: Option<ClosedCounts> =
+            sqlx::query_as("SELECT done, skipped FROM folder_counts WHERE folder_key = ?")
+                .bind(folder_key(scope))
+                .fetch_optional(pool)
+                .await?;
+        return Ok(kept.unwrap_or_default());
+    }
+
+    let mut builder = QueryBuilder::<Sqlite>::new(
+        "SELECT COALESCE(SUM(status = 'done'), 0) AS done, \
+                COALESCE(SUM(status = 'skipped'), 0) AS skipped \
+         FROM pages WHERE deleted_at IS NULL AND status <> 'not_started'",
+    );
+    push_closed_filter(&mut builder, scope, since);
+    Ok(builder.build_query_as().fetch_one(pool).await?)
+}
+
+fn push_closed_filter(
+    builder: &mut QueryBuilder<Sqlite>,
+    scope: Option<&ViewScope>,
+    since: Option<&str>,
+) {
+    if let Some(scope) = scope {
+        push_scope(builder, scope);
+    }
+    if let Some(since) = since {
+        builder.push(" AND completed_at >= ");
+        builder.push_bind(since.to_string());
+    }
 }
 
 /// The next window of an Inbox or folder list: up to `limit` rows after `after`, or from the top.
@@ -479,7 +531,7 @@ pub async fn list_view(
         (None, Some(bounds)) => {
             Some(crate::reads::open_starting(pool, &key.zone, bounds.from, bounds.until).await?)
         }
-        (None, None) => Some(folder_counts(pool, &key.scope).await?.0),
+        (None, None) => Some(folder_open_count(pool, &key.scope).await?),
     };
     Ok(ViewWindow {
         rows: rows.into_iter().filter_map(|(_, s)| s).collect(),
@@ -535,8 +587,9 @@ pub struct CompletedWindow {
     pub total: Option<i64>,
 }
 
-/// A view's done pages, newest first, a window at a time. `scope` None means every folder, for
-/// Today's and Upcoming's sections, which `since` limits to pages done on or after that date.
+/// A view's done and skipped pages, newest first, a window at a time. `scope` None means every
+/// folder, for Today's and Upcoming's sections, which `since` limits to pages closed on or after
+/// that date.
 pub async fn list_completed(
     pool: &SqlitePool,
     scope: Option<&ViewScope>,
@@ -544,42 +597,17 @@ pub async fn list_completed(
     after: Option<&CompletedCursor>,
     limit: usize,
 ) -> AppResult<CompletedWindow> {
-    let filter = |builder: &mut QueryBuilder<Sqlite>| {
-        if let Some(scope) = scope {
-            push_scope(builder, scope);
-        }
-        if let Some(since) = since {
-            builder.push(" AND completed_at >= ");
-            builder.push_bind(since.to_string());
-        }
-    };
-    // Named, because the planner otherwise counts every done page through the status index and
-    // filters by folder after.
-    let index = if scope.is_some() {
-        "idx_view_done"
-    } else {
-        "idx_view_done_everywhere"
-    };
-    let total = match (after, scope, since) {
-        (Some(_), _, _) => None,
-        (None, Some(scope), None) => Some(folder_counts(pool, scope).await?.1),
-        (None, _, _) => {
-            // sql-ok: the index name is one of two constants
-            let mut count = QueryBuilder::<Sqlite>::new(format!(
-                "SELECT COUNT(*) FROM pages INDEXED BY {index} \
-                 WHERE deleted_at IS NULL AND status = 'done'"
-            ));
-            filter(&mut count);
-            Some(count.build_query_scalar().fetch_one(pool).await?)
-        }
+    let total = match after {
+        Some(_) => None,
+        None => Some(closed_counts(pool, scope, since).await?.total()),
     };
 
     // sql-ok: SUMMARY_COLUMNS and SYNC_DERIVED_SELECT are compile-time constants
     let mut builder = QueryBuilder::<Sqlite>::new(format!(
         "SELECT {SUMMARY_COLUMNS}{SYNC_DERIVED_SELECT} FROM pages \
-         WHERE deleted_at IS NULL AND status = 'done'"
+         WHERE deleted_at IS NULL AND status <> 'not_started'"
     ));
-    filter(&mut builder);
+    push_closed_filter(&mut builder, scope, since);
     if let Some(cursor) = after {
         builder.push(" AND (completed_at, id) < (");
         builder.push_bind(cursor.completed_at.clone());

@@ -5,7 +5,7 @@ export type SearchResult = {
   title: string;
   excerpt: string;
   matchSource: "title" | "content" | "subtitle" | "both";
-  status: "not_started" | "done";
+  status: "not_started" | "done" | "skipped";
   subtitle?: string | null;
   scheduledDate?: string | null;
   scheduledEnd?: string | null;

@@ -2,7 +2,7 @@ import { addDays, endOfDay } from "date-fns";
 
 import type { PageSummary } from "../types";
 import { formatDateOnly, isAllDayIso, localToday, parseLocalISO } from "../utils/dates";
-import { isDone, isOpen } from "../utils/page";
+import { isOpen } from "../utils/page";
 import { emojiAwareCompare } from "../utils/sort";
 import { viewerStart } from "../utils/syncedTime";
 
@@ -43,7 +43,7 @@ export function upcomingWindowEnd(todayStr: string): string {
 /**
  * True when the page belongs to the view by scope alone: folder membership, no folder for
  * inbox, scheduled today or earlier for today, inside the Upcoming window for upcoming.
- * Completion status is not filtered; callers compose with `isOpen` / `isDone`.
+ * Completion status is not filtered; callers compose with `isOpen`.
  *
  * Upcoming starts at today so the window doesn't leave the reader guessing where today
  * went, and nothing overdue leaks in: that is the Today view's job, and duplicating it
@@ -125,14 +125,14 @@ function sortByCompletedDesc(pages: PageSummary[]): PageSummary[] {
 export function getCompletedTodayPages(pages: PageSummary[]): PageSummary[] {
   const today = localToday();
   return sortByCompletedDesc(
-    pages.filter((p) => isDone(p) && p.completedAt?.slice(0, 10) === today)
+    pages.filter((p) => !isOpen(p) && p.completedAt?.slice(0, 10) === today)
   );
 }
 
 export function getCompletedViewPages(pages: PageSummary[], activeViewId: string): PageSummary[] {
   const today = localToday();
   return sortByCompletedDesc(
-    pages.filter((p) => isDone(p) && belongsToView(p, activeViewId, today))
+    pages.filter((p) => !isOpen(p) && belongsToView(p, activeViewId, today))
   );
 }
 

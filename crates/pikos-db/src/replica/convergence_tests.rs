@@ -406,11 +406,7 @@ async fn random_edit(pool: &SqlitePool, rng: &mut Rng, n: usize) {
             .map(drop)
         }
         (4, Some(id)) => {
-            let status = if rng.chance(50) {
-                "done"
-            } else {
-                "not_started"
-            };
+            let status = PAGE_STATUSES[rng.below(PAGE_STATUSES.len())];
             set_pages_status_impl(pool, &[id], status, None)
                 .await
                 .map(drop)

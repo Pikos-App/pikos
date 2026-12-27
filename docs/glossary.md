@@ -92,6 +92,11 @@ the same occurrence.
 **Completed-set**: `(page_id, occurrence_date) → clone_id`, native and synced. The clone
 back-link is what makes uncomplete possible.
 
+**Skipped page**: status `skipped`, a page let go rather than finished. Open means exactly
+`not_started`, so a skipped page is closed like a done one: out of Today, Upcoming and the open
+counts, and listed under Completed, but never counted as done. `completed_at` says when it closed
+and the status says how, so anything reading that time as "finished" filters on `done`.
+
 **Skip-set**: `(page_id, occurrence_date)`. Dismissals only. A moved occurrence is an
 override, never a skip.
 
@@ -199,7 +204,7 @@ concept, hidden from the default UI. Any SQLite tool can read the file, but only
 CLI and MCP can write it, because its triggers call functions only `pikos_db` registers.
 
 **Smart views**: Today and Inbox, pinned above folders. Today is schedules at or before today
-that aren't done, and Inbox is `folder_id IS NULL`. Neither is a real folder row.
+that are open, and Inbox is `folder_id IS NULL`. Neither is a real folder row.
 
 **Quick Add**: the `Cmd+N` modal with the natural-language parser. The desktop runs the
 TypeScript parser in `packages/core`; the phone and the CLI run its Rust port in

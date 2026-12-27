@@ -435,7 +435,7 @@ async fn every_stream_reads_through_its_index_without_sorting() {
         for scope in ["folder_id IS NULL", "folder_id = 'f1'"] {
             let sql = format!(
                 "EXPLAIN QUERY PLAN SELECT id FROM pages WHERE deleted_at IS NULL \
-                 AND status <> 'done'{filter} AND {scope} ORDER BY {order} LIMIT 50"
+                 AND status = 'not_started'{filter} AND {scope} ORDER BY {order} LIMIT 50"
             );
             let plan: Vec<(i64, i64, i64, String)> =
                 sqlx::query_as(sqlx::AssertSqlSafe(sql.as_str()))
@@ -457,6 +457,29 @@ async fn every_stream_reads_through_its_index_without_sorting() {
                 "{filter} {scope} sorts: {text}"
             );
         }
+    }
+}
+
+#[tokio::test]
+async fn closed_pages_since_a_day_are_counted_through_their_own_index() {
+    let pool = workspace().await;
+    for (scope, index) in [
+        ("", "idx_view_closed_everywhere"),
+        (" AND folder_id = 'f1'", "idx_view_closed"),
+    ] {
+        let sql = format!(
+            "EXPLAIN QUERY PLAN SELECT SUM(status = 'done'), SUM(status = 'skipped') FROM pages \
+             WHERE deleted_at IS NULL AND status <> 'not_started'{scope} \
+             AND completed_at >= '2026-06-11'"
+        );
+
+        let plan: Vec<(i64, i64, i64, String)> = sqlx::query_as(sqlx::AssertSqlSafe(sql.as_str()))
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+
+        let expected = format!("USING INDEX {index} ");
+        assert!(plan[0].3.contains(&expected), "{scope}: {plan:?}");
     }
 }
 

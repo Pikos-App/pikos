@@ -1204,8 +1204,9 @@ async fn the_cli_filters_select_by_creation_completion_repeat_and_reminder() {
         insert_test_page(&pool, TestPage::new(id, id))
             .await
             .unwrap();
-        sqlx::query("UPDATE pages SET created_at = ?, completed_at = ? WHERE id = ?")
+        sqlx::query("UPDATE pages SET created_at = ?, status = ?, completed_at = ? WHERE id = ?")
             .bind(created_at)
+            .bind(completed_at.map_or("not_started", |_| "done"))
             .bind(completed_at)
             .bind(id)
             .execute(&pool)
@@ -1603,6 +1604,91 @@ async fn list_completed_pages_excludes_open_and_deleted() {
     .unwrap();
     assert_eq!(result.total, 1);
     assert_eq!(result.pages[0].id, "done");
+}
+
+#[tokio::test]
+async fn completed_lists_skipped_pages_but_counts_only_done_ones_as_done() {
+    let pool = test_pool().await;
+    insert_completed_page(&pool, "done", "2026-05-21T09:00:00").await;
+    insert_completed_page(&pool, "skipped", "2026-05-21T10:00:00").await;
+    set_pages_status_impl(
+        &pool,
+        &["skipped".to_string()],
+        "skipped",
+        Some("2026-05-21T10:00:00"),
+    )
+    .await
+    .unwrap();
+
+    for (folder_id, completed_since) in [
+        (Some(serde_json::Value::Null), None),
+        (None, Some("2026-05-21".to_string())),
+    ] {
+        let result = list_completed_pages_impl(
+            &pool,
+            CompletedPagesFilter {
+                folder_id,
+                completed_since,
+                limit: 50,
+                offset: 0,
+            },
+        )
+        .await
+        .unwrap();
+
+        let ids: Vec<&str> = result.pages.iter().map(|p| p.id.as_str()).collect();
+        assert_eq!(ids, ["skipped", "done"]);
+        assert_eq!((result.total, result.done), (2, 1));
+    }
+}
+
+#[tokio::test]
+async fn a_skipped_page_is_no_longer_open_work_until_it_is_reopened() {
+    let pool = test_pool().await;
+    insert_test_page(&pool, TestPage::new("p", "Write proposal"))
+        .await
+        .unwrap();
+    let ids = ["p".to_string()];
+    let open_pages = || async {
+        let filter = PageFilter {
+            open_only: Some(true),
+            ..Default::default()
+        };
+        list_pages_impl(&pool, Some(filter)).await.unwrap().len()
+    };
+
+    set_pages_status_impl(&pool, &ids, "skipped", Some("2026-05-21T10:00:00"))
+        .await
+        .unwrap();
+    assert_eq!(open_pages().await, 0);
+
+    set_pages_status_impl(&pool, &ids, "not_started", None)
+        .await
+        .unwrap();
+    assert_eq!(open_pages().await, 1);
+}
+
+#[tokio::test]
+async fn pages_completed_in_a_range_leave_skipped_ones_out() {
+    let pool = test_pool().await;
+    insert_completed_page(&pool, "done", "2026-05-21T09:00:00").await;
+    insert_completed_page(&pool, "skipped", "2026-05-21T10:00:00").await;
+    sqlx::query("UPDATE pages SET status = 'skipped' WHERE id = 'skipped'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let extras = ListExtras {
+        completed_from: Some("2026-05-21".into()),
+        completed_to: Some("2026-05-21".into()),
+        ..Default::default()
+    };
+
+    let listed = list_pages_window(&pool, None, &extras, PageOrder::SortOrder, None)
+        .await
+        .unwrap();
+
+    let ids: Vec<&str> = listed.iter().map(|p| p.id.as_str()).collect();
+    assert_eq!(ids, ["done"]);
 }
 
 #[tokio::test]

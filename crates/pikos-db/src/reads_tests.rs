@@ -72,9 +72,10 @@ async fn synced(pool: &SqlitePool, id: &str, zone: &str) {
     .unwrap();
 }
 
-async fn truth(pool: &SqlitePool) -> Vec<(String, i64, i64)> {
+async fn truth(pool: &SqlitePool) -> Vec<(String, i64, i64, i64)> {
     sqlx::query_as(
-        "SELECT COALESCE(folder_id, ''), SUM(status <> 'done'), SUM(status = 'done') FROM pages
+        "SELECT COALESCE(folder_id, ''), SUM(status = 'not_started'), SUM(status = 'done'),
+                SUM(status = 'skipped') FROM pages
          WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 1",
     )
     .fetch_all(pool)
@@ -82,9 +83,10 @@ async fn truth(pool: &SqlitePool) -> Vec<(String, i64, i64)> {
     .unwrap()
 }
 
-async fn kept(pool: &SqlitePool) -> Vec<(String, i64, i64)> {
+async fn kept(pool: &SqlitePool) -> Vec<(String, i64, i64, i64)> {
     sqlx::query_as(
-        "SELECT folder_key, open, done FROM folder_counts WHERE open > 0 OR done > 0 ORDER BY 1",
+        "SELECT folder_key, open, done, skipped FROM folder_counts
+         WHERE open > 0 OR done > 0 OR skipped > 0 ORDER BY 1",
     )
     .fetch_all(pool)
     .await
@@ -117,7 +119,7 @@ async fn folder_counts_stay_exact_through_every_kind_of_write() {
             continue;
         }
         let sql = match next() % 6 {
-            0 => "UPDATE pages SET status = CASE status WHEN 'done' THEN 'not_started' ELSE 'done' END WHERE id = ?",
+            0 => "UPDATE pages SET status = CASE status WHEN 'done' THEN 'skipped' WHEN 'skipped' THEN 'not_started' ELSE 'done' END WHERE id = ?",
             1 => "UPDATE pages SET folder_id = 'f1' WHERE id = ?",
             2 => "UPDATE pages SET folder_id = NULL WHERE id = ?",
             3 => "UPDATE pages SET deleted_at = '2026-06-02' WHERE id = ?",
@@ -156,6 +158,12 @@ async fn badges_count_a_synced_page_on_the_day_it_falls_in_the_viewers_zone() {
     exec(
         &pool,
         "UPDATE pages SET status = 'done' WHERE id = 'done-today'",
+    )
+    .await;
+    page(&pool, "skipped-today", None, Some("2026-06-15"), None).await;
+    exec(
+        &pool,
+        "UPDATE pages SET status = 'skipped' WHERE id = 'skipped-today'",
     )
     .await;
     // 1am Paris on the 16th: the 15th in New York, the 16th in Tokyo.
@@ -556,7 +564,7 @@ async fn tag(pool: &SqlitePool, page_id: &str, name: &str) {
 async fn tag_truth(pool: &SqlitePool) -> Vec<(String, i64)> {
     sqlx::query_as(
         "SELECT t.name, COUNT(*) FROM page_tags pt JOIN tags t ON t.id = pt.tag_id
-         JOIN pages p ON p.id = pt.page_id WHERE p.deleted_at IS NULL AND p.status <> 'done'
+         JOIN pages p ON p.id = pt.page_id WHERE p.deleted_at IS NULL AND p.status = 'not_started'
          GROUP BY t.name ORDER BY COUNT(*) DESC, t.name",
     )
     .fetch_all(pool)
@@ -592,7 +600,7 @@ async fn tags_list_most_used_first_and_stay_exact_through_every_write() {
                 None
             }
             2 => Some("DELETE FROM page_tags WHERE page_id = ?1 AND tag_id = 't-' || ?2"),
-            3 => Some("UPDATE pages SET status = CASE status WHEN 'done' THEN 'not_started' ELSE 'done' END WHERE id = ?1 AND ?2 IS NOT NULL"),
+            3 => Some("UPDATE pages SET status = CASE status WHEN 'done' THEN 'skipped' WHEN 'skipped' THEN 'not_started' ELSE 'done' END WHERE id = ?1 AND ?2 IS NOT NULL"),
             4 => Some("UPDATE pages SET deleted_at = CASE WHEN deleted_at IS NULL THEN '2026-06-02' END WHERE id = ?1 AND ?2 IS NOT NULL"),
             _ => Some("DELETE FROM pages WHERE id = ?1 AND ?2 IS NOT NULL"),
         };

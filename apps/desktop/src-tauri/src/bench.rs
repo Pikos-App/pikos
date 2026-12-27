@@ -77,7 +77,7 @@ pub async fn bench_plan(
 ) -> Result<BenchPlan, String> {
     let pool = state.get_pool().await.map_err(|e| e.to_string())?;
     let open_pages: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM pages WHERE deleted_at IS NULL AND status <> 'done'",
+        "SELECT COUNT(*) FROM pages WHERE deleted_at IS NULL AND status = 'not_started'",
     )
     .fetch_one(&pool)
     .await
@@ -85,7 +85,7 @@ pub async fn bench_plan(
     let folders = sqlx::query_as::<_, (String, String)>(
         "SELECT f.id, f.name FROM folders f WHERE f.deleted_at IS NULL AND EXISTS (
            SELECT 1 FROM pages p
-           WHERE p.folder_id = f.id AND p.deleted_at IS NULL AND p.status <> 'done')
+           WHERE p.folder_id = f.id AND p.deleted_at IS NULL AND p.status = 'not_started')
          ORDER BY f.name",
     )
     .fetch_all(&pool)
@@ -109,7 +109,7 @@ pub async fn bench_plan(
             .wrapping_add(1_442_695_040_888_963_407);
         let rowid = (state >> 33) as i64 % max_rowid + 1;
         let id: Option<String> = sqlx::query_scalar(
-            "SELECT id FROM pages WHERE rowid = ? AND deleted_at IS NULL AND status <> 'done'",
+            "SELECT id FROM pages WHERE rowid = ? AND deleted_at IS NULL AND status = 'not_started'",
         )
         .bind(rowid)
         .fetch_optional(&pool)
@@ -124,7 +124,7 @@ pub async fn bench_plan(
          FROM page_schedules ps JOIN pages p ON p.id = ps.page_id
          WHERE ps.scheduled_start >= ? AND ps.scheduled_start < ?
            AND ps.scheduled_start LIKE '%T%' AND ps.status <> 'done'
-           AND p.deleted_at IS NULL AND p.status <> 'done'",
+           AND p.deleted_at IS NULL AND p.status = 'not_started'",
     )
     .bind(&from)
     .bind(&to)

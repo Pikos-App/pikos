@@ -75,7 +75,7 @@ pub struct Page {
     /// and never serialized: at 500,000 words it is 2.5 MB no reader of a page needs.
     #[serde(skip)]
     pub content_text: Option<String>,
-    #[ts(type = "'not_started' | 'done'")]
+    #[ts(type = "'not_started' | 'done' | 'skipped'")]
     pub status: String,
     #[ts(type = "0 | 1 | 2 | 3 | 4")]
     pub priority: i64,
@@ -269,7 +269,7 @@ pub struct PageSummary {
     pub folder_id: Option<String>,
     pub title: String,
     pub subtitle: Option<String>,
-    #[ts(type = "'not_started' | 'done'")]
+    #[ts(type = "'not_started' | 'done' | 'skipped'")]
     pub status: String,
     #[ts(type = "0 | 1 | 2 | 3 | 4")]
     #[ts(type = "number")]
@@ -450,7 +450,7 @@ pub struct PageUpdate {
     /// editor loaded is never overwritten. A body rather than the sync clock, because a write from
     /// the CLI with sync off moves no clock.
     pub base_content: Option<String>,
-    #[ts(type = "'not_started' | 'done'", optional)]
+    #[ts(type = "'not_started' | 'done' | 'skipped'", optional)]
     pub status: Option<String>,
     #[ts(type = "number", optional)]
     pub priority: Option<i64>,
@@ -482,7 +482,7 @@ pub struct PageFilter {
     #[serde(default, deserialize_with = "deserialize_nullable")]
     #[ts(type = "string | null", optional)]
     pub folder_id: Option<serde_json::Value>,
-    #[ts(type = "'not_started' | 'done'", optional)]
+    #[ts(type = "'not_started' | 'done' | 'skipped'", optional)]
     pub status: Option<String>,
     #[ts(type = "number", optional)]
     pub priority: Option<i64>,
@@ -493,11 +493,7 @@ pub struct PageFilter {
     /// When Some(true), restrict to rows where scheduled_start IS NOT NULL, so the calendar
     /// can pull completed scheduled pages without the unscheduled ones.
     pub has_schedule: Option<bool>,
-    /// When Some(true), restrict to pages that are not finished — the SQL form
-    /// of `isOpen`.
-    ///
-    /// A negation rather than `status = 'not_started'`, so a new status widens the list of open
-    /// work instead of silently dropping every page carrying it.
+    /// When Some(true), restrict to pages neither done nor skipped, the SQL form of `isOpen`.
     pub open_only: Option<bool>,
 }
 
@@ -605,7 +601,7 @@ async fn next_sort_order(pool: &sqlx::SqlitePool, folder_id: Option<&str>) -> Ap
 
 /// Every status a page can hold. Database triggers refuse anything else, so widening the set
 /// takes a migration as well as this list.
-pub const PAGE_STATUSES: &[&str] = &["not_started", "done"];
+pub const PAGE_STATUSES: &[&str] = &["not_started", "done", "skipped"];
 
 /// Refuses a status the app doesn't know, as an input error naming the field rather than the
 /// storage error the database's own refusal would be.
@@ -1478,7 +1474,7 @@ pub async fn list_pages_window(
             builder.push(" AND scheduled_start IS NOT NULL");
         }
         if f.open_only == Some(true) {
-            builder.push(" AND status != 'done'");
+            builder.push(" AND status = 'not_started'");
         }
         if let Some(ref query) = f.query {
             let like = format!("%{query}%");
@@ -1497,6 +1493,9 @@ pub async fn list_pages_window(
     if let Some(ref until) = extras.created_until_utc {
         builder.push(" AND created_at < ");
         builder.push_bind(until.clone());
+    }
+    if extras.completed_from.is_some() || extras.completed_to.is_some() {
+        builder.push(" AND status = 'done'");
     }
     if let Some(ref from) = extras.completed_from {
         builder.push(" AND substr(completed_at, 1, 10) >= ");
@@ -1600,7 +1599,7 @@ async fn list_pages_today_at(pool: &sqlx::SqlitePool, today: &str) -> AppResult<
     let rows = sqlx::query_as::<_, PageSummaryRow>(sqlx::AssertSqlSafe(format!(
         "SELECT {SUMMARY_COLUMNS}{SYNC_DERIVED_SELECT} FROM pages
          WHERE deleted_at IS NULL
-           AND status != 'done'
+           AND status = 'not_started'
            AND (substr(scheduled_start, 1, 10) <= ?1
                 OR EXISTS (SELECT 1 FROM page_schedules ps
                              WHERE ps.page_id = pages.id
@@ -1650,7 +1649,7 @@ async fn moved_occurrences_through(
          JOIN pages p ON p.id = ps.page_id
          WHERE ps.rule_id IS NOT NULL
            AND ps.status != 'done'
-           AND p.status != 'done'
+           AND p.status = 'not_started'
            AND p.deleted_at IS NULL
            AND substr(ps.scheduled_start, 1, 10) <= ?
          ORDER BY ps.scheduled_start ASC",
@@ -1782,8 +1781,12 @@ pub struct CompletedPagesFilter {
 #[ts(export, optional_fields = nullable)]
 pub struct CompletedPagesResponse {
     pub pages: Vec<PageSummary>,
+    /// Every page the list holds, done and skipped, which is what paging runs to.
     #[ts(type = "number")]
     pub total: i64,
+    /// The done ones alone, which is the count to show.
+    #[ts(type = "number")]
+    pub done: i64,
 }
 
 pub async fn list_completed_pages_impl(
@@ -1792,7 +1795,7 @@ pub async fn list_completed_pages_impl(
 ) -> AppResult<CompletedPagesResponse> {
     let mut where_parts: Vec<String> = vec![
         "deleted_at IS NULL".to_string(),
-        "status = 'done'".to_string(),
+        "status <> 'not_started'".to_string(),
     ];
     let mut bind_values: Vec<String> = Vec::new();
 
@@ -1821,16 +1824,9 @@ pub async fn list_completed_pages_impl(
         Some(serde_json::Value::String(id)) => Some(crate::views::ViewScope::Folder(id.clone())),
         _ => None,
     };
-    let total = crate::views::list_completed(
-        pool,
-        scope.as_ref(),
-        filter.completed_since.as_deref(),
-        None,
-        0,
-    )
-    .await?
-    .total
-    .unwrap_or_default();
+    let counts =
+        crate::views::closed_counts(pool, scope.as_ref(), filter.completed_since.as_deref())
+            .await?;
 
     let data_sql = format!(
         "SELECT {SUMMARY_COLUMNS}{SYNC_DERIVED_SELECT} FROM pages WHERE {where_clause} \
@@ -1847,7 +1843,8 @@ pub async fn list_completed_pages_impl(
 
     Ok(CompletedPagesResponse {
         pages: rows.into_iter().map(PageSummary::from).collect(),
-        total,
+        total: counts.total(),
+        done: counts.done,
     })
 }
 

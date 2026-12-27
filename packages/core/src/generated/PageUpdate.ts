@@ -15,7 +15,7 @@ export type PageUpdate = {
    * the CLI with sync off moves no clock.
    */
   baseContent?: string | null;
-  status?: "not_started" | "done";
+  status?: "not_started" | "done" | "skipped";
   priority?: number;
   tags?: Array<string> | null;
   sortOrder?: number;

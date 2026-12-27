@@ -156,7 +156,7 @@ pub async fn due_explicit_reminders(
          FROM page_schedules ps
          JOIN pages p ON p.id = ps.page_id
          JOIN page_reminders pr ON pr.page_id = ps.page_id
-         WHERE p.status != 'done'
+         WHERE p.status = 'not_started'
            AND p.deleted_at IS NULL
            AND ps.status != 'done'
            AND pr.minutes_before >= 0
@@ -221,7 +221,7 @@ pub async fn due_day_before_reminders(
          FROM page_schedules ps
          JOIN pages p ON p.id = ps.page_id
          JOIN page_reminders pr ON pr.page_id = ps.page_id
-         WHERE p.status != 'done'
+         WHERE p.status = 'not_started'
            AND p.deleted_at IS NULL
            AND ps.status != 'done'
            AND pr.minutes_before = {DAY_BEFORE_MINUTES}
@@ -257,7 +257,7 @@ pub async fn due_default_reminders(
                 ps.scheduled_start, ? AS minutes_before, 0 AS is_explicit
          FROM page_schedules ps
          JOIN pages p ON p.id = ps.page_id
-         WHERE p.status != 'done'
+         WHERE p.status = 'not_started'
            AND p.deleted_at IS NULL
            AND ps.status != 'done'
            AND ps.scheduled_start LIKE '%T%'
@@ -386,7 +386,7 @@ pub async fn synced_reminders_firing_in(
          JOIN pages p ON p.id = ps.page_id
          JOIN page_sync sy ON sy.page_id = ps.page_id AND sy.sync_state = 'active'
          LEFT JOIN page_reminders pr ON pr.page_id = ps.page_id
-         WHERE p.status != 'done'
+         WHERE p.status = 'not_started'
            AND p.deleted_at IS NULL
            AND ps.status != 'done'
            AND COALESCE(pr.minutes_before, ?1) >= 0
@@ -473,7 +473,7 @@ pub async fn synced_override_reminders_firing_in(
          JOIN pages p ON p.id = ps.page_id
          JOIN page_sync sy ON sy.page_id = ps.page_id AND sy.sync_state = 'active'
          LEFT JOIN page_reminders pr ON pr.page_id = ps.page_id
-         WHERE p.status != 'done'
+         WHERE p.status = 'not_started'
            AND p.deleted_at IS NULL
            AND ps.status != 'done'
            AND ps.scheduled_start LIKE '%T%'
@@ -577,7 +577,7 @@ pub async fn today_scheduled_count(pool: &SqlitePool, date: &str) -> Result<i64,
         "SELECT ps.page_id, ps.scheduled_start, ps.timezone
          FROM page_schedules ps
          JOIN pages p ON p.id = ps.page_id
-         WHERE p.status != 'done'
+         WHERE p.status = 'not_started'
            AND p.deleted_at IS NULL
            AND ps.status != 'done'
            AND date(ps.scheduled_start) BETWEEN date(?1, '-1 day') AND date(?1, '+1 day')
@@ -649,7 +649,7 @@ pub async fn first_timed_page_ahead(
         "SELECT ps.page_id, ps.scheduled_start, ps.timezone
          FROM page_schedules ps
          JOIN pages p ON p.id = ps.page_id
-         WHERE p.status != 'done'
+         WHERE p.status = 'not_started'
            AND p.deleted_at IS NULL
            AND ps.status != 'done'
            AND ps.scheduled_start LIKE '%T%'
@@ -749,7 +749,7 @@ pub async fn overdue_count(
         "SELECT ps.page_id, ps.scheduled_start, ps.timezone
          FROM page_schedules ps
          JOIN pages p ON p.id = ps.page_id
-         WHERE p.status != 'done'
+         WHERE p.status = 'not_started'
            AND p.deleted_at IS NULL
            AND datetime(p.created_at) < datetime(?1)
            AND ps.status != 'done'
@@ -990,7 +990,7 @@ pub async fn withdrawn_notification_ids(
              AND (
                nl.page_id IS NULL
                OR (
-                 p.status != 'done'
+                 p.status = 'not_started'
                  AND p.deleted_at IS NULL
                  AND NOT EXISTS (
                    SELECT 1 FROM completed_set cs
@@ -1039,7 +1039,7 @@ pub async fn prune_notification_log(pool: &SqlitePool, cutoff: &str) -> Result<(
 /// - `has_rule = 1` with `page_scheduled_start` differing from the firing row's
 ///   `scheduled_start` is recurring drift: the head advanced but the reminder keyed off a
 ///   stale `page_schedules` row.
-/// - `status = 'done'` should be impossible, as the due queries filter it; seeing it means
+/// - a `status` other than `not_started` should be impossible, as the due queries filter it; seeing it means
 ///   a race between the query and this read.
 #[derive(sqlx::FromRow, Debug)]
 pub struct ReminderFireDiagnostics {

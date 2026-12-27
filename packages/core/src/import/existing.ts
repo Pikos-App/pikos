@@ -1,5 +1,5 @@
 import type { ImportedPage } from "../types";
-import { isDone } from "../utils/page";
+import { isOpen } from "../utils/page";
 import type { ImportPlan } from "./types";
 import { cleanTitle } from "./utils";
 
@@ -30,7 +30,7 @@ export function choosePages(
 ): ImportPlan {
   const pages = plan.pages.filter((page) => {
     const isSkipped =
-      (skipExisting && page.existingId !== undefined) || (skipCompleted && isDone(page));
+      (skipExisting && page.existingId !== undefined) || (skipCompleted && !isOpen(page));
 
     return !isSkipped;
   });

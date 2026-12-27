@@ -8,9 +8,10 @@ import {
   isTimedIso,
   parseLocalISO,
 } from "../utils/dates";
-import { isDone } from "../utils/page";
+import { isDone, isOpen } from "../utils/page";
 import { parseRrule } from "../utils/recurrence";
 import { counted } from "./counted";
+import { isSkippedWord } from "./skippedWord";
 import type {
   ColumnMapping,
   CSVMappingConfig,
@@ -374,8 +375,9 @@ export function suggestValueMappings(
         let target = "not_started";
 
         if (detectedSource === "TickTick") {
-          // 0=Normal, 1=Completed, 2=Archived, -1=completed recurring
-          if (v === "1" || v === "2" || v === "-1") target = "done";
+          // 0=Normal, 1=Completed, 2=Archived, -1=Abandoned, which the app calls Won't Do
+          if (v === "1" || v === "2") target = "done";
+          else if (v === "-1") target = "skipped";
         } else {
           const lower = v.toLowerCase();
           if (
@@ -389,6 +391,8 @@ export function suggestValueMappings(
             lower === "x"
           ) {
             target = "done";
+          } else if (isSkippedWord(v)) {
+            target = "skipped";
           }
         }
 
@@ -622,14 +626,14 @@ export function applyMappings(
       }
     }
 
-    const effectiveCompletedAt =
-      status === "done" ? (completedAt ?? new Date().toISOString()) : completedAt;
+    const isClosed = !isOpen({ status });
+    const effectiveCompletedAt = isClosed ? (completedAt ?? new Date().toISOString()) : completedAt;
 
-    // A completed row is a past occurrence: drop its rule silently so it stays a one-off
+    // A closed row is a past occurrence: drop its rule silently so it stays a one-off
     // record. The active template imports as its own row with the same rule.
     let rrule: string | null = null;
     const rawRepeat = get(row, "repeat");
-    if (rawRepeat && status !== "done") {
+    if (rawRepeat && !isClosed) {
       const cleaned = rawRepeat.replace(/^RRULE:/i, "").trim();
       if (!scheduledStart) {
         warnings.push({

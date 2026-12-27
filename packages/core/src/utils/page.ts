@@ -7,7 +7,7 @@ import type { Page, PageSummary, Tag } from "../types";
 type PageLike = Pick<Page | PageSummary, "status">;
 
 export function isOpen(page: PageLike): boolean {
-  return page.status !== "done";
+  return page.status === "not_started";
 }
 
 export function isDone(page: PageLike): boolean {

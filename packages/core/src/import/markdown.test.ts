@@ -81,6 +81,11 @@ Body`;
     expect(parseFrontmatter("---\nstatus: x\n---\n").frontmatter.status).toBe("done");
   });
 
+  it("reads a skipped page back, and another app's cancelled as skipped", () => {
+    expect(parseFrontmatter("---\nstatus: skipped\n---\n").frontmatter.status).toBe("skipped");
+    expect(parseFrontmatter("---\nstatus: cancelled\n---\n").frontmatter.status).toBe("skipped");
+  });
+
   it("leaves status as not_started for unrecognized values", () => {
     expect(parseFrontmatter("---\nstatus: in_progress\n---\n").frontmatter.status).toBe(
       "not_started"

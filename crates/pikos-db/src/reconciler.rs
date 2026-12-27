@@ -715,8 +715,8 @@ async fn write_schedule(
     let clear_terminal = had_rule;
     sqlx::query(
         "UPDATE pages SET scheduled_start = ?1, scheduled_end = ?2,
-           status = CASE WHEN ?3 AND status = 'done' THEN 'not_started' ELSE status END,
-           completed_at = CASE WHEN ?3 AND status = 'done' THEN NULL ELSE completed_at END,
+           status = CASE WHEN ?3 THEN 'not_started' ELSE status END,
+           completed_at = CASE WHEN ?3 AND status <> 'not_started' THEN NULL ELSE completed_at END,
            updated_at = ?4
          WHERE id = ?5",
     )

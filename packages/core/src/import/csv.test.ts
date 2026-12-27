@@ -127,8 +127,17 @@ describe("suggestValueMappings", () => {
     expect(vm.entries.find((e) => e.sourceValue === "0")?.targetValue).toBe("not_started");
     expect(vm.entries.find((e) => e.sourceValue === "1")?.targetValue).toBe("done");
     expect(vm.entries.find((e) => e.sourceValue === "2")?.targetValue).toBe("done");
-    expect(vm.entries.find((e) => e.sourceValue === "-1")?.targetValue).toBe("done");
+    expect(vm.entries.find((e) => e.sourceValue === "-1")?.targetValue).toBe("skipped");
   });
+
+  it.each(["Cancelled", "canceled", "Won't do", "Won’t Do", "wont-do", "Skipped"])(
+    "maps %s from any other app to skipped",
+    (value) => {
+      const vm = suggestValueMappings("status", [value], null);
+
+      expect(vm.entries).toEqual([{ sourceValue: value, targetValue: "skipped" }]);
+    }
+  );
 
   it("maps TickTick priority values", () => {
     const vm = suggestValueMappings("priority", ["0", "1", "3", "5"], "TickTick");
@@ -232,7 +241,7 @@ describe("applyMappings", () => {
         {
           entries: [
             { sourceValue: "0", targetValue: "not_started" },
-            { sourceValue: "-1", targetValue: "done" },
+            { sourceValue: "-1", targetValue: "skipped" },
           ],
           field: "status",
         },
@@ -281,7 +290,7 @@ describe("applyMappings", () => {
     );
   });
 
-  it("silently drops rrule on a completed historical occurrence (TickTick status -1)", () => {
+  it("silently drops rrule on a skipped historical occurrence (TickTick status -1)", () => {
     const rows = [
       {
         Repeat: "RRULE:FREQ=WEEKLY;BYDAY=MO",
@@ -291,7 +300,7 @@ describe("applyMappings", () => {
       },
     ];
     const plan = applyMappings(rows, buildRepeatConfig());
-    expect(plan.pages[0]!.status).toBe("done");
+    expect(plan.pages[0]!.status).toBe("skipped");
     expect(plan.pages[0]!.rrule).toBeNull();
     expect(plan.warnings).toHaveLength(0);
   });
@@ -1133,11 +1142,11 @@ describe("end-to-end: TickTick CSV import", () => {
     expect(plan.folders[0]!.name).toBe("Work");
   });
 
-  it("maps status values correctly (0=active, 2=archived/done, -1=done)", () => {
+  it("maps status values correctly (0=active, 2=archived/done, -1=skipped)", () => {
     const { plan } = runFullPipeline(ticktickCSV);
     expect(plan.pages[0]!.status).toBe("not_started");
     expect(plan.pages[1]!.status).toBe("done");
-    expect(plan.pages[2]!.status).toBe("done");
+    expect(plan.pages[2]!.status).toBe("skipped");
   });
 
   it("maps priority values correctly (0=none, 3=medium, 5=high)", () => {

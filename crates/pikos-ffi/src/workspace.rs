@@ -1431,8 +1431,9 @@ impl Workspace {
             Some(since) if since.epoch == state.epoch && since.seq <= state.seq => {
                 let (written, trashed) =
                     pikos_db::reads::pages_changed_since(&self.pool, since.seq).await?;
-                let (open, finished): (Vec<_>, Vec<_>) =
-                    written.into_iter().partition(|page| page.status != "done");
+                let (open, finished): (Vec<_>, Vec<_>) = written
+                    .into_iter()
+                    .partition(|page| page.status == "not_started");
                 Ok(IndexChanges {
                     pages: open.into_iter().map(Into::into).collect(),
                     removed: trashed
@@ -2146,7 +2147,8 @@ impl Workspace {
             let Some(start) = page.scheduled_start.clone() else {
                 break;
             };
-            if page.status == "done" || pikos_core::views::day_key(&start) >= today.as_str() {
+            if page.status != "not_started" || pikos_core::views::day_key(&start) >= today.as_str()
+            {
                 break;
             }
             self.complete_recurring_occurrence(page_id.clone(), None)
@@ -3591,11 +3593,11 @@ async fn search_in(
     let terms = pikos_db::fts_tokens(indexed_text);
     let (results, completed_count) = if parsed.has_operators {
         let rows = filtered_search(pool, &parsed).await?;
-        let completed = rows.iter().filter(|r| r.status == "done").count();
+        let completed = rows.iter().filter(|r| r.status != "not_started").count();
         let shows_done = include_completed || asked_for_completed;
         let rows = rows
             .into_iter()
-            .filter(|r| shows_done || r.status != "done")
+            .filter(|r| shows_done || r.status == "not_started")
             .collect();
         (rows, completed)
     } else if query.trim().chars().count() < MIN_FTS_QUERY_CHARS {

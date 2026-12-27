@@ -5,7 +5,7 @@ export type PageSummary = {
   folderId: string | null;
   title: string;
   subtitle?: string | null;
-  status: "not_started" | "done";
+  status: "not_started" | "done" | "skipped";
   priority: 0 | 1 | 2 | 3 | 4;
   tags: Array<string>;
   sortOrder: number;

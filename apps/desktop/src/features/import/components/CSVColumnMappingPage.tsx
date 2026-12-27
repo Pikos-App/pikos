@@ -32,6 +32,7 @@ const PIKOS_FIELDS: { key: PikosFieldKey; label: string }[] = [
 const STATUS_OPTIONS = [
   { label: "Active", value: "not_started" },
   { label: "Completed", value: "done" },
+  { label: "Skipped", value: "skipped" },
 ];
 
 const PRIORITY_OPTIONS = [

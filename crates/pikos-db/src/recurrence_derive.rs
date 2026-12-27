@@ -219,7 +219,7 @@ pub async fn recompute_recurring_schedule(
     let now = now_iso();
 
     match derived {
-        // Un-marks `done` if the series yields again (both CASE arms read the pre-update
+        // Reopens a closed head if the series yields again (the CASE reads the pre-update
         // status). The trailing guard makes a no-op recompute write nothing: the load-time
         // heal runs over every series, and an unconditional write would restamp `updated_at`
         // and float untouched mirrors to the top of recently edited.
@@ -228,11 +228,12 @@ pub async fn recompute_recurring_schedule(
                 "UPDATE pages SET
                    scheduled_start = ?1,
                    scheduled_end = ?2,
-                   status = CASE WHEN status = 'done' THEN 'not_started' ELSE status END,
-                   completed_at = CASE WHEN status = 'done' THEN NULL ELSE completed_at END,
+                   status = 'not_started',
+                   completed_at = CASE WHEN status <> 'not_started' THEN NULL ELSE completed_at END,
                    updated_at = ?3
                  WHERE id = ?4
-                   AND (scheduled_start IS NOT ?1 OR scheduled_end IS NOT ?2 OR status = 'done')",
+                   AND (scheduled_start IS NOT ?1 OR scheduled_end IS NOT ?2
+                        OR status <> 'not_started')",
             )
             .bind(&occ.scheduled_start)
             .bind(&occ.scheduled_end)
@@ -267,7 +268,7 @@ pub async fn recompute_recurring_schedule(
             }
             sqlx::query(
                 "UPDATE pages SET status = 'done', completed_at = ?1, updated_at = ?2
-                 WHERE id = ?3 AND status != 'done'",
+                 WHERE id = ?3 AND status = 'not_started'",
             )
             .bind(now_local_iso())
             .bind(&now)
@@ -372,7 +373,7 @@ pub(crate) async fn recurring_starts_in_window(
          FROM page_recurrence_rules r
          CROSS JOIN pages p ON p.id = r.page_id
          WHERE p.deleted_at IS NULL
-           AND p.status != 'done'
+           AND p.status = 'not_started'
            AND (?1 = 0 OR r.scheduled_start LIKE '%T%')
            AND (?2 IS NULL OR datetime(p.created_at) < datetime(?2))",
     )
@@ -466,7 +467,7 @@ pub async fn occurrences_with_reminders_firing_in(
          FROM page_recurrence_rules r
          CROSS JOIN pages p ON p.id = r.page_id
          WHERE p.deleted_at IS NULL
-           AND p.status != 'done'
+           AND p.status = 'not_started'
            AND r.scheduled_start LIKE '%T%'",
     )
     .fetch_all(pool)

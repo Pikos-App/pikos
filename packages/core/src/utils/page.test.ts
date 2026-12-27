@@ -30,6 +30,11 @@ describe("isOpen", () => {
   it("returns false for done", () => {
     expect(isOpen({ status: "done" })).toBe(false);
   });
+
+  it("returns false for skipped, which isn't done either", () => {
+    expect(isOpen({ status: "skipped" })).toBe(false);
+    expect(isDone({ status: "skipped" })).toBe(false);
+  });
 });
 
 describe("isDone", () => {

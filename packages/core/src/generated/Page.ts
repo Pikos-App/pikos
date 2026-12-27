@@ -15,7 +15,7 @@ export type Page = {
    * A Tiptap document, JSON-encoded — not markdown.
    */
   content: string;
-  status: "not_started" | "done";
+  status: "not_started" | "done" | "skipped";
   priority: 0 | 1 | 2 | 3 | 4;
   tags: Array<string>;
   /**

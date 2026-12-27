@@ -161,7 +161,7 @@ pub(crate) async fn get_usage_stats_impl(
          ) ed ON ed.w = ws.week_start \
          LEFT JOIN ( \
            SELECT date(completed_at, '-6 days', 'weekday ' || ?1) AS w, COUNT(*) AS completed \
-           FROM pages WHERE deleted_at IS NULL AND completed_at IS NOT NULL \
+           FROM pages WHERE deleted_at IS NULL AND status = 'done' \
            GROUP BY w \
          ) co ON co.w = ws.week_start \
          LEFT JOIN ( \

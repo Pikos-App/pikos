@@ -1,5 +1,5 @@
-import type { PageSummary } from "@pikos/core";
-import { isDateGroupedView, isOpen, localToday, parseLocalISO } from "@pikos/core";
+import type { CompletedPagesResponse, PageSummary } from "@pikos/core";
+import { isDateGroupedView, isDone, isOpen, localToday, parseLocalISO } from "@pikos/core";
 import { useRef, useState } from "react";
 
 import { usePages } from "@/shared/context/PagesContext";
@@ -13,6 +13,7 @@ const PAGE_SIZE = 20;
 interface PaginationState {
   viewId: string;
   total: number;
+  done: number;
   offset: number;
   /** Pages this view's paginated fetches loaded. The list shows these plus pages completed this session,
    * so unrelated completed pages that happen to be in `pages` (e.g. from the calendar's range fetch) stay hidden. */
@@ -37,11 +38,16 @@ export function useCompletedPages(activeViewId: string) {
 
   const pagination = paginationState?.viewId === activeViewId ? paginationState : undefined;
 
-  function mergeLoadedIds(viewId: string, incoming: string[], total: number, offset: number) {
+  function mergeLoadedIds(
+    viewId: string,
+    incoming: string[],
+    { done, total }: CompletedPagesResponse,
+    offset: number
+  ) {
     setPaginationState((prev) => {
       const merged = new Set(prev?.viewId === viewId ? prev.loadedIds : []);
       for (const id of incoming) merged.add(id);
-      return { loadedIds: merged, offset, total, viewId };
+      return { done, loadedIds: merged, offset, total, viewId };
     });
   }
 
@@ -75,6 +81,7 @@ export function useCompletedPages(activeViewId: string) {
       const result = await listCompletedPages(buildFilter(0));
       mergePages(result.pages);
       setPaginationState({
+        done: result.done,
         loadedIds: new Set(result.pages.map((p) => p.id)),
         offset: result.pages.length,
         total: result.total,
@@ -94,7 +101,7 @@ export function useCompletedPages(activeViewId: string) {
     mergeLoadedIds(
       activeViewId,
       result.pages.map((p) => p.id),
-      result.total,
+      result,
       pagination.offset + result.pages.length
     );
   }
@@ -130,8 +137,8 @@ export function useCompletedPages(activeViewId: string) {
     });
 
   const hasMore = pagination != null && pagination.offset < pagination.total;
-  /** Every completed page the view has, loaded or not. */
-  const total = hasMore ? pagination.total : completedPages.length;
+  /** Every done page the view has, loaded or not. Skipped ones are listed but not counted. */
+  const total = hasMore ? pagination.done : completedPages.filter(isDone).length;
 
   return {
     completedPages,

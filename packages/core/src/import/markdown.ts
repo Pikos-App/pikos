@@ -4,6 +4,7 @@ import { NLP_PRIORITY_MAP } from "../constants/priorities";
 import type { PagePriority, PageStatus } from "../types";
 import { formatLocalISO, parseLocalISO } from "../utils/dates";
 import { counted } from "./counted";
+import { isSkippedWord } from "./skippedWord";
 import type {
   ImageRef,
   ImportFolder,
@@ -164,6 +165,8 @@ export function parseFrontmatter(raw: string): { frontmatter: Frontmatter; body:
         const lower = value.toLowerCase();
         if (lower === "done" || lower === "completed" || lower === "x") {
           fm.status = "done";
+        } else if (isSkippedWord(value)) {
+          fm.status = "skipped";
         }
         break;
       }

@@ -40,12 +40,12 @@ pub(crate) async fn open_starting(
 ) -> AppResult<i64> {
     let mut floating = QueryBuilder::<Sqlite>::new(
         "SELECT COUNT(*) FROM pages WHERE deleted_at IS NULL AND is_absolute = 0 \
-         AND order_start IS NOT NULL AND status <> 'done' AND order_start < ",
+         AND order_start IS NOT NULL AND status = 'not_started' AND order_start < ",
     );
     floating.push_bind(midnight(before));
     let mut absolute = QueryBuilder::<Sqlite>::new(
         "SELECT COUNT(*) FROM pages WHERE deleted_at IS NULL AND is_absolute = 1 \
-         AND status <> 'done' AND abs_start_utc < ",
+         AND status = 'not_started' AND abs_start_utc < ",
     );
     absolute.push_bind(bound_of(&midnight(before), zone)?);
     if let Some(from) = from {
@@ -209,7 +209,7 @@ pub async fn list_range(
             builder.push("))");
         }
         if open_only {
-            builder.push(" AND status <> 'done'");
+            builder.push(" AND status = 'not_started'");
         }
         for row in builder.build_query_as::<RangeRow>().fetch_all(pool).await? {
             let page = PageSummary::from(row.summary);
@@ -253,7 +253,7 @@ pub async fn list_series_heads(
          AND id IN (SELECT page_id FROM page_recurrence_rules)"
     ));
     if open_only {
-        builder.push(" AND status <> 'done'");
+        builder.push(" AND status = 'not_started'");
     }
     if let Some(since) = since {
         builder.push(" AND row_seq > ");
@@ -378,7 +378,7 @@ pub async fn list_recent_pages(
     // sql-ok: SUMMARY_COLUMNS and SYNC_DERIVED_SELECT are compile-time constants
     let mut builder = QueryBuilder::<Sqlite>::new(format!(
         "SELECT {SUMMARY_COLUMNS}{SYNC_DERIVED_SELECT} FROM pages WHERE deleted_at IS NULL \
-         AND status <> 'done' AND last_opened_at IS NOT NULL"
+         AND status = 'not_started' AND last_opened_at IS NOT NULL"
     ));
     if let Some(exclude) = exclude {
         builder.push(" AND id <> ");

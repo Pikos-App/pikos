@@ -37,8 +37,8 @@ import { ImportStepHeader } from "./ImportStepHeader";
 
 function sortPagesCompletedLast(pages: ImportPage[]): ImportPage[] {
   return [...pages].sort((a, b) => {
-    if (isDone(a) && isOpen(b)) return 1;
-    if (isOpen(a) && isDone(b)) return -1;
+    if (!isOpen(a) && isOpen(b)) return 1;
+    if (isOpen(a) && !isOpen(b)) return -1;
     return emojiAwareCompare(a.title, b.title);
   });
 }
@@ -64,10 +64,10 @@ export function ImportPreviewModal({ onCancel, onConfirm, plan }: ImportPreviewM
           ? "Todoist CSV"
           : "CSV Import";
 
-  const completedCount = plan.pages.filter(isDone).length;
+  const completedCount = plan.pages.filter((p) => !isOpen(p)).length;
   const existingCount = plan.pages.filter((p) => p.existingId !== undefined).length;
   const candidates = choosePages(plan, { skipCompleted: false, skipExisting }).pages;
-  const skippableCompletedCount = candidates.filter(isDone).length;
+  const skippableCompletedCount = candidates.filter((p) => !isOpen(p)).length;
   const scheduledCount = plan.pages.filter((p) => p.scheduledStart).length;
   const tagCount = new Set(plan.pages.flatMap((p) => p.tags)).size;
   const totalSkipped = plan.meta.skipped.reduce((sum, s) => sum + s.count, 0);

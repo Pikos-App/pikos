@@ -38,7 +38,7 @@ export interface ImportPage {
   scheduledEnd: string | null;
   /** ISO datetime string for createdAt override, if any. */
   createdAt: string | null;
-  /** ISO datetime string for completedAt, if status is done. */
+  /** ISO datetime string for completedAt, if status is done or skipped. */
   completedAt: string | null;
   updatedAt: string | null;
   /** Raw wikilink targets (e.g. "My Page") — resolved to IDs post-import. */

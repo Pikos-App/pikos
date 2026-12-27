@@ -55,7 +55,7 @@ async fn placed(
 ) -> AppResult<Option<Placed>> {
     let row = sqlx::query_as::<_, Placed>(
         "SELECT id, folder_id, sort_order, created_at FROM pages
-         WHERE id = ? AND deleted_at IS NULL AND (? = 0 OR status <> 'done')",
+         WHERE id = ? AND deleted_at IS NULL AND (? = 0 OR status = 'not_started')",
     )
     .bind(id)
     .bind(open_only)
@@ -74,7 +74,7 @@ async fn open_between(
     before: Option<&Placed>,
 ) -> AppResult<i64> {
     let mut builder = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
-        "SELECT COUNT(*) FROM pages WHERE deleted_at IS NULL AND status <> 'done'",
+        "SELECT COUNT(*) FROM pages WHERE deleted_at IS NULL AND status = 'not_started'",
     );
     match folder {
         Some(folder) => {
