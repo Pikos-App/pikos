@@ -489,7 +489,7 @@ async fn run_tick(
     runtime: &mut SchedulerRuntime,
     now: chrono::DateTime<chrono::Local>,
 ) -> Shown {
-    run_tick_with(pool, settings, runtime, now, false).await
+    run_tick_with(pool, settings, runtime, now, Permission::Allowed).await
 }
 
 async fn run_tick_with(
@@ -497,7 +497,7 @@ async fn run_tick_with(
     settings: &NotificationSettings,
     runtime: &mut SchedulerRuntime,
     now: chrono::DateTime<chrono::Local>,
-    notifications_off: bool,
+    permission: Permission,
 ) -> Shown {
     let mut shown = Shown::new();
     tick(
@@ -505,7 +505,7 @@ async fn run_tick_with(
         settings,
         runtime,
         now,
-        async || notifications_off,
+        async || permission,
         &mut |title, body, id| {
             shown.push((title.into(), body.into(), id.into()));
             true
@@ -603,7 +603,7 @@ async fn with_notifications_off_a_tick_shows_no_reminder_and_records_each_as_ref
     seed_every_due_class(&pool, &now).await;
     let mut runtime = SchedulerRuntime::default();
 
-    let shown = run_tick_with(&pool, &reminders_only(), &mut runtime, now, true).await;
+    let shown = run_tick_with(&pool, &reminders_only(), &mut runtime, now, Permission::Off).await;
 
     assert!(shown.is_empty(), "shown with notifications off: {shown:?}");
     assert_eq!(logged(&pool, "refused").await.len(), 5);
@@ -617,18 +617,230 @@ async fn a_refused_reminder_is_not_shown_once_notifications_are_allowed() {
     let now = local_at(2026, 5, 25, 9, 0);
     seed_every_due_class(&pool, &now).await;
     let mut runtime = SchedulerRuntime::default();
-    run_tick_with(&pool, &reminders_only(), &mut runtime, now, true).await;
+    run_tick_with(&pool, &reminders_only(), &mut runtime, now, Permission::Off).await;
 
     let after = run_tick_with(
         &pool,
         &reminders_only(),
         &mut runtime,
         now + chrono::Duration::seconds(30),
-        false,
+        Permission::Allowed,
     )
     .await;
 
     assert!(after.is_empty(), "replayed: {after:?}");
+}
+
+/// Timed pages with the default 10-minute lead, as `(title, minutes from now to the start)`.
+async fn seed_timed(
+    pool: &SqlitePool,
+    now: &chrono::DateTime<chrono::Local>,
+    pages: &[(&str, i64)],
+) {
+    for (title, start) in pages {
+        insert_test_page(pool, TestPage::new(title, title))
+            .await
+            .unwrap();
+        insert_schedule(
+            pool,
+            &format!("s-{title}"),
+            title,
+            &local_wall(now, *start),
+            None,
+        )
+        .await;
+    }
+}
+
+fn titles(shown: &Shown) -> Vec<&str> {
+    shown.iter().map(|(title, _, _)| title.as_str()).collect()
+}
+
+#[tokio::test]
+async fn reminders_due_while_the_permission_prompt_waits_show_once_it_is_allowed() {
+    let pool = test_pool().await;
+    let asked = local_at(2026, 5, 25, 9, 0);
+    seed_timed(
+        &pool,
+        &asked,
+        &[("first", 10), ("second", 20), ("later", 60)],
+    )
+    .await;
+    let settings = reminders_only();
+    let mut runtime = SchedulerRuntime::default();
+
+    for minute in 0..15 {
+        let at = asked + chrono::Duration::minutes(minute);
+        let shown = run_tick_with(&pool, &settings, &mut runtime, at, Permission::Waiting).await;
+        assert!(shown.is_empty(), "shown before the answer: {shown:?}");
+    }
+    assert!(logged(&pool, "reminder").await.is_empty());
+
+    let answered = asked + chrono::Duration::minutes(15);
+    let shown = run_tick(&pool, &settings, &mut runtime, answered).await;
+    assert_eq!(titles(&shown), ["first", "second"]);
+    assert!(shown[0].1.starts_with("Today · 9:10"), "{}", shown[0].1);
+
+    let next = run_tick(
+        &pool,
+        &settings,
+        &mut runtime,
+        answered + chrono::Duration::minutes(1),
+    )
+    .await;
+    assert!(next.is_empty(), "shown twice: {next:?}");
+}
+
+#[tokio::test]
+async fn a_prompt_answered_at_once_keeps_the_reminders_lead() {
+    let pool = test_pool().await;
+    let asked = local_at(2026, 5, 25, 9, 0);
+    seed_timed(&pool, &asked, &[("standup", 10)]).await;
+    let mut runtime = SchedulerRuntime::default();
+    run_tick_with(
+        &pool,
+        &reminders_only(),
+        &mut runtime,
+        asked,
+        Permission::Waiting,
+    )
+    .await;
+
+    let answered = asked + chrono::Duration::seconds(20);
+    let shown = run_tick(&pool, &reminders_only(), &mut runtime, answered).await;
+
+    assert_eq!(titles(&shown), ["standup"]);
+    assert!(shown[0].1.starts_with("Starts in 10 min"), "{}", shown[0].1);
+}
+
+#[tokio::test]
+async fn a_prompt_answered_no_records_everything_that_waited_as_refused() {
+    let pool = test_pool().await;
+    let asked = local_at(2026, 5, 25, 9, 0);
+    seed_timed(&pool, &asked, &[("first", 10), ("second", 20)]).await;
+    let mut runtime = SchedulerRuntime::default();
+    run_tick_with(
+        &pool,
+        &reminders_only(),
+        &mut runtime,
+        asked,
+        Permission::Waiting,
+    )
+    .await;
+
+    let answered = asked + chrono::Duration::minutes(15);
+    let shown = run_tick_with(
+        &pool,
+        &reminders_only(),
+        &mut runtime,
+        answered,
+        Permission::Off,
+    )
+    .await;
+
+    assert!(shown.is_empty(), "shown with notifications off: {shown:?}");
+    assert_eq!(logged(&pool, "refused").await.len(), 2);
+}
+
+#[tokio::test]
+async fn a_page_finished_while_the_prompt_waits_is_not_shown() {
+    let pool = test_pool().await;
+    let asked = local_at(2026, 5, 25, 9, 0);
+    seed_timed(&pool, &asked, &[("first", 10), ("second", 20)]).await;
+    let mut runtime = SchedulerRuntime::default();
+    run_tick_with(
+        &pool,
+        &reminders_only(),
+        &mut runtime,
+        asked,
+        Permission::Waiting,
+    )
+    .await;
+    sqlx::query("UPDATE pages SET status = 'done' WHERE id = 'first'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let answered = asked + chrono::Duration::minutes(15);
+    let shown = run_tick(&pool, &reminders_only(), &mut runtime, answered).await;
+
+    assert_eq!(titles(&shown), ["second"]);
+}
+
+#[tokio::test]
+async fn quiet_hours_starting_while_the_prompt_waits_silence_what_is_owed() {
+    let pool = test_pool().await;
+    let asked = local_at(2026, 5, 25, 7, 55);
+    seed_timed(&pool, &asked, &[("first", 10)]).await;
+    let mut settings = settings_with_quiet("08:00", "09:00");
+    settings.overdue_alerts = false;
+    let mut runtime = SchedulerRuntime::default();
+    run_tick_with(&pool, &settings, &mut runtime, asked, Permission::Waiting).await;
+    run_tick(&pool, &settings, &mut runtime, local_at(2026, 5, 25, 8, 0)).await;
+
+    let shown = run_tick(&pool, &settings, &mut runtime, local_at(2026, 5, 25, 9, 0)).await;
+
+    assert!(shown.is_empty(), "replayed after quiet hours: {shown:?}");
+    assert_eq!(logged(&pool, "suppressed").await.len(), 1);
+}
+
+#[tokio::test]
+async fn a_prompt_ignored_for_days_owes_only_the_last_day() {
+    let pool = test_pool().await;
+    let asked = local_at(2026, 5, 25, 9, 0);
+    let day = 24 * 60;
+    seed_timed(&pool, &asked, &[("old", 10), ("recent", 2 * day + 60)]).await;
+    let mut runtime = SchedulerRuntime::default();
+    run_tick_with(
+        &pool,
+        &reminders_only(),
+        &mut runtime,
+        asked,
+        Permission::Waiting,
+    )
+    .await;
+
+    let answered = asked + chrono::Duration::minutes(3 * day);
+    let shown = run_tick(&pool, &reminders_only(), &mut runtime, answered).await;
+
+    assert_eq!(titles(&shown), ["recent"]);
+    assert!(
+        shown[0].1.starts_with("Yesterday · 10:00"),
+        "{}",
+        shown[0].1
+    );
+}
+
+#[tokio::test]
+async fn a_page_with_two_leads_owed_is_named_once() {
+    let pool = test_pool().await;
+    let asked = local_at(2026, 5, 25, 9, 0);
+    seed_timed(&pool, &asked, &[("p", 30)]).await;
+    for (id, lead) in [("r30", 30), ("r20", 20)] {
+        sqlx::query(
+            "INSERT INTO page_reminders (id, page_id, minutes_before, created_at)
+             VALUES (?, 'p', ?, '2026-05-01T00:00:00')",
+        )
+        .bind(id)
+        .bind(lead)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    let mut runtime = SchedulerRuntime::default();
+    run_tick_with(
+        &pool,
+        &reminders_only(),
+        &mut runtime,
+        asked,
+        Permission::Waiting,
+    )
+    .await;
+
+    let answered = asked + chrono::Duration::minutes(15);
+    let shown = run_tick(&pool, &reminders_only(), &mut runtime, answered).await;
+
+    assert_eq!(titles(&shown), ["p"]);
 }
 
 #[tokio::test]
@@ -642,7 +854,7 @@ async fn quiet_hours_name_a_reminder_they_silence_even_with_notifications_off() 
         &settings_with_quiet("08:00", "10:00"),
         &mut SchedulerRuntime::default(),
         now,
-        true,
+        Permission::Off,
     )
     .await;
 
@@ -663,7 +875,7 @@ async fn asks_for_permission(
         now,
         async || {
             asked = true;
-            false
+            Permission::Allowed
         },
         &mut |_, _, _| true,
     )
@@ -1171,7 +1383,7 @@ async fn a_reminder_the_system_would_not_show_is_not_logged_as_fired() {
         &settings,
         &mut SchedulerRuntime::default(),
         now,
-        async || false,
+        async || Permission::Allowed,
         &mut |_, _, log_id| {
             handed.push(log_id.to_string());
             false

@@ -69,7 +69,7 @@ export function formatTriggerLabel(
 
   const time = isAllDay
     ? ""
-    : ` ${formatClockTime(getHours(date), getMinutes(date))}${durationSuffix}`;
+    : ` · ${formatClockTime(getHours(date), getMinutes(date))}${durationSuffix}`;
   if (isSameDay(date, now)) return { isNow: false, isOverdue, label: `Today${time}` };
   if (isSameDay(date, addDays(now, 1))) {
     return { isNow: false, isOverdue, label: `Tomorrow${time}` };

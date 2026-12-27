@@ -67,6 +67,42 @@ struct SchedulerRuntime {
     /// a reminder in the overlap. Only a finished tick sets it, so a failed one's reminders
     /// are retried rather than skipped.
     last_window_end: Option<chrono::DateTime<chrono::Local>>,
+    /// Where the window opened on the first tick held while macOS's permission prompt waited for
+    /// an answer. Nothing can be shown until it's answered, so the window stays open from here.
+    owed_since: Option<chrono::DateTime<chrono::Local>>,
+}
+
+/// Longer ago than this, a reminder nobody could be shown is left to the daily summary's overdue
+/// count.
+const LONGEST_CATCH_UP: chrono::Duration = chrono::Duration::hours(24);
+
+/// Past this, "in 10 min" is no longer true of a reminder that waited for the prompt.
+const LEAD_STAYS_TRUE_FOR: chrono::Duration = chrono::Duration::minutes(2);
+
+/// Where this tick's window opens. Never more than 60 seconds back, so a wake delivers nothing for
+/// the hours slept, unless reminders are owed from while the permission prompt waited.
+fn window_start(
+    runtime: &SchedulerRuntime,
+    now: chrono::DateTime<chrono::Local>,
+) -> chrono::DateTime<chrono::Local> {
+    if let Some(owed_since) = runtime.owed_since {
+        return owed_since.max(now - LONGEST_CATCH_UP);
+    }
+
+    let floor = now - chrono::Duration::seconds(60);
+    runtime
+        .last_window_end
+        .filter(|end| *end > floor)
+        .unwrap_or(floor)
+}
+
+/// Whether the system will show a notification, asked only when there is one to show.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Permission {
+    Allowed,
+    Off,
+    /// The system's prompt is up and unanswered.
+    Waiting,
 }
 
 pub struct SchedulerRuntimeState(tokio::sync::Mutex<SchedulerRuntime>);
@@ -170,7 +206,11 @@ pub async fn run(app: AppHandle) {
     log::info!("Notification scheduler started");
 
     loop {
-        tokio::time::sleep(until_next_minute(chrono::Local::now())).await;
+        // An answered prompt ticks at once, so what waited for it shows as soon as it can.
+        tokio::select! {
+            () = tokio::time::sleep(until_next_minute(chrono::Local::now())) => {}
+            () = permission_answered() => {}
+        }
 
         if let Err(e) = check_and_fire(&app).await {
             // Tick failure is recoverable — next tick retries. Surface as
@@ -185,6 +225,15 @@ pub async fn run(app: AppHandle) {
             log::warn!("withdraw_stale_reminders_failed kind={}", classify_sqlx(&e));
         }
     }
+}
+
+#[cfg(target_os = "macos")]
+use crate::notifications::macos::permission_answered;
+
+/// Linux and Windows never ask.
+#[cfg(not(target_os = "macos"))]
+async fn permission_answered() {
+    std::future::pending().await
 }
 
 /// Takes down delivered reminders that remind about nothing any more, whichever writer made
@@ -259,6 +308,8 @@ fn should_fire_daily_summary(
 
 struct DueBatch {
     reminders: Vec<DueReminder>,
+    /// These waited for the permission prompt long enough that their leads no longer read true.
+    late: bool,
     /// None of `reminders` may be delivered; they are carried so each can be recorded as a suppression.
     quiet: bool,
     summary: DueSummary,
@@ -298,7 +349,9 @@ async fn collect_due(
         DueSummary::NotDue
     };
 
-    let window = pikos_db::ReminderWindow::ending_at(*now, runtime.last_window_end);
+    let start = window_start(runtime, *now);
+    let late = *now - start > LEAD_STAYS_TRUE_FOR;
+    let window = pikos_db::ReminderWindow::between(start, *now);
     let minutes = settings.default_minutes_before;
 
     let mut reminders = pikos_db::due_explicit_reminders(pool, &window).await?;
@@ -313,8 +366,15 @@ async fn collect_due(
     let mut seen = HashSet::new();
     reminders.retain(|r| seen.insert(r.schedule_id.clone()));
 
+    // A late reminder names no lead, so two leads on one page would read the same.
+    if late && !now_quiet {
+        let mut named = HashSet::new();
+        reminders.retain(|r| named.insert((r.page_id.clone(), r.scheduled_start.clone())));
+    }
+
     Ok(DueBatch {
         reminders,
+        late,
         quiet: now_quiet,
         summary,
     })
@@ -374,6 +434,7 @@ async fn check_and_fire(app: &AppHandle) -> Result<(), sqlx::Error> {
     };
 
     if !settings.enabled {
+        app.state::<SchedulerRuntimeState>().lock().await.owed_since = None;
         return Ok(());
     }
 
@@ -395,9 +456,9 @@ async fn check_and_fire(app: &AppHandle) -> Result<(), sqlx::Error> {
         async || {
             // Linux and Windows have no authorization read, so they always deliver.
             #[cfg(target_os = "macos")]
-            return crate::notifications::macos::notifications_off_asking_first().await;
+            return crate::notifications::macos::permission_asking_first().await;
             #[cfg(not(target_os = "macos"))]
-            false
+            Permission::Allowed
         },
         &mut |title, body, log_id| deliver(app, title, body, log_id),
     )
@@ -409,16 +470,17 @@ async fn check_and_fire(app: &AppHandle) -> Result<(), sqlx::Error> {
 }
 
 /// With notifications off, a due reminder is logged as not shown rather than handed to a
-/// system that would drop it.
+/// system that would drop it. While the permission prompt waits, nothing is shown or logged, and
+/// the window stays open so the first tick after the answer owes everything since.
 ///
-/// `notifications_off` is asked only when the tick has something to show, since on macOS
+/// `permission` is asked only when the tick has something to show, since on macOS
 /// asking is what puts the permission prompt up for someone who hasn't answered it.
 async fn tick(
     pool: &SqlitePool,
     settings: &NotificationSettings,
     runtime: &mut SchedulerRuntime,
     now: chrono::DateTime<chrono::Local>,
-    notifications_off: impl AsyncFnOnce() -> bool,
+    permission: impl AsyncFnOnce() -> Permission,
     show: &mut impl FnMut(&str, &str, &str) -> bool,
 ) -> Result<(), sqlx::Error> {
     let batch = collect_due(pool, settings, runtime, &now).await?;
@@ -428,7 +490,15 @@ async fn tick(
         DueSummary::Due { today_count, overdue_count, .. } if today_count > 0 || overdue_count > 0
     );
     let reminders_to_show = !batch.quiet && !batch.reminders.is_empty();
-    let notifications_off = (summary_to_show || reminders_to_show) && notifications_off().await;
+    let permission = if summary_to_show || reminders_to_show {
+        permission().await
+    } else {
+        Permission::Allowed
+    };
+    if permission == Permission::Waiting {
+        runtime.owed_since = Some(window_start(runtime, now));
+        return Ok(());
+    }
 
     match batch.summary {
         DueSummary::NotDue => {}
@@ -461,7 +531,7 @@ async fn tick(
 
     let not_shown = if batch.quiet {
         Some(pikos_db::NotShown::QuietHours)
-    } else if notifications_off {
+    } else if permission == Permission::Off {
         Some(pikos_db::NotShown::NotificationsOff)
     } else {
         None
@@ -470,11 +540,12 @@ async fn tick(
     for row in &batch.reminders {
         match not_shown {
             Some(reason) => record_not_shown(pool, row, &now, reason).await?,
-            None => fire_reminder(pool, row, &now, show).await?,
+            None => fire_reminder(pool, row, &now, batch.late, show).await?,
         }
     }
 
     runtime.last_window_end = Some(now);
+    runtime.owed_since = None;
     Ok(())
 }
 
@@ -569,20 +640,51 @@ fn format_time_from_iso(scheduled_start: &str, is_24_hour: bool) -> String {
     }
 }
 
+/// "Starts in 10 min · 9:10am".
+fn reminder_body(row: &DueReminder, is_24_hour: bool) -> String {
+    let lead = format_lead_time(row.minutes_before);
+    let time = format_time_from_iso(&row.scheduled_start, is_24_hour);
+    if time.is_empty() {
+        format!("Starts {lead}")
+    } else {
+        format!("Starts {lead} · {time}")
+    }
+}
+
+/// "Today · 9:10am", which stays true however long the reminder waited to be shown.
+fn late_reminder_body(row: &DueReminder, today: NaiveDate, is_24_hour: bool) -> String {
+    let date = row.scheduled_start.get(..10).unwrap_or_default();
+    let day = match NaiveDate::parse_from_str(date, "%Y-%m-%d") {
+        Ok(day) => match (day - today).num_days() {
+            -1 => "Yesterday".to_string(),
+            0 => "Today".to_string(),
+            1 => "Tomorrow".to_string(),
+            _ => day.format("%a, %b %-d").to_string(),
+        },
+        Err(_) => date.to_string(),
+    };
+    let time = format_time_from_iso(&row.scheduled_start, is_24_hour);
+    if time.is_empty() {
+        day
+    } else {
+        format!("{day} · {time}")
+    }
+}
+
 const NOT_SYNCING_NOTE: &str = "\nCalendar not syncing, so this may have changed";
 
 async fn fire_reminder(
     pool: &SqlitePool,
     row: &DueReminder,
     now: &chrono::DateTime<chrono::Local>,
+    late: bool,
     show: &mut impl FnMut(&str, &str, &str) -> bool,
 ) -> Result<(), sqlx::Error> {
-    let lead = format_lead_time(row.minutes_before);
-    let time_str = format_time_from_iso(&row.scheduled_start, crate::clock::uses_24_hour());
-    let mut body = if time_str.is_empty() {
-        format!("Starts {lead}")
+    let is_24_hour = crate::clock::uses_24_hour();
+    let mut body = if late {
+        late_reminder_body(row, now.date_naive(), is_24_hour)
     } else {
-        format!("Starts {lead} · {time_str}")
+        reminder_body(row, is_24_hour)
     };
     // Still shown: a reminder flagged as maybe out of date costs less than a real
     // meeting missed.

@@ -198,7 +198,7 @@ appTest(
 
     await appTest.step("LIST-03 each of the next days has its own header", async () => {
       await expect(list.getByText(/^Today/)).toBeVisible();
-      await expect(list.getByText(/^Tomorrow/)).toBeVisible();
+      await expect(list.getByText(/^Tomorrow ·/)).toBeVisible();
       await expect(list.getByText(new RegExp(`^${inThree.header}`))).toBeVisible();
       await expect(items.filter({ hasText: "late check-in" })).toBeVisible();
       await expect(items.filter({ hasText: "design review" })).toBeVisible();
@@ -843,8 +843,7 @@ appTest(
     await appTest.step("LIST-12 Tomorrow moves an undated page to tomorrow", async () => {
       await other.click({ button: "right" });
       await app.getByRole("menuitem", { exact: true, name: "Tomorrow" }).click();
-      const { monthDay } = await dayFrom(app, 1);
-      await expect(other.getByRole("button", { name: `Date: ${monthDay}` })).toBeVisible();
+      await expect(other.getByRole("button", { name: "Date: Tomorrow" })).toBeVisible();
     });
 
     await appTest.step("LIST-12 with two selected it reads and does Delete 2 pages", async () => {
@@ -914,8 +913,7 @@ appTest(
     });
 
     await appTest.step("LIST-23 Undo gives a cleared date back", async () => {
-      const { monthDay } = await dayFrom(app, 1);
-      const date = dated.getByRole("button", { name: `Date: ${monthDay}` });
+      const date = dated.getByRole("button", { name: "Date: Tomorrow" });
       await expect(date).toBeVisible();
       await dated.click({ button: "right" });
       await app.getByRole("menuitem", { exact: true, name: "When…" }).click();
@@ -991,8 +989,7 @@ appTest(
     await appTest.step("WIN-13 Page › Tomorrow moves the open page", async () => {
       await open.click();
       await menu("page_tomorrow");
-      const { monthDay } = await dayFrom(app, 1);
-      await expect(open.getByRole("button", { name: `Date: ${monthDay}` })).toBeVisible();
+      await expect(open.getByRole("button", { name: "Date: Tomorrow" })).toBeVisible();
     });
 
     await appTest.step("WIN-13 Page › Rename renames the open page in its row", async () => {
@@ -1086,8 +1083,7 @@ appTest(
       await picker.getByRole("button", { exact: true, name: "Tomorrow" }).click();
       await app.keyboard.press("Escape");
       await expect(picker).not.toBeVisible();
-      const { monthDay } = await dayFrom(app, 1);
-      await expect(row.getByRole("button", { name: `Date: ${monthDay}` })).toBeVisible();
+      await expect(row.getByRole("button", { name: "Date: Tomorrow" })).toBeVisible();
     });
 
     await appTest.step("LIST-12 clicking the row's date opens the same picker", async () => {

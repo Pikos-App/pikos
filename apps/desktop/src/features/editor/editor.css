@@ -479,7 +479,8 @@
 
 /* ─── Selection ────────────────────────────────────────────────────────────── */
 
-.editor-content ::selection {
+.editor-content ::selection,
+.linked-words {
   background: color-mix(in srgb, var(--interactive-primary) 15%, transparent);
 }
 

@@ -426,12 +426,15 @@ appTest("bubble toolbar inserts a link around the selection", async ({ app }) =>
   await bubble.getByRole("button", { name: "Link" }).click();
 
   const urlInput = app.getByPlaceholder("Paste or type a URL…");
-  await expect(urlInput).toBeVisible();
+  await expect(urlInput).toBeFocused();
+  const linkedWords = editor.locator(".linked-words");
+  await expect(linkedWords).toHaveText("Pikos");
   await urlInput.fill("https://pikos.app");
   await app.keyboard.press("Enter");
 
   const link = editor.locator('a[href="https://pikos.app"]');
   await expect(link).toHaveText("Pikos");
+  await expect(linkedWords).toHaveCount(0);
 });
 
 appTest(

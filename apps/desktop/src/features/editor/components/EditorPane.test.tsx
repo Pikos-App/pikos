@@ -186,3 +186,46 @@ it("retrying a save that failed sends the typed body again", async () => {
   expect(updatePage.mock.calls[1]).toEqual(failed);
   expect(failed[1].content).toContain("typed");
 });
+
+it("a title that fails to save stays as typed, and goes out again from Not saved", async () => {
+  let latest: App | null = null;
+  renderWithProviders(
+    <EditorSettingsProvider>
+      <TooltipProvider>
+        <EditorPane />
+        <Probe onApp={(app) => (latest = app)} />
+      </TooltipProvider>
+    </EditorSettingsProvider>
+  );
+  const app = () => latest!;
+  await act(async () => {
+    await app().workspace.selectWorkspace();
+  });
+  let id = "";
+  await act(async () => {
+    id = (await app().pages.createPage({ title: "Draft" })).id;
+  });
+  await act(async () => {
+    app().ui.openPage(id);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+  const updatePage = vi
+    .spyOn(MockStorageAdapter.prototype, "updatePage")
+    .mockRejectedValueOnce(new Error("disk full"));
+
+  fireEvent.click(screen.getByRole("button", { name: "Page title" }));
+  const field = screen.getByRole("textbox", { name: "Page title" });
+  fireEvent.change(field, { target: { value: "Draft for Sam" } });
+  const retry = await screen.findByRole(
+    "button",
+    { name: "Not saved. Try saving again" },
+    { timeout: 3000 }
+  );
+  expect(field).toHaveValue("Draft for Sam");
+
+  fireEvent.click(retry);
+
+  await waitFor(() => expect(updatePage).toHaveBeenCalledTimes(2));
+  expect(updatePage.mock.calls[1]).toEqual([id, { title: "Draft for Sam" }]);
+  await waitFor(() => expect(retry).not.toBeInTheDocument());
+});

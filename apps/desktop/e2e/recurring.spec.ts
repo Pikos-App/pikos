@@ -713,10 +713,7 @@ appTest(
 
     await row.getByRole("checkbox", { name: /^Complete water the plants/ }).click();
 
-    const tomorrow = (await dayFrom(app, 1)).monthDay;
-    await expect(
-      row.getByRole("button", { name: new RegExp(`^Date: ${tomorrow},`) })
-    ).toBeVisible();
+    await expect(row.getByRole("button", { name: /^Date: Tomorrow,/ })).toBeVisible();
     await expect.poll(seen).toContain("rolled from: Today");
   }
 );

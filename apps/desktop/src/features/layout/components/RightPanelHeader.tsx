@@ -17,10 +17,9 @@ import { SidebarToggleButton } from "./SidebarToggleButton";
 
 interface RightPanelHeaderProps {
   children?: ReactNode;
-  /** Sits just before the Page/Calendar control, the toolbar's primary group. */
+  /** Sit just before the Page/Calendar control, which ends the row in every view, so it stays put
+   *  as the view changes. */
   actions?: ReactNode;
-  /** Sits after the control, at the trailing end, in a slot held open when there is none. */
-  more?: ReactNode;
 }
 
 /** Its height stops where the track is as tall as the row's icon buttons at the largest text size,
@@ -28,7 +27,12 @@ interface RightPanelHeaderProps {
 const SEGMENT_SIZE_CLASS =
   "h-[min(calc(1.5rem*var(--ui-text-scale,1)),44px)] w-[calc(1.75rem*var(--ui-text-scale,1))]";
 
-export function RightPanelHeader({ actions, children, more }: RightPanelHeaderProps) {
+/** With `CalendarHeader`'s own 4px, the title starts as far in as the control ends. The sidebar
+ *  button has padding of its own, so it starts further out. */
+const TITLE_INSET_CLASS = "pl-4";
+const SIDEBAR_BUTTON_INSET_CLASS = "pl-2";
+
+export function RightPanelHeader({ actions, children }: RightPanelHeaderProps) {
   const ui = useUI();
   const isLeftmostPane = useLeftNavToggle().host === "rightPanel";
   const windowButtonsOverlay = useWindowButtonsOverlay();
@@ -37,7 +41,8 @@ export function RightPanelHeader({ actions, children, more }: RightPanelHeaderPr
   return (
     <div
       className={cn(
-        "flex shrink-0 items-center gap-2 border-border pr-3 pl-2",
+        "flex shrink-0 items-center gap-2 border-border pr-5",
+        isLeftmostPane ? SIDEBAR_BUTTON_INSET_CLASS : TITLE_INSET_CLASS,
         TITLE_BAR_ROW,
         clearsWindowButtons && WINDOW_BUTTONS_INSET
       )}
@@ -91,14 +96,6 @@ export function RightPanelHeader({ actions, children, more }: RightPanelHeaderPr
             </span>
           </TooltipContent>
         </Tooltip>
-      </div>
-
-      {/* Keeps its width when a view has no More, so the switcher sits still between views. */}
-      <div
-        className="ui-control flex shrink-0 items-center justify-center"
-        data-tauri-drag-region={windowButtonsOverlay || undefined}
-      >
-        {more}
       </div>
     </div>
   );

@@ -124,7 +124,7 @@ export function formatPageDate(iso: string, now: Date = new Date()): PageDateLab
   const isAllDay = isAllDayIso(iso);
   const date = parseLocalISO(iso);
   const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const tomorrowMidnight = new Date(todayMidnight.getTime() + 86400000);
+  const tomorrowMidnight = addDays(todayMidnight, 1);
   const isPast = isAllDay ? date < todayMidnight : date < now;
   const isToday = date >= todayMidnight && date < tomorrowMidnight;
 
@@ -139,13 +139,16 @@ export function formatPageDate(iso: string, now: Date = new Date()): PageDateLab
     return { isPast, label: "Today", tooltip };
   }
 
-  const dateLabel = date.toLocaleDateString(undefined, {
+  if (isSameDay(date, tomorrowMidnight)) {
+    return { isPast, label: "Tomorrow", tooltip };
+  }
+
+  const label = date.toLocaleDateString(undefined, {
     day: "numeric",
     month: "short",
     ...(date.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}),
   });
 
-  const label = dateLabel;
   return { isPast, label, tooltip };
 }
 

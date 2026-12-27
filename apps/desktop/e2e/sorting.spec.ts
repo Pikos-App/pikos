@@ -46,12 +46,11 @@ appTest("sort by Date orders the page list by schedule", async ({ app }) => {
   await quickAdd(app, `charlie on ${await typedDate(app, 7)}`);
 
   // Each page must have a schedule chip, or the date-sort assertion races the no-schedule fallback.
-  // An all-day page due today reads "Today"; the others read "MMM d".
-  const { monthDay: tomorrow } = await dayFrom(app, 1);
+  // A day past tomorrow reads "MMM d".
   const { monthDay: nextWeek } = await dayFrom(app, 7);
   const list = app.locator("[data-page-list-item]");
   await expect(list.filter({ hasText: "alpha" })).toContainText("Today");
-  await expect(list.filter({ hasText: "bravo" })).toContainText(tomorrow);
+  await expect(list.filter({ hasText: "bravo" })).toContainText("Tomorrow");
   await expect(list.filter({ hasText: "charlie" })).toContainText(nextWeek);
 
   await setSort(app, "Date");

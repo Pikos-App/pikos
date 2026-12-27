@@ -21,11 +21,11 @@ describe("formatTriggerLabel", () => {
     expect(on).toEqual({ isNow: true, isOverdue: false, label: "Now, until 12:30pm" });
 
     const ended = formatTriggerLabel("2026-04-21T11:00:00", "2026-04-21T12:00:00", false, NOW);
-    expect(ended.label).toBe("Today 11:00am · 1h");
+    expect(ended.label).toBe("Today · 11:00am · 1h");
     expect(ended.isNow).toBe(false);
 
     const done = formatTriggerLabel("2026-04-21T11:00:00", "2026-04-21T12:30:00", true, NOW);
-    expect(done.label).toBe("Today 11:00am · 1h 30m");
+    expect(done.label).toBe("Today · 11:00am · 1h 30m");
   });
 
   it("all-day multi-day span: explicit 'May 2–10'", () => {
@@ -53,9 +53,9 @@ describe("formatTriggerLabel", () => {
     expect(r.label).toBe("Fri, May 15");
   });
 
-  it("timed today with duration: 'Today 3:00pm · 1h'", () => {
+  it("timed today with duration: 'Today · 3:00pm · 1h'", () => {
     const r = formatTriggerLabel("2026-04-21T15:00:00", "2026-04-21T16:00:00", false, NOW);
-    expect(r.label).toBe("Today 3:00pm · 1h");
+    expect(r.label).toBe("Today · 3:00pm · 1h");
   });
 
   it("timed future date leads with the weekday: 'Fri, May 15 · 3:00pm'", () => {
@@ -70,7 +70,7 @@ describe("formatTriggerLabel", () => {
 
   it("timed tomorrow stays 'Tomorrow'", () => {
     const r = formatTriggerLabel("2026-04-22T09:30:00", null, false, NOW);
-    expect(r.label).toBe("Tomorrow 9:30am");
+    expect(r.label).toBe("Tomorrow · 9:30am");
   });
 
   it("end equal to start (no span): falls back to single-day label", () => {
@@ -112,19 +112,19 @@ describe("formatTriggerLabel", () => {
   it("timed page whose time has gone by today: not overdue, as in the list", () => {
     const r = formatTriggerLabel("2026-04-21T07:00:00", null, false, NOW);
     expect(r.isOverdue).toBe(false);
-    expect(r.label).toBe("Today 7:00am");
+    expect(r.label).toBe("Today · 7:00am");
   });
 
-  it("timed page tomorrow: 'Tomorrow 3:00pm', not overdue", () => {
+  it("timed page tomorrow: 'Tomorrow · 3:00pm', not overdue", () => {
     const r = formatTriggerLabel("2026-04-22T15:00:00", null, false, NOW);
     expect(r.isOverdue).toBe(false);
-    expect(r.label).toBe("Tomorrow 3:00pm");
+    expect(r.label).toBe("Tomorrow · 3:00pm");
   });
 
   it("names the day from the time it is given, so a page left open overnight reads Today", () => {
     const pastMidnight = new Date("2026-04-22T00:30:00");
     const r = formatTriggerLabel("2026-04-22T07:00:00", null, false, pastMidnight);
-    expect(r.label).toBe("Today 7:00am");
+    expect(r.label).toBe("Today · 7:00am");
   });
 
   it("turns red from the time it is given once the page's day has gone", () => {

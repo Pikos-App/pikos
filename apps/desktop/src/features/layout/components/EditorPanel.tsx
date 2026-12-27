@@ -151,10 +151,14 @@ export function EditorPanel() {
     <div className="flex min-w-0 flex-1 flex-col bg-background">
       <RightPanelHeader
         actions={
-          // Unmounted under the calendar, so leaving the page for the calendar ends a session.
-          isEditorShown && editorPageId && <FocusTimer key={editorPageId} pageId={editorPageId} />
+          <>
+            {/* Unmounted under the calendar, so leaving the page for the calendar ends a session. */}
+            {isEditorShown && editorPageId && (
+              <FocusTimer key={editorPageId} pageId={editorPageId} />
+            )}
+            {isEditorShown && activePage && <PageMoreMenu page={activePage} />}
+          </>
         }
-        more={isEditorShown && activePage && <PageMoreMenu page={activePage} />}
       >
         {ui.rightPanel === "calendar" && (
           <CalendarHeader

@@ -5,7 +5,12 @@
 // state and surface the error.
 
 import type { Page, PageUpdate, StorageAdapter, StorageError } from "@pikos/core";
-import { storageErrorUserMessage, toPageSummary, toStorageError } from "@pikos/core";
+import {
+  folderIdForRestoredPage,
+  storageErrorUserMessage,
+  toPageSummary,
+  toStorageError,
+} from "@pikos/core";
 import { useEffect, useRef, useState } from "react";
 
 import { IS_TEST_MODE } from "@/shared/constants/testMode";
@@ -13,11 +18,14 @@ import { postNotice } from "@/shared/events/noticeBus";
 import type { WorkspaceEventBus } from "@/shared/events/workspaceEvents";
 import { createLogger } from "@/shared/logger";
 import { flushPendingProducers, flushPendingWrites, onDrainPending } from "@/shared/pendingWrites";
+import { quoteTitle } from "@/shared/utils/quoteTitle";
 import type { WriteMirror } from "@/shared/viewCache/writeMirror";
 
 const log = createLogger("PageWriteQueue");
 
 const WRITE_DEBOUNCE_MS = 800;
+
+const BROUGHT_BACK_NOTICE_MS = 10_000;
 
 export interface OptimisticWrite<T> {
   /** Runs synchronously, before the write is queued: a mutation that waits for the adapter to remove
@@ -43,8 +51,18 @@ export interface OptimisticWrite<T> {
   write: () => Promise<T>;
 }
 
+/** Words a save couldn't store, with the writes that hold them on screen. */
+interface Unsaved {
+  patch: PageUpdate;
+  writes: number[];
+}
+
+function hasTypedText(patch: PageUpdate): boolean {
+  return "content" in patch || "title" in patch || "subtitle" in patch;
+}
+
 export interface PageWriteQueue {
-  /** Forget a page's queued debounce and pending patch: a delete must not be followed by a write
+  /** Forget everything waiting to be written to a page: a delete must not be followed by a write
    *  that resurrects the row. */
   cancelPendingWrite: (id: string) => void;
   clearPageError: (id: string) => void;
@@ -54,6 +72,8 @@ export interface PageWriteQueue {
   /** Write out a page's pending patch now. Rejects on a failed write (after rolling back), unlike
    *  the debounced path. */
   flushPage: (id: string) => Promise<void>;
+  /** Whether words typed on the page are still held here because a save of them failed. */
+  hasUnsavedText: (id: string) => boolean;
   optimistic: <T>(spec: OptimisticWrite<T>) => Promise<T | undefined>;
   pageErrors: Map<string, StorageError>;
   /** Optimistic patch now, one coalesced DB write after the last call. Status changes bypass the debounce. */
@@ -74,6 +94,7 @@ export function usePageWriteQueue({
   const mutationQueues = useRef<Map<string, Promise<unknown>>>(new Map());
   const [pageErrors, setPageErrors] = useState<Map<string, StorageError>>(new Map());
   const debouncedWrites = useRef<Map<string, number[]>>(new Map());
+  const unsaved = useRef<Map<string, Unsaved>>(new Map());
 
   function enqueue<T>(pageId: string, fn: () => Promise<T>): Promise<T> {
     // A patch still in its debounce was made first, so it is written first. Left to its timer it
@@ -90,6 +111,7 @@ export function usePageWriteQueue({
 
   function clearPageError(id: string): void {
     setPageErrors((prev) => {
+      if (!prev.has(id)) return prev;
       const next = new Map(prev);
       next.delete(id);
       return next;
@@ -142,6 +164,68 @@ export function usePageWriteQueue({
     takePendingPatch(id);
     mirror.fail(debouncedWrites.current.get(id) ?? []);
     debouncedWrites.current.delete(id);
+    unsaved.current.delete(id);
+  }
+
+  /** `patch` over the words an earlier save couldn't store, so the next save carries both. The
+   *  body goes over the base those words had, because the body they made was never stored. */
+  function withUnsavedText(id: string, patch: PageUpdate): PageUpdate {
+    const held = unsaved.current.get(id)?.patch;
+    if (!held || !hasTypedText(patch)) return patch;
+
+    return {
+      ...held,
+      ...patch,
+      ...(held.content !== undefined && { baseContent: held.baseContent ?? null }),
+    };
+  }
+
+  function holdUnsavedText(id: string, patch: PageUpdate, writes: number[]): void {
+    const held = unsaved.current.get(id)?.writes ?? [];
+    unsaved.current.set(id, { patch, writes: [...held, ...writes] });
+  }
+
+  /** Sync, another window or the CLI can trash a page while words typed on it wait to be saved.
+   *  The words would have nowhere to go, so the page comes back with them. Null when there is
+   *  nothing to bring back. */
+  async function saveOnTrashedPage(id: string, patch: PageUpdate): Promise<Page | null> {
+    await adapter.restorePage(id);
+    let page: Page;
+    try {
+      page = await adapter.updatePage(id, patch);
+    } catch (err: unknown) {
+      const isDeletedForGood = toStorageError(err).kind === "NotFound";
+      if (!isDeletedForGood) throw err;
+
+      log.warn(`words typed on page ${id} had nowhere to go: it was deleted for good`);
+      postNotice(
+        "The page you were typing in was deleted for good, so your last changes weren’t saved."
+      );
+      return null;
+    }
+
+    const home = folderIdForRestoredPage(page.folderId, await adapter.listFolders(), null);
+    if (home !== page.folderId) page = await adapter.updatePage(id, { folderId: home });
+    log.info(`page ${id} was trashed with words still waiting to be saved; brought back`);
+    postNotice(
+      `${quoteTitle(page.title)} was deleted while you were typing in it, so Pikos brought it back.`,
+      BROUGHT_BACK_NOTICE_MS
+    );
+    return page;
+  }
+
+  /** Null when the page is gone and the patch went with it. */
+  async function savePatch(id: string, patch: PageUpdate): Promise<Page | null> {
+    try {
+      return await adapter.updatePage(id, patch);
+    } catch (err: unknown) {
+      const isPageGone = toStorageError(err).kind === "NotFound";
+      if (!isPageGone) throw err;
+
+      if (hasTypedText(patch)) return saveOnTrashedPage(id, patch);
+      log.info(`page write for ${id} dropped: the page is gone`);
+      return null;
+    }
   }
 
   /** The write both the debounce timer and flushPage land in. `adoptEcho` false is for a patch
@@ -155,28 +239,25 @@ export function usePageWriteQueue({
   ): Promise<void> {
     const carries = debouncedWrites.current.get(id) ?? [];
     debouncedWrites.current.delete(id);
+    const isTyped = hasTypedText(patch);
+    let sent = patch;
     return optimistic({
       apply: () => {},
       carries,
       errorIds: [id],
-      keepOnFailure: "content" in patch,
+      keepOnFailure: isTyped,
       label: `page write for ${id}`,
       queueOn: id,
       rethrow,
-      rollback: () => {},
+      rollback: () => {
+        if (isTyped) holdUnsavedText(id, sent, carries);
+      },
       write: async () => {
-        let updated: Page;
-        try {
-          updated = await adapter.updatePage(id, patch);
-        } catch (err: unknown) {
-          // Sync or another window can delete a page while an edit to it waits. The edit has
-          // nowhere to land, so it isn't a failure to roll back or report.
-          const isPageGone = toStorageError(err).kind === "NotFound";
-          if (!isPageGone) throw err;
-
-          log.info(`page write for ${id} dropped: the page is gone`);
-          return;
-        }
+        // Read as the write runs: the one queued before it may only just have failed.
+        sent = withUnsavedText(id, patch);
+        const updated = await savePatch(id, sent);
+        if (isTyped) settleUnsavedText(id);
+        if (!updated) return;
 
         if (adoptEcho) {
           const summary = toPageSummary(updated);
@@ -184,11 +265,20 @@ export function usePageWriteQueue({
         }
         emit("page:updated", updated);
 
-        const typed = patch.content;
-        const isMerged = patch.baseContent != null && typed != null && updated.content !== typed;
+        const typed = sent.content;
+        const isMerged = sent.baseContent != null && typed != null && updated.content !== typed;
         if (isMerged) emit("page:merged", { page: updated, typed });
       },
     }).then(() => undefined);
+  }
+
+  function settleUnsavedText(id: string): void {
+    const held = unsaved.current.get(id);
+    if (!held) return;
+
+    unsaved.current.delete(id);
+    void mirror.confirm(held.writes);
+    clearPageError(id);
   }
 
   function updatePage(id: string, patch: PageUpdate): void {
@@ -249,11 +339,12 @@ export function usePageWriteQueue({
     if (accumulated) void commitPatch(id, accumulated, false, false);
   }
 
-  /** With nothing waiting, still settles once the writes already in flight have: a write queued
-   *  ahead of the flush (a recurrence enqueued on Enter) takes the debounced patch with it, and a
-   *  read that followed a bare return would see the page as it was before that patch. */
+  /** Tries again any words an earlier save couldn't store. With nothing waiting, still settles
+   *  once the writes already in flight have: a write queued ahead of the flush (a recurrence
+   *  enqueued on Enter) takes the debounced patch with it, and a read that followed a bare return
+   *  would see the page as it was before that patch. */
   async function flushPage(id: string): Promise<void> {
-    const accumulated = takePendingPatch(id);
+    const accumulated = takePendingPatch(id) ?? unsaved.current.get(id)?.patch;
     if (!accumulated) {
       // eslint-disable-next-line pikos/no-silent-catch -- the write that failed reported itself; a flush only waits for it to settle
       await mutationQueues.current.get(id)?.catch(() => undefined);
@@ -263,27 +354,37 @@ export function usePageWriteQueue({
   }
 
   /** Write out every pending patch and wait for all in-flight mutations.
-   *  Best-effort by design: the callers are on their way out of the process, so a
-   *  write that fails has nowhere to report to and must not stop the others. */
+   *  Best-effort by design: most callers are on their way out of the process, so a
+   *  write that fails must not stop the others. One that isn't asks `hasUnsavedText`. */
   async function drainAll(): Promise<void> {
-    for (const id of Array.from(pendingPatches.current.keys())) {
-      const timer = debounceTimers.current.get(id);
-      if (timer !== undefined) clearTimeout(timer);
-      debounceTimers.current.delete(id);
-      const accumulated = pendingPatches.current.get(id);
+    const ids = new Set([...pendingPatches.current.keys(), ...unsaved.current.keys()]);
+    for (const id of ids) {
+      const accumulated = takePendingPatch(id) ?? unsaved.current.get(id)?.patch;
       if (!accumulated) continue;
-      pendingPatches.current.delete(id);
+
+      const writes = debouncedWrites.current.get(id) ?? [];
+      debouncedWrites.current.delete(id);
       const prev = mutationQueues.current.get(id) ?? Promise.resolve();
-      const next = prev
-        .then(() => adapter.updatePage(id, accumulated))
-        .then(
-          () => undefined,
-          () => undefined
-        );
+      const write = () => drainPatch(id, accumulated, writes);
+      const next = prev.then(write, write);
       mutationQueues.current.set(id, next);
     }
 
     await Promise.allSettled(Array.from(mutationQueues.current.values()));
+  }
+
+  async function drainPatch(id: string, patch: PageUpdate, writes: number[]): Promise<void> {
+    const sent = withUnsavedText(id, patch);
+    try {
+      await savePatch(id, sent);
+      settleUnsavedText(id);
+      void mirror.confirm(writes);
+    } catch (err: unknown) {
+      log.error(`page write for ${id} failed on the way out`, err);
+      mirror.fail(writes, true);
+      if (hasTypedText(sent)) holdUnsavedText(id, sent, writes);
+      recordPageErrors([id], toStorageError(err));
+    }
   }
 
   /** Every pending write committed now, through the path its timer would have taken, so the cache
@@ -343,6 +444,7 @@ export function usePageWriteQueue({
     clearPageError,
     enqueue,
     flushPage,
+    hasUnsavedText: (id) => unsaved.current.has(id),
     optimistic,
     pageErrors,
     updatePage,

@@ -117,7 +117,7 @@ function appendDocument(editor: Editor | null, doc: JSONContent): boolean {
 
 export function EditorPane() {
   const { error: loadError, isLoading, page, retry } = useEditorPage();
-  const { getPageAfterWrites, updatePage } = usePages();
+  const { flushPage, getPageAfterWrites, updatePage } = usePages();
   const viewCache = useViewCacheController();
   const { on } = useWorkspace();
   const { fontSize, lineWidth } = useEditorSettings();
@@ -156,10 +156,6 @@ export function EditorPane() {
     return false;
   }
 
-  /** The last body handed to the write queue, with the body it was typed over, so retrying a
-   *  failed save sends it again: by then nothing is pending, and a flush alone would send nothing. */
-  const lastSentRef = useRef<{ baseContent: string; content: string; pageId: string } | null>(null);
-
   function savePendingEdit(): void {
     const edit = pendingEditRef.current;
     if (!edit) return;
@@ -168,21 +164,16 @@ export function EditorPane() {
     const content = JSON.stringify(edit.doc.toJSON());
     const baseContent = shownContentRef.current;
     shownContentRef.current = content;
-    lastSentRef.current = { baseContent, content, pageId: edit.pageId };
     updatePage(edit.pageId, {
       baseContent,
       content,
     });
   }
 
-  function retrySave(): void {
-    const sent = lastSentRef.current;
-    if (!sent) {
-      void flush();
-      return;
-    }
-
-    updatePage(sent.pageId, { baseContent: sent.baseContent, content: sent.content });
+  function retrySave(pageId: string): void {
+    savePendingEdit();
+    // eslint-disable-next-line pikos/no-silent-catch -- a save that fails again puts the status back
+    flushPage(pageId).catch(() => undefined);
   }
 
   const { flush, isSaving, saveError, schedule } = useAutosave(
@@ -518,7 +509,7 @@ export function EditorPane() {
           <SaveStatus
             contentSaveError={saveError}
             isSaving={isSaving}
-            onRetryContent={retrySave}
+            onRetryContent={() => retrySave(page.id)}
             pageId={page.id}
           />
           {editor && <PageInfoPopover editor={editor} page={page} />}

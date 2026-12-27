@@ -7,7 +7,9 @@ import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usePages } from "@/shared/context/PagesContext";
+import { UnsavedWordsError } from "@/shared/context/useFolderWrites";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
+import { flushPendingWrites } from "@/shared/pendingWrites";
 import { useHeldPages } from "@/shared/viewCache/useHeldPages";
 import { renderHookWithProviders } from "@/test/renderWithProviders";
 import { usePagesNow } from "@/test/usePagesNow";
@@ -100,10 +102,9 @@ describe("updatePage — optimistic update", () => {
       new Error("write failed")
     );
     const { hook, page } = await setup();
-    const originalTitle = page.title;
 
     act(() => {
-      hook.result.current.updatePage(page.id, { title: "Doomed" });
+      hook.result.current.updatePage(page.id, { priority: 1 });
     });
 
     await act(async () => {
@@ -112,7 +113,25 @@ describe("updatePage — optimistic update", () => {
 
     // No waitFor: it polls via the faked setTimeout and hangs.
     const found = hook.result.current.pages.find((p) => p.id === page.id);
-    expect(found?.title).toBe(originalTitle);
+    expect(found?.priority).toBe(page.priority);
+    expect(hook.result.current.pageErrors.get(page.id)?.message).toMatch("write failed");
+  });
+
+  it("keeps a typed title on screen when its write fails", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(MockStorageAdapter.prototype, "updatePage").mockRejectedValueOnce(
+      new Error("write failed")
+    );
+    const { hook, page } = await setup();
+
+    act(() => {
+      hook.result.current.updatePage(page.id, { title: "Typed" });
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(800);
+    });
+
+    expect(hook.result.current.pages.find((p) => p.id === page.id)?.title).toBe("Typed");
     expect(hook.result.current.pageErrors.get(page.id)?.message).toMatch("write failed");
   });
 });
@@ -849,6 +868,53 @@ describe("softDeleteFolder", () => {
     expect(hook.result.current.folders.find((f) => f.id === folder.id)).toBeUndefined();
     expect(hook.result.current.pages.find((p) => p.id === folderPage.id)).toBeUndefined();
   });
+});
+
+describe("softDeleteFolder with words a save couldn't store", () => {
+  it("leaves the folder and its page as they were", async () => {
+    const { hook } = await setup();
+    let folder!: Awaited<ReturnType<typeof hook.result.current.createFolder>>;
+    let page!: Page;
+    await act(async () => {
+      folder = await hook.result.current.createFolder({ name: "Trip" });
+    });
+    await act(async () => {
+      page = await hook.result.current.createPage({ folderId: folder.id, title: "Packing" });
+    });
+    const failing = vi
+      .spyOn(MockStorageAdapter.prototype, "updatePage")
+      .mockRejectedValue(new Error("disk full"));
+
+    act(() => hook.result.current.updatePage(page.id, { title: "Packing list" }));
+    let refusal: unknown = null;
+    await act(async () => {
+      refusal = await hook.result.current.softDeleteFolder(folder.id).catch((e: unknown) => e);
+    });
+
+    expect(refusal).toBeInstanceOf(UnsavedWordsError);
+    expect(hook.result.current.folders.some((f) => f.id === folder.id)).toBe(true);
+
+    failing.mockRestore();
+    await act(async () => {
+      await hook.result.current.softDeleteFolder(folder.id);
+    });
+    expect(hook.result.current.folders.some((f) => f.id === folder.id)).toBe(false);
+  });
+});
+
+it("words that failed to save aren't sent to a page deleted since", async () => {
+  const { hook, page } = await setup();
+  const save = vi
+    .spyOn(MockStorageAdapter.prototype, "updatePage")
+    .mockRejectedValueOnce(new Error("disk full"));
+
+  act(() => hook.result.current.updatePage(page.id, { title: "Renamed" }));
+  await act(async () => {
+    await hook.result.current.softDeletePage(page.id);
+  });
+  await act(() => flushPendingWrites());
+
+  expect(save).toHaveBeenCalledOnce();
 });
 
 describe("restoreFolder", () => {

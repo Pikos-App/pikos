@@ -176,6 +176,23 @@ describe("requestDeletePages", () => {
 });
 
 describe("requestDeleteFolder", () => {
+  it("puts the folder back and says why when a page in it has words that aren't saved", async () => {
+    const { folderId, hook, pageId } = await setup();
+    const folder = hook.result.current.pages.folders.find((f) => f.id === folderId)!;
+    vi.spyOn(MockStorageAdapter.prototype, "updatePage").mockRejectedValue(new Error("disk full"));
+    act(() => hook.result.current.pages.updatePage(pageId, { title: "Packing list" }));
+
+    await act(async () => {
+      hook.result.current.undo.requestDeleteFolder(folder, 1);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(hook.result.current.undo.hiddenFolderIds.has(folderId)).toBe(false);
+    expect(hook.result.current.undo.toastItems.map((t) => t.label)).toEqual([
+      "“Work” wasn’t deleted, because a page in it has changes that aren’t saved.",
+    ]);
+  });
+
   it("hides the folder and creates a toast item with page count suffix", async () => {
     const { folderId, hook } = await setup();
     const folder = hook.result.current.pages.folders.find((f) => f.id === folderId)!;

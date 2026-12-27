@@ -105,6 +105,7 @@ export function usePageWrites({
       },
       write: async () => {
         await adapter.softDeletePage(id);
+        cancelPendingWrite(id);
         emit("page:deleted", id);
       },
     });

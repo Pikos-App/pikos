@@ -29,6 +29,7 @@ const stubs = vi.hoisted(() => {
       stepTextScale: spy("interface.stepTextScale"),
     },
     ui: {
+      activePageId: "p1" as string | null,
       rightPanel: "editor",
       setActivePage: spy("ui.setActivePage"),
       setActiveViewId: spy("ui.setActiveViewId"),
@@ -168,6 +169,19 @@ describe("the native menu", () => {
       expect(fromKey, `${item?.title} and ${item?.accelerator} agree`).toEqual(fromMenu);
     }
 
+    unmount();
+  });
+
+  it("offers Close page in the palette only with a page open", () => {
+    const offered = () => Keyboard.listCommands().some((b) => b.label === "Close page");
+    const { rerender, unmount } = renderHook(() => useGlobalShortcuts());
+    expect(offered()).toBe(true);
+
+    stubs.ui.activePageId = null;
+    rerender();
+    expect(offered()).toBe(false);
+
+    stubs.ui.activePageId = "p1";
     unmount();
   });
 

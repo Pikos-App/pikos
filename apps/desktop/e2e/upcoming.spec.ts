@@ -37,7 +37,7 @@ appTest("upcoming groups the next seven days by day @mock-only", async ({ page }
   const list = page.getByRole("group", { name: "Upcoming" });
   // Today and Tomorrow are named; anything further out is weekday + date.
   await expect(list.getByText(/^Today/)).toBeVisible();
-  await expect(list.getByText(/^Tomorrow/)).toBeVisible();
+  await expect(list.getByText(/^Tomorrow ·/)).toBeVisible();
   await expect(list.getByText(/^Fri, Jun 19/)).toBeVisible();
 
   const items = page.locator("[data-page-list-item]");
@@ -115,7 +115,7 @@ appTest("a page's Now goes back to its time when it ends @mock-only", async ({ p
 
   await page.clock.runFor(21 * 60_000);
   await expect(date).toHaveText("7:00am");
-  await expect(page.getByRole("button", { name: "Scheduled: Today 7:00am · 1h" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Scheduled: Today · 7:00am · 1h" })).toBeVisible();
 });
 
 appTest.describe("with lists loaded a window at a time", () => {
