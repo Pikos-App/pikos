@@ -328,17 +328,9 @@ struct RootView: View {
 
     private func screensWithAlerts(in layout: ShellLayout) -> some View {
         screensWithSheets(in: layout)
-            // Errors surface above every tab and sheet, so a failed write on the calendar is not an
+            // Errors surface above every tab, so a failed write on the calendar is not an
             // alert waiting on the page list.
-            .alert(
-                store.failure?.title ?? "",
-                isPresented: Binding(
-                    get: { store.failure != nil },
-                    set: { if !$0 { store.failure = nil } }
-                ),
-                actions: { Button("OK", role: .cancel) {} },
-                message: { Text(store.failure?.message ?? "") }
-            )
+            .failureAlert(isHeld: route.isQuickAddPresented)
             // An alert rather than an action sheet: on an iPad a sheet asked from the root has no
             // control to point at.
             .alert(

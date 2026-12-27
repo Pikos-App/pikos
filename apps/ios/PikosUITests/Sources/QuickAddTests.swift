@@ -244,6 +244,76 @@ final class QuickAddTests: PikosUITestCase {
         XCTAssertNotEqual(textInput("Subtitle").value as? String, "For the weekend", "a cancelled page isn't offered")
     }
 
+    // qa: IOS-227
+    func testAPageThatCouldNotBeSavedStaysInQuickAddToTryAgain() {
+        app.buttons["New page"].firstMatch.tap()
+        let input = textInput("What needs doing?")
+        XCTAssertTrue(input.exists(within: Self.timeout))
+        input.tap()
+        input.typeText("Trip notes today")
+        let subtitle = textInput("Subtitle")
+        subtitle.tap()
+        subtitle.typeText("For the weekend")
+        tapIntoBody()
+        app.typeText("Pack the charger")
+        alterWorkspace("CREATE TRIGGER refuse BEFORE INSERT ON pages BEGIN SELECT RAISE(ABORT, 'refused'); END")
+
+        app.buttons["Add"].firstMatch.tap()
+        dismissTheFailure()
+        XCTAssertEqual(textInput("What needs doing?").value as? String, "Trip notes today")
+        XCTAssertEqual(textInput("Subtitle").value as? String, "For the weekend")
+        XCTAssertTrue(app.webViews.firstMatch.staticTexts["Pack the charger"].exists)
+
+        app.buttons["Hide keyboard"].firstMatch.tap()
+        app.buttons["When: Today"].firstMatch.tap()
+        app.buttons["Tomorrow"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["When: Tomorrow"].exists(within: 5))
+        app.buttons["Add"].firstMatch.tap()
+        dismissTheFailure()
+        XCTAssertTrue(app.buttons["When: Tomorrow"].exists, "a day picked by hand is kept too")
+        XCTAssertEqual(playedFeedback(), ["error", "error"], "no success is felt for a page that wasn't saved")
+
+        alterWorkspace("DROP TRIGGER refuse")
+        app.buttons["Add"].firstMatch.tap()
+        wait(until: { self.storedBody(titled: "Trip notes")?.contains("Pack the charger") ?? false })
+        XCTAssertEqual(pageColumn("subtitle", titled: "Trip notes"), "For the weekend")
+        XCTAssertEqual(scheduledStart(titled: "Trip notes"), tomorrow)
+        XCTAssertEqual(pageColumn("(SELECT count(*) FROM pages p WHERE p.title = pages.title)", titled: "Trip notes"), "1")
+        wait(until: { !self.app.buttons["Cancel"].exists })
+    }
+
+    func testAPageSavedWithoutItsSubtitleSaysSoOnceTheSheetHasClosed() {
+        app.buttons["New page"].firstMatch.tap()
+        let input = textInput("What needs doing?")
+        XCTAssertTrue(input.exists(within: Self.timeout))
+        input.tap()
+        input.typeText("Trip notes today")
+        let subtitle = textInput("Subtitle")
+        subtitle.tap()
+        subtitle.typeText("For the weekend")
+        alterWorkspace(
+            """
+            CREATE TRIGGER refuse BEFORE UPDATE ON pages WHEN NEW.subtitle = 'For the weekend'
+                BEGIN SELECT RAISE(ABORT, 'refused'); END
+            """)
+
+        app.buttons["Add"].firstMatch.tap()
+
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.exists(within: Self.timeout), "the failure is said")
+        alert.buttons["OK"].tap()
+        assertRowExists("Trip notes")
+        XCTAssertFalse(app.buttons["Cancel"].exists, "the page is saved, so it isn't offered to add again")
+    }
+
+    private func dismissTheFailure(file: StaticString = #filePath, line: UInt = #line) {
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.exists(within: Self.timeout), "the failure is said", file: file, line: line)
+        alert.buttons["OK"].tap()
+        XCTAssertTrue(
+            textInput("What needs doing?").exists(within: 5), "the page is still being written", file: file, line: line)
+    }
+
     // qa: IOS-02
     func testQuickAddCreatesAPageThatAppearsInTheList() {
         quickAdd("Buy milk today")

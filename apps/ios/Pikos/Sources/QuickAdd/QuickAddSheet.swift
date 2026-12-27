@@ -150,6 +150,9 @@ struct QuickAddSheet: View {
         .presentationDragIndicator(.visible)
         .presentationBackground(.surfaceElevated)
         .presentationCornerRadius(20)
+        .interactiveDismissDisabled(isSaving)
+        // A sheet on its way out leaves the failure to the root, or the alert would go with it.
+        .failureAlert(isHeld: isSaving || isFinished)
     }
 
     private var content: some View {
@@ -734,12 +737,8 @@ struct QuickAddSheet: View {
     private func save() async {
         guard !savedTitle.isEmpty, !isSaving else { return }
         isSaving = true
-        isFinished = true
         defer { isSaving = false }
         await controller.flush()
-        // Felt before the sheet goes, since the page lands in a list the user may not be looking at.
-        // A generator call rather than `.sensoryFeedback`, whose trigger would be on a dismissing view.
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
 
         if usesParse {
             // A folder picked by hand is still honoured: the parser only reports a folder name, and
@@ -769,9 +768,7 @@ struct QuickAddSheet: View {
                         body: document == nil ? nil : body(after: page.content))
                 }
             }
-            if created.isEmpty { sayNothingWasSaved() }
-            showWhereAdded(created)
-            finish()
+            finish(adding: created)
             return
         }
 
@@ -785,6 +782,19 @@ struct QuickAddSheet: View {
 
             created.append(page)
         }
+        finish(adding: created)
+    }
+
+    /// Stays open when nothing was saved, so Add can be tried again on the same words and chips.
+    private func finish(adding created: [Page]) {
+        guard !created.isEmpty else {
+            sayNothingWasSaved()
+            return
+        }
+
+        // A generator call rather than `.sensoryFeedback`, whose trigger would be on a dismissing view.
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        FeedbackRecord.note("success", in: .played)
         showWhereAdded(created)
         finish()
     }
