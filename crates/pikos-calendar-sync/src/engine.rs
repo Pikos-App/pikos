@@ -25,6 +25,8 @@
 //! Scheduling (window-focus + interval polling) is **not** here — that's the
 //! command/UI layer. This module is the unit of work a scheduler calls.
 
+use std::time::Instant;
+
 use chrono::{DateTime, Duration, Utc};
 use pikos_db::error::{AppError, AppResult};
 use pikos_db::reconciler::{reconcile, MissingMaster, ReconcileContext, ReconcileOutcome};
@@ -36,6 +38,9 @@ use pikos_db::tx::retry_on_busy;
 #[cfg(test)]
 #[path = "engine_tests.rs"]
 mod engine_tests;
+
+/// How long a poll that brought nothing waits on the server before it's worth a log line.
+const SLOW_FETCH: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Transport and credential failures are expected operating states, so they map to
 /// variants rather than `Err`. Only a genuine bug (DB/serde/internal) is an `Err`.
@@ -136,6 +141,7 @@ async fn run<P: CalendarProvider>(
 
     let since = calendar.sync_token.clone().map(SyncToken);
     let had_cursor = since.is_some();
+    let asked = Instant::now();
 
     // A token-less collection would otherwise re-enumerate every poll; skip when
     // the change-tag matches the stored one and no periodic safety re-enumerate is
@@ -158,6 +164,7 @@ async fn run<P: CalendarProvider>(
     }
 
     let delta = provider.sync(calendar, since).await?;
+    let fetching = asked.elapsed();
 
     // See `SyncDelta::full_enumerate` — `next_token.is_none()` can't stand in,
     // since Google's full enumerate still carries a `nextSyncToken`.
@@ -169,7 +176,11 @@ async fn run<P: CalendarProvider>(
         );
     }
 
+    let writing = Instant::now();
     let outcome = reconcile_batched(pool, &ctx, &delta).await?;
+    let mut written_in = writing.elapsed();
+
+    let asked_for_series = Instant::now();
     let resolved_masters = resolve_missing_masters(
         pool,
         provider,
@@ -179,19 +190,28 @@ async fn run<P: CalendarProvider>(
         &outcome.missing_masters,
     )
     .await?;
+    let resolving_series = asked_for_series.elapsed();
+
+    let sweeping = Instant::now();
     let swept = sweep_absent_events(pool, &ctx, &delta, &resolved_masters).await?;
     let ended = pikos_db::reconciler::remove_ended_series(pool, &ctx).await?;
+    written_in += sweeping.elapsed();
+
     let changed = outcome.applied > 0 || !resolved_masters.is_empty() || swept > 0 || ended > 0;
-    // Counts only, and only for a poll that brought something: a line every five
-    // minutes per calendar would roll the capped log over in days.
-    if was_full || !delta.upserts.is_empty() || !delta.removals.is_empty() {
+    // Counts and times only, and only for a poll that brought something or kept the server's answer
+    // waiting: a line every five minutes per calendar would roll the capped log over in days.
+    let brought_something = was_full || !delta.upserts.is_empty() || !delta.removals.is_empty();
+    if brought_something || fetching > SLOW_FETCH {
         log::info!(
-            "calendar_sync_poll calendar={} kind={} events={} removals={} applied={}",
+            "calendar_sync_poll calendar={} kind={} events={} removals={} applied={} fetch_ms={} series_ms={} write_ms={}",
             calendar.id,
             if was_full { "full" } else { "incremental" },
             delta.upserts.len(),
             delta.removals.len(),
-            outcome.applied
+            outcome.applied,
+            fetching.as_millis(),
+            resolving_series.as_millis(),
+            written_in.as_millis()
         );
     }
 

@@ -17,6 +17,7 @@ import {
   stepPageHistory,
   visitPage,
 } from "@/shared/lib/pageHistory";
+import { waitStarted } from "@/shared/timings";
 
 import { CalendarDateProvider } from "./CalendarDateContext";
 
@@ -110,7 +111,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
     STORAGE_KEYS.lastActivePageId,
     null
   );
-  const [activeViewId, setActiveViewId] = useLocalStorage<ActiveViewId>(
+  const [activeViewId, setActiveViewIdRaw] = useLocalStorage<ActiveViewId>(
     STORAGE_KEYS.lastActiveViewId,
     "inbox"
   );
@@ -166,6 +167,11 @@ export function UIProvider({ children }: { children: ReactNode }) {
   function requestCalendarScroll(hour: number) {
     calendarScrollTokenRef.current += 1;
     setCalendarScrollRequest({ hour, token: calendarScrollTokenRef.current });
+  }
+
+  function setActiveViewId(id: ActiveViewId) {
+    if (id !== activeViewId) waitStarted("switch view");
+    setActiveViewIdRaw(id);
   }
 
   function setActivePage(page: PageSummary | string | null) {
@@ -305,10 +311,10 @@ export function UIProvider({ children }: { children: ReactNode }) {
     // Stryker disable next-line CallExpression: checking again on every render reaches the same state
     setCheckedWorkspaceId(workspace.id);
     if (!isSmartViewId(activeViewId) && !folders.some((f) => f.id === activeViewId)) {
-      setActiveViewId("inbox");
+      setActiveViewIdRaw("inbox");
     }
     if (consumeFirstLaunch()) {
-      setActiveViewId("today");
+      setActiveViewIdRaw("today");
       setRightPanelRaw("calendar");
       setInvitesFirstPage(true);
       // In a window too narrow for the list, the drawer is the only place the invitation shows.

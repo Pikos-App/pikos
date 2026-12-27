@@ -48,6 +48,7 @@ import { useCalendarDayInView } from "@/shared/hooks/useCalendarDays";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 import { createLogger } from "@/shared/logger";
 import { showQuickAddLanding } from "@/shared/quickAddGhost";
+import { recordWait } from "@/shared/timings";
 
 import { useQuickAddPlaceholder } from "../hooks/useQuickAddPlaceholder";
 import { type Added, useShowWhereAdded } from "../hooks/useShowWhereAdded";
@@ -418,9 +419,11 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose, ref }: QuickAddDia
     setValidationError(null);
     setSubmitError(null);
 
+    const asked = performance.now();
     const result = parseInput(trimmed);
     try {
       const added = await executeCreate(result);
+      recordWait("add with Quick Add", asked);
       forgetQuickAddDraft();
       return added;
     } catch (e) {

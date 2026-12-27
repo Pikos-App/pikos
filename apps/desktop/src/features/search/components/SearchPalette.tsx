@@ -46,6 +46,7 @@ import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 import { lastOpened, opensVersion, subscribeToOpens } from "@/shared/lib/recentOpens";
 import { createLogger } from "@/shared/logger";
 import { flushPendingWrites } from "@/shared/pendingWrites";
+import { recordWaitOncePainted } from "@/shared/timings";
 import { markHiddenContent } from "@/shared/utils/markHiddenContent";
 import { useHeldPages } from "@/shared/viewCache/useHeldPages";
 
@@ -282,6 +283,7 @@ export function SearchPalette() {
     const request = ++searchRequestRef.current;
 
     function run() {
+      const asked = performance.now();
       // Words typed a moment ago are still in the editor's and the queue's
       // debounces, out of the index; write them first so they are found.
       const search = flushPendingWrites().then(() =>
@@ -303,6 +305,7 @@ export function SearchPalette() {
           setResults(res);
           setCompletedCount(count);
           setCompletedCountCapped(capped);
+          recordWaitOncePainted("search", asked);
         })
         .catch((err: unknown) => {
           // FTS5 syntax errors echo the user's query, which formatError leaves

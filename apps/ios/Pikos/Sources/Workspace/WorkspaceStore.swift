@@ -315,6 +315,7 @@ public final class WorkspaceStore {
             hasLoadedCompleted = false
             loadedRows = 0
             nextWindow = nil
+            Waiting.started(.switchView)
             Task { await refresh() }
         }
     }
@@ -403,6 +404,7 @@ public final class WorkspaceStore {
             await fileSharedItems()
         } catch {
             isLoading = false
+            Waiting.gaveUp()
             var isDamaged = false
             if case WorkspaceError.Damaged = error { isDamaged = true }
             openFailure = OpenFailure(message: FailureText.message(error), isDamaged: isDamaged)
@@ -596,10 +598,13 @@ public final class WorkspaceStore {
             // overlap.
             sections = try await load(scope, generation: generation)
             try await refreshAroundTheList(workspace)
+            Waiting.ended(.openPikos)
+            Waiting.ended(.switchView)
         } catch is StaleRead {
             // The view or its order changed while this read was out; the change's own read follows.
         } catch {
             isLoading = false
+            Waiting.gaveUp()
             fail("load the list", error)
         }
     }
@@ -995,6 +1000,7 @@ public final class WorkspaceStore {
     /// closes.
     public func saveDocument(pageId: String, json: String, base: String) async -> String? {
         guard let workspace else { return nil }
+        let asked = ContinuousClock.now
         var stored: String?
         await untilWritten {
             do {
@@ -1002,6 +1008,7 @@ public final class WorkspaceStore {
                     id: pageId, edit: PageEdit(content: json, baseContent: base)
                 ).content
                 typedSaves += 1
+                Waiting.record(.savePage, since: asked)
             } catch {
                 fail("save the page", error, id: pageId)
             }

@@ -171,7 +171,10 @@ struct EditorScreen: View {
                     Task { @MainActor in isPickingPhoto = true }
                 },
                 onReady: { duration in
-                    Task { @MainActor in coldLoadSeconds = duration }
+                    Task { @MainActor in
+                        coldLoadSeconds = duration
+                        Waiting.ended(.openPage)
+                    }
                 },
                 onInputTiming: { count, median, worst in
                     Task { @MainActor in typing.add(count: count, medianMs: median, worstMs: worst) }
@@ -311,6 +314,7 @@ struct EditorScreen: View {
     private static let log = Logger(subsystem: "app.pikos", category: "editor")
 
     private func load() async {
+        Waiting.started(.openPage)
         do {
             assetsURL = try WorkspaceLocation.assetsURL()
         } catch {

@@ -144,11 +144,13 @@ public final class CalendarSyncStore {
         guard let workspace = workspace() else { return }
         begin(.readingEvents, account: accountID)
         defer { finish() }
+        let asked = ContinuousClock.now
         do {
             let results =
                 full
                 ? try await workspace.resyncAccountFully(accountId: accountID)
                 : try await workspace.syncAccountNow(accountId: accountID)
+            Waiting.record(.calendarSync, since: asked)
             await load()
             reportIfAnythingWentWrong(results)
         } catch {
@@ -171,8 +173,10 @@ public final class CalendarSyncStore {
         }
         for entry in accounts where !entry.account.reconnectNeeded {
             begin(.readingEvents, account: entry.account.id)
+            let asked = ContinuousClock.now
             do {
                 let results = try await workspace.syncAccountNow(accountId: entry.account.id)
+                Waiting.record(.calendarSync, since: asked)
                 reportIfAnythingWentWrong(results, shown: !quiet)
             } catch {
                 record(error, doing: "sync", account: entry.account.id, shown: !quiet)

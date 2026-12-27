@@ -10,6 +10,7 @@ import { useUI } from "@/shared/context/UIContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
 import { usePageSummary } from "@/shared/hooks/usePageSummary";
 import { createLogger } from "@/shared/logger";
+import { waitStarted } from "@/shared/timings";
 
 const log = createLogger("useEditorPage");
 
@@ -81,6 +82,7 @@ export function useEditorPage(): EditorPageState {
 
     function load(id: string) {
       if (loadingIdRef.current !== id) return;
+      waitStarted("open page");
       void getPage(id).then(
         (loaded) => {
           if (loadingIdRef.current === id) {

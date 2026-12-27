@@ -175,6 +175,7 @@ final class DeviceSync {
             line.text,
             counts,
         ]
+        Waiting.write()
         let log = await Task.detached { SyncReport.readLog() }.value
 
         return SyncReport.text(state: state, log: log)

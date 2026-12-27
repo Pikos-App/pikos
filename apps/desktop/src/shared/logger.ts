@@ -11,6 +11,7 @@
 //     one INFO line each.
 //   - Destructive or audit-worthy actions (reset, mass delete, workspace switch, exports): INFO
 //     with counts and destination, never content.
+//   - How long a person waited, through timings.ts, which gathers many waits into one line.
 //   - Silent branches chosen from env, OS or stored preference: DEBUG with the choice.
 //
 // Do not log per-event noise (keystrokes, debounced saves, queries, renders; more than ~10 per

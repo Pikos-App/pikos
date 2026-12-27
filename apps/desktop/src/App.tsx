@@ -48,6 +48,7 @@ import { Keyboard } from "@/shared/keyboard/registry";
 import { useKeyboardListener, useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 import { isScreenMenuId, runScreenMenu, type ScreenMenuId } from "@/shared/menu/screenMenu";
 import { getPlatform } from "@/shared/platform";
+import { waitEnded } from "@/shared/timings";
 
 function useTrackPageOpened() {
   const { activePageId } = useUI();
@@ -374,6 +375,7 @@ function AppShell() {
   // before React mounts).
   useEffect(() => {
     performance.mark("pikos:ready");
+    waitEnded("open Pikos");
   }, []);
   useInterfaceTextScale();
   const updater = useUpdate();

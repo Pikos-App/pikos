@@ -32,6 +32,7 @@ struct PikosApp: App {
     private let breakdownListener = BreakdownListener()
 
     init() {
+        Waiting.started(.openPikos)
         MXMetricManager.shared.add(breakdownListener)
 
         // App Intents run in this process and reach the router through `@Dependency`. Registered
@@ -186,6 +187,7 @@ struct PikosApp: App {
             .onReceive(
                 NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
             ) { _ in
+                Waiting.appLeft()
                 deviceSync.appLeft()
                 Task { await deviceSync.localChangesHappened() }
             }

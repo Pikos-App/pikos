@@ -22,6 +22,9 @@
 //! 5. Every request the app sends. One INFO line each, at any volume,
 //!    because Pikos's privacy claim should be checkable from this file.
 //!    `pikos_calendar_sync::http` owns what the line may carry.
+//! 6. How long the app keeps a person waiting, gathered into a line per
+//!    action every few minutes (`apps/desktop/src/shared/timings.ts`),
+//!    and the legs of a calendar poll that brought something.
 //!
 //! **Do not log:**
 //!
@@ -103,6 +106,7 @@ pub fn build_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
         .level_for("pikos_lib", app_default)
         .level_for("webview", app_default)
         .level_for("pikos_calendar_sync::http", LevelFilter::Info)
+        .level_for("pikos_calendar_sync::engine", LevelFilter::Info)
         // Panic hook target — always surface panics.
         .level_for("panic", LevelFilter::Error)
         .max_file_size(2 * 1024 * 1024)

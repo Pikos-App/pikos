@@ -738,6 +738,7 @@ struct QuickAddSheet: View {
         guard !savedTitle.isEmpty, !isSaving else { return }
         isSaving = true
         defer { isSaving = false }
+        Waiting.started(.quickAdd)
         await controller.flush()
 
         if usesParse {
@@ -792,6 +793,7 @@ struct QuickAddSheet: View {
             return
         }
 
+        Waiting.ended(.quickAdd)
         // A generator call rather than `.sensoryFeedback`, whose trigger would be on a dismissing view.
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         FeedbackRecord.note("success", in: .played)

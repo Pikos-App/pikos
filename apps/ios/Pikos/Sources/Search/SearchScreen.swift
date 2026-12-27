@@ -86,9 +86,11 @@ struct SearchScreen: View {
             // Debounced by cancellation: each keystroke cancels the previous run.
             try? await Task.sleep(for: .milliseconds(150))
             guard !Task.isCancelled else { return }
+            let asked = ContinuousClock.now
             let found = await store.search(fullQuery, includeCompleted: showCompleted)
             guard !Task.isCancelled else { return }
             results = found
+            if found != nil { Waiting.record(.search, since: asked) }
         }
     }
 

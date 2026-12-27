@@ -52,6 +52,7 @@ import { captureListMotion, playListMotion, registerListMotion } from "@/shared/
 import { flipStatusLabel } from "@/shared/utils/flipStatusLabel";
 import { usePageLookup } from "@/shared/viewCache/useHeldPages";
 
+import { useSwitchViewTiming } from "../hooks/useSwitchViewTiming";
 import { ConnectCalendarOffer, ImportOffer, QuietCalendarOffer } from "./BringInOffers";
 import { PageListEmptyState } from "./PageListEmptyState";
 import { PageListHeader, viewName } from "./PageListHeader";
@@ -340,6 +341,8 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     }
     for (const [section, span] of spans) cached.ensure(section, span.first, span.last);
   }, [rows.length, cached?.ids.length, firstVisible, lastVisible, scrolledRows]);
+
+  useSwitchViewTiming(activeViewId, cached !== null && !cached.loading);
 
   const hasLoaded = cached !== null && !(cached.loading && cached.ids.length === 0);
   useScrollAnchor(

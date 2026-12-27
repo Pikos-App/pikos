@@ -27,6 +27,7 @@ import { Keyboard } from "@/shared/keyboard/registry";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 import { createLogger } from "@/shared/logger";
 import { onFlushPending } from "@/shared/pendingWrites";
+import { waitEnded } from "@/shared/timings";
 import { assetUrl } from "@/shared/utils/assetUrl";
 import { EMPTY_TIPTAP_DOC, tryParseTiptapJson } from "@/shared/utils/jsonContent";
 
@@ -287,6 +288,7 @@ export function EditorPane() {
       restOfPageRef.current = openPageContent(editor, doc ?? EMPTY_TIPTAP_DOC);
       // Which page the editor holds, for tests and the in-app benchmark to wait on.
       editor.view.dom.setAttribute("data-page-id", openingId);
+      waitEnded("open page");
     });
     shownContentRef.current = page.content;
 

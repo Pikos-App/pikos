@@ -18,6 +18,7 @@ import { postNotice } from "@/shared/events/noticeBus";
 import type { WorkspaceEventBus } from "@/shared/events/workspaceEvents";
 import { createLogger } from "@/shared/logger";
 import { flushPendingProducers, flushPendingWrites, onDrainPending } from "@/shared/pendingWrites";
+import { recordWait, writeTimings } from "@/shared/timings";
 import { quoteTitle } from "@/shared/utils/quoteTitle";
 import type { WriteMirror } from "@/shared/viewCache/writeMirror";
 
@@ -255,8 +256,12 @@ export function usePageWriteQueue({
       write: async () => {
         // Read as the write runs: the one queued before it may only just have failed.
         sent = withUnsavedText(id, patch);
+        const asked = performance.now();
         const updated = await savePatch(id, sent);
-        if (isTyped) settleUnsavedText(id);
+        if (isTyped) {
+          recordWait("save page", asked);
+          settleUnsavedText(id);
+        }
         if (!updated) return;
 
         if (adoptEcho) {
@@ -416,6 +421,7 @@ export function usePageWriteQueue({
       const win = getCurrentWindow();
       unlisten = await win.onCloseRequested(async (event) => {
         event.preventDefault();
+        writeTimings();
         await flushPendingWrites();
         await win.destroy();
       });

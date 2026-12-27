@@ -17,6 +17,7 @@
     "preflight": "bash scripts/validate.sh",
     "cleanup": "bash scripts/cleanup-builds.sh",
     "cleanup:merged": "node scripts/clean-merged-work.mjs",
+    "log:timings": "node scripts/log-timings.mjs",
     "qa:app": "node scripts/run-app-checks.mjs",
     "qa:build": "bash scripts/qa-build.sh",
     "ios:device": "bash scripts/ios-device.sh",

@@ -13,6 +13,7 @@ import { createLogger, installGlobalErrorHandlers } from "./shared/logger";
 import { keepNativeContextMenuToText } from "./shared/nativeContextMenu";
 import { followReducedMotion } from "./shared/reducedMotion";
 import { followScrolling } from "./shared/scrollIndicator";
+import { writeTimingsWhenHidden } from "./shared/timings";
 import { followWindowFocus } from "./shared/windowFocus";
 
 installGlobalErrorHandlers();
@@ -26,6 +27,7 @@ followScrolling();
 openOnTodayAfterAWhile();
 forgetAnEarlierDaysScroll();
 followLastUse();
+writeTimingsWhenHidden();
 
 keepNativeContextMenuToText();
 
