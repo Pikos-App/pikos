@@ -38,8 +38,13 @@ pub struct UpcomingReminder {
     /// wording, not placement.
     pub scheduled_start: String,
     pub minutes_before: i64,
+    /// The page asked for this lead itself, rather than taking the device's default.
+    pub is_explicit: bool,
     /// When it fires, on the device's clock: `YYYY-MM-DDTHH:MM:SS`.
     pub fire_at: String,
+    /// `fire_at` is the clock on the wall wherever the device is, so it holds through a change of
+    /// zone. False for a calendar's event, which is one instant and has to be placed again.
+    pub is_floating: bool,
 }
 
 /// The local hour a day-before reminder fires on the preceding day, as in
@@ -92,17 +97,22 @@ pub async fn upcoming_reminders(
     let mut placed: Vec<UpcomingReminder> = fires
         .into_iter()
         .map(|fire| {
-            let at = match fire.fire_at {
-                FireAt::Local(wall) => wall,
-                FireAt::Absolute(instant) => instant.with_timezone(&device_zone).naive_local(),
+            let (at, is_floating) = match fire.fire_at {
+                FireAt::Local(wall) => (wall, true),
+                FireAt::Absolute(instant) => {
+                    (instant.with_timezone(&device_zone).naive_local(), false)
+                }
             };
+
             UpcomingReminder {
                 key: fire.reminder.schedule_id,
                 page_id: fire.reminder.page_id,
                 title: fire.reminder.title,
                 scheduled_start: fire.reminder.scheduled_start,
                 minutes_before: fire.reminder.minutes_before,
+                is_explicit: fire.reminder.is_explicit,
                 fire_at: at.format(WALL_FMT).to_string(),
+                is_floating,
             }
         })
         .collect();

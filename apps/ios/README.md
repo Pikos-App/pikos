@@ -36,7 +36,8 @@ PIKOS_IOS_TARGETS=all bash scripts/build-ios-framework.sh
 
 Then set `DEVELOPMENT_TEAM` in Xcode (blank in `project.yml` because it is a local setting) and
 enable the **App Groups** capability on every target, with the group `project.yml` names for the
-configuration being built. Each configuration is its own app with its own group.
+configuration being built. Each configuration is its own app with its own group. The app itself
+also needs **Time Sensitive Notifications**, which automatic signing turns on for its App ID.
 
 ## Rules
 

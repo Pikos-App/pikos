@@ -14,7 +14,7 @@ final class ReminderNotificationTests: XCTestCase {
 
     func testComponentsCarryEveryFieldAndAGregorianCalendar() {
         let components = ReminderNotification.fireComponents(
-            "2026-05-27T13:30:05", timeZone: london)
+            "2026-05-27T13:30:05", pinnedTo: london)
         XCTAssertEqual(components?.year, 2026)
         XCTAssertEqual(components?.month, 5)
         XCTAssertEqual(components?.day, 27)
@@ -31,15 +31,15 @@ final class ReminderNotificationTests: XCTestCase {
     /// `Calendar.date(from:)` ignores the calendar it is handed.
     func testComponentsNameOneInstantWithNoDeviceCalendarInvolved() throws {
         let components = try XCTUnwrap(
-            ReminderNotification.fireComponents("2026-05-27T13:30:00", timeZone: london))
+            ReminderNotification.fireComponents("2026-05-27T13:30:00", pinnedTo: london))
         XCTAssertEqual(components.date, Date(timeIntervalSince1970: 1_779_885_000))
     }
 
     func testMalformedWallClocksAreRefused() {
-        XCTAssertNil(ReminderNotification.fireComponents("2026-05-27"))
-        XCTAssertNil(ReminderNotification.fireComponents("2026-13-01T09:00:00"))
-        XCTAssertNil(ReminderNotification.fireComponents("2026-05-27T25:00:00"))
-        XCTAssertNil(ReminderNotification.fireComponents("not a clock"))
+        XCTAssertNil(ReminderNotification.fireComponents("2026-05-27", pinnedTo: nil))
+        XCTAssertNil(ReminderNotification.fireComponents("2026-13-01T09:00:00", pinnedTo: nil))
+        XCTAssertNil(ReminderNotification.fireComponents("2026-05-27T25:00:00", pinnedTo: nil))
+        XCTAssertNil(ReminderNotification.fireComponents("not a clock", pinnedTo: nil))
     }
 
     func testTheBodyIsRelativeToTheDayTheReminderFires() {
@@ -79,10 +79,5 @@ final class ReminderNotificationTests: XCTestCase {
             ReminderNotification.body(
                 scheduledStart: "2026-05-28", fireAt: "2026-05-27T09:00:00", calendar: calendar()),
             "Tomorrow, all day")
-    }
-
-    func testTheBudgetStaysUnderTheSystemCap() {
-        XCTAssertLessThan(ReminderNotification.planningLimit, 64)
-        XCTAssertGreaterThan(ReminderNotification.horizonDays, 0)
     }
 }

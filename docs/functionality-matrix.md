@@ -52,9 +52,11 @@ the surface exists, and five facts explain nearly every `○`:
   kept over the title, opens the switcher, and a folder in it takes the drop.
 - **Reminders are planned, not polled.** The desktop fires them from a task that wakes every
   clock minute, and iOS suspends that within seconds of backgrounding, so the model inverts:
-  the workspace is asked what will fire over the next fourteen days and each answer becomes a
-  local notification, re-planned on every write, on the way to the background, and by a
-  background refresh. The rows that stay `○` are the ones that need the polling model — the
+  the workspace is asked what fires next, up to a year out, and the soonest sixty become local
+  notifications, as iOS holds only 64. They are re-planned on every write, on the way to the
+  background, when a synced change arrives in the background, and by a background refresh. If
+  none of those tops them up, the sixtieth arrives with a notice to open Pikos. A reminder set
+  on the page is Time Sensitive, so it comes through a Focus, and a default one isn't. The rows that stay `○` are the ones that need the polling model — the
   daily summary, the fired log — and quiet hours are `—`, since a Focus mode is the same
   control system-wide. A reminder is set from quick add's line or changed in the page header.
 - **A hold before every drag.** A page held in the list drops onto an hour of today, drawn under

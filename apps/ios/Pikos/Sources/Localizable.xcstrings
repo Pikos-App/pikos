@@ -605,7 +605,7 @@
     "Nothing in %@ yet." : {
 
     },
-    "Nothing in the next two weeks" : {
+    "Nothing in the next year" : {
 
     },
     "Nothing open here." : {
@@ -680,7 +680,7 @@
     "Pages scheduled in the next week will appear here." : {
 
     },
-    "Pages without a reminder of their own use the default. Use a Focus to silence them at night." : {
+    "Pages without a reminder of their own use the default, and a Focus silences those. A reminder you set on a page comes through a Focus." : {
 
     },
     "Pages you haven't filed or dated wait here. Swipe one to send it to today or tomorrow." : {

@@ -54,7 +54,14 @@ struct PikosApp: App {
         let scheduler = ReminderScheduler(workspace: { pages.handle })
         _reminders = State(initialValue: scheduler)
         _spotlight = State(initialValue: SpotlightIndexer(workspace: { pages.handle }))
-        let device = DeviceSync(workspace: { pages.handle }, onApplied: { await pages.refresh() })
+        let device = DeviceSync(
+            workspace: { pages.handle },
+            onApplied: {
+                await pages.refresh()
+                // In use, the screens re-plan once the changes stop. A push can wake the app with no
+                // screen, or for too few seconds to wait, and a page ticked elsewhere must not ring.
+                if UIApplication.shared.applicationState != .active { await scheduler.sync() }
+            })
         _deviceSync = State(initialValue: device)
 
         // Here rather than in the first screen's task: a push can launch the app in the background,
@@ -86,15 +93,20 @@ struct PikosApp: App {
             onComplete: { pageId in
                 await pages.ensureStarted()
                 await pages.setStatus(pageId: pageId, done: true)
+                // The banner can launch the app with no screen to do either: a second reminder for
+                // this page would still ring here, and all of them on the other devices.
+                await scheduler.sync()
+                await device.localChangesHappened()
             })
         notificationDelegate = delegate
         UNUserNotificationCenter.current().delegate = delegate
         ReminderScheduler.registerCategories()
 
-        // Registered before launch finishes. The handler pulls the connected calendars, then
-        // re-plans the reminder horizon over what arrived, then asks for the next refresh, so a
-        // meeting that just synced gets its reminder in the same wake. The workspace may not be
-        // open in a background launch, so it is opened on demand.
+        // Registered before launch finishes. The handler asks for the next refresh and tops up the
+        // reminders before it pulls the connected calendars, since iOS can stop it during a slow
+        // one, then plans again over what arrived, so a meeting that just synced gets its reminder
+        // in the same wake. The workspace may not be open in a background launch, so it is opened
+        // on demand.
         // The main queue: the handler is main-actor code, and on the scheduler's own queue the
         // isolation check stopped the app every time a refresh ran.
         BGTaskScheduler.shared.register(
@@ -104,10 +116,11 @@ struct PikosApp: App {
             // completed exactly once there, and is never shared beyond that.
             let handle = BackgroundTaskHandle(task: task)
             let work = Task { @MainActor in
+                ReminderScheduler.scheduleBackgroundRefresh()
                 await pages.ensureStarted()
+                await scheduler.sync()
                 await calendars.syncAll(quiet: true)
                 await scheduler.sync()
-                ReminderScheduler.scheduleBackgroundRefresh()
                 handle.task.setTaskCompleted(success: true)
             }
             task.expirationHandler = { work.cancel() }

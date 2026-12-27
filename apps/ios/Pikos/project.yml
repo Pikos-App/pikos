@@ -195,8 +195,8 @@ targets:
         # Reminders are planned ahead as local notifications, and the plan
         # goes stale as days pass. This is the one background entry point
         # that re-plans it without the app being opened — best-effort, on
-        # the system's schedule, which is why the horizon is two weeks and
-        # not two days. See Notifications/ReminderScheduler.swift.
+        # the system's schedule, which is why a plan reaches as far ahead as
+        # iOS will hold. See Notifications/ReminderScheduler.swift.
         BGTaskSchedulerPermittedIdentifiers:
           - app.pikos.reminders.refresh
         # The focus timer shows in the Dynamic Island and on the lock screen

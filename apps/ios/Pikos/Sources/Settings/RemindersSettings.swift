@@ -63,7 +63,7 @@ struct RemindersSettings: View {
                                 }
                             }
                         } else {
-                            LabeledContent("Next", value: String(localized: "Nothing in the next two weeks"))
+                            LabeledContent("Next", value: String(localized: "Nothing in the next year"))
                         }
                     }
                 }
@@ -79,7 +79,8 @@ struct RemindersSettings: View {
             return String(localized: "Nothing rings on this phone. The setting is this phone's alone.")
         }
         return String(
-            localized: "Pages without a reminder of their own use the default. Use a Focus to silence them at night."
+            localized:
+                "Pages without a reminder of their own use the default, and a Focus silences those. A reminder you set on a page comes through a Focus."
         )
     }
 }

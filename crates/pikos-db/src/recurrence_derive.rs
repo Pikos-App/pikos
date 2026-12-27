@@ -534,6 +534,7 @@ pub async fn occurrences_with_reminders_firing_in(
                         title: s.title.clone(),
                         scheduled_start: occ.scheduled_start.clone(),
                         minutes_before: lead.minutes,
+                        is_explicit: lead.explicit,
                     },
                     fire_at,
                 });

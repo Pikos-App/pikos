@@ -143,6 +143,8 @@ pub struct DueReminder {
     pub title: String,
     pub scheduled_start: String,
     pub minutes_before: i64,
+    /// The page asked for this lead itself, rather than taking the device's default.
+    pub is_explicit: bool,
 }
 
 /// Pages with explicit `page_reminders` rows whose lead time lands in
@@ -157,7 +159,7 @@ pub async fn due_explicit_reminders(
     // Encoded as `<id>#<minutes>` in schedule_id, like the recurring `page_id@start#lead`.
     sqlx::query_as(
         "SELECT ps.id || '#' || pr.minutes_before AS schedule_id, ps.page_id, p.title,
-                ps.scheduled_start, pr.minutes_before
+                ps.scheduled_start, pr.minutes_before, 1 AS is_explicit
          FROM page_schedules ps
          JOIN pages p ON p.id = ps.page_id
          JOIN page_reminders pr ON pr.page_id = ps.page_id
@@ -222,7 +224,7 @@ pub async fn due_day_before_reminders(
     // sql-ok: DAY_BEFORE_MINUTES and DAY_BEFORE_HOUR are compile-time constants
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT ps.id || '#' || pr.minutes_before AS schedule_id, ps.page_id, p.title,
-                ps.scheduled_start, pr.minutes_before
+                ps.scheduled_start, pr.minutes_before, 1 AS is_explicit
          FROM page_schedules ps
          JOIN pages p ON p.id = ps.page_id
          JOIN page_reminders pr ON pr.page_id = ps.page_id
@@ -259,7 +261,7 @@ pub async fn due_default_reminders(
     let (window_start, now_ts) = window.wall_bounds();
     sqlx::query_as(
         "SELECT ps.id AS schedule_id, ps.page_id, p.title,
-                ps.scheduled_start, ? AS minutes_before
+                ps.scheduled_start, ? AS minutes_before, 0 AS is_explicit
          FROM page_schedules ps
          JOIN pages p ON p.id = ps.page_id
          WHERE p.status != 'done'
@@ -320,6 +322,7 @@ struct SyncedReminderRow {
     title: String,
     scheduled_start: String,
     minutes_before: i64,
+    is_explicit: bool,
     timezone: String,
 }
 
@@ -384,7 +387,8 @@ pub async fn synced_reminders_firing_in(
     let rows: Vec<SyncedReminderRow> = sqlx::query_as(
         // Per-lead dedup key (`<id>#<minutes>`) — see due_explicit_reminders.
         "SELECT ps.id || '#' || COALESCE(pr.minutes_before, ?1) AS schedule_id, ps.page_id, p.title,
-                ps.scheduled_start, COALESCE(pr.minutes_before, ?1) AS minutes_before, ps.timezone
+                ps.scheduled_start, COALESCE(pr.minutes_before, ?1) AS minutes_before,
+                pr.id IS NOT NULL AS is_explicit, ps.timezone
          FROM page_schedules ps
          JOIN pages p ON p.id = ps.page_id
          JOIN page_sync sy ON sy.page_id = ps.page_id AND sy.sync_state = 'active'
@@ -430,6 +434,7 @@ fn resolve_synced_fires(
                     title: row.title,
                     scheduled_start: row.scheduled_start,
                     minutes_before: row.minutes_before,
+                    is_explicit: row.is_explicit,
                 },
                 fire_at: FireAt::Absolute(fire),
             })
@@ -469,7 +474,8 @@ pub async fn synced_override_reminders_firing_in(
     let rows: Vec<SyncedReminderRow> = sqlx::query_as(
         // Per-lead dedup key (`<id>#<minutes>`) — see due_explicit_reminders.
         "SELECT ps.id || '#' || COALESCE(pr.minutes_before, ?1) AS schedule_id, ps.page_id, p.title, ps.scheduled_start,
-                COALESCE(pr.minutes_before, ?1) AS minutes_before, ps.timezone
+                COALESCE(pr.minutes_before, ?1) AS minutes_before,
+                pr.id IS NOT NULL AS is_explicit, ps.timezone
          FROM page_schedules ps
          JOIN pages p ON p.id = ps.page_id
          JOIN page_sync sy ON sy.page_id = ps.page_id AND sy.sync_state = 'active'

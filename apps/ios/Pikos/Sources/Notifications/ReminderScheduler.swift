@@ -9,9 +9,9 @@ import os
 /// Reminders, as local notifications planned ahead.
 ///
 /// iOS suspends a process within seconds of backgrounding, so the desktop's wake-every-minute
-/// loop would fire almost nothing. Instead the workspace is asked what fires over the next two
-/// weeks, each becomes a `UNNotificationRequest` the OS delivers on its own, and the whole plan
-/// is rebuilt whenever anything could have changed it. Rebuilding is cheap and is what makes a
+/// loop would fire almost nothing. Instead the workspace is asked what fires next, each becomes a
+/// `UNNotificationRequest` the OS delivers on its own (`ReminderPlan`), and the whole plan is
+/// worked out again whenever anything could have changed it. That is cheap and is what makes a
 /// page moved, completed or deleted stop ringing with no bookkeeping.
 ///
 /// Not here, deliberately: quiet hours, because Focus is the same control on the phone, and the
@@ -25,7 +25,7 @@ public final class ReminderScheduler {
     public private(set) var authorization: UNAuthorizationStatus = .notDetermined
 
     /// What the last plan produced. A count of zero with reminders enabled and permission granted
-    /// is not a fault: nothing in the next two weeks asked.
+    /// is not a fault: nothing in the next year asked.
     public private(set) var plannedCount = 0
 
     /// The soonest reminder in the plan: a named time can be checked against the day, a count
@@ -40,9 +40,7 @@ public final class ReminderScheduler {
     /// once in `project.yml`; a mismatch means the registration throws and no
     /// refresh ever lands.
     public nonisolated static let refreshTaskIdentifier = "app.pikos.reminders.refresh"
-    nonisolated static let categoryIdentifier = "app.pikos.reminder"
-    /// `nonisolated`, all three: names on the wire that the notification delegate reads on whatever
-    /// queue the system calls it on.
+    /// `nonisolated`, because the notification delegate reads it on whatever queue the system calls it on.
     nonisolated static let completeActionIdentifier = "app.pikos.reminder.complete"
 
     private let workspace: @MainActor () -> Workspace?
@@ -126,7 +124,7 @@ public final class ReminderScheduler {
             title: String(localized: "Complete"),
             options: [])
         let category = UNNotificationCategory(
-            identifier: categoryIdentifier,
+            identifier: ReminderPlan.categoryIdentifier,
             actions: [complete],
             intentIdentifiers: [],
             options: [])
@@ -135,8 +133,8 @@ public final class ReminderScheduler {
 
     // MARK: - Planning
 
-    /// Replace every pending reminder with the workspace's current answer. Idempotent, and safe to
-    /// call more often than needed. It must not run twice at once and interleave removals with
+    /// Bring the pending reminders in line with the workspace's current answer. Idempotent, and safe
+    /// to call more often than needed. It must not run twice at once and interleave removals with
     /// additions, so `syncing` folds a mid-sync call into one more pass.
     public func sync() async {
         #if DEBUG
@@ -165,20 +163,24 @@ public final class ReminderScheduler {
         await refreshAuthorization()
 
         let settings = preferences()
-        guard settings.remindersEnabled, let workspace = workspace() else {
+        guard settings.remindersEnabled else {
             center.removeAllPendingNotificationRequests()
             plannedCount = 0
             nextPlanned = nil
             isWaitingForPermission = false
             return
         }
+        // Woken in the background before the phone is first unlocked, or partway through a restore,
+        // there is no workspace to ask, and what was planned from it still has to ring.
+        guard let workspace = workspace() else {
+            Self.log.notice("no workspace to plan reminders from, so the last plan stands")
+            return
+        }
 
         let upcoming: [UpcomingReminder]
         do {
-            upcoming = try await workspace.upcomingReminders(
-                timezone: TimeZone.current.identifier,
-                horizonDays: UInt32(ReminderNotification.horizonDays),
-                defaultMinutes: settings.defaultReminderMinutes)
+            upcoming = try await self.upcoming(
+                in: workspace, defaultMinutes: settings.defaultReminderMinutes)
         } catch {
             // A workspace that cannot answer leaves the last plan standing:
             // stale reminders beat none, and the next write re-plans.
@@ -201,27 +203,35 @@ public final class ReminderScheduler {
 
         await tidyDelivered(in: center, workspace: workspace)
 
-        // The soonest first, cut at the budget: the workspace already sorts
-        // them, so the ones that fall off the end are the furthest out and
-        // the next re-plan will reach them.
-        let planned = upcoming.prefix(ReminderNotification.planningLimit)
-        center.removeAllPendingNotificationRequests()
-        var added = 0
-        for reminder in planned {
-            guard let request = Self.request(for: reminder) else { continue }
+        let plan = ReminderPlan(upcoming)
+        let changes = plan.changes(from: await center.pendingNotificationRequests())
+        // Before adding, so the two together never pass the number iOS keeps.
+        center.removePendingNotificationRequests(withIdentifiers: changes.stale)
+        center.removeDeliveredNotifications(withIdentifiers: [ReminderPlan.lastOneIdentifier])
+        var failed = 0
+        for request in changes.added {
             do {
                 try await center.add(request)
-                added += 1
             } catch {
-                // One bad request — a fire in the past by the time it was
-                // added, say — must not stop the rest being planned.
+                // One bad request must not stop the rest being planned.
+                failed += 1
                 Self.log.error(
-                    "scheduling a reminder for \(reminder.pageId, privacy: .public) failed: \(FailureText.kind(error), privacy: .public)"
+                    "scheduling the reminder \(request.identifier, privacy: .public) failed: \(FailureText.kind(error), privacy: .public)"
                 )
             }
         }
-        plannedCount = added
-        nextPlanned = planned.first
+        plannedCount = plan.requests.count - failed
+        nextPlanned = upcoming.first
+    }
+
+    private func upcoming(in workspace: Workspace, defaultMinutes: Int64) async throws -> [UpcomingReminder] {
+        var upcoming: [UpcomingReminder] = []
+        for days in ReminderPlan.horizonsInDays {
+            upcoming = try await workspace.upcomingReminders(
+                timezone: TimeZone.current.identifier, horizonDays: days, defaultMinutes: defaultMinutes)
+            if ReminderPlan.isFull(upcoming) { break }
+        }
+        return upcoming
     }
 
     /// Take down delivered reminders for pages that are now done or gone. Pending requests are
@@ -237,7 +247,7 @@ public final class ReminderScheduler {
         // page share its answer.
         var pageIds: Set<String> = []
         for notification in delivered {
-            if let id = notification.request.content.userInfo[UserInfoKey.pageId] as? String {
+            if let id = notification.request.content.userInfo[ReminderPlan.UserInfoKey.pageId] as? String {
                 pageIds.insert(id)
             }
         }
@@ -258,46 +268,17 @@ public final class ReminderScheduler {
         guard !finished.isEmpty else { return }
 
         let stale = delivered.filter { notification in
-            guard let id = notification.request.content.userInfo[UserInfoKey.pageId] as? String
+            guard let id = notification.request.content.userInfo[ReminderPlan.UserInfoKey.pageId] as? String
             else { return false }
             return finished.contains(id)
         }
         center.removeDeliveredNotifications(withIdentifiers: stale.map(\.request.identifier))
     }
 
-    /// One local notification, from one row of the plan.
-    ///
-    /// Identified by the workspace's key, which is distinct per occurrence and
-    /// lead, and threaded by page so several reminders for one page stack in
-    /// Notification Center rather than scattering.
-    static func request(for reminder: UpcomingReminder) -> UNNotificationRequest? {
-        guard let components = ReminderNotification.fireComponents(reminder.fireAt) else {
-            return nil
-        }
-        let content = UNMutableNotificationContent()
-        content.title = reminder.title.isEmpty ? String(localized: "Untitled") : reminder.title
-        content.body = ReminderNotification.body(
-            scheduledStart: reminder.scheduledStart, fireAt: reminder.fireAt)
-        content.sound = .default
-        content.threadIdentifier = reminder.pageId
-        content.categoryIdentifier = categoryIdentifier
-        content.userInfo = [UserInfoKey.pageId: reminder.pageId, UserInfoKey.key: reminder.key]
-        return UNNotificationRequest(
-            identifier: reminder.key,
-            content: content,
-            trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false))
-    }
-
-    enum UserInfoKey {
-        static let pageId = "pageId"
-        static let key = "key"
-    }
-
     // MARK: - Background refresh
 
     /// Ask the OS to wake the app in a while so the plan is extended. Twelve hours is a request,
-    /// not a promise, which is why the horizon is days and this is hours: a refresh that never
-    /// comes costs nothing until the horizon is used up.
+    /// not a promise: a refresh that never comes costs nothing until the plan is used up.
     public static func scheduleBackgroundRefresh() {
         let request = BGAppRefreshTaskRequest(identifier: refreshTaskIdentifier)
         request.earliestBeginDate = Date(timeIntervalSinceNow: 12 * 60 * 60)
@@ -339,7 +320,7 @@ final class ReminderNotificationDelegate: NSObject, UNUserNotificationCenterDele
         didReceive response: UNNotificationResponse
     ) async {
         let info = response.notification.request.content.userInfo
-        guard let pageId = info[ReminderScheduler.UserInfoKey.pageId] as? String else { return }
+        guard let pageId = info[ReminderPlan.UserInfoKey.pageId] as? String else { return }
         let action = response.actionIdentifier
         if action == ReminderScheduler.completeActionIdentifier {
             await onComplete(pageId)

@@ -259,3 +259,126 @@ async fn more_reminders_than_the_phone_plans_come_soonest_first() {
     assert_eq!(upcoming[0].page_id, "p00");
     assert_eq!(upcoming[59].page_id, "p59");
 }
+
+async fn insert_berlin_event(pool: &SqlitePool, id: &str) {
+    insert_page(pool, id, "not_started").await;
+    sqlx::query(
+        "INSERT INTO page_schedules (id, page_id, scheduled_start, timezone, status, created_at)
+         VALUES (?, ?, '2026-05-27T15:00:00', 'Europe/Berlin', 'not_started', '2026-05-01T00:00:00')",
+    )
+    .bind(format!("s-{id}"))
+    .bind(id)
+    .execute(pool)
+    .await
+    .unwrap();
+    crate::pool::insert_test_page_sync(pool, id, "active")
+        .await
+        .unwrap();
+}
+
+/// The phone leaves a floating reminder on the clock and pins the rest, so one that says the wrong
+/// thing rings hours out after a flight.
+#[tokio::test]
+async fn a_change_of_zone_moves_a_calendars_reminder_and_leaves_a_pages_on_the_clock() {
+    let pool = test_pool().await;
+    insert_page(&pool, "native", "not_started").await;
+    insert_schedule(&pool, "s-native", "native", "2026-05-27T15:00:00").await;
+    insert_berlin_event(&pool, "berlin").await;
+
+    for (zone, berlin_fires) in [
+        ("Europe/Berlin", "2026-05-27T14:50:00"),
+        ("Asia/Tokyo", "2026-05-27T21:50:00"),
+    ] {
+        let planned = horizon(&pool, zone.parse().unwrap(), 7).await;
+        let find = |id: &str| planned.iter().find(|r| r.page_id == id).unwrap();
+
+        assert_eq!(find("native").fire_at, "2026-05-27T14:50:00", "{zone}");
+        assert!(find("native").is_floating);
+        assert_eq!(find("berlin").fire_at, berlin_fires, "{zone}");
+        assert!(!find("berlin").is_floating);
+    }
+}
+
+#[tokio::test]
+async fn only_a_reminder_set_on_the_page_is_explicit() {
+    let pool = test_pool().await;
+    insert_page(&pool, "timed-default", "not_started").await;
+    insert_schedule(&pool, "s1", "timed-default", "2026-05-27T15:00:00").await;
+    insert_page(&pool, "timed-set", "not_started").await;
+    insert_schedule(&pool, "s2", "timed-set", "2026-05-27T15:00:00").await;
+    insert_reminder(&pool, "timed-set", 30).await;
+    insert_page(&pool, "all-day-set", "not_started").await;
+    insert_schedule(&pool, "s3", "all-day-set", "2026-05-27").await;
+    insert_reminder(&pool, "all-day-set", DAY_BEFORE_MINUTES).await;
+    insert_berlin_event(&pool, "event-default").await;
+    insert_berlin_event(&pool, "event-set").await;
+    insert_reminder(&pool, "event-set", 30).await;
+    for series in ["series-default", "series-set"] {
+        insert_page(&pool, series, "not_started").await;
+        sqlx::query(
+            "INSERT INTO page_recurrence_rules (id, page_id, rrule, scheduled_start, timezone, created_at)
+             VALUES (?1, ?1, 'FREQ=WEEKLY;BYDAY=TU', '2026-05-19T09:30:00', 'UTC', '2026-05-01T00:00:00')",
+        )
+        .bind(series)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    insert_reminder(&pool, "series-set", 30).await;
+
+    let planned = horizon(&pool, utc(), 7).await;
+
+    assert_eq!(planned.len(), 7);
+    for reminder in planned {
+        let is_set = reminder.page_id.ends_with("-set");
+        assert_eq!(reminder.is_explicit, is_set, "{}", reminder.page_id);
+    }
+}
+
+/// A year ahead is what the phone asks for when two weeks doesn't fill its plan.
+#[tokio::test]
+async fn a_reminder_most_of_a_year_out_is_in_a_years_horizon() {
+    let pool = test_pool().await;
+    insert_page(&pool, "passport", "not_started").await;
+    insert_schedule(&pool, "s", "passport", "2027-04-10T09:00:00").await;
+
+    assert!(horizon(&pool, utc(), 14).await.is_empty());
+    let year = horizon(&pool, utc(), 366).await;
+    assert_eq!(year.len(), 1);
+    assert_eq!(year[0].fire_at, "2027-04-10T08:50:00");
+}
+
+/// A background refresh plans again on a later day. What both plans hold keeps its key, or the
+/// phone would ring it twice.
+#[tokio::test]
+async fn planning_again_later_keeps_the_keys_and_reaches_further() {
+    let pool = test_pool().await;
+    insert_page(&pool, "standup", "not_started").await;
+    sqlx::query(
+        "INSERT INTO page_recurrence_rules (id, page_id, rrule, scheduled_start, timezone, created_at)
+         VALUES ('r', 'standup', 'FREQ=DAILY', '2026-05-19T09:30:00', 'UTC', '2026-05-01T00:00:00')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let keys = |planned: Vec<UpcomingReminder>| -> Vec<String> {
+        planned.into_iter().map(|r| r.key).collect()
+    };
+
+    let first = keys(horizon(&pool, utc(), 14).await);
+    let later = keys(
+        upcoming_reminders(
+            &pool,
+            now() + Duration::days(5),
+            utc(),
+            Duration::days(14),
+            DEFAULT_LEAD,
+        )
+        .await
+        .unwrap(),
+    );
+
+    assert_eq!(first.len(), 14);
+    assert_eq!(later.len(), 14);
+    assert_eq!(first[5..], later[..9]);
+}

@@ -8666,9 +8666,18 @@ public struct UpcomingReminder: Equatable, Hashable {
      */
     public var minutesBefore: Int64
     /**
+     * The page asked for this lead itself, rather than taking the phone's default.
+     */
+    public var isExplicit: Bool
+    /**
      * When it fires on the device's clock, `YYYY-MM-DDTHH:MM:SS`.
      */
     public var fireAt: String
+    /**
+     * Whether `fire_at` holds through a change of zone. False for a calendar's event, which is
+     * one instant.
+     */
+    public var isFloating: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -8685,14 +8694,23 @@ public struct UpcomingReminder: Equatable, Hashable {
          * Minutes before the start, or `-2` for the day-before anchor.
          */minutesBefore: Int64, 
         /**
+         * The page asked for this lead itself, rather than taking the phone's default.
+         */isExplicit: Bool, 
+        /**
          * When it fires on the device's clock, `YYYY-MM-DDTHH:MM:SS`.
-         */fireAt: String) {
+         */fireAt: String, 
+        /**
+         * Whether `fire_at` holds through a change of zone. False for a calendar's event, which is
+         * one instant.
+         */isFloating: Bool) {
         self.key = key
         self.pageId = pageId
         self.title = title
         self.scheduledStart = scheduledStart
         self.minutesBefore = minutesBefore
+        self.isExplicit = isExplicit
         self.fireAt = fireAt
+        self.isFloating = isFloating
     }
 
     
@@ -8716,7 +8734,9 @@ public struct FfiConverterTypeUpcomingReminder: FfiConverterRustBuffer {
                 title: FfiConverterString.read(from: &buf), 
                 scheduledStart: FfiConverterString.read(from: &buf), 
                 minutesBefore: FfiConverterInt64.read(from: &buf), 
-                fireAt: FfiConverterString.read(from: &buf)
+                isExplicit: FfiConverterBool.read(from: &buf), 
+                fireAt: FfiConverterString.read(from: &buf), 
+                isFloating: FfiConverterBool.read(from: &buf)
         )
     }
 
@@ -8726,7 +8746,9 @@ public struct FfiConverterTypeUpcomingReminder: FfiConverterRustBuffer {
         FfiConverterString.write(value.title, into: &buf)
         FfiConverterString.write(value.scheduledStart, into: &buf)
         FfiConverterInt64.write(value.minutesBefore, into: &buf)
+        FfiConverterBool.write(value.isExplicit, into: &buf)
         FfiConverterString.write(value.fireAt, into: &buf)
+        FfiConverterBool.write(value.isFloating, into: &buf)
     }
 }
 

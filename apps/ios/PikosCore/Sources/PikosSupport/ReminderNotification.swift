@@ -5,15 +5,14 @@ import Foundation
 ///
 public enum ReminderNotification {
     /// The calendar components a `UNCalendarNotificationTrigger` fires on, from
-    /// a `YYYY-MM-DDTHH:MM:SS` wall clock on the device's own zone.
+    /// a `YYYY-MM-DDTHH:MM:SS` wall clock. With no `zone` it's the clock on the wall wherever the
+    /// phone is when it fires; a zone holds it to one instant.
     ///
     /// Built field by field, not through a `Date`: the trigger matches against
     /// the device calendar, which numbers the year differently on a Buddhist or
     /// Japanese calendar, so the components carry an explicit Gregorian one.
     /// Seconds are kept, or the fire would come up to a minute early.
-    public static func fireComponents(_ wallClock: String, timeZone: TimeZone = .current)
-        -> DateComponents?
-    {
+    public static func fireComponents(_ wallClock: String, pinnedTo zone: TimeZone?) -> DateComponents? {
         let halves = wallClock.split(separator: "T", maxSplits: 1, omittingEmptySubsequences: false)
         guard halves.count == 2 else { return nil }
         let date = halves[0].split(separator: "-")
@@ -27,10 +26,12 @@ public enum ReminderNotification {
         let second = time.count > 2 ? Int(time[2]) ?? 0 : 0
 
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
+        // The trigger falls back to its calendar's zone, and iOS stores a plain `current` as the zone
+        // it was that day.
+        calendar.timeZone = zone ?? .autoupdatingCurrent
         var components = DateComponents()
         components.calendar = calendar
-        components.timeZone = timeZone
+        components.timeZone = zone
         components.year = year
         components.month = month
         components.day = day
@@ -80,14 +81,4 @@ public enum ReminderNotification {
         }
         return isAllDay ? "\(day), all day" : "\(day) at \(time)"
     }
-
-    /// The most notifications the phone plans at once.
-    ///
-    /// iOS keeps the 64 soonest pending requests and drops the rest silently.
-    /// Planning fewer leaves room for others the app adds and makes any drop ours to notice.
-    public static let planningLimit = 60
-
-    /// How far ahead the phone plans: well past how long it goes without the app
-    /// opening or a background refresh, and short of exhausting `planningLimit`.
-    public static let horizonDays = 14
 }

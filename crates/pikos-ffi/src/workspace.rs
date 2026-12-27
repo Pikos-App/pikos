@@ -435,8 +435,13 @@ pub struct UpcomingReminder {
     pub scheduled_start: String,
     /// Minutes before the start, or `-2` for the day-before anchor.
     pub minutes_before: i64,
+    /// The page asked for this lead itself, rather than taking the phone's default.
+    pub is_explicit: bool,
     /// When it fires on the device's clock, `YYYY-MM-DDTHH:MM:SS`.
     pub fire_at: String,
+    /// Whether `fire_at` holds through a change of zone. False for a calendar's event, which is
+    /// one instant.
+    pub is_floating: bool,
 }
 
 impl From<pikos_db::UpcomingReminder> for UpcomingReminder {
@@ -447,7 +452,9 @@ impl From<pikos_db::UpcomingReminder> for UpcomingReminder {
             title: r.title,
             scheduled_start: r.scheduled_start,
             minutes_before: r.minutes_before,
+            is_explicit: r.is_explicit,
             fire_at: r.fire_at,
+            is_floating: r.is_floating,
         }
     }
 }
