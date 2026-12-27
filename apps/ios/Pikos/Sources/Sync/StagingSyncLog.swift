@@ -23,7 +23,7 @@
             do {
                 entries = try OSLogStore(scope: .currentProcessIdentifier).getEntries()
             } catch {
-                lines = ["The log couldn't be read: \(error.localizedDescription)"]
+                lines = ["The log couldn’t be read: \(error.localizedDescription)"]
                 return
             }
 

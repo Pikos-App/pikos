@@ -21,7 +21,7 @@ struct CalendarWidget: Widget {
                 .containerBackground(WidgetGround.style, for: .widget)
         }
         .configurationDisplayName("Calendar")
-        .description("Today's coming hours, as your calendar draws them. Tick a page off where it sits.")
+        .description("Today’s coming hours, as your calendar draws them. Tick a page off where it sits.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -283,7 +283,7 @@ private struct NowHeadline: View {
         case .overdue:
             timeOfDay(page).map { String(localized: "Due \(ClockTime.string($0))") }
                 ?? String(localized: "Overdue")
-        case .firstInList: String(localized: "First on today's list")
+        case .firstInList: String(localized: "First on today’s list")
         }
     }
 

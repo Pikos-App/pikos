@@ -36,6 +36,6 @@ final class NotSyncingBannerTests: XCTestCase {
         XCTAssertNil(banner.shown)
 
         show(banner, .failed("The network went away"))
-        XCTAssertEqual(banner.shown?.text, "Couldn't sync: The network went away")
+        XCTAssertEqual(banner.shown?.text, "Couldn’t sync: The network went away")
     }
 }

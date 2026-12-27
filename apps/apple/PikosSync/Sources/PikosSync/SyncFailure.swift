@@ -60,7 +60,7 @@ public enum SyncFailure {
     }
 
     static let wrongClock =
-        "this device's date and time look wrong, so it can't connect to iCloud. Set them in the Settings app. Your changes are saved on this device and sync after that."
+        "this device’s date and time look wrong, so it can’t connect to iCloud. Set them in the Settings app. Your changes are saved on this device and sync after that."
 
     /// Whether iCloud was reached and its certificate refused by date, which is a device whose clock
     /// is far out. CloudKit reports that as a network failure, with the reason beneath it.

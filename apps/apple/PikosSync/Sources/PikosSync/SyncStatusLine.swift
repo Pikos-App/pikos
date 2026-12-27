@@ -63,14 +63,14 @@ public struct SyncStatusLine: Equatable, Sendable {
         case .accountSettingUp:
             self.init(text: "Finish setting up iCloud in the Settings app to sync.", action: .none)
         case .accountRestricted:
-            self.init(text: "iCloud is restricted on this device, so Pikos can't sync.", action: .none)
+            self.init(text: "iCloud is restricted on this device, so Pikos can’t sync.", action: .none)
         case .accountChanged:
             self.init(
                 text: "This device is signed in to a different iCloud account, so sync is paused.",
                 action: .useThisAccount)
         case .zoneDeleted:
             self.init(
-                text: "Pikos's data was deleted from iCloud, so sync is paused.",
+                text: "Pikos’s data was deleted from iCloud, so sync is paused.",
                 action: .uploadAgain)
         case .encryptionReset:
             self.init(
@@ -78,7 +78,7 @@ public struct SyncStatusLine: Equatable, Sendable {
                 action: .uploadAgain)
         case .storageFull:
             self.init(
-                text: "Your iCloud storage is full, so sync is paused. Free some up or get more in the Settings app. Your changes are saved on this device and send once there's room.",
+                text: "Your iCloud storage is full, so sync is paused. Free some up or get more in the Settings app. Your changes are saved on this device and send once there’s room.",
                 action: .none)
         case .deviceFull:
             self.init(
@@ -86,12 +86,12 @@ public struct SyncStatusLine: Equatable, Sendable {
                 action: .none)
         case .offline:
             self.init(
-                text: "iCloud can't be reached. Your changes are saved on this device and sync once you're back online.",
+                text: "iCloud can’t be reached. Your changes are saved on this device and sync once you’re back online.",
                 action: .none)
         case .retrying(let after):
             self.init(text: Self.retrying(after: after), action: .none)
         case .failed(let message):
-            self.init(text: "Couldn't sync: \(message)", action: .none)
+            self.init(text: "Couldn’t sync: \(message)", action: .none)
         case .syncing:
             self.init(text: Self.withReassurance(Self.syncing(queue), queue), action: .none)
         case .upToDate:
@@ -106,13 +106,13 @@ public struct SyncStatusLine: Equatable, Sendable {
     /// Why records weren't sent, in words a person can act on or pass on. The fallback keeps the
     /// code's name, since that's what a bug report needs.
     static func reason(_ cause: UnsentCause) -> String {
-        guard case .refused(let code) = cause else { return "this device couldn't prepare them" }
+        guard case .refused(let code) = cause else { return "this device couldn’t prepare them" }
 
         switch code {
         case .limitExceeded: return "too large for iCloud"
         case .invalidArguments: return "iCloud rejected a field in them"
         case .serverRejectedRequest: return "iCloud rejected them"
-        case .permissionFailure: return "iCloud didn't allow them"
+        case .permissionFailure: return "iCloud didn’t allow them"
         case .assetFileNotFound, .assetFileModified: return "an image file was missing or changed"
         case .incompatibleVersion: return "iCloud needs a newer Pikos"
         default: return "iCloud error \(SyncFailure.name(code))"
@@ -141,7 +141,7 @@ public struct SyncStatusLine: Equatable, Sendable {
     /// do meanwhile. Importing more isn't offered, since `UnsentGuard` has it wait. Everything is safe because the queue is kept in the workspace, so a quit or an
     /// update only resumes the send at the next launch.
     static let reassurance =
-        "You can keep editing, or quit and update Pikos: what's waiting stays on this device and sends at the next launch."
+        "You can keep editing, or quit and update Pikos: what’s waiting stays on this device and sends at the next launch."
 
     private static func withReassurance(_ text: String, _ queue: Queue) -> String {
         let isWaiting = queue.toSend > 0
@@ -165,7 +165,7 @@ public struct SyncStatusLine: Equatable, Sendable {
         }
         if unsent > 0 {
             let why = cause.map { (unsent == 1 ? ": " : ", mainly: ") + reason($0) } ?? ""
-            parts.append("\(unsent) couldn't be sent\(why)")
+            parts.append("\(unsent) couldn’t be sent\(why)")
         }
         if queue.needsUpdate {
             parts.append("some changes need a newer Pikos")

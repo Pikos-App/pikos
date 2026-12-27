@@ -979,6 +979,11 @@ RustBuffer uniffi_pikos_ffi_fn_func_place_on_repeat(RustBuffer rrule, RustBuffer
 RustBuffer uniffi_pikos_ffi_fn_func_read_repeat(RustBuffer rrule, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_REPEAT_LABEL
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_REPEAT_LABEL
+RustBuffer uniffi_pikos_ffi_fn_func_repeat_label(RustBuffer rrule, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_RESTORE_DAMAGED_WORKSPACE
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_RESTORE_DAMAGED_WORKSPACE
 uint64_t uniffi_pikos_ffi_fn_func_restore_damaged_workspace(RustBuffer workspace_path, RustBuffer backup
@@ -1384,6 +1389,12 @@ uint16_t uniffi_pikos_ffi_checksum_func_place_on_repeat(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_READ_REPEAT
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_READ_REPEAT
 uint16_t uniffi_pikos_ffi_checksum_func_read_repeat(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_REPEAT_LABEL
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_REPEAT_LABEL
+uint16_t uniffi_pikos_ffi_checksum_func_repeat_label(void
     
 );
 #endif

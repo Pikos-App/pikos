@@ -80,11 +80,11 @@ struct SettingsScreen: View {
                         // On the button, not the screen: iOS shows the confirmation as a popover
                         // pointing at what it's attached to, and attached to the screen it pointed
                         // at a row near the top.
-                        Button("Reset preferences", role: .destructive) {
+                        Button("Reset settings", role: .destructive) {
                             isResetConfirmed = true
                         }
                         .confirmationDialog(
-                            "Reset preferences?", isPresented: $isResetConfirmed, titleVisibility: .visible
+                            "Reset settings?", isPresented: $isResetConfirmed, titleVisibility: .visible
                         ) {
                             Button("Reset") { settings.resetAll() }
                             Button("Cancel", role: .cancel) {}

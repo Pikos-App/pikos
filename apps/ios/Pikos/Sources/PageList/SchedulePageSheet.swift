@@ -283,7 +283,7 @@ struct SchedulePageSheet: View {
             await store.schedulePages(pages, to: start.map { String($0.prefix(10)) })
         case .page(let page):
             if let start {
-                await store.move(page, to: start, end: end, saying: Self.spoken(start))
+                await store.move(page, to: start, end: end)
             } else if page.scheduledStart != nil {
                 await store.clearDate(page)
             }
@@ -293,7 +293,7 @@ struct SchedulePageSheet: View {
         onDone()
     }
 
-    /// "Tomorrow" or "Fri, Sep 18, 3:00 PM", for the notice.
+    /// "Tomorrow" or "Fri, Sep 18, 3:00pm", for VoiceOver.
     static func spoken(_ iso: String) -> String {
         let day = DayLabel.relative(String(iso.prefix(10)), today: DayLabel.today())
         guard let time = ClockTime.string(of: iso) else { return day }

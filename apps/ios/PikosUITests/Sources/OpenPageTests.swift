@@ -370,10 +370,9 @@ final class OpenPageTests: PikosUITestCase {
     // qa: IOS-206
     func testAFocusSessionThatCouldNotBeRecordedSaysSo() {
         launch(with: ["Essay draft today"])
-        assertRowExists("Essay draft")
         alterWorkspace(
             "CREATE TRIGGER refuse BEFORE INSERT ON focus_sessions BEGIN SELECT RAISE(ABORT, 'refused'); END")
-        app.staticTexts["Essay draft"].firstMatch.tap()
+        openPage("Essay draft")
 
         app.buttons["Start timing this page"].tap()
         let stop = app.buttons["Stop timing"]
@@ -383,7 +382,7 @@ final class OpenPageTests: PikosUITestCase {
         stop.tap()
 
         XCTAssertTrue(
-            app.staticTexts["Focus session finished, but it wasn't recorded."].exists(within: 5),
+            app.staticTexts["Focus session finished, but it wasn’t recorded."].exists(within: 5),
             "a session that couldn't be saved is never passed over in silence")
         XCTAssertFalse(app.alerts.firstMatch.exists)
     }

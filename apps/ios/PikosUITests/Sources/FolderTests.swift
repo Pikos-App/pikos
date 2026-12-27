@@ -184,7 +184,7 @@ final class FolderTests: PikosUITestCase {
         ]).perform()
 
         XCTAssertTrue(
-            app.staticTexts["“Post the parcel” moved to Today"].exists(within: 5),
+            app.staticTexts["“Post the parcel” moved to today"].exists(within: 5),
             "the drop sends the page to today and says so")
         showView("Today")
         XCTAssertTrue(page.exists(within: Self.timeout), "and it shows on Today")

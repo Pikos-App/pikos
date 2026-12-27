@@ -11,7 +11,7 @@ final class DamagedWorkspaceTests: PikosUITestCase {
         copyWorkspace(to: "pre-migration-20260101T000000000Z-v1-to-v2.sqlite")
         try damageTheWorkspace()
         app.launch()
-        XCTAssertTrue(app.staticTexts["Pikos couldn't open its workspace"].exists(within: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Pikos couldn’t open its workspace"].exists(within: Self.timeout))
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.lifetime = .keepAlways
         add(shot)

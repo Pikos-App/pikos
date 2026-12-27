@@ -53,7 +53,7 @@ extension SyncAction {
         switch self {
         case .none: nil
         case .useThisAccount: "Sync with this account"
-        case .uploadAgain: "Upload this device's pages again"
+        case .uploadAgain: "Upload this device’s pages again"
         }
     }
 }
@@ -66,7 +66,7 @@ struct NotSyncingBannerView: View {
         if let line = deviceSync.notSyncingBanner.shown {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 6) {
-                    NoticeLabel(text: String(localized: "Pikos isn't syncing with iCloud. \(line.text)"))
+                    NoticeLabel(text: String(localized: "Pikos isn’t syncing with iCloud. \(line.text)"))
                     if let label = line.action.label {
                         Button(label) {
                             Task { await deviceSync.perform(line.action) }

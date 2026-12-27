@@ -97,7 +97,7 @@ public struct ReminderPlan {
     public static func notCompleted(_ request: UNNotificationRequest) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = request.content.title
-        content.body = String(localized: "Pikos couldn't complete this. Unlock your iPhone, then try again.")
+        content.body = String(localized: "Pikos couldn’t complete this. Unlock your iPhone, then try again.")
         content.sound = .default
         content.threadIdentifier = request.content.threadIdentifier
         content.categoryIdentifier = request.content.categoryIdentifier

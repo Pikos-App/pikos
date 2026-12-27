@@ -105,10 +105,10 @@ struct CalendarSyncScreen: View {
             switch question {
             case .disconnect:
                 Text(
-                    "Synced calendars will stop updating. Events you've edited or completed are kept; untouched synced events are removed."
+                    "Synced calendars will stop updating. Events you’ve edited or completed are kept; untouched synced events are removed."
                 )
             case .turnOff:
-                Text("Its events leave Pikos until you turn it back on. Anything you've changed stays.")
+                Text("Its events leave Pikos until you turn it back on. Anything you’ve changed stays.")
             case .turnBackOn(let calendar):
                 Text(
                     calendar.detachedPages == 1

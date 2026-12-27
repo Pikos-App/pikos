@@ -11,7 +11,7 @@ final class FailureTextTests: XCTestCase {
     func testAWorkspaceFailureSaysWhatWasBeingDoneAndTheMessageItCarried() {
         let notice = FailureNotice(doing: "save the page", error: databaseFailure)
 
-        XCTAssertEqual(notice.title, "Couldn't save the page")
+        XCTAssertEqual(notice.title, "Couldn’t save the page")
         XCTAssertEqual(notice.message, "Your workspace was busy with another change. Try again.")
     }
 

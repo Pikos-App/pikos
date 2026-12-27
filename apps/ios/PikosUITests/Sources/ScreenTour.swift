@@ -364,8 +364,8 @@ final class ScreenTour: PikosUITestCase {
         let section = "6 Settings"
         relaunch(["PIKOS_DEMO_SETTINGS": "1"])
         shot(section, 1, "Settings")
-        if tap(scrolledTo(button("Reset preferences")), "reset") {
-            shot(section, 2, "Reset preferences")
+        if tap(scrolledTo(button("Reset settings")), "reset") {
+            shot(section, 2, "Reset settings")
         }
 
         // iCloud has no row here: the debug build the tour runs has no sync.

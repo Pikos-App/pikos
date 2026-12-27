@@ -76,7 +76,7 @@ struct FailedOpenScreen: View {
                 .foregroundStyle(.textSecondary)
                 .accessibilityHidden(true)
             Text(Self.title).font(.title2.bold())
-            Text("\(failure.message) Restore a backup to get your pages back. If you're stuck, report a bug.")
+            Text("\(failure.message) Restore a backup to get your pages back. If you’re stuck, report a bug.")
                 .foregroundStyle(.textSecondary)
                 .textSelection(.enabled)
             BugReportButton()
@@ -87,14 +87,14 @@ struct FailedOpenScreen: View {
         .frame(maxWidth: .infinity)
     }
 
-    private static let title = String(localized: "Pikos couldn't open its workspace")
+    private static let title = String(localized: "Pikos couldn’t open its workspace")
     private static let symbol = "externaldrive.badge.exclamationmark"
 
     private var explanation: some View {
         ContentUnavailableView {
             Label(Self.title, systemImage: Self.symbol)
         } description: {
-            Text("\(failure.message) If you're stuck, report a bug.")
+            Text("\(failure.message) If you’re stuck, report a bug.")
                 .textSelection(.enabled)
         } actions: {
             BugReportButton()

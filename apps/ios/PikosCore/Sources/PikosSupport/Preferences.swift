@@ -196,14 +196,14 @@ public struct Preferences: @unchecked Sendable {
     }
 
     /// The Start here folder this phone made on its first launch, whose list offers to connect a
-    /// calendar as the desktop's does. Not a preference, so Reset preferences leaves it.
+    /// calendar as the desktop's does. Not a preference, so Reset settings leaves it.
     public var starterFolderID: String? {
         get { store.string(forKey: Key.starterFolderID) }
         set { store.set(newValue, forKey: Key.starterFolderID) }
     }
 
     /// The Inbox has held a page, so an empty one has been cleared rather than never used. Not a
-    /// preference, so Reset preferences leaves it.
+    /// preference, so Reset settings leaves it.
     public var inboxHasHeld: Bool {
         get { store.bool(forKey: Key.inboxHasHeld) }
         set { store.set(newValue, forKey: Key.inboxHasHeld) }

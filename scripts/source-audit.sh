@@ -352,6 +352,17 @@ else
   pass "Icons named, fonts grow, colours are tokens"
 fi
 
+hits=$(git ls-files -- 'apps/ios/**/*.swift' 'apps/apple/**/*.swift' \
+  | grep -vE '(Tests/|Tests\.swift$|UITests/|/PikosCore/Sources/PikosCore/PikosCore\.swift$)' \
+  | python3 scripts/lib/swift_copy_apostrophes.py) \
+  || hits="${hits:-scripts/lib/swift_copy_apostrophes.py failed; its error is above}"
+
+if [ -n "$hits" ]; then
+  fail "A straight apostrophe in words the phone shows (write ’, or add '// straight-ok: <why>')" "$hits"
+else
+  pass "Swift copy uses curly apostrophes"
+fi
+
 hits=$(git ls-files -- 'apps/ios/PikosUITests/**/*.swift' \
   | xargs grep -nE '\bwaitFor(Non)?Existence\(|exists == false' 2>/dev/null \
   | grep -vE 'PikosUITestCase\.swift:[0-9]+:[[:space:]]*!?exists \|\| waitFor(Non)?Existence\(' || true)

@@ -11,7 +11,7 @@ import SwiftUI
 struct EditorHeader: View {
     let page: Page
     /// The rule in words, nil for a page that doesn't repeat.
-    let repeatLabel: String?
+    let repeatLabel: RepeatLabel?
     @Binding var actions: PageActionState
     @Binding var reminders: PageReminders
     var focus: FocusState<Field?>.Binding
@@ -260,11 +260,11 @@ struct EditorHeader: View {
         let label = HStack(spacing: 5) {
             Image(systemName: "repeat")
             if let repeatLabel {
-                Text(repeatLabel).lineLimit(2)
+                Text(page.scheduleLocked ? repeatLabel.full : repeatLabel.short).lineLimit(2)
             }
         }
         .touchTargetLabel()
-        let spokenLabel = String(localized: "Repeat: \(repeatLabel ?? String(localized: "Does not repeat"))")
+        let spokenLabel = String(localized: "Repeat: \(repeatLabel?.full ?? String(localized: "Does not repeat"))")
 
         if !page.scheduleLocked {
             Button {

@@ -1603,7 +1603,7 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      * Every repeating page's rule in words, by page id. One read for all of them, so a menu can
      * say how its page repeats the moment it opens.
      */
-    func repeatLabels() async throws  -> [String: String]
+    func repeatLabels() async throws  -> [String: RepeatLabel]
     
     /**
      * Put the database at `backup` back as this workspace, through the Mac's restore: what is
@@ -3768,7 +3768,7 @@ open func reorderPages(folderId: String?, orderedIds: [String])async throws   {
      * Every repeating page's rule in words, by page id. One read for all of them, so a menu can
      * say how its page repeats the moment it opens.
      */
-open func repeatLabels()async throws  -> [String: String]  {
+open func repeatLabels()async throws  -> [String: RepeatLabel]  {
     return
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
@@ -3779,7 +3779,7 @@ open func repeatLabels()async throws  -> [String: String]  {
             pollFunc: ffi_pikos_ffi_rust_future_poll_rust_buffer,
             completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
             freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
-            liftFunc: FfiConverterDictionaryStringString.lift,
+            liftFunc: FfiConverterDictionaryStringTypeRepeatLabel.lift,
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -7242,6 +7242,77 @@ public func FfiConverterTypeRepeat_lift(_ buf: RustBuffer) throws -> Repeat {
 #endif
 public func FfiConverterTypeRepeat_lower(_ value: Repeat) -> RustBuffer {
     return FfiConverterTypeRepeat.lower(value)
+}
+
+
+/**
+ * A repeat in words, each starting with a capital, as a control shows it.
+ */
+public struct RepeatLabel: Equatable, Hashable {
+    /**
+     * "Weekdays", "Tue, Thu", "Weekly until Jun 28": the desktop chip's words.
+     */
+    public var short: String
+    /**
+     * "Every week on Tuesday, Thursday", for where there's room and for VoiceOver, which can't see
+     * the date beside a short "Weekly".
+     */
+    public var full: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * "Weekdays", "Tue, Thu", "Weekly until Jun 28": the desktop chip's words.
+         */short: String, 
+        /**
+         * "Every week on Tuesday, Thursday", for where there's room and for VoiceOver, which can't see
+         * the date beside a short "Weekly".
+         */full: String) {
+        self.short = short
+        self.full = full
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension RepeatLabel: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeRepeatLabel: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> RepeatLabel {
+        return
+            try RepeatLabel(
+                short: FfiConverterString.read(from: &buf), 
+                full: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: RepeatLabel, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.short, into: &buf)
+        FfiConverterString.write(value.full, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRepeatLabel_lift(_ buf: RustBuffer) throws -> RepeatLabel {
+    return try FfiConverterTypeRepeatLabel.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRepeatLabel_lower(_ value: RepeatLabel) -> RustBuffer {
+    return FfiConverterTypeRepeatLabel.lower(value)
 }
 
 
@@ -11938,23 +12009,23 @@ fileprivate struct FfiConverterDictionaryStringInt64: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterDictionaryStringString: FfiConverterRustBuffer {
-    public static func write(_ value: [String: String], into buf: inout [UInt8]) {
+fileprivate struct FfiConverterDictionaryStringTypeRepeatLabel: FfiConverterRustBuffer {
+    public static func write(_ value: [String: RepeatLabel], into buf: inout [UInt8]) {
         let len = Int32(value.count)
         writeInt(&buf, len)
         for (key, value) in value {
             FfiConverterString.write(key, into: &buf)
-            FfiConverterString.write(value, into: &buf)
+            FfiConverterTypeRepeatLabel.write(value, into: &buf)
         }
     }
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [String: String] {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [String: RepeatLabel] {
         let len: Int32 = try readInt(&buf)
-        var dict = [String: String]()
+        var dict = [String: RepeatLabel]()
         dict.reserveCapacity(Int(len))
         for _ in 0..<len {
             let key = try FfiConverterString.read(from: &buf)
-            let value = try FfiConverterString.read(from: &buf)
+            let value = try FfiConverterTypeRepeatLabel.read(from: &buf)
             dict[key] = value
         }
         return dict
@@ -12358,6 +12429,17 @@ public func readRepeat(rrule: String) -> PageRepeat  {
 })
 }
 /**
+ * A rule in words, for a chip and for VoiceOver.
+ */
+public func repeatLabel(rrule: String) -> RepeatLabel  {
+    return try!  FfiConverterTypeRepeatLabel_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_pikos_ffi_fn_func_repeat_label(
+        FfiConverterString.lower(rrule),uniffiCallStatus
+    )
+})
+}
+/**
  * Put the database at `backup` back over a workspace too damaged to open. The damaged file is kept
  * beside the snapshots. Other devices keep what they have, and this one catches up from iCloud.
  */
@@ -12471,6 +12553,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_func_read_repeat() != 5104) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_func_repeat_label() != 16924) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_func_restore_damaged_workspace() != 43867) {
@@ -12740,7 +12825,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_reorder_pages() != 54361) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pikos_ffi_checksum_method_workspace_repeat_labels() != 19053) {
+    if (uniffi_pikos_ffi_checksum_method_workspace_repeat_labels() != 14334) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_restore_backup() != 34835) {

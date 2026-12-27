@@ -76,7 +76,7 @@ struct RemindersSettings: View {
 
     private var remindersFooter: String {
         guard settings.remindersEnabled else {
-            return String(localized: "Nothing rings on this phone. The setting is this phone's alone.")
+            return String(localized: "Nothing rings on this phone. The setting is this phone’s alone.")
         }
         return String(
             localized:

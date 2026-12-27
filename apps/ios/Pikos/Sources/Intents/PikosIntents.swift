@@ -23,11 +23,11 @@ enum PikosIntentError: Error, CustomLocalizedStringResourceConvertible {
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .locked:
-            return "Unlock your iPhone, then try again. Pikos can't read your notes until it has been unlocked."
+            return "Unlock your iPhone, then try again. Pikos can’t read your notes until it has been unlocked."
         case .workspaceUnavailable(let message):
-            return "Pikos couldn't open your notes. \(message)"
+            return "Pikos couldn’t open your notes. \(message)"
         case .failed(let doing, let message):
-            return "Pikos couldn't \(doing). \(message)"
+            return "Pikos couldn’t \(doing). \(message)"
         }
     }
 
@@ -176,9 +176,9 @@ struct SearchPagesIntent: AppIntent {
 /// "What's on my list today", read out rather than opened, with the pages handed back for a
 /// shortcut to use. Titles and times only.
 struct TodayListIntent: AppIntent {
-    static let title: LocalizedStringResource = "Today's list"
+    static let title: LocalizedStringResource = "Today’s list"
     static let description = IntentDescription(
-        "Hear what's on your list today: what's due and what's overdue.",
+        "Hear what’s on your list today: what’s due and what’s overdue.",
         categoryName: "Pages")
 
     static let openAppWhenRun = false
@@ -190,7 +190,7 @@ struct TodayListIntent: AppIntent {
         do {
             open = try await workspace.listToday().filter { !$0.pageStatus.isClosed }
         } catch {
-            throw PikosIntentError.failure("read today's list", error)
+            throw PikosIntentError.failure("read today’s list", error)
         }
         let entities = await PageEntity.describing(open, in: workspace)
         let items = open.map { TodaySpeech.Item(title: $0.title, time: PageEntity.timeLabel($0.scheduledStart)) }
@@ -203,7 +203,7 @@ struct TodayListIntent: AppIntent {
 struct OpenTodayIntent: AppIntent {
     static let title: LocalizedStringResource = "Open today"
     static let description = IntentDescription(
-        "Open Pikos showing today's pages.",
+        "Open Pikos showing today’s pages.",
         categoryName: "Navigation")
 
     static let openAppWhenRun = true
@@ -369,11 +369,11 @@ struct PikosShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: TodayListIntent(),
             phrases: [
-                "What's on my \(.applicationName) list",
-                "What's on my list today in \(.applicationName)",
-                "What's due in \(.applicationName)",
+                "What's on my \(.applicationName) list",  // straight-ok: said, not read
+                "What's on my list today in \(.applicationName)",  // straight-ok: said, not read
+                "What's due in \(.applicationName)",  // straight-ok: said, not read
             ],
-            shortTitle: "Today's list",
+            shortTitle: "Today’s list",
             systemImageName: "list.bullet")
 
         AppShortcut(

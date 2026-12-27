@@ -73,10 +73,10 @@ enum PhotoInsert {
             )
         }
         store.failure = FailureNotice(
-            title: String(localized: "Couldn't add the photo"),
+            title: String(localized: "Couldn’t add the photo"),
             message: String(
                 localized:
-                    "The photo couldn't be loaded. If it's kept in iCloud, check your connection, then add it again."))
+                    "The photo couldn’t be loaded. If it’s kept in iCloud, check your connection, then add it again."))
         return nil
     }
 }

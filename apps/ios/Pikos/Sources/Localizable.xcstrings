@@ -7,10 +7,10 @@
     "Disconnect %@?" : {
 
     },
-    "Its events leave Pikos until you turn it back on. Anything you've changed stays." : {
+    "Its events leave Pikos until you turn it back on. Anything you’ve changed stays." : {
 
     },
-    "Synced calendars will stop updating. Events you've edited or completed are kept; untouched mirror events are removed." : {
+    "Synced calendars will stop updating. Events you’ve edited or completed are kept; untouched mirror events are removed." : {
 
     },
     "Turn %@ back on?" : {
@@ -43,7 +43,7 @@
     "%@" : {
 
     },
-    "%@ If you're stuck, report a bug." : {
+    "%@ If you’re stuck, report a bug." : {
 
     },
     "%@ no longer has a date" : {
@@ -389,7 +389,7 @@
     "Find pages in Pikos by title or content." : {
 
     },
-    "Focus session finished, but it wasn't recorded." : {
+    "Focus session finished, but it wasn’t recorded." : {
 
     },
     "Folder" : {
@@ -620,7 +620,7 @@
     "Notifications" : {
 
     },
-    "Off by default: events mirrored from a calendar are that calendar's copy, and your calendar app already has them." : {
+    "Off by default: events mirrored from a calendar are that calendar’s copy, and your calendar app already has them." : {
 
     },
     "Off in Settings" : {
@@ -641,7 +641,7 @@
     "Open" : {
 
     },
-    "Open Pikos showing today's pages." : {
+    "Open Pikos showing today’s pages." : {
 
     },
     "Open today" : {
@@ -671,7 +671,7 @@
     "Pages are removed permanently after %lld days." : {
 
     },
-    "Pages from a calendar stay here until they're deleted in the calendar." : {
+    "Pages from a calendar stay here until they’re deleted in the calendar." : {
 
     },
     "Pages scheduled for today appear here. Type a sentence and Pikos reads the date, time, priority and tags out of it." : {
@@ -683,7 +683,7 @@
     "Pages without a reminder of their own use the default, and a Focus silences those. A reminder you set on a page comes through a Focus." : {
 
     },
-    "Pages you haven't filed or dated wait here. Swipe one left to send it to tomorrow, another day or a folder." : {
+    "Pages you haven’t filed or dated wait here. Swipe one left to send it to tomorrow, another day or a folder." : {
 
     },
     "Password" : {
@@ -695,7 +695,7 @@
     "Pick a date…" : {
 
     },
-    "Pikos couldn't open your notes." : {
+    "Pikos couldn’t open your notes." : {
 
     },
     "Pikos is notes, tasks and a calendar in one place. Everything you write is stored in a database on this device. There is no account, and nothing is sent anywhere.\n\nA page is a note until you give it a date. Then it is on your calendar too. Tick the ring beside a page to finish it.\n\nThe fastest way in is the + button. Type a sentence and Pikos reads the details out of it:\n\nCall the dentist tomorrow at 3pm !high #health\nStandup every weekday at 9:30 !r10\nPay rent every month on the 1st\n\nSwipe a row to complete or delete it. Tap the title at the top of the list to switch between Today, Upcoming, your Inbox and your folders.\n\nSettings › Your data shows how big your workspace is and puts a copy of it in the Files app whenever you like.\n\nDelete this page whenever you like." : {
@@ -761,10 +761,10 @@
     "Reset" : {
 
     },
-    "Reset preferences" : {
+    "Reset settings" : {
 
     },
-    "Reset preferences?" : {
+    "Reset settings?" : {
 
     },
     "Restore" : {

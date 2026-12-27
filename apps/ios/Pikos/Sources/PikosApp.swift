@@ -364,7 +364,7 @@ struct RootView: View {
                 presenting: store.seriesMove,
                 actions: { move in
                     Button("This date") {
-                        Task { await store.moveDate(of: move.page, to: move.start, end: move.end, saying: move.day) }
+                        Task { await store.moveDate(of: move.page, to: move.start, end: move.end) }
                     }
                     .keyboardShortcut(.defaultAction)
                     if move.canSplit {

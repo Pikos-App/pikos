@@ -20,7 +20,7 @@ struct StartFocusControl: ControlWidget {
             }
         }
         .displayName("Start Focus")
-        .description("Open what's on now, or the page Pikos suggests, with the focus timer running.")
+        .description("Open what’s on now, or the page Pikos suggests, with the focus timer running.")
     }
 }
 

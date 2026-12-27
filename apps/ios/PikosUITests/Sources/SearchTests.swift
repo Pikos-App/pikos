@@ -115,7 +115,7 @@ final class SearchTests: PikosUITestCase {
         today.tap()
 
         XCTAssertTrue(
-            app.staticTexts["“Renew the passport” moved to Today"].exists(within: 5),
+            app.staticTexts["“Renew the passport” moved to today"].exists(within: 5),
             "the page moves to today from where it was found")
         XCTAssertTrue(
             app.staticTexts["Today"].exists(within: Self.timeout), "and the result shows its new date")

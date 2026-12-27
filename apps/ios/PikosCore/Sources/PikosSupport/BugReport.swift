@@ -14,7 +14,7 @@ public struct BugReport: Equatable, Sendable {
 
     /// For when what was kept can't be read, so the report says that rather than that nothing happened.
     public init(runningOn: String, unreadable error: Error) {
-        self.init(runningOn: runningOn, history: "Crashes and freezes: couldn't be read, \(FailureText.kind(error))")
+        self.init(runningOn: runningOn, history: "Crashes and freezes: couldn’t be read, \(FailureText.kind(error))")
     }
 
     private init(runningOn: String, history: String) {

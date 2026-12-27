@@ -156,7 +156,7 @@ impl From<AppError> for WorkspaceError {
             // Only sync produces one, and it separates "your calendar server is unreachable"
             // from "your notes are damaged".
             AppError::Network(detail) => WorkspaceError::Network {
-                message: "The server couldn't be reached. Check the address and your connection."
+                message: "The server couldn’t be reached. Check the address and your connection."
                     .to_string(),
                 detail,
             },
@@ -188,7 +188,7 @@ fn why_it_failed(error: &AppError) -> String {
         }
         _ if is_busy(error) => "Your workspace was busy with another change. Try again.",
         _ => {
-            "Your workspace couldn't be read or saved. Try again, and if it keeps happening, \
+            "Your workspace couldn’t be read or saved. Try again, and if it keeps happening, \
              report a bug from Settings › About."
         }
     };
@@ -199,11 +199,11 @@ fn why_it_failed(error: &AppError) -> String {
 /// Settings can't be reached without a workspace, so nothing here sends the person there.
 fn why_it_would_not_open(error: &AppError) -> &'static str {
     match error {
-        AppError::Corrupt(_) => "The workspace file is damaged, so opening Pikos again won't help.",
+        AppError::Corrupt(_) => "The workspace file is damaged, so opening Pikos again won’t help.",
         _ if error.is_out_of_space() => {
             "This device is out of space. Free some up, then come back to Pikos."
         }
-        _ => "The workspace file couldn't be read. Quit Pikos and open it again.",
+        _ => "The workspace file couldn’t be read. Quit Pikos and open it again.",
     }
 }
 
@@ -706,6 +706,16 @@ pub enum RepeatEnds {
     AfterCount {
         count: u32,
     },
+}
+
+/// A repeat in words, each starting with a capital, as a control shows it.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct RepeatLabel {
+    /// "Weekdays", "Tue, Thu", "Weekly until Jun 28": the desktop chip's words.
+    pub short: String,
+    /// "Every week on Tuesday, Thursday", for where there's room and for VoiceOver, which can't see
+    /// the date beside a short "Weekly".
+    pub full: String,
 }
 
 /// What a page's repeat is, and whether this editor may change it.
@@ -2276,12 +2286,12 @@ impl Workspace {
 
     /// Every repeating page's rule in words, by page id. One read for all of them, so a menu can
     /// say how its page repeats the moment it opens.
-    pub async fn repeat_labels(&self) -> Result<HashMap<String, String>, WorkspaceError> {
+    pub async fn repeat_labels(&self) -> Result<HashMap<String, RepeatLabel>, WorkspaceError> {
         let rules = pikos_db::list_recurrence_rules_impl(&self.pool).await?;
 
         Ok(rules
             .into_iter()
-            .map(|rule| (rule.page_id, repeat_label(&rule.rrule)))
+            .map(|rule| (rule.page_id, repeat_label(rule.rrule)))
             .collect())
     }
 
@@ -2296,7 +2306,7 @@ impl Workspace {
             .is_some_and(|page| page.schedule_locked);
         if locked {
             return Ok(PageRepeat::Fixed {
-                label: repeat_label(&rule.rrule),
+                label: rule_in_words(&rule.rrule),
             });
         }
 
@@ -3328,10 +3338,32 @@ impl Workspace {
     }
 }
 
+/// A rule in words, for a chip and for VoiceOver.
+#[uniffi::export]
+pub fn repeat_label(rrule: String) -> RepeatLabel {
+    let words = rule_in_words(&rrule);
+    let mut letters = words.chars();
+    let full: String = letters
+        .next()
+        .into_iter()
+        .flat_map(char::to_uppercase)
+        .chain(letters)
+        .collect();
+
+    let is_readable = pikos_recurrence::parse_rrule(&rrule).is_some();
+    let short = if is_readable {
+        pikos_recurrence::rrule_to_short_label(&rrule)
+    } else {
+        full.clone()
+    };
+
+    RepeatLabel { short, full }
+}
+
 /// What a rule repeats as, and whether the editor may change it.
 #[uniffi::export]
 pub fn read_repeat(rrule: String) -> PageRepeat {
-    let label = repeat_label(&rrule);
+    let label = rule_in_words(&rrule);
     match editable_options(&rrule).and_then(repeat_from) {
         Some(repeat) => PageRepeat::Editable { repeat, label },
         None => PageRepeat::Fixed { label },
@@ -3521,7 +3553,7 @@ fn editable_options(rrule: &str) -> Option<pikos_recurrence::RecurrenceOptions> 
 
 /// Labels any rule, including ones the picker can't hold, so a reader who can't change a repeat is
 /// still told what it is.
-fn repeat_label(rrule: &str) -> String {
+fn rule_in_words(rrule: &str) -> String {
     pikos_recurrence::rrule_to_label(rrule).unwrap_or_else(|| "Repeats".to_string())
 }
 
@@ -3629,7 +3661,7 @@ impl ReadOnlyWorkspace {
     pub async fn open_existing(path: String) -> Result<Arc<Self>, WorkspaceError> {
         if !std::path::Path::new(&path).exists() {
             return Err(WorkspaceError::Open {
-                message: "There's no workspace on this device yet. Open Pikos to start one."
+                message: "There’s no workspace on this device yet. Open Pikos to start one."
                     .to_string(),
                 cause: "no workspace file".to_string(),
                 detail: format!("no workspace at {path}"),

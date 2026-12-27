@@ -204,7 +204,7 @@ public final class WorkspaceStore {
             let reminders = try await workspace.listPageReminders(pageId: first.id)
             if !reminders.isEmpty { reminderActions += 1 }
         } catch {
-            logQuietly("read the new page's reminders", error, id: first.id)
+            logQuietly("read the new page’s reminders", error, id: first.id)
         }
     }
 
@@ -269,7 +269,6 @@ public final class WorkspaceStore {
         let page: PageFacts
         let start: String
         let end: String?
-        let day: String?
         /// This and following is offered: the shared rule `Workspace.canSplitPageSeries` holds.
         let canSplit: Bool
     }
@@ -296,9 +295,9 @@ public final class WorkspaceStore {
     /// which would read as data loss.
     public private(set) var isLoading = true
 
-    /// Every repeating page's rule in words, by page id, as a control shows it. Read with the list,
+    /// Every repeating page's rule in words, by page id. Read with the list,
     /// since a hold menu on a list row can't change once it's open.
-    private(set) var repeatLabels: [String: String] = [:]
+    private(set) var repeatLabels: [String: RepeatLabel] = [:]
 
     /// Bumped whenever the workspace has been written to and re-read. The list observes `pages`,
     /// but the calendar's occurrences are not in it, so it observes this to avoid showing a stale
@@ -394,7 +393,7 @@ public final class WorkspaceStore {
                 isNewWorkspace = true
                 workspace = try await Workspace.open(path: url.path)
                 startupNote = String(
-                    localized: "This phone's workspace was made by a test build of Pikos that this one can't read, so Pikos started a new one. The old one is in Files, under Pikos › Set aside.")
+                    localized: "This phone’s workspace was made by a test build of Pikos that this one can’t read, so Pikos started a new one. The old one is in Files, under Pikos › Set aside.")
             }
             openFailure = nil
             // After the open, so SQLite's sidecar files get the class too. The app is the only
@@ -483,7 +482,7 @@ public final class WorkspaceStore {
             do {
                 try await workspace.addPageReminder(pageId: created.id, minutesBefore: PageReminders.never)
             } catch {
-                logQuietly("turn off a Start here page's reminder", error, id: created.id)
+                logQuietly("turn off a Start here page’s reminder", error, id: created.id)
             }
         }
         do {
@@ -511,7 +510,7 @@ public final class WorkspaceStore {
                 String(localized: "Notes, tasks and a calendar in one app, stored on your device."),
                 String(
                     localized: """
-                        Every page is something you can write in, schedule, and tick off when it's done. Your pages stay on this device unless you turn on iCloud sync. There is no account, and nothing is tracked.
+                        Every page is something you can write in, schedule, and tick off when it’s done. Your pages stay on this device unless you turn on iCloud sync. There is no account, and nothing is tracked.
 
                         A few things to try:
 
@@ -523,7 +522,7 @@ public final class WorkspaceStore {
 
                         Tick the box beside a page to mark it done.
 
-                        When you're done, tap the title at the top of the list, tap Edit beside Folders, and delete Start here. These pages go with it, and wait in the Trash in case you want one back.
+                        When you’re done, tap the title at the top of the list, tap Edit beside Folders, and delete Start here. These pages go with it, and wait in the Trash in case you want one back.
                         """)
             ),
             (
@@ -550,7 +549,7 @@ public final class WorkspaceStore {
             ),
             (
                 String(localized: "Gestures & tips"),
-                String(localized: "A reference for when you want one. You don't need these to use the app."),
+                String(localized: "A reference for when you want one. You don’t need these to use the app."),
                 String(
                     localized: """
                         Everything here is also in a menu, so none of it has to be learned. These are the ones worth knowing.
@@ -649,7 +648,6 @@ public final class WorkspaceStore {
             await countCompleted()
         }
         repeatLabels = try await workspace.repeatLabels()
-            .mapValues(Self.asLabel)
         isLoading = false
         dataVersion += 1
     }
@@ -1096,7 +1094,7 @@ public final class WorkspaceStore {
             typedSaves += 1
             return true
         } catch {
-            fail("save the page's title", error, id: pageId)
+            fail("save the page’s title", error, id: pageId)
             return false
         }
     }
@@ -1190,7 +1188,7 @@ public final class WorkspaceStore {
             return PageReminders(try await workspace.listPageReminders(pageId: pageId).map(\.minutesBefore))
         } catch {
             // Shown, since an empty chip would read as a page with no reminder.
-            fail("read the page's reminders", error, id: pageId)
+            fail("read the page’s reminders", error, id: pageId)
             return PageReminders([])
         }
     }
@@ -1352,7 +1350,7 @@ public final class WorkspaceStore {
     /// failed write is a sentence too, not `fail`'s alert: a lost session isn't worth stopping
     /// somebody mid-page.
     public func recordFocusSession(pageId: String, from began: Date, to ended: Date) async -> String {
-        let notRecorded = String(localized: "Focus session finished, but it wasn't recorded.")
+        let notRecorded = String(localized: "Focus session finished, but it wasn’t recorded.")
         guard let workspace else { return notRecorded }
 
         do {
@@ -1395,7 +1393,7 @@ public final class WorkspaceStore {
             _ = try await workspace.setFolderColor(id: id, color: color)
             await refresh()
         } catch {
-            fail("change the folder's color", error, id: id)
+            fail("change the folder’s color", error, id: id)
         }
     }
 
@@ -1440,7 +1438,7 @@ public final class WorkspaceStore {
             let finished = try await workspace.listCompleted(scope: .folder(id: id), limit: 0, offset: 0).total
             return Int(open) + Int(finished)
         } catch {
-            logQuietly("count the folder's pages", error, id: id)
+            logQuietly("count the folder’s pages", error, id: id)
             return nil
         }
     }
@@ -1530,15 +1528,18 @@ public final class WorkspaceStore {
     func send(_ page: PageFacts, to choice: WhenChoice) async {
         let moved = ScheduleShift.move(
             start: page.scheduledStart, end: page.scheduledEnd, toDay: choice.day())
-        await move(page, to: moved.start, end: moved.end, saying: choice.label)
+        await move(page, to: moved.start, end: moved.end)
     }
 
     /// Put a page on a new date from any gesture that carries one: a drop, When, the swipe's day.
     /// A repeating page asks whether that one date moves or the whole series (PKOS-0229). A
     /// calendar's series only ever moves the one date, since the series is upstream's.
-    func move(_ page: PageFacts, to start: String, end: String?, saying day: String? = nil) async {
+    func move(_ page: PageFacts, to start: String, end: String?) async {
+        let isAlreadyThere = start == page.scheduledStart && end == page.scheduledEnd
+        if isAlreadyThere { return }
+
         if page.isRecurring && page.scheduleLocked {
-            await moveDate(of: page, to: start, end: end, saying: day)
+            await moveDate(of: page, to: start, end: end)
             return
         }
 
@@ -1547,7 +1548,7 @@ public final class WorkspaceStore {
             do {
                 let canSplit = try await workspace.canSplitPageSeries(
                     pageId: page.id, originalDate: date, scheduledStart: start)
-                seriesMove = SeriesMove(page: page, start: start, end: end, day: day, canSplit: canSplit)
+                seriesMove = SeriesMove(page: page, start: start, end: end, canSplit: canSplit)
             } catch {
                 fail("move the repeating page", error, id: page.id)
             }
@@ -1556,14 +1557,14 @@ public final class WorkspaceStore {
 
         await schedule(
             pageId: page.id, title: page.title, start: start, end: end,
-            previousStart: page.scheduledStart, previousEnd: page.scheduledEnd, saying: day)
+            previousStart: page.scheduledStart, previousEnd: page.scheduledEnd)
     }
 
     /// A page dropped on an hour: the schedule moves, and the notice offers the old one back. While
     /// that notice is up, moving the same page again keeps the date it had before the first move.
     public func schedule(
         pageId: String, title: String, start: String, end: String?,
-        previousStart: String?, previousEnd: String?, saying day: String? = nil
+        previousStart: String?, previousEnd: String?
     ) async {
         guard let workspace else { return }
         do {
@@ -1573,7 +1574,7 @@ public final class WorkspaceStore {
             landings += 1
             await refresh()
             let name = title.isEmpty ? String(localized: "Untitled") : title
-            let when = ClockTime.string(of: start) ?? start
+            let words = MoveWords.page(from: previousStart, start: start, end: end, today: DayLabel.today())
             let lastMove = notice?.movedFrom
             let isMovedAgain = lastMove?.pageId == pageId
             let previous =
@@ -1581,8 +1582,7 @@ public final class WorkspaceStore {
                 ? lastMove
                 : PreviousDate(pageId: pageId, start: previousStart, end: previousEnd, rule: nil, canPutBack: true)
             notice = Notice(
-                day.map { String(localized: "“\(name)” moved to \($0)") }
-                    ?? String(localized: "“\(name)” at \(when)"),
+                String(localized: "“\(name)” \(words)"),
                 action: undoDates([previous].compactMap { $0 }),
                 movedFrom: previous)
         } catch {
@@ -1664,14 +1664,10 @@ public final class WorkspaceStore {
         }
     }
 
-    /// A rule's words as a control shows them.
-    nonisolated static func asLabel(_ rule: String) -> String {
-        rule.prefix(1).uppercased() + rule.dropFirst()
-    }
-
     /// How a page repeats, in words. Nil for one that doesn't.
-    func repeatLabel(of page: PageFacts) -> String? {
-        page.isRecurring ? repeatLabels[page.id] ?? String(localized: "Repeats") : nil
+    func repeatLabel(of page: PageFacts) -> RepeatLabel? {
+        let unnamed = String(localized: "Repeats")
+        return page.isRecurring ? repeatLabels[page.id] ?? RepeatLabel(short: unnamed, full: unnamed) : nil
     }
 
     /// Make a page repeat, or change how it does. Returns whether it took, so a sheet knows whether
@@ -1816,7 +1812,7 @@ public final class WorkspaceStore {
                     try await workspace.setPageRepeat(pageId: date.pageId, pattern: rule)
                 }
             } catch {
-                fail("put a page's date back", error, id: date.pageId)
+                fail("put a page’s date back", error, id: date.pageId)
             }
         }
         await refresh()
@@ -1884,7 +1880,7 @@ public final class WorkspaceStore {
             await refresh()
         } catch {
             holdUnsaved(edit, pageId: page.id)
-            fail("save the new page's subtitle and body", error, id: page.id)
+            fail("save the new page’s subtitle and body", error, id: page.id)
         }
     }
 
@@ -2160,7 +2156,7 @@ public final class WorkspaceStore {
                 }
                 previous.append(before)
             } catch {
-                fail(day == nil ? "clear a page's date" : "change a page's date", error, id: page.id)
+                fail(day == nil ? "clear a page’s date" : "change a page’s date", error, id: page.id)
             }
         }
         await refresh()
@@ -2206,7 +2202,7 @@ public final class WorkspaceStore {
             do {
                 _ = try await workspace.updatePage(id: page.id, edit: PageEdit(priority: page.priority))
             } catch {
-                fail("put a page's priority back", error, id: page.id)
+                fail("put a page’s priority back", error, id: page.id)
             }
         }
 
@@ -2405,7 +2401,7 @@ public final class WorkspaceStore {
     /// Move one date of a repeating page, the head's own included, leaving the rest of the series
     /// where it is. The new wall clock is written in the phone's timezone. No Undo:
     /// on a native series the date becomes a page of its own, which putting back would delete.
-    func moveDate(of page: PageFacts, to start: String, end: String?, saying day: String? = nil) async {
+    func moveDate(of page: PageFacts, to start: String, end: String?) async {
         guard let workspace, let date = page.occurrenceDate else { return }
         do {
             try await workspace.movePageDate(
@@ -2415,8 +2411,9 @@ public final class WorkspaceStore {
             landings += 1
             await refresh()
             let name = page.title.isEmpty ? String(localized: "Untitled") : page.title
-            let when = day ?? ClockTime.string(of: start) ?? start
-            notice = Notice(String(localized: "This date of “\(name)” moved to \(when)"))
+            notice = Notice(
+                MoveWords.oneDate(
+                    of: name, from: page.scheduledStart, start: start, end: end, today: DayLabel.today()))
         } catch {
             fail("move one date of the page", error, id: page.id)
         }
@@ -2442,7 +2439,7 @@ public final class WorkspaceStore {
             landings += 1
             await refresh()
             let name = move.page.title.isEmpty ? String(localized: "Untitled") : move.page.title
-            notice = Notice(String(localized: "Every date of “\(name)” moved"))
+            notice = Notice(MoveWords.everyDate(of: name, from: move.page.scheduledStart, start: move.start))
         } catch {
             fail("move every date of the page", error, id: move.page.id)
         }
@@ -2460,7 +2457,7 @@ public final class WorkspaceStore {
             landings += 1
             await refresh()
             let name = move.page.title.isEmpty ? String(localized: "Untitled") : move.page.title
-            notice = Notice(String(localized: "“\(name)” moved from this date on"))
+            notice = Notice(MoveWords.following(of: name, from: move.page.scheduledStart, start: move.start))
         } catch {
             fail("move this and the following dates", error, id: move.page.id)
         }

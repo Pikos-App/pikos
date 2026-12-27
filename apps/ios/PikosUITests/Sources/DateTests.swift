@@ -152,7 +152,8 @@ final class DateTests: PikosUITestCase {
 
     // qa: IOS-243
     func testMovingAPageTwiceUndoesToWhereItStarted() {
-        launch(with: ["Water the plants today at 11:30pm"])
+        launch(with: ["Water the plants in 10 days at 11:30pm"])
+        showView("Inbox")
         assertRowExists("Water the plants")
         app.terminate()
         app.launchEnvironment["PIKOS_NOTICE_WAITS"] = "1"
@@ -164,12 +165,16 @@ final class DateTests: PikosUITestCase {
 
         let date = row(titled: "Water the plants").buttons
             .matching(NSPredicate(format: "label BEGINSWITH 'When: '")).firstMatch
-        for day in ["Tomorrow", "Next week"] {
+        // Two choices that never name the same day, whatever today is.
+        for choice in ["This weekend", "Next week"] {
+            let last = scheduledStart(titled: "Water the plants")
             date.tap()
-            let choice = app.buttons[day].firstMatch
-            XCTAssertTrue(choice.exists(within: 5))
-            choice.tap()
-            XCTAssertTrue(app.staticTexts["“Water the plants” moved to \(day)"].exists(within: 5))
+            let button = app.buttons[choice].firstMatch
+            XCTAssertTrue(button.exists(within: 5))
+            button.tap()
+            wait(until: { self.scheduledStart(titled: "Water the plants") != last })
+            let moved = NSPredicate(format: "label BEGINSWITH %@", "“Water the plants” moved to ")
+            XCTAssertTrue(app.staticTexts.matching(moved).firstMatch.exists(within: 5))
         }
 
         XCTAssertEqual(app.buttons.matching(identifier: "Undo").count, 1, "two moves keep one notice")

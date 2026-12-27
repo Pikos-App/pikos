@@ -47,7 +47,7 @@ final class UpNextTests: PikosUITestCase {
         ]).perform()
 
         XCTAssertTrue(
-            app.staticTexts["“Call the bank” moved to Today"].exists(within: 5),
+            app.staticTexts["“Call the bank” moved to today"].exists(within: 5),
             "the drop makes the page all-day today, where an hour would have named its time")
         XCTAssertTrue(
             app.descendants(matching: .any)["All day today"].firstMatch.isGone(within: Self.timeout), "and the day settles back")

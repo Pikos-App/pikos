@@ -40,7 +40,7 @@ public enum SyncReport {
             entries = try OSLogStore(scope: .currentProcessIdentifier).getEntries()
         } catch {
             let ns = error as NSError
-            return ["The log couldn't be read: \(ns.domain) \(ns.code), \(error.localizedDescription)"]
+            return ["The log couldn’t be read: \(ns.domain) \(ns.code), \(error.localizedDescription)"]
         }
 
         let formatter = DateFormatter()

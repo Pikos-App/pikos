@@ -125,7 +125,7 @@
             do {
                 body = try JSONEncoder().encode(input)
             } catch {
-                throw Failure(op: op, message: "the request didn't encode: \(error.localizedDescription)")
+                throw Failure(op: op, message: "the request didn’t encode: \(error.localizedDescription)")
             }
             var length = 0
             let pointer = body.withUnsafeBytes { bytes in
@@ -149,7 +149,7 @@
             } catch let full as DeviceFull {
                 throw full
             } catch {
-                throw Failure(op: op, message: "the reply didn't read: \(error.localizedDescription)")
+                throw Failure(op: op, message: "the reply didn’t read: \(error.localizedDescription)")
             }
         }
     }

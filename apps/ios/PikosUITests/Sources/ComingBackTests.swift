@@ -83,7 +83,7 @@ final class ComingBackTests: PikosUITestCase {
         let file = workspaceDirectory.appendingPathComponent("pikos.sqlite").path
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file)
         app.launch()
-        XCTAssertTrue(app.staticTexts["Pikos couldn't open its workspace"].exists(within: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Pikos couldn’t open its workspace"].exists(within: Self.timeout))
 
         XCUIDevice.shared.press(.home)
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: Self.timeout), "the app is put away")

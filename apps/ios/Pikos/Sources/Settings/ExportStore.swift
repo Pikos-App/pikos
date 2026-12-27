@@ -183,7 +183,7 @@ public final class ExportStore {
     /// Called once the share sheet has gone, shared or not. Takes the whole folder, since only one
     /// export runs at a time and none starts while its sheet is up.
     func removeExport() {
-        Self.removeTemporary(Self.exportsFolder, holding: "an export's file")
+        Self.removeTemporary(Self.exportsFolder, holding: "an export’s file")
     }
 
     private static let exportsFolder = FileManager.default.temporaryDirectory
@@ -220,7 +220,7 @@ public final class ExportStore {
     func removeSharedPage() {
         guard let folder = sharedPageFolder else { return }
         sharedPageFolder = nil
-        Self.removeTemporary(folder, holding: "a shared page's file")
+        Self.removeTemporary(folder, holding: "a shared page’s file")
     }
 
     private static func removeTemporary(_ folder: URL, holding contents: String) {

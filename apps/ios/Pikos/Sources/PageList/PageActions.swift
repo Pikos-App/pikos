@@ -302,7 +302,7 @@ struct PageActionsMenu: View {
                 state.sheet = .repeatRule(page)
             } label: {
                 Label("Repeat…", systemImage: "repeat")
-                Text(store.repeatLabel(of: page) ?? String(localized: "Never"))
+                Text(store.repeatLabel(of: page)?.full ?? String(localized: "Never"))
             }
         }
     }
@@ -603,9 +603,7 @@ private struct PageActionSheets: ViewModifier {
                 case .time(let page):
                     PageTimeSheet(page: page) { chosen in
                         Task {
-                            await store.move(
-                                page, to: chosen.start, end: chosen.end,
-                                saying: SchedulePageSheet.spoken(chosen.start))
+                            await store.move(page, to: chosen.start, end: chosen.end)
                         }
                     }
                 case .tags(let page): TagsSheet(page: page)

@@ -749,7 +749,7 @@ final class SyncCoordinatorTests: XCTestCase {
         XCTAssertNil(otherStatus, "another zone's deletion leaves sync going")
         XCTAssertEqual(stillSending, queued)
         let line = SyncStatusLine(status: status, queue: .init(toSend: 1, needsUpdate: false, lastFetch: nil))
-        XCTAssertEqual(line.text, "Pikos's data was deleted from iCloud, so sync is paused.")
+        XCTAssertEqual(line.text, "Pikos’s data was deleted from iCloud, so sync is paused.")
         XCTAssertEqual(line.action, .uploadAgain)
         XCTAssertEqual(pendingWhilePaused, [], "nothing goes back up on its own")
         XCTAssertNil(built)
@@ -794,7 +794,7 @@ final class SyncCoordinatorTests: XCTestCase {
         let line = SyncStatusLine(status: status, queue: .init(toSend: 5, needsUpdate: false, lastFetch: nil))
         XCTAssertEqual(
             line.text,
-            "5 changes waiting to send · 4 couldn't be sent, mainly: iCloud rejected a field in them. \(SyncStatusLine.reassurance)",
+            "5 changes waiting to send · 4 couldn’t be sent, mainly: iCloud rejected a field in them. \(SyncStatusLine.reassurance)",
             "a four-way tie names the lowest code, the same on every read")
 
         let afterRelaunch = SyncCoordinator(store: store, zone: workspaceZone)
@@ -817,8 +817,8 @@ final class SyncCoordinatorTests: XCTestCase {
         let status = await coordinator.settled
 
         let empty = SyncStatusLine.Queue(toSend: 0, needsUpdate: false, lastFetch: nil)
-        XCTAssertEqual(SyncStatusLine(status: oneStatus, queue: empty).text, "Up to date · 1 couldn't be sent: too large for iCloud")
-        XCTAssertEqual(SyncStatusLine(status: status, queue: empty).text, "Up to date · 3 couldn't be sent, mainly: too large for iCloud")
+        XCTAssertEqual(SyncStatusLine(status: oneStatus, queue: empty).text, "Up to date · 1 couldn’t be sent: too large for iCloud")
+        XCTAssertEqual(SyncStatusLine(status: status, queue: empty).text, "Up to date · 3 couldn’t be sent, mainly: too large for iCloud")
     }
 
     // qa: CLOUD-139:2
@@ -842,7 +842,7 @@ final class SyncCoordinatorTests: XCTestCase {
         let line = SyncStatusLine(status: status, queue: .init(toSend: 1, needsUpdate: false, lastFetch: nil))
         XCTAssertEqual(
             line.text,
-            "Your iCloud storage is full, so sync is paused. Free some up or get more in the Settings app. Your changes are saved on this device and send once there's room.")
+            "Your iCloud storage is full, so sync is paused. Free some up or get more in the Settings app. Your changes are saved on this device and send once there’s room.")
         XCTAssertEqual(afterASend, [], "a full account isn't sent to after every send")
         XCTAssertEqual(onAFetch, ids)
         XCTAssertEqual(statusOnceSaved, .upToDate)

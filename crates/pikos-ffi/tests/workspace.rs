@@ -10,10 +10,10 @@
 
 use pikos_ffi::workspace::FocusOutcome;
 use pikos_ffi::workspace::{
-    list_snapshots, move_repeat, place_on_repeat, read_repeat, restore_damaged_workspace,
-    write_repeat, CompletedScope, FolderAssignment, FolderScope, NewPage, PageEdit, PageQuery,
-    PageRepeat, ReadOnlyWorkspace, Repeat, RepeatEnds, RepeatFreq, SnapshotKind, Workspace,
-    WorkspaceError,
+    list_snapshots, move_repeat, place_on_repeat, read_repeat, repeat_label,
+    restore_damaged_workspace, write_repeat, CompletedScope, FolderAssignment, FolderScope,
+    NewPage, PageEdit, PageQuery, PageRepeat, ReadOnlyWorkspace, Repeat, RepeatEnds, RepeatFreq,
+    RepeatLabel, SnapshotKind, Workspace, WorkspaceError,
 };
 use pikos_ffi::{CalendarEntry, Occurrence};
 
@@ -2968,14 +2968,25 @@ async fn every_repeating_page_is_labelled_with_its_rule_and_no_other_page_is() {
     .await
     .unwrap();
 
-    let PageRepeat::Editable { label, .. } = ws.page_repeat(standup.id.clone()).await.unwrap()
-    else {
-        panic!("a daily repeat is editable");
+    let label = RepeatLabel {
+        short: "Daily".to_string(),
+        full: "Every day".to_string(),
     };
     assert_eq!(
         ws.repeat_labels().await.unwrap(),
         std::collections::HashMap::from([(standup.id, label)])
     );
+}
+
+#[test]
+fn a_repeats_short_label_names_its_days_and_the_full_one_says_the_whole_rule() {
+    let label = repeat_label("FREQ=WEEKLY;BYDAY=TU,TH".to_string());
+    assert_eq!(label.short, "Tue, Thu");
+    assert_eq!(label.full, "Every week on Tuesday, Thursday");
+
+    let unreadable = repeat_label("not a rule".to_string());
+    assert_eq!(unreadable.short, "Repeats");
+    assert_eq!(unreadable.full, "Repeats");
 }
 
 /// The anchor moves with the rule.

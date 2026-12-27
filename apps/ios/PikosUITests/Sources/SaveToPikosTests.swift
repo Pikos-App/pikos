@@ -38,7 +38,7 @@ final class SaveToPikosTests: PikosUITestCase {
 
         app.launch()
 
-        let alert = app.alerts["Couldn't add something you shared to Pikos"]
+        let alert = app.alerts["Couldn’t add something you shared to Pikos"]
         XCTAssertTrue(alert.exists(within: Self.timeout))
         alert.buttons["OK"].tap()
         showView("Inbox")

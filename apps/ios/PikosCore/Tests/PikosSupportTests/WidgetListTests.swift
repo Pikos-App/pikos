@@ -75,7 +75,7 @@ final class WidgetListTests: XCTestCase {
         XCTAssertEqual(
             WidgetList.failureNote(WorkspaceError.Refused(message: "Pikos has updated.")),
             "Open Pikos to finish updating")
-        XCTAssertEqual(WidgetList.failureNote(WorkspaceError.TooNew), "Can't read your pages")
+        XCTAssertEqual(WidgetList.failureNote(WorkspaceError.TooNew), "Can’t read your pages")
     }
 
     // qa: LIST-21:4

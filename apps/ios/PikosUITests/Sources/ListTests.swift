@@ -80,6 +80,7 @@ final class ListTests: PikosUITestCase {
         app.buttons["Delete forever"].firstMatch.tap()
         let confirm = app.sheets.buttons["Delete forever"].firstMatch
         XCTAssertTrue(confirm.exists(within: 5), "a permanent delete asks first")
+        XCTAssertTrue(app.staticTexts["“Old receipt” will be gone for good. You can’t undo this."].exists)
         confirm.tap()
         XCTAssertTrue(receipt.isGone(within: Self.timeout), "and the page leaves the trash")
         XCTAssertNil(pageId(titled: "Old receipt"), "gone from the workspace, not only the list")
@@ -90,6 +91,7 @@ final class ListTests: PikosUITestCase {
         app.buttons["Empty trash…"].firstMatch.tap()
         let empty = app.sheets.buttons["Empty trash"].firstMatch
         XCTAssertTrue(empty.exists(within: 5), "emptying asks first")
+        XCTAssertTrue(app.staticTexts["Every page in the trash will be gone for good. You can’t undo this."].exists)
         empty.tap()
         XCTAssertTrue(app.staticTexts["Nothing deleted"].exists(within: 5), "and the trash is empty")
         XCTAssertNil(pageId(titled: "Old flyer"))

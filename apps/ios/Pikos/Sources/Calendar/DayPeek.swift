@@ -334,9 +334,7 @@ struct DayPeek: View {
         let dropped = CalendarGeometry.dropAllDay(
             day: today, previousStart: page.scheduledStart, previousEnd: page.scheduledEnd)
         Task {
-            await store.move(
-                page, to: dropped.start, end: dropped.end,
-                saying: DayLabel.relative(today, today: DayLabel.today()))
+            await store.move(page, to: dropped.start, end: dropped.end)
         }
     }
 

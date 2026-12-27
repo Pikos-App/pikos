@@ -52,7 +52,7 @@ public enum WidgetList: Equatable, Sendable {
             return String(localized: "Open Pikos to finish updating")
         }
 
-        return String(localized: "Can't read your pages")
+        return String(localized: "Can’t read your pages")
     }
 
     /// Both reads come back in stored order, not the app's time order, so the widget sorts them.

@@ -78,7 +78,7 @@ struct PageListScreen: View {
                     } else {
                         Task {
                             guard await store.loadAllRows() else {
-                                store.errorMessage = String(localized: "Couldn't read the whole list, so nothing was selected.")
+                                store.errorMessage = String(localized: "Couldn’t read the whole list, so nothing was selected.")
                                 return
                             }
                             selection = Set(selectable.map(\.id))

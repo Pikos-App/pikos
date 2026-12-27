@@ -110,7 +110,7 @@ struct YourDataSettings: View {
                 Text("Restore a backup").sectionLabelStyle()
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Replaces everything on this phone with the backup. What's here now is backed up first, so you can come straight back.")
+                    Text("Replaces everything on this phone with the backup. What’s here now is backed up first, so you can come straight back.")
                     if let waiting = waitingText(then: String(localized: "restore")) {
                         WaitingNotice(text: waiting)
                     }
@@ -223,7 +223,7 @@ struct YourDataSettings: View {
         } footer: {
             if hasCalendars {
                 Text(
-                    "Off by default: events mirrored from a calendar are that calendar's copy, and your calendar app already has them."
+                    "Off by default: events mirrored from a calendar are that calendar’s copy, and your calendar app already has them."
                 )
             }
         }
@@ -297,15 +297,15 @@ struct YourDataSettings: View {
 
         switch count {
         case 0:
-            return String(localized: "Getting changes from iCloud. You can \(action) once they're here.")
+            return String(localized: "Getting changes from iCloud. You can \(action) once they’re here.")
         case 1:
             return String(
                 localized:
-                    "Sending 1 change to iCloud. You can \(action) once it's gone, so your other devices get it first.")
+                    "Sending 1 change to iCloud. You can \(action) once it’s gone, so your other devices get it first.")
         default:
             return String(
                 localized:
-                    "Sending \(count.formatted()) changes to iCloud. You can \(action) once they've gone, so your other devices get them first."
+                    "Sending \(count.formatted()) changes to iCloud. You can \(action) once they’ve gone, so your other devices get them first."
             )
         }
     }
@@ -315,10 +315,10 @@ struct YourDataSettings: View {
         guard case .stuck(let count) = deviceSync.unsentGuard else { return nil }
 
         return count == 1
-            ? String(localized: "1 change hasn't reached iCloud yet. \(action) now and your other devices never get it.")
+            ? String(localized: "1 change hasn’t reached iCloud yet. \(action) now and your other devices never get it.")
             : String(
                 localized:
-                    "\(count.formatted()) changes haven't reached iCloud yet. \(action) now and your other devices never get them."
+                    "\(count.formatted()) changes haven’t reached iCloud yet. \(action) now and your other devices never get them."
             )
     }
 
@@ -362,7 +362,7 @@ struct YourDataSettings: View {
         do {
             try await SpotlightIndexer.clear()
         } catch {
-            store.failure = FailureNotice(doing: "remove your pages from the home screen's search", error: error)
+            store.failure = FailureNotice(doing: "remove your pages from the home screen’s search", error: error)
         }
         closeSettings()
     }

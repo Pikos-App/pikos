@@ -69,9 +69,9 @@ struct ShareSheetView: View {
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("It'll be in your Inbox when you next open Pikos.")
+                    Text("It’ll be in your Inbox when you next open Pikos.")
                     if leavesSomethingOut {
-                        Text("Pikos saves links and text from here. The rest of what you shared won't be saved.")
+                        Text("Pikos saves links and text from here. The rest of what you shared won’t be saved.")
                     }
                 }
             }

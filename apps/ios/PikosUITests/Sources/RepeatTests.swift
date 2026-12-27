@@ -348,7 +348,7 @@ final class RepeatTests: PikosUITestCase {
             app.buttons["This and following dates"].exists, "the series' first date has nothing before it to keep")
         thisDate.tap()
 
-        let moved = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "moved to Tomorrow")).firstMatch
+        let moved = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "moved to tomorrow")).firstMatch
         XCTAssertTrue(moved.exists(within: 5), "the notice says one date moved")
         let standups = app.collectionViews.staticTexts.matching(identifier: "Standup")
         let twoRows = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 2"), object: standups)

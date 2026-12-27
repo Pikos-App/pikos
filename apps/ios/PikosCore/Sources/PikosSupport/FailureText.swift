@@ -12,9 +12,9 @@ extension WorkspaceError {
             return message
         case .InvalidInput:
             return String(
-                localized: "Pikos couldn't use what it was given. Try again, and if it keeps happening, report a bug from Settings › About.")
+                localized: "Pikos couldn’t use what it was given. Try again, and if it keeps happening, report a bug from Settings › About.")
         case .MadeByAnotherBuild:
-            return String(localized: "This workspace was made by a test build of Pikos that this one can't read.")
+            return String(localized: "This workspace was made by a test build of Pikos that this one can’t read.")
         case .NotFound(let entity, _):
             return String(localized: "That \(entity) no longer exists.")
         case .ReadOnly:
@@ -99,6 +99,6 @@ public struct FailureNotice: Equatable, Sendable {
 
     /// `doing` completes "Couldn't …", such as "save the page".
     public init(doing: String, error: Error) {
-        self.init(title: String(localized: "Couldn't \(doing)"), message: FailureText.message(error))
+        self.init(title: String(localized: "Couldn’t \(doing)"), message: FailureText.message(error))
     }
 }

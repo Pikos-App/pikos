@@ -54,7 +54,7 @@ final class DeviceSync {
             state = try await workspace.syncState()
         } catch {
             // Otherwise a phone that synced would quietly stop at launch.
-            fail("this device couldn't read whether sync was on", error)
+            fail("this device couldn’t read whether sync was on", error)
             return
         }
         guard state.started && !state.paused else { return }
@@ -85,7 +85,7 @@ final class DeviceSync {
         do {
             try await workspace()?.setSyncPaused(paused: true)
         } catch {
-            fail("turning sync off wasn't saved, so it may come back on at the next launch", error)
+            fail("turning sync off wasn’t saved, so it may come back on at the next launch", error)
             return
         }
         show(nil)
@@ -254,7 +254,7 @@ final class DeviceSync {
             Self.log.error(
                 "reading what waits to send failed: \(FailureText.kind(error), privacy: .public): \(FailureText.detail(error), privacy: .private)"
             )
-            counts = "Couldn't read what waits to send: \(FailureText.message(error))"
+            counts = "Couldn’t read what waits to send: \(FailureText.message(error))"
         }
         let queue = summary.map {
             SyncStatusLine.Queue(

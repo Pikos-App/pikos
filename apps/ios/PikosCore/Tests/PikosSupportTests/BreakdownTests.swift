@@ -94,7 +94,7 @@ final class BreakdownTests: XCTestCase {
     func testAReportThatCantReadThemDoesntSayThereWereNone() {
         let report = BugReport(runningOn: "Pikos", unreadable: CocoaError(.fileReadCorruptFile))
 
-        XCTAssertTrue(report.text.hasSuffix("couldn't be read, NSCocoaErrorDomain 259"), report.text)
+        XCTAssertTrue(report.text.hasSuffix("couldn’t be read, NSCocoaErrorDomain 259"), report.text)
         XCTAssertTrue(BugReport(runningOn: "Pikos", breakdowns: []).text.hasSuffix("none recorded"))
     }
 

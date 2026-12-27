@@ -42,7 +42,7 @@ private struct BugReportSheet: View {
                         }
                     } footer: {
                         if hasNoMailApp {
-                            Text("Couldn't open an email app. Copy the report and send it to \(BugReport.address).")
+                            Text("Couldn’t open an email app. Copy the report and send it to \(BugReport.address).")
                         } else {
                             Text(
                                 "Say what happened, then send it to \(BugReport.address). Pikos sends nothing by itself, and nothing from your pages is in here."

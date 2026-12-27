@@ -299,7 +299,7 @@ final class SettingsTests: PikosUITestCase {
         scroll(to: deleteAll)
         deleteAll.tap()
         let warning = app.alerts.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS %@", "1,284 changes haven't reached iCloud yet. Delete now")
+            NSPredicate(format: "label CONTAINS %@", "1,284 changes haven’t reached iCloud yet. Delete now")
         ).firstMatch
         XCTAssertTrue(warning.exists(within: Self.timeout), "the confirm says what would be lost")
         app.alerts.buttons["Cancel"].tap()

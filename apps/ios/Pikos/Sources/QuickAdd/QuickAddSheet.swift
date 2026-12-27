@@ -606,17 +606,20 @@ struct QuickAddSheet: View {
             open(.repeats)
         } label: {
             ControlChip(
-                title: repeatTitle, systemImage: "repeat",
-                tint: repeatTitle == nil ? nil : .textAction)
+                title: repeatLabel?.short, systemImage: "repeat",
+                tint: repeatLabel == nil ? nil : .textAction)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Repeat: \(repeatTitle ?? String(localized: "Does not repeat"))")
+        .accessibilityLabel("Repeat: \(repeatLabel?.full ?? String(localized: "Does not repeat"))")
     }
 
     /// What the page will repeat as, nil when it won't.
-    private var repeatTitle: String? {
-        if let rrule { return ParsedLine.label(of: rrule) }
-        return series.isEmpty ? nil : String(localized: "\(series.count) pages")
+    private var repeatLabel: RepeatLabel? {
+        if let rrule { return PikosCore.repeatLabel(rrule: rrule) }
+        guard !series.isEmpty else { return nil }
+
+        let pages = String(localized: "\(series.count) pages")
+        return RepeatLabel(short: pages, full: pages)
     }
 
     /// A tag can't be typed in a menu, so a new one is typed in the line, which the hint says.
@@ -736,7 +739,7 @@ struct QuickAddSheet: View {
 
     private func sayNothingWasSaved() {
         if store.errorMessage == nil {
-            store.errorMessage = String(localized: "Pikos couldn't save that page. Try again in a moment.")
+            store.errorMessage = String(localized: "Pikos couldn’t save that page. Try again in a moment.")
         }
     }
 
@@ -941,15 +944,8 @@ struct ParsedLine {
 
     /// What the line asked to repeat as, in words.
     var repeatLabel: String? {
-        if let rrule { return Self.label(of: rrule) }
+        if let rrule { return PikosCore.repeatLabel(rrule: rrule).full }
         return seriesDays.isEmpty ? nil : String(localized: "\(seriesDays.count) pages")
-    }
-
-    static func label(of rrule: String) -> String? {
-        switch readRepeat(rrule: rrule) {
-        case .editable(_, let label), .fixed(let label): return WorkspaceStore.asLabel(label)
-        case .never: return nil
-        }
     }
 
     /// `line` with its date and time taken out, for a date the controls hold instead. Nil with no

@@ -29,7 +29,7 @@ final class SyncFailureTests: XCTestCase {
             "Finish setting up iCloud in the Settings app to sync.")
         XCTAssertEqual(
             SyncStatusLine(status: .accountRestricted, queue: empty).text,
-            "iCloud is restricted on this device, so Pikos can't sync.")
+            "iCloud is restricted on this device, so Pikos can’t sync.")
     }
 
     func testAFullICloudAtFetchSaysStorageIsFull() {
@@ -45,7 +45,7 @@ final class SyncFailureTests: XCTestCase {
         let queue = SyncStatusLine.Queue(toSend: 3, needsUpdate: false, lastFetch: nil)
         XCTAssertEqual(
             SyncStatusLine(status: .offline, queue: queue).text,
-            "iCloud can't be reached. Your changes are saved on this device and sync once you're back online.")
+            "iCloud can’t be reached. Your changes are saved on this device and sync once you’re back online.")
     }
 
     // qa: IOS-233:5
