@@ -46,6 +46,13 @@ describe("Swift palette", () => {
     );
   });
 
+  it("carries the desktop's motion, in seconds", () => {
+    expect(swift).toContain("= (x1: 0.25, y1: 1, x2: 0.5, y2: 1)");
+    expect(swift).toContain("public static let quick: Double = 0.15");
+    expect(swift).toContain("public static let base: Double = 0.24");
+    expect(swift).toContain("public static let slow: Double = 0.32");
+  });
+
   it("carries the smart lists' icon colours in both schemes", () => {
     expect(swift).toContain(
       "public static let iconToday = TokenColor(light: 0xA8741AFF, dark: 0xD99A2BFF)"

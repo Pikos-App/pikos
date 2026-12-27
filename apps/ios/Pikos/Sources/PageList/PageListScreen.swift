@@ -263,9 +263,9 @@ struct PageListScreen: View {
         .background(.surfacePrimary)
         .environment(\.defaultMinListRowHeight, 44)
         .environment(\.defaultMinListHeaderHeight, 0)
-        // On a re-read after a write, not on more rows arriving: comparing every row and animating
-        // a window's insert is what made a long list hitch as it grew.
-        .animation(reduceMotion ? nil : .pkQuick, value: store.dataVersion)
+        // Never on more rows arriving: comparing every row and animating a window's insert makes a
+        // long list hitch as it grows.
+        .animation(reduceMotion ? nil : .desktopBase, value: store.rowChanges)
         .refreshable { await fetchEverything() }
         .onChange(of: sortMode, initial: true) { _, mode in store.listSort = mode }
     }

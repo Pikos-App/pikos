@@ -312,6 +312,9 @@ class PikosUITestCase: XCTestCase {
     /// What the app has announced after a tick in this test, in order.
     func spokenFeedback() -> [String] { feedback(in: "spoken.txt") }
 
+    /// Each animation the app has started for a change in this test, in order.
+    func movedFeedback() -> [String] { feedback(in: "moved.txt") }
+
     private func feedback(in name: String) -> [String] {
         (workspaceText(in: name) ?? "").split(separator: "\n").map(String.init)
     }

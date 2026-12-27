@@ -68,9 +68,18 @@ extension Font {
 }
 
 extension Animation {
-    /// The one length for motion: short enough that nobody waits on it. A move worth showing says
-    /// what it means in this time, and one that needs longer is there for its own sake.
+    /// The phone's own moves, like a pane, the drawer or a bar: short enough that nobody waits on it.
+    /// A move worth showing says what it means in this time, and one that needs longer is there for
+    /// its own sake.
     static let pkQuick = Animation.snappy(duration: 0.2)
+
+    /// A moment the desktop animates too, on its curve and at its length.
+    static let desktopBase = desktop(PikosMotion.base)
+
+    private static func desktop(_ duration: Double) -> Animation {
+        let curve = PikosMotion.easeOut
+        return .timingCurve(curve.x1, curve.y1, curve.x2, curve.y2, duration: duration)
+    }
 }
 
 extension View {

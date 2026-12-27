@@ -253,6 +253,41 @@ final class ListTests: PikosUITestCase {
         XCTAssertTrue(spinner.isGone(within: Self.timeout), "and the pull ends")
     }
 
+    // qa: IOS-246
+    func testRowsAndBlocksFadeWhenTheyChangeAndNotWhenTheViewDoes() {
+        let hour = min(max(Calendar.current.component(.hour, from: Date()), 7), 21)
+        let clock = "\(hour % 12 == 0 ? 12 : hour % 12)\(hour < 12 ? "am" : "pm")"
+        launch(with: ["Trip notes today", "Dentist today at \(clock) for 1h"], animated: true)
+        assertRowExists("Trip notes")
+        let atLaunch = times("rows")
+        alterWorkspace(
+            "UPDATE pages SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE title = 'Trip notes'")
+        pullDown(on: row(titled: "Trip notes"))
+        XCTAssertTrue(row(titled: "Trip notes").isGone(within: Self.timeout))
+        XCTAssertEqual(times("rows"), atLaunch + 1, "a row a sync takes out fades")
+
+        showView("Start here")
+        XCTAssertTrue(app.buttons["Connect your calendar"].exists(within: Self.timeout))
+        showView("Inbox")
+        assertRowExists("Dentist")
+        XCTAssertEqual(times("rows"), atLaunch + 1, "another view's rows are just there")
+
+        app.buttons["Calendar"].firstMatch.tap()
+        let block = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dentist'")).firstMatch
+        XCTAssertTrue(block.exists(within: Self.timeout), "the page is on the calendar")
+        let before = times("blocks")
+        app.buttons["Next"].firstMatch.tap()
+        app.buttons["Previous"].firstMatch.tap()
+        XCTAssertTrue(block.exists(within: Self.timeout))
+        XCTAssertEqual(times("blocks"), before, "another week's blocks are just there")
+
+        holdForMenu(block)
+        tapInMenu(app.buttons["Complete"].firstMatch)
+        wait(until: { self.times("blocks") == before + 1 })
+    }
+
+    private func times(_ moment: String) -> Int { movedFeedback().filter { $0 == moment }.count }
+
     // qa: IOS-09:2
     func testAnInboxRearrangedByHandKeepsItsOrderAfterARelaunch() {
         launch(with: ["Alpha errand", "Beta errand", "Gamma errand"], animated: true)

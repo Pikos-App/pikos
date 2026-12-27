@@ -27,11 +27,11 @@ private struct WriteFeedback: ViewModifier {
     }
 }
 
-/// What was played and said, a line each, in a UI test's own workspace folder: the simulator has no
-/// haptics or VoiceOver for a test to check.
+/// What was played, said and animated, a line each, in a UI test's own workspace folder: the
+/// simulator has no haptics or VoiceOver for a test to check, and a test can't see motion.
 enum FeedbackRecord {
     enum Kind: String {
-        case played, spoken
+        case played, spoken, moved
     }
 
     static func note(_ line: String, in kind: Kind) {

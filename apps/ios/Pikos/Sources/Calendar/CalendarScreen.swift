@@ -24,6 +24,11 @@ struct CalendarScreen: View {
     /// in day view.
     @State private var weekEntries: [CalendarEntry] = []
 
+    /// The days `entries` were read for.
+    @State private var shownRange: [String] = []
+    /// A dropped block is already where the finger left it, so it doesn't travel there again.
+    @State private var hasJustDropped = false
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
@@ -124,8 +129,9 @@ struct CalendarScreen: View {
         // editor, since the calendar's data is not `store.pages`.
         .task(id: reloadKey) {
             now = WallClockDay.instant(from: Date())
-            entries = await store.calendarRange(
-                from: dayStrings.first ?? "", to: dayStrings.last ?? "")
+            let range = dayStrings
+            let loaded = await store.calendarRange(from: range.first ?? "", to: range.last ?? "")
+            show(loaded, for: range)
             hasLoaded = true
             // The strip's week loads after the day: the day is what the reader waits for.
             if let first = stripDayStrings.first, let last = stripDayStrings.last {
@@ -275,7 +281,19 @@ struct CalendarScreen: View {
             }
     }
 
+    /// Fades blocks in and out only where a write or a sync changed the days already on screen.
+    private func show(_ loaded: [CalendarEntry], for range: [String]) {
+        let isSameRange = range == shownRange
+        let animates = isSameRange && !hasJustDropped && !reduceMotion && loaded != entries
+
+        withAnimation(animates ? .desktopBase : nil) { entries = loaded }
+        if animates { FeedbackRecord.note("blocks", in: .moved) }
+        shownRange = range
+        hasJustDropped = false
+    }
+
     private func drop(_ page: PageFacts, on day: String, at minute: Int) {
+        hasJustDropped = true
         let dropped = CalendarGeometry.dropSchedule(
             day: day, minute: minute, previousStart: page.scheduledStart, previousEnd: page.scheduledEnd)
         Task {
@@ -284,6 +302,7 @@ struct CalendarScreen: View {
     }
 
     private func dropAllDay(_ page: PageFacts, on day: String) {
+        hasJustDropped = true
         let dropped = CalendarGeometry.dropAllDay(
             day: day, previousStart: page.scheduledStart, previousEnd: page.scheduledEnd)
         Task {

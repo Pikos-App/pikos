@@ -9,7 +9,13 @@ import type {
   TypeStyleValue,
 } from "./token-types.ts";
 import { isColorValue } from "./token-types.ts";
-import { PRIMITIVE_GROUPS, SEMANTIC_GROUPS, tokenValue } from "./tokens.ts";
+import {
+  EASE_OUT_POINTS,
+  MOTION,
+  PRIMITIVE_GROUPS,
+  SEMANTIC_GROUPS,
+  tokenValue,
+} from "./tokens.ts";
 
 /** Straight (not premultiplied) sRGB, each channel 0-1. */
 export interface Rgba {
@@ -170,6 +176,11 @@ export function renderSwiftTokens(): string {
     (name) => `    public static let ${swiftName(name)}: Double = ${lengthPx(name)}`
   );
 
+  const motion = Object.entries(MOTION).map(
+    ([name, ms]) => `    public static let ${name}: Double = ${ms / 1000}`
+  );
+  const [x1, y1, x2, y2] = EASE_OUT_POINTS;
+
   return [
     "// GENERATED from packages/ui/src/tokens.ts by scripts/gen-ui-tokens.mjs — do not edit.",
     "",
@@ -183,6 +194,12 @@ export function renderSwiftTokens(): string {
     ...type,
     "",
     ...radii,
+    "}",
+    "",
+    "/// The desktop's motion: one ease-out curve, and three lengths in seconds.",
+    "public enum PikosMotion {",
+    `    public static let easeOut: (x1: Double, y1: Double, x2: Double, y2: Double) = (x1: ${x1}, y1: ${y1}, x2: ${x2}, y2: ${y2})`,
+    ...motion,
     "}",
     "",
   ].join("\n");

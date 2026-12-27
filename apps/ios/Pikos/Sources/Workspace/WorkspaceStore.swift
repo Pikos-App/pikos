@@ -134,6 +134,7 @@ public final class WorkspaceStore {
         didSet {
             guard listSort != oldValue, scope.listScope != nil else { return }
             loadedRows = 0
+            isNewList = true
             Task { await refresh() }
         }
     }
@@ -304,6 +305,21 @@ public final class WorkspaceStore {
     /// range.
     public private(set) var dataVersion = 0
 
+    /// Bumped in the same update that puts a write's or a sync's changed rows on screen, so the list
+    /// can animate on it. A view or an order just chosen, and a window read by scrolling, leave it
+    /// alone: those rows replace or extend the list rather than change it.
+    public private(set) var rowChanges = 0
+
+    /// True until the view and order last chosen have their first rows.
+    private var isNewList = true
+
+    private func noteRowChange() {
+        guard !isNewList else { return }
+
+        rowChanges += 1
+        FeedbackRecord.note("rows", in: .moved)
+    }
+
     /// Bumped by each save of the open page while it's typed in, its body or its header, which
     /// leaves `dataVersion` alone so the list isn't re-read on every keystroke. iCloud sync follows
     /// both, or typing would wait in the workspace until the editor closed.
@@ -329,6 +345,7 @@ public final class WorkspaceStore {
             hasLoadedCompleted = false
             loadedRows = 0
             nextWindow = nil
+            isNewList = true
             Waiting.started(.switchView)
             Task { await refresh() }
         }
@@ -536,7 +553,10 @@ public final class WorkspaceStore {
         do {
             // Sequential: two local SQLite queries in single-digit milliseconds gain nothing from
             // overlap.
-            sections = try await load(scope, generation: generation)
+            let loaded = try await load(scope, generation: generation)
+            if loaded != sections { noteRowChange() }
+            sections = loaded
+            isNewList = false
             try await refreshAroundTheList(workspace)
             Waiting.ended(.openPikos)
             Waiting.ended(.switchView)
@@ -615,6 +635,7 @@ public final class WorkspaceStore {
             return
         }
         sections = settled
+        noteRowChange()
         loadedRows -= removedFromWindow
 
         do {
@@ -850,6 +871,7 @@ public final class WorkspaceStore {
             completedTotal = result.total
             completedDone = result.done
             if replacing {
+                if hasLoadedCompleted && result.pages != completedPages { noteRowChange() }
                 completedPages = result.pages
             } else {
                 completedPages.append(contentsOf: result.pages)

@@ -81,3 +81,11 @@ public enum PikosToken {
     public static let radiusLg: Double = 8
     public static let radiusXl: Double = 12
 }
+
+/// The desktop's motion: one ease-out curve, and three lengths in seconds.
+public enum PikosMotion {
+    public static let easeOut: (x1: Double, y1: Double, x2: Double, y2: Double) = (x1: 0.25, y1: 1, x2: 0.5, y2: 1)
+    public static let base: Double = 0.24
+    public static let quick: Double = 0.15
+    public static let slow: Double = 0.32
+}
