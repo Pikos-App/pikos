@@ -124,9 +124,7 @@ final class SearchTests: PikosUITestCase {
     // qa: IOS-05:3
     func testSearchSuggestsThePageLastOpenedBeforeAnythingIsTyped() {
         launch(with: ["Trip notes today"])
-        assertRowExists("Trip notes")
-        app.staticTexts["Trip notes"].firstMatch.tap()
-        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
+        openPage("Trip notes")
         app.navigationBars.buttons.firstMatch.tap()
 
         app.buttons["Search"].firstMatch.tap()

@@ -525,7 +525,7 @@ public final class WorkspaceStore {
                         call the dentist monday 9am !high
                         book club thursday 7pm #friends
 
-                        Schedule. Swipe a page left to send it to Today or Tomorrow, or choose When for any other day. On the calendar, hold an empty slot until a block appears, then drag to set how long it runs.
+                        Schedule. Swipe a page left to send it to Tomorrow, or choose When for any other day. On the calendar, hold an empty slot until a block appears, then drag to set how long it runs.
 
                         Complete. Tick its box in the list, on the page, or on the calendar.
 

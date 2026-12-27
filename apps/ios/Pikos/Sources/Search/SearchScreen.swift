@@ -32,8 +32,9 @@ struct SearchScreen: View {
 
     /// No `NavigationStack` of its own: it is pushed onto the one on `Route.path`.
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
+        // A `List`, since only its rows take a swipe.
+        List {
+            Group {
                 if fullQuery.isEmpty {
                     // All at once: recents landing under chips already drawn pushed them down while the keyboard rose.
                     if hasLoadedRecents { suggestedPages }
@@ -41,8 +42,14 @@ struct SearchScreen: View {
                     matches
                 }
             }
-            .padding(.bottom, 24)
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.surfacePrimary)
         }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .environment(\.defaultMinListRowHeight, 0)
+        .contentMargins(.bottom, 24, for: .scrollContent)
         .scrollDismissesKeyboard(.immediately)
         .background(.surfacePrimary)
         .navigationTitle("Search")
@@ -318,6 +325,7 @@ private struct ResultRow: View {
         .contentShape(Rectangle())
         .modifier(
             SpokenPageRow(page: page, detail: detail?.text, actions: $actions) { route.open(page: page.id) })
+        .modifier(PageRowSwipe(page: page, actions: $actions))
         .contextMenu { PageActionsMenu(page: page, state: $actions) }
     }
 

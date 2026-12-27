@@ -442,11 +442,8 @@ final class ScreenTour: PikosUITestCase {
                     settle(1)
                     shot(section, 6, "Trash")
                     if let trashed = cell("Get 3 contractor quotes — kitchen") {
-                        trashed.swipeRight()
-                        shot(section, 7, "Trash: swipe to restore")
                         trashed.swipeLeft()
-                        trashed.swipeLeft()
-                        shot(section, 8, "Trash: swipe to delete forever")
+                        shot(section, 7, "Trash: swipe to restore or delete forever")
                     }
                 }
             }

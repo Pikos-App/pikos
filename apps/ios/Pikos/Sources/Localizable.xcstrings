@@ -683,7 +683,7 @@
     "Pages without a reminder of their own use the default, and a Focus silences those. A reminder you set on a page comes through a Focus." : {
 
     },
-    "Pages you haven't filed or dated wait here. Swipe one to send it to today or tomorrow." : {
+    "Pages you haven't filed or dated wait here. Swipe one left to send it to tomorrow, another day or a folder." : {
 
     },
     "Password" : {

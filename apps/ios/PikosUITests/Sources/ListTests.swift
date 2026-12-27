@@ -119,7 +119,7 @@ final class ListTests: PikosUITestCase {
         let standup = app.cells.containing(.staticText, identifier: "Standup").firstMatch
         XCTAssertTrue(standup.exists(within: Self.timeout))
 
-        standup.swipeRight()
+        standup.swipeLeft()
         app.buttons["Restore"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Restore “Standup”?"].exists(within: 5), "a calendar's page asks first")
         XCTAssertNotNil(pageColumn("deleted_at", titled: "Standup"), "and stays in the trash meanwhile")
@@ -263,34 +263,59 @@ final class ListTests: PikosUITestCase {
         XCTAssertFalse(app.buttons["Undo"].exists, "and nothing was moved")
     }
 
-    // qa: IOS-16:2
-    /// A left swipe offers the likeliest day, When and Folder.
-    func testARowSwipesLeftToADayWhenOrAFolder() {
-        launch(with: ["Book the car in"])
-        showView("Inbox")
-        assertRowExists("Book the car in")
-        row(titled: "Book the car in").swipeLeft()
-        XCTAssertTrue(app.buttons["Today"].exists(within: 5), "the likeliest day")
-        XCTAssertTrue(app.buttons["When"].exists, "any other day")
-        app.buttons["Folder"].firstMatch.tap()
-        XCTAssertTrue(
-            app.navigationBars["Move to folder"].exists(within: 5), "and the folder, in a sheet")
-    }
+    // qa: IOS-16
+    func testEveryListSwipesLeftToTheSameOptionsInTheSameOrder() {
+        launch(with: ["Book the car in", "Renew the passport", "Water the plants today", "Pay the rent tomorrow"])
+        let options = ["Tomorrow", "When", "Folder", "Delete"]
 
-    // qa: IOS-16:2
-    func testAFinishedRowSwipesLeftToADayAsAnOpenOneDoes() {
-        launch(with: ["Renew the passport"])
+        assertRowExists("Water the plants")
+        XCTAssertEqual(swipeOptions(on: row(titled: "Water the plants")), options, "Today")
+
+        showView("Upcoming")
+        assertRowExists("Pay the rent")
+        XCTAssertEqual(swipeOptions(on: row(titled: "Pay the rent")), options, "Upcoming")
+
         showView("Inbox")
         assertRowExists("Renew the passport")
-        app.buttons["Mark as done"].firstMatch.tap()
+        row(titled: "Renew the passport").buttons["Mark as done"].firstMatch.tap()
         let completed = app.buttons["Completed (1)"]
         XCTAssertTrue(completed.exists(within: Self.timeout))
         completed.tap()
         assertRowExists("Renew the passport")
+        XCTAssertEqual(swipeOptions(on: row(titled: "Renew the passport")), options, "Completed")
+        XCTAssertEqual(swipeOptions(on: row(titled: "Book the car in")), options, "Inbox")
 
-        row(titled: "Renew the passport").swipeLeft()
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(row(titled: "Book the car in").isGone(within: Self.timeout))
+        app.buttons["Search"].firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.exists(within: Self.timeout))
+        field.typeText("rent")
+        let result = app.buttons["Pay the rent"]
+        XCTAssertTrue(result.exists(within: Self.timeout))
+        XCTAssertEqual(swipeOptions(on: result), options, "Search")
 
-        XCTAssertTrue(app.buttons["When"].exists(within: 5), "a finished page still moves to a day")
+        app.navigationBars.buttons["Back"].firstMatch.tap()
+        app.buttons["Switch view"].firstMatch.tap()
+        app.buttons["Trash"].firstMatch.tap()
+        let trashed = row(titled: "Book the car in")
+        XCTAssertTrue(trashed.exists(within: Self.timeout))
+        XCTAssertEqual(swipeOptions(on: trashed), ["Restore", "Delete forever"], "Trash")
+    }
+
+    /// What a left swipe shows, from the screen's edge inwards.
+    private func swipeOptions(on element: XCUIElement) -> [String] {
+        element.swipeLeft()
+        let names = ["Today", "Tomorrow", "When", "Folder", "Delete", "Restore", "Delete forever"]
+        let shown = app.collectionViews.buttons.matching(NSPredicate(format: "label IN %@", names))
+        _ = shown.matching(NSPredicate(format: "label BEGINSWITH 'Delete'")).firstMatch.exists(within: 5)
+
+        // A trashed row also has a Restore button of its own, further in than the swipe's.
+        var seen = Set<String>()
+        return shown.allElementsBoundByIndex
+            .sorted { $0.frame.minX > $1.frame.minX }
+            .map(\.label)
+            .filter { seen.insert($0).inserted }
     }
 
     // qa: IOS-127

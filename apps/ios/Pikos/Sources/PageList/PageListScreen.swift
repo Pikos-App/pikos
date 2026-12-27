@@ -320,38 +320,7 @@ struct PageListScreen: View {
                 ? Color.surfaceSelected : Color.surfacePrimary)
         .listRowSeparatorTint(.borderSecondary)
         .alignmentGuide(.listRowSeparatorLeading) { _ in 44 }
-        // The likeliest day, any other day, and a folder. The checkbox completes, so nothing is on
-        // the other side. A full swipe never reaches Delete, so a calendar's page, with nothing else
-        // here, takes no full swipe.
-        .swipeActions(edge: .trailing, allowsFullSwipe: !page.scheduleLocked) {
-            if !page.scheduleLocked {
-                let day = Self.swipeDay(for: page.scheduledStart)
-                Button {
-                    Task { await store.send(facts, to: day) }
-                } label: {
-                    Label(day.label, systemImage: day.systemImage)
-                }
-                .tint(.interactiveFill)
-                Button {
-                    actions.sheet = .schedule(facts)
-                } label: {
-                    Label("When", systemImage: "calendar")
-                }
-                .tint(.interactiveFillNeutral)
-                Button {
-                    actions.sheet = .folder(facts)
-                } label: {
-                    Label("Folder", systemImage: "folder")
-                }
-                .tint(.interactiveFillNeutral)
-            }
-            Button(role: .destructive) {
-                actions.delete(facts, in: store)
-            } label: {
-                Label("Delete", systemImage: "trash")
-            }
-            .tint(.swipeDestructive)
-        }
+        .modifier(PageRowSwipe(page: facts, actions: $actions))
         .contextMenu { PageActionsMenu(page: facts, state: $actions) }
         .modifier(SchedulableRow(page: facts, isEnabled: !isSelecting && facts.canSendToDay))
     }
@@ -399,11 +368,6 @@ struct PageListScreen: View {
         .listRowBackground(Color.surfacePrimary)
         .listRowSeparator(.hidden)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-    }
-
-    private static func swipeDay(for scheduledStart: String?) -> WhenChoice {
-        guard let scheduledStart else { return .today }
-        return String(scheduledStart.prefix(10)) <= DayLabel.today() ? .tomorrow : .today
     }
 
     // MARK: - Finished work
@@ -628,7 +592,7 @@ struct PageListScreen: View {
         case .upcoming: return String(localized: "Pages scheduled in the next 7 days will appear here.")
         case .inbox:
             return String(
-                localized: "Pages you haven't filed or dated wait here. Swipe one to send it to today or tomorrow.")
+                localized: "Pages you haven't filed or dated wait here. Swipe one left to send it to tomorrow, another day or a folder.")
         case .folder(_, let name): return String(localized: "Nothing in \(name) yet.")
         }
     }

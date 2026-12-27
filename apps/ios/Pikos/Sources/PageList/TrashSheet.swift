@@ -125,17 +125,13 @@ struct TrashSheet: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibleLabel(page))
-        // The leading swipe restores, as it completes on the list. The button stays for anyone who
-        // does not swipe.
-        .swipeActions(edge: .leading) {
+        .swipeActions(edge: .trailing) {
             Button {
                 askOrRestore(page)
             } label: {
                 Label("Restore", systemImage: "arrow.uturn.backward")
             }
             .tint(.interactiveFill)
-        }
-        .swipeActions(edge: .trailing) {
             if !page.isSynced {
                 Button {
                     deletingForever = page
