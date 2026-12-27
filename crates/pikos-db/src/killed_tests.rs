@@ -222,7 +222,9 @@ async fn a_first_upload_killed_over_and_over_carries_on_and_arrives_whole() {
     close_pool(&from).await;
 
     let mut killed_partway = 0;
-    for round in 0..12u64 {
+    let mut round = 0u64;
+    // A slow machine sends its first batch later than twelve rounds reach.
+    while round < 12 || (killed_partway == 0 && round < 200) {
         let delay = Duration::from_millis(round * 5);
         let when = format!("round {round}, killed {delay:?} in");
         kill_after(spawn_child("child_uploading_a_workspace", &dir), delay);
@@ -251,6 +253,7 @@ async fn a_first_upload_killed_over_and_over_carries_on_and_arrives_whole() {
         }
         close_pool(&from).await;
         close_pool(&to).await;
+        round += 1;
     }
     assert!(killed_partway > 0, "no kill landed partway");
 
