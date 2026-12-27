@@ -533,14 +533,17 @@ struct RootView: View {
             withTransaction(\.disablesAnimations, true) { restoreView(of: place) }
 
             guard let pageId = place.pageId,
-                try await workspace.getPage(id: pageId) != nil,
                 try await !workspace.listTrashedPages().contains(where: { $0.id == pageId })
             else { return }
+
+            _ = try await workspace.getPage(id: pageId)
 
             let isElsewhere = route.wasSentSomewhere || !route.path.isEmpty
             if isElsewhere { return }
 
             withTransaction(\.disablesAnimations, true) { route.path = [.page(pageId)] }
+        } catch WorkspaceError.NotFound {
+            // Deleted for good since, which is routine.
         } catch {
             Self.log.error("couldn't go back to the place left off: \(FailureText.kind(error), privacy: .public)")
         }

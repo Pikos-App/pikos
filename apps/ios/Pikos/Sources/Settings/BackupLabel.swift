@@ -15,7 +15,7 @@ struct BackupLabel: View {
     }
 
     /// "Today at 9:41", in the wording the list uses for a schedule.
-    static func when(_ date: Date) -> String {
+    nonisolated static func when(_ date: Date) -> String {
         let day = DayLabel.relative(DayLabel.today(now: date), today: DayLabel.today())
         return String(localized: "\(day) at \(ClockTime.string(date))")
     }

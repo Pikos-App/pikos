@@ -1,6 +1,7 @@
 import XCTest
 
 /// One issue the system's accessibility audit raised on a surface of the tour.
+@MainActor
 struct AuditFinding {
     let surface: String
     let type: XCUIAccessibilityAuditType
@@ -27,9 +28,10 @@ struct AuditFinding {
 }
 
 /// An issue the tour reports without failing on it.
-struct KnownAuditIssue: Sendable {
+@MainActor
+struct KnownAuditIssue {
     let why: String
-    let covers: @Sendable (AuditFinding) -> Bool
+    let covers: @MainActor (AuditFinding) -> Bool
 
     static func covering(_ finding: AuditFinding) -> KnownAuditIssue? {
         all.first { $0.covers(finding) }
