@@ -5,7 +5,7 @@ import XCTest
 
 /// A workspace's engine in memory: pending records, what it built, what it was told was sent, and
 /// what it applied.
-private actor FakeStore: ReplicaStore {
+actor FakeStore: ReplicaStore {
     var pending: [RecordAddress] = []
     var records: [String: SyncRecord] = [:]
     var editedSinceBuilt: Set<String> = []
@@ -19,6 +19,8 @@ private actor FakeStore: ReplicaStore {
     }
 
     func edit(_ name: String) { editedSinceBuilt.insert(name) }
+
+    func unqueue(_ storeName: String) { pending.removeAll { $0.storeName == storeName } }
 
     func pendingRecords(limit: Int) async throws -> [RecordAddress] { Array(pending.prefix(limit)) }
 
@@ -124,12 +126,12 @@ private actor FakeStore: ReplicaStore {
     }
 }
 
-private let workspaceZone = CKRecordZone.ID(zoneName: "ws-test", ownerName: CKCurrentUserDefaultName)
+let workspaceZone = CKRecordZone.ID(zoneName: "ws-test", ownerName: CKCurrentUserDefaultName)
 /// The zone of a device that turned sync on before it saw this one. Apple's engine fetches every
 /// zone in the account, so its records arrive here too.
 private let otherDevicesZone = CKRecordZone.ID(zoneName: "ws-other", ownerName: CKCurrentUserDefaultName)
 
-private func page(_ id: String, title: String) -> SyncRecord {
+func page(_ id: String, title: String) -> SyncRecord {
     SyncRecord(
         name: "page:\(id)",
         fields: ["title_0": .text(title), "title_at": .text("0001"), "priority_0": .integer(2)]
@@ -804,7 +806,7 @@ final class SyncCoordinatorTests: XCTestCase {
         XCTAssertEqual(SyncStatusLine(status: status, queue: empty).text, "Up to date · 3 couldn't be sent, mainly: too large for iCloud")
     }
 
-    // qa: CLOUD-139
+    // qa: CLOUD-139:2
     func testAFullICloudSaysSoAndIsTriedAgainOnlyByAFetchUntilASaveGoesThrough() async throws {
         let store = FakeStore()
         await store.queue(page("p1", title: "Groceries"), storeName: "page:p1")
@@ -823,7 +825,9 @@ final class SyncCoordinatorTests: XCTestCase {
 
         XCTAssertFalse(sendAgain)
         let line = SyncStatusLine(status: status, queue: .init(toSend: 1, needsUpdate: false, lastFetch: nil))
-        XCTAssertEqual(line.text, "Your iCloud storage is full, so sync is paused. Changes send once there's room.")
+        XCTAssertEqual(
+            line.text,
+            "Your iCloud storage is full, so sync is paused. Free some up or get more in the Settings app. Your changes are saved on this device and send once there's room.")
         XCTAssertEqual(afterASend, [], "a full account isn't sent to after every send")
         XCTAssertEqual(onAFetch, ids)
         XCTAssertEqual(statusOnceSaved, .upToDate)

@@ -57,7 +57,9 @@ public struct SyncStatusLine: Equatable, Sendable {
 
         switch status {
         case .noAccount:
-            self.init(text: "Sign in to iCloud in the Settings app to sync.", action: .none)
+            self.init(
+                text: "Sign in to iCloud in the Settings app to sync. Your changes are saved on this device until then.",
+                action: .none)
         case .accountSettingUp:
             self.init(text: "Finish setting up iCloud in the Settings app to sync.", action: .none)
         case .accountRestricted:
@@ -76,7 +78,7 @@ public struct SyncStatusLine: Equatable, Sendable {
                 action: .uploadAgain)
         case .storageFull:
             self.init(
-                text: "Your iCloud storage is full, so sync is paused. Changes send once there's room.",
+                text: "Your iCloud storage is full, so sync is paused. Free some up or get more in the Settings app. Your changes are saved on this device and send once there's room.",
                 action: .none)
         case .deviceFull:
             self.init(

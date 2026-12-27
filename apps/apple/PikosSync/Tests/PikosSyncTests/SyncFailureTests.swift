@@ -18,7 +18,7 @@ final class SyncFailureTests: XCTestCase {
         XCTAssertEqual(SyncFailure.status(for: CKError(.notAuthenticated)), .noAccount)
     }
 
-    // qa: CLOUD-148
+    // qa: CLOUD-148:2
     func testAnICloudAccountStillBeingSetUpOrRestrictedSaysSoRatherThanToSignIn() {
         XCTAssertEqual(SyncFailure.status(for: CKError(.accountTemporarilyUnavailable)), .accountSettingUp)
         XCTAssertEqual(SyncFailure.status(for: CKError(.managedAccountRestricted)), .accountRestricted)

@@ -101,7 +101,7 @@ final class SyncStatusLineTests: XCTestCase {
     func testNoAccountSaysWhereToSignIn() {
         XCTAssertEqual(
             SyncStatusLine(status: .noAccount, queue: empty).text,
-            "Sign in to iCloud in the Settings app to sync.")
+            "Sign in to iCloud in the Settings app to sync. Your changes are saved on this device until then.")
     }
 
     // qa: CLOUD-144:3

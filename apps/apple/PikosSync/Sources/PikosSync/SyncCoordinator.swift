@@ -52,6 +52,10 @@ public actor SyncCoordinator {
     /// the next save that goes through. Meanwhile only a fetch queues records again, so a full
     /// account is tried every few minutes rather than after every send.
     private var storageFull = false
+    /// Set when iCloud has no account to sync with, signed out or still being set up, and cleared by
+    /// a sign-in or the next record that goes either way. Apple's engine reports a send or fetch
+    /// ended even when the account stopped it, so without this the line would say up to date.
+    private var accountTrouble: SyncStatus?
     /// Set when this device had no room to get a record ready, and cleared by the next one built.
     private var deviceFull = false
     /// Records whose last send failed, by store name. A record that keeps failing is left to Apple's
@@ -64,7 +68,7 @@ public actor SyncCoordinator {
     /// field the deployed schema rejects, resend every few seconds until the app quit.
     static let transientFailures: Set<CKError.Code> = [
         .networkFailure, .networkUnavailable, .zoneBusy, .serviceUnavailable, .requestRateLimited,
-        .notAuthenticated, .operationCancelled, .batchRequestFailed,
+        .notAuthenticated, .accountTemporarilyUnavailable, .operationCancelled, .batchRequestFailed,
     ]
 
     static let upkeepEvery: TimeInterval = 24 * 60 * 60
@@ -91,9 +95,13 @@ public actor SyncCoordinator {
         return addresses.map { CKRecord.ID(recordName: $0.storeName, zoneID: zone) }
     }
 
-    /// Whether any of `ids` is worth a send now: one that hasn't failed since it last went.
-    public func hasNewChanges(_ ids: [CKRecord.ID]) -> Bool {
-        ids.contains { !failing.contains($0.recordName) }
+    /// Whether any of `ids` is worth a send now: one that hasn't failed since it last went, or any at
+    /// all when a full iCloud is being tried again, since every one of those has failed.
+    public func hasNewChanges(_ ids: [CKRecord.ID], retryingFull: Bool = false) -> Bool {
+        let isTryingForRoom = retryingFull && storageFull
+        if isTryingForRoom { return !ids.isEmpty }
+
+        return ids.contains { !failing.contains($0.recordName) }
     }
 
     /// Whether a record is in the zone this device syncs in. The private database's zones all
@@ -140,6 +148,7 @@ public actor SyncCoordinator {
         var metadata: [(name: String, data: Data)] = []
         if !records.isEmpty {
             storageFull = false
+            accountTrouble = nil
         }
 
         for record in records {
@@ -191,6 +200,11 @@ public actor SyncCoordinator {
             return false
         }
 
+        let isAccountTrouble = code == .notAuthenticated || code == .accountTemporarilyUnavailable
+        if isAccountTrouble {
+            accountTrouble = SyncFailure.status(for: CKError(code))
+        }
+
         let isTransient = Self.transientFailures.contains(code)
         let outcome = isTransient ? "transient, sent again" : "refused for good"
         Self.log.error(
@@ -206,6 +220,7 @@ public actor SyncCoordinator {
 
     /// What the status line says once a send or fetch finishes.
     public var settled: SyncStatus {
+        if let accountTrouble { return accountTrouble }
         if storageFull { return .storageFull }
         if deviceFull { return .deviceFull }
         if let applyFailure, !unapplied.isEmpty { return applyFailure }
@@ -244,6 +259,11 @@ public actor SyncCoordinator {
     /// taken them, so a failure on either half has them asked for again.
     public func fetched(_ records: [CKRecord], deleted: [CKRecord.ID] = []) async throws {
         guard paused == nil else { return }
+
+        let hasArrivals = !records.isEmpty || !deleted.isEmpty
+        if hasArrivals {
+            accountTrouble = nil
+        }
 
         let gone = deleted.filter(isInZone)
         for id in gone {
@@ -411,7 +431,8 @@ public actor SyncCoordinator {
         hasFetchedSinceUpkeep = true
     }
 
-    /// What an account change puts on the status line. Another Apple ID signing in pauses sync.
+    /// What an account change puts on the status line. Another Apple ID signing in pauses sync. The
+    /// same one signing back in makes every change that failed meanwhile worth a send again.
     public func accountChanged(_ change: CKSyncEngine.Event.AccountChange.ChangeType) async throws
         -> SyncStatus?
     {
@@ -421,8 +442,11 @@ public actor SyncCoordinator {
                 paused = held
                 return held
             }
+            accountTrouble = nil
+            failing = []
             return .syncing()
         case .signOut:
+            accountTrouble = .noAccount
             return .noAccount
         case .switchAccounts:
             try await pause(.accountChanged)

@@ -192,9 +192,13 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
     /// to send and sends it now. Left to Apple's engine, a send waits on the system's schedule, which
     /// can hold a phone's edits for a day. A send that fails stays queued for the engine's own retry.
     public func localChangesHappened() async {
+        await send(retryingFull: false)
+    }
+
+    private func send(retryingFull: Bool) async {
         let asked = ContinuousClock.now
-        guard let engine, let ids = await queuePending(retryingFull: false) else { return }
-        guard await coordinator.hasNewChanges(ids) else { return }
+        guard let engine, let ids = await queuePending(retryingFull: retryingFull) else { return }
+        guard await coordinator.hasNewChanges(ids, retryingFull: retryingFull) else { return }
 
         do {
             try await engine.sendChanges()
@@ -221,6 +225,14 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
             onStatus(SyncFailure.status(for: error))
             return nil
         }
+    }
+
+    /// Apple's engine clears its pending lists at every account change, the zone's save included.
+    private func queueAfterSignIn(_ engine: CKSyncEngine) async {
+        guard await coordinator.paused == nil else { return }
+
+        engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: coordinator.zone))])
+        await queuePending(retryingFull: true)
     }
 
     /// Fetches now rather than waiting for a push: on launch, on foreground and focus, and every few
@@ -255,7 +267,7 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
         await retryUnapplied()
         await upkeep()
         // A fetch can queue rows to send again, which no local write announces.
-        await localChangesHappened()
+        await send(retryingFull: true)
     }
 
     /// Runs whether or not this fetch brought anything, since the failed one may have been the
@@ -321,6 +333,9 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
             case .accountChange(let change):
                 if let status = try await coordinator.accountChanged(change.changeType) {
                     onStatus(status)
+                }
+                if case .signIn = change.changeType {
+                    await queueAfterSignIn(syncEngine)
                 }
             case .willFetchChanges:
                 received = 0
