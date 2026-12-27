@@ -737,10 +737,10 @@ open class ReadOnlyWorkspace: ReadOnlyWorkspaceProtocol, @unchecked Sendable {
     /**
      * Open an existing workspace read-only.
      *
-     * Fails if the file does not exist rather than creating one, and never
-     * migrates: a widget must not be the process that changes the schema, and
-     * a widget that silently creates an empty database looks to the user like
-     * their notes have vanished.
+     * Fails if the file does not exist rather than creating one, since a widget
+     * that silently creates an empty database looks to the user like their notes
+     * have vanished. One this build would migrate is [`WorkspaceError::Refused`],
+     * through [`pikos_db::open_pool_current`].
      */
 public static func openExisting(path: String)async throws  -> ReadOnlyWorkspace  {
     return
@@ -12717,7 +12717,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_view_counts() != 37262) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pikos_ffi_checksum_constructor_readonlyworkspace_open_existing() != 14894) {
+    if (uniffi_pikos_ffi_checksum_constructor_readonlyworkspace_open_existing() != 50047) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_constructor_workspace_open() != 47348) {

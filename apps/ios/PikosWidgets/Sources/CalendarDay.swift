@@ -25,8 +25,8 @@ struct CalendarDay: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             header
-            if entry.failure != nil {
-                WidgetNote(text: "Can't read your pages")
+            if let failure = entry.failure {
+                WidgetNote(text: "\(failure)")
                 Spacer(minLength: 0)
             } else {
                 if !allDay.isEmpty { allDaySection }

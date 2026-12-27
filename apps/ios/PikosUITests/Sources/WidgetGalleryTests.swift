@@ -13,6 +13,14 @@ final class WidgetGalleryTests: PikosUITestCase {
         XCTAssertGreaterThan(color.blue, color.red, "the checkbox is \(color)")
     }
 
+    func testALockScreenLineThatCannotReadPagesSaysSoRatherThanNothingOpen() {
+        openGallery("lock")
+
+        let notes = app.staticTexts.matching(NSPredicate(format: "label == 'Open Pikos to finish updating'"))
+        XCTAssertTrue(notes.firstMatch.exists(within: Self.timeout))
+        XCTAssertEqual(notes.count, 2)
+    }
+
     // qa: IOS-173
     func testAWidgetsFirstDrawHasRows() {
         openGallery("placeholder")

@@ -101,21 +101,31 @@ struct ListChoice: AppEntity {
 
 struct ListChoiceQuery: EntityQuery {
     func entities(for identifiers: [String]) async throws -> [ListChoice] {
-        await all().filter { identifiers.contains($0.id) }
+        do {
+            return try await all().filter { identifiers.contains($0.id) }
+        } catch {
+            // Leaving a folder out here would turn its widget into Today until the workspace reads again.
+            return identifiers.map { id in
+                Self.views.first { $0.id == id } ?? ListChoice(id: id, name: String(localized: "Folder"))
+            }
+        }
     }
 
     func suggestedEntities() async throws -> [ListChoice] {
-        await all()
+        (try? await all()) ?? Self.views
     }
 
     func defaultResult() async -> ListChoice? {
         .today
     }
 
-    /// The three views, then the folders. A workspace that can't be read still offers the views.
-    private func all() async -> [ListChoice] {
-        let folders = (try? await WidgetWorkspace.open().listFolders()) ?? []
-        return [.today, .upcoming, .inbox] + folders.map(ListChoice.folder)
+    private static let views: [ListChoice] = [.today, .upcoming, .inbox]
+
+    /// The three views, then the folders.
+    private func all() async throws -> [ListChoice] {
+        let folders = try await WidgetWorkspace.open().listFolders()
+
+        return Self.views + folders.map(ListChoice.folder)
     }
 }
 
@@ -169,7 +179,7 @@ struct ListProvider: AppIntentTimelineProvider {
             let pages = try await list.source?.openPages(in: workspace) ?? []
             return ListEntry(date: .now, list: list, pages: pages, today: today, failure: nil)
         } catch {
-            return ListEntry(date: .now, list: list, pages: [], today: today, failure: FailureText.message(error))
+            return ListEntry(date: .now, list: list, pages: [], today: today, failure: WidgetList.failureNote(error))
         }
     }
 }
@@ -271,8 +281,8 @@ private struct HomeScreenView: View {
                 }
             }
 
-            if entry.failure != nil {
-                WidgetNote(text: "Can't read your pages")
+            if let failure = entry.failure {
+                WidgetNote(text: "\(failure)")
             } else if entry.pages.isEmpty {
                 WidgetNote(text: "Nothing open")
             } else {
@@ -297,7 +307,9 @@ private struct InlineView: View {
 
     var body: some View {
         Group {
-            if let next = entry.pages.first {
+            if let failure = entry.failure {
+                Text(failure)
+            } else if let next = entry.pages.first {
                 if let time = timeOfDay(next) {
                     Text("\(displayTitle(next)) · \(ClockTime.string(time))")
                 } else {
@@ -319,7 +331,7 @@ private struct CircularView: View {
         ZStack {
             AccessoryWidgetBackground()
             VStack(spacing: -2) {
-                Text("\(entry.pages.count)")
+                Text(entry.failure == nil ? "\(entry.pages.count)" : "–")
                     .font(.title2.weight(.semibold).monospacedDigit())
                 Text(entry.list.name)
                     .font(.caption2)
@@ -329,7 +341,7 @@ private struct CircularView: View {
             }
         }
         .widgetURL(entry.list.source?.link)
-        .accessibilityLabel("\(entry.pages.count) pages open in \(entry.list.name)")
+        .accessibilityLabel(entry.failure ?? String(localized: "\(entry.pages.count) pages open in \(entry.list.name)"))
     }
 }
 
@@ -349,8 +361,8 @@ private struct RectangularView: View {
             }
             .font(.caption.weight(.semibold))
 
-            if entry.failure != nil {
-                Text("Can't read your pages").font(.caption2).foregroundStyle(.secondary)
+            if let failure = entry.failure {
+                Text(failure).font(.caption2).foregroundStyle(.secondary)
             } else if entry.pages.isEmpty {
                 Text("Nothing open").font(.caption2).foregroundStyle(.secondary)
             } else {

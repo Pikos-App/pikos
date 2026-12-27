@@ -12,8 +12,8 @@ import WidgetKit
 
 enum WidgetWorkspace {
     /// The workspace, read-only, or a thrown error naming why not. `openExisting` never creates a
-    /// database and never migrates: a widget that woke before the app has run must show nothing,
-    /// not leave an empty workspace behind for the app to find.
+    /// database and never migrates: a widget that woke before the app has run, or before it has
+    /// opened since an update, shows `WidgetList.failureNote` instead of pages.
     static func open() async throws -> ReadOnlyWorkspace {
         let url = try WorkspaceLocation.databaseURL()
         return try await ReadOnlyWorkspace.openExisting(path: url.path)

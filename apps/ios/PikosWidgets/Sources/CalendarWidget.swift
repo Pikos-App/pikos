@@ -131,7 +131,7 @@ struct NowProvider: AppIntentTimelineProvider {
             return Timeline(entries: entries, policy: .after(WidgetClock.nextHour()))
         } catch {
             let entry = NowEntry(
-                date: now, plan: NowPlan(items: [], now: now), pages: [], failure: FailureText.message(error))
+                date: now, plan: NowPlan(items: [], now: now), pages: [], failure: WidgetList.failureNote(error))
             return Timeline(entries: [entry], policy: .after(WidgetClock.nextHour()))
         }
     }
@@ -213,8 +213,8 @@ private struct NowHeadline: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            if entry.failure != nil {
-                WidgetNote(text: "Can't read your pages")
+            if let failure = entry.failure {
+                WidgetNote(text: "\(failure)")
             } else if let current = entry.page(entry.plan.current?.id), let end = entry.plan.current?.end {
                 label("Now", systemImage: "circle.fill")
                 Text(displayTitle(current))
@@ -300,7 +300,9 @@ private struct NowInline: View {
     let entry: NowEntry
 
     var body: some View {
-        if let current = entry.page(entry.plan.current?.id), let end = entry.plan.current?.end {
+        if let failure = entry.failure {
+            Text(failure)
+        } else if let current = entry.page(entry.plan.current?.id), let end = entry.plan.current?.end {
             Text("\(displayTitle(current)) · ends \(ClockTime.string(end))")
         } else if let until = entry.plan.freeUntil {
             Text("Free until \(ClockTime.string(until))")

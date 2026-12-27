@@ -456,6 +456,31 @@ async fn a_read_only_workspace_refuses_to_create_a_database() {
 }
 
 #[tokio::test]
+async fn a_read_only_open_refuses_a_workspace_one_migration_behind_and_leaves_it_unmigrated() {
+    let tmp = TempWorkspace::new();
+    let pool = pikos_db::open_pool(&tmp.path).await.unwrap();
+    sqlx::query(
+        "DELETE FROM _sqlx_migrations WHERE version = (SELECT MAX(version) FROM _sqlx_migrations)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    pikos_db::close_pool(&pool).await;
+    let before = pikos_db::migration_versions(&tmp.path).await.unwrap();
+
+    let opened = ReadOnlyWorkspace::open_existing(tmp.path.clone()).await;
+
+    assert!(
+        matches!(opened, Err(WorkspaceError::Refused { .. })),
+        "{opened:?}"
+    );
+    assert_eq!(
+        pikos_db::migration_versions(&tmp.path).await.unwrap(),
+        before
+    );
+}
+
+#[tokio::test]
 async fn a_read_only_handle_lists_folders() {
     // The Shortcuts folder picker reads through this, since a writable handle would be a second writer.
     let tmp = TempWorkspace::new();

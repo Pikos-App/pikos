@@ -68,11 +68,14 @@ private func openWorkspace() async throws -> Workspace {
 /// while the user is still assembling a shortcut, and a writable handle there would be a second
 /// writer, so the type enforces the rule. `openExisting` refuses to create a database: a picker
 /// shown before the app has ever run must come back empty, not leave an empty workspace behind.
-/// workspace behind for the app to find.
+/// It also refuses a workspace the last update hasn't migrated. This is the app's process, so it
+/// migrates that one itself, and a shortcut run before the app is opened still works.
 private func openForReading() async throws -> ReadOnlyWorkspace {
     do {
         let url = try WorkspaceLocation.databaseURL()
         return try await ReadOnlyWorkspace.openExisting(path: url.path)
+    } catch WorkspaceError.Refused {
+        return try await openWorkspace().readOnly()
     } catch {
         throw await openFailure(error)
     }

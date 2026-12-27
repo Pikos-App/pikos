@@ -1196,15 +1196,8 @@ impl Workspace {
     /// refused rather than changed.
     #[uniffi::constructor]
     pub async fn open_current(path: String) -> Result<Arc<Self>, WorkspaceError> {
-        let pool = pikos_db::open_pool_current(&path)
-            .await
-            .map_err(|error| match error {
-                AppError::Conflict(_) => WorkspaceError::from(error),
-                other => WorkspaceError::opening(other),
-            })?;
-
         Ok(Arc::new(Workspace {
-            pool,
+            pool: open_current_pool(&path).await?,
             reads: Default::default(),
             keychain: pikos_calendar_sync::Keychain::system(),
         }))
@@ -3635,10 +3628,10 @@ pub struct ReadOnlyWorkspace {
 impl ReadOnlyWorkspace {
     /// Open an existing workspace read-only.
     ///
-    /// Fails if the file does not exist rather than creating one, and never
-    /// migrates: a widget must not be the process that changes the schema, and
-    /// a widget that silently creates an empty database looks to the user like
-    /// their notes have vanished.
+    /// Fails if the file does not exist rather than creating one, since a widget
+    /// that silently creates an empty database looks to the user like their notes
+    /// have vanished. One this build would migrate is [`WorkspaceError::Refused`],
+    /// through [`pikos_db::open_pool_current`].
     #[uniffi::constructor]
     pub async fn open_existing(path: String) -> Result<Arc<Self>, WorkspaceError> {
         if !std::path::Path::new(&path).exists() {
@@ -3649,10 +3642,10 @@ impl ReadOnlyWorkspace {
                 detail: format!("no workspace at {path}"),
             });
         }
-        let pool = pikos_db::open_pool(&path)
-            .await
-            .map_err(WorkspaceError::opening)?;
-        Ok(Arc::new(ReadOnlyWorkspace { pool }))
+
+        Ok(Arc::new(ReadOnlyWorkspace {
+            pool: open_current_pool(&path).await?,
+        }))
     }
 
     /// The app's search, for Siri finding a page by name.
@@ -3708,6 +3701,16 @@ impl ReadOnlyWorkspace {
         Ok(folders.into_iter().map(folder_of).collect())
     }
 }
+
+async fn open_current_pool(path: &str) -> Result<sqlx::SqlitePool, WorkspaceError> {
+    pikos_db::open_pool_current(path)
+        .await
+        .map_err(|error| match error {
+            AppError::Conflict(_) => WorkspaceError::from(error),
+            other => WorkspaceError::opening(other),
+        })
+}
+
 /// Shared by both handles. A free function rather than a trait: it needs the
 /// pool and nothing else, and two one-line forwarding methods are cheaper to
 /// read than a trait with two implementors.

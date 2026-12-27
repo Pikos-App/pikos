@@ -74,6 +74,8 @@
                     }
                 }
                 LockTile(.accessoryRectangular) { ListWidgetView(entry: sample.empty, family: .accessoryRectangular) }
+                LockTile(.accessoryInline) { ListWidgetView(entry: sample.listFailure, family: .accessoryInline) }
+                LockTile(.accessoryInline) { NowWidgetView(entry: sample.nowFailure, family: .accessoryInline) }
                 Text("Now").font(.caption).foregroundStyle(.secondary)
                 LockTile(.accessoryInline) { NowWidgetView(entry: sample.nowFree, family: .accessoryInline) }
                 LockTile(.accessoryInline) { NowWidgetView(entry: sample.nowBusy, family: .accessoryInline) }
@@ -269,7 +271,7 @@
                 pages: [Self.page("r1", "Replace countertops"), Self.page("r2", "Repaint cabinets")],
                 today: todayKey, failure: nil)
             listFailure = ListEntry(
-                date: now, list: .today, pages: [], today: todayKey, failure: "The workspace could not be opened.")
+                date: now, list: .today, pages: [], today: todayKey, failure: "Open Pikos to finish updating")
 
             let between = calendar.date(byAdding: .minute, value: 30, to: rounded) ?? now
             nowFree = Self.now(at: between, pages: todayPages)
@@ -280,7 +282,7 @@
             nowLong = Self.now(at: now, pages: [meeting, tax, mom])
             nowEmpty = Self.now(at: now, pages: [])
             nowFailure = NowEntry(
-                date: now, plan: NowPlan(items: [], now: now), pages: [], failure: "The workspace could not be opened.")
+                date: now, plan: NowPlan(items: [], now: now), pages: [], failure: "Open Pikos to finish updating")
         }
 
         private static func now(at instant: Date, pages: [PageSummary]) -> NowEntry {

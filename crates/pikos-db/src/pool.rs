@@ -256,8 +256,7 @@ pub async fn open_pool(path: &str) -> AppResult<SqlitePool> {
     open_pool_checkpointing(path, Checkpoints::Inline).await
 }
 
-/// Opens the workspace at `path` for one short write from outside the app, a home-screen
-/// widget's tick, with none of [`open_pool`]'s work: it never creates the file, snapshots it,
+/// Opens the workspace at `path` for a home-screen widget's refresh or tick, with none of [`open_pool`]'s work: it never creates the file, snapshots it,
 /// migrates it or rebuilds its search index.
 ///
 /// An extension has little memory and a few seconds to run, so on a large workspace iOS can kill

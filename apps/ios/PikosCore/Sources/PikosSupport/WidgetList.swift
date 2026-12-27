@@ -45,6 +45,16 @@ public enum WidgetList: Equatable, Sendable {
         try await workspace.setPageStatus(pageId: pageId, done: done)
     }
 
+    /// What a widget shows in place of its pages when it couldn't read them. A read is refused only
+    /// for a workspace this build would migrate, which the app does the next time it opens.
+    public static func failureNote(_ error: Error) -> String {
+        if case WorkspaceError.Refused = error {
+            return String(localized: "Open Pikos to finish updating")
+        }
+
+        return String(localized: "Can't read your pages")
+    }
+
     /// Both reads come back in stored order, not the app's time order, so the widget sorts them.
     private static func inTimeOrder(_ a: PageSummary, _ b: PageSummary) -> Bool {
         PageSort.instant(of: a.scheduledStart ?? "") < PageSort.instant(of: b.scheduledStart ?? "")

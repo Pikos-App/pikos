@@ -71,6 +71,13 @@ final class WidgetListTests: XCTestCase {
         XCTAssertEqual(page.scheduledStart, tomorrow)
     }
 
+    func testAWidgetAfterAnUpdateSaysToOpenPikosAndAnyOtherFailureSaysItCantRead() async {
+        XCTAssertEqual(
+            WidgetList.failureNote(WorkspaceError.Refused(message: "Pikos has updated.")),
+            "Open Pikos to finish updating")
+        XCTAssertEqual(WidgetList.failureNote(WorkspaceError.TooNew), "Can't read your pages")
+    }
+
     // qa: LIST-21:4
     func testTodayIsInTimeOrderWithTheAllDayPageAfterTheTimedOnes() async throws {
         let workspace = try await Workspace.open(path: path)
