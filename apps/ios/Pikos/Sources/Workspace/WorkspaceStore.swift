@@ -364,6 +364,10 @@ public final class WorkspaceStore {
     /// still goes through a method here or on that store.
     public var handle: Workspace? { workspace }
 
+    /// Whether Today asks for a first page: from a first launch until any page is added or arrives
+    /// from another device. Not kept, so quitting ends it too, as on the desktop.
+    public private(set) var invitesFirstPage = false
+
     public init() {}
 
     /// Open the workspace and load the first screen's worth of data. Separate from `init` because
@@ -449,6 +453,8 @@ public final class WorkspaceStore {
     /// A seed that fails isn't worth an alert at first launch: the workspace works without it.
     private func seedStartHere() async {
         guard let workspace else { return }
+        invitesFirstPage = true
+
         let folder: Folder
         do {
             folder = try await workspace.createFolder(
@@ -594,6 +600,12 @@ public final class WorkspaceStore {
 
         await ensureStarted()
         return workspace != nil
+    }
+
+    /// Read again after iCloud brought changes in.
+    func refreshFromOtherDevices() async {
+        invitesFirstPage = false
+        await refresh()
     }
 
     public func refresh() async {
@@ -1113,6 +1125,7 @@ public final class WorkspaceStore {
         guard let workspace else { return nil }
         do {
             let created = try await workspace.createPage(page: page)
+            invitesFirstPage = false
             countTime(created.scheduledStart)
             await refresh()
             noticeIfOutOfView([created])
@@ -1148,6 +1161,7 @@ public final class WorkspaceStore {
         }
         guard !filed.isEmpty else { return }
 
+        invitesFirstPage = false
         await refresh()
         noticeIfOutOfView(filed)
     }
@@ -1859,6 +1873,7 @@ public final class WorkspaceStore {
                 folderId: folderId,
                 timezone: TimeZone.current.identifier
             )
+            invitesFirstPage = false
             await countReminder(addedWith: created)
             await refresh()
             noticeIfOutOfView(created)

@@ -63,7 +63,7 @@ struct PikosApp: App {
         let device = DeviceSync(
             workspace: { pages.handle },
             onApplied: {
-                await pages.refresh()
+                await pages.refreshFromOtherDevices()
                 // In use, the screens re-plan once the changes stop. A push can wake the app with no
                 // screen, or for too few seconds to wait, and a page ticked elsewhere must not ring.
                 if UIApplication.shared.applicationState != .active { await scheduler.sync() }

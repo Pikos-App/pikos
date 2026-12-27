@@ -31,7 +31,7 @@ final class ListTests: PikosUITestCase {
         formatter.dateFormat = "yyyy-MM-dd"
         let tomorrow = formatter.string(from: Calendar.current.date(byAdding: .day, value: 1, to: Date())!)
 
-        XCTAssertTrue(app.staticTexts["Nothing scheduled for today"].exists(within: Self.timeout), "Today is left for your own first page")
+        XCTAssertTrue(app.staticTexts["What’s coming up this week?"].exists(within: Self.timeout), "Today is left for your own first page")
         XCTAssertEqual(scheduledStart(titled: "Welcome to Pikos"), "\(tomorrow)T09:00:00")
         XCTAssertEqual(scheduledStart(titled: "How it works"), "\(tomorrow)T09:30:00")
         XCTAssertNil(scheduledStart(titled: "Gestures & tips"), "and the tips stay undated")
@@ -39,6 +39,27 @@ final class ListTests: PikosUITestCase {
         let neverReminds = "(SELECT group_concat(minutes_before) FROM page_reminders r WHERE r.page_id = pages.id)"
         XCTAssertEqual(pageColumn(neverReminds, titled: "Welcome to Pikos"), "-1", "the dated pages never remind")
         XCTAssertEqual(pageColumn(neverReminds, titled: "How it works"), "-1")
+    }
+
+    // qa: IOS-244:2
+    func testAFirstLaunchAsksForOnePageAndStopsOnceOneIsAdded() {
+        let question = app.staticTexts["What’s coming up this week?"].firstMatch
+        XCTAssertTrue(question.exists(within: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Try “Call the dentist today 3pm”"].exists, "the Mac's example, in its words")
+        XCTAssertTrue(app.buttons["Connect a calendar"].exists)
+
+        app.buttons["Add a page"].firstMatch.tap()
+        let input = textInput("What needs doing?")
+        XCTAssertTrue(input.exists(within: Self.timeout))
+        XCTAssertTrue(app.keyboards.firstMatch.exists(within: Self.timeout), "one tap and you can type")
+        app.typeText("Buy stamps tomorrow")
+        app.buttons["Add"].firstMatch.tap()
+
+        XCTAssertTrue(
+            app.staticTexts["Nothing scheduled for today"].exists(within: Self.timeout),
+            "a page for tomorrow leaves Today empty, and nothing is asked again")
+        XCTAssertFalse(question.exists)
+        XCTAssertFalse(app.buttons["Connect a calendar"].exists)
     }
 
     // qa: IOS-158

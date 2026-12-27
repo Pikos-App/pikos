@@ -216,6 +216,21 @@ final class LargeTextTests: PikosUITestCase {
         XCTAssertEqual(input.value as? String, "Ideas for the garden #home")
     }
 
+    // qa: IOS-244:2
+    func testAtTheLargestTextAFirstLaunchScrollsToAddAPageAndConnectACalendar() {
+        launch(arguments: Self.largestText)
+        let question = app.staticTexts["What’s coming up this week?"].firstMatch
+        XCTAssertTrue(question.exists(within: Self.timeout))
+        let bar = app.buttons["New page"].firstMatch
+
+        let connect = app.buttons["Connect a calendar"].firstMatch
+        for _ in 0..<4 where connect.frame.maxY > bar.frame.minY { question.swipeUp() }
+        XCTAssertLessThanOrEqual(connect.frame.maxY, bar.frame.minY, "the foot of the screen clears the bar")
+
+        app.buttons["Add a page"].firstMatch.tap()
+        XCTAssertTrue(textInput("What needs doing?").exists(within: Self.timeout))
+    }
+
     // qa: IOS-196
     func testAtTheLargestTextQuickAddsPlaceholderWrapsOntoMoreLines() {
         relaunchAtTheLargestText()

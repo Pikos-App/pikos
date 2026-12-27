@@ -100,6 +100,9 @@
     "Add" : {
 
     },
+    "Add a page" : {
+
+    },
     "Add a tag" : {
 
     },
@@ -232,6 +235,9 @@
 
     },
     "Connect" : {
+
+    },
+    "Connect a calendar" : {
 
     },
     "Connect a CalDAV server — Fastmail, iCloud, Nextcloud — and its events appear in Pikos as pages you can see but not edit." : {
@@ -981,6 +987,9 @@
     "Try “%@”" : {
 
     },
+    "Try “Call the dentist today 3pm”" : {
+
+    },
     "Type a sentence and Pikos reads the date, priority and tags out of it" : {
 
     },
@@ -1018,6 +1027,9 @@
 
     },
     "What are you looking for?" : {
+
+    },
+    "What’s coming up this week?" : {
 
     },
     "What needs doing?" : {

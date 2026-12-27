@@ -534,8 +534,14 @@ struct PageListScreen: View {
     private var emptyState: some View {
         GeometryReader { pane in
             ScrollView {
-                emptyMessage
-                    .frame(maxWidth: .infinity, minHeight: pane.size.height)
+                Group {
+                    if store.scope == .today && store.invitesFirstPage {
+                        FirstPageInvitation(offersCalendar: !hasConnectedCalendar)
+                    } else {
+                        emptyMessage
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: pane.size.height)
             }
             .refreshable { await fetchEverything() }
         }

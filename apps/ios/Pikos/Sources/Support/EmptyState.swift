@@ -4,10 +4,10 @@ import SwiftUI
 /// empty part of a screen says so in one line of text instead.
 struct EmptyState<Detail: View>: View {
     private let message: String
-    private let systemImage: String
+    private let systemImage: String?
     private let detail: Detail
 
-    init(_ message: String, systemImage: String, @ViewBuilder detail: () -> Detail) {
+    init(_ message: String, systemImage: String? = nil, @ViewBuilder detail: () -> Detail) {
         self.message = message
         self.systemImage = systemImage
         self.detail = detail()
@@ -15,11 +15,13 @@ struct EmptyState<Detail: View>: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: systemImage)
-                // access-ok: decoration, and growing it pushes the message down at the largest sizes.
-                .font(.system(size: 28, weight: .thin))
-                .foregroundStyle(.textTertiary)
-                .accessibilityHidden(true)
+            if let systemImage {
+                Image(systemName: systemImage)
+                    // access-ok: decoration, and growing it pushes the message down at the largest sizes.
+                    .font(.system(size: 28, weight: .thin))
+                    .foregroundStyle(.textTertiary)
+                    .accessibilityHidden(true)
+            }
             VStack(spacing: 4) {
                 Text(message)
                     .font(.pkUI)
