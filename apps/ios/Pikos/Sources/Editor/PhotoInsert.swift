@@ -19,8 +19,9 @@ enum PhotoInsert {
         _ item: PhotosPickerItem, into assets: URL, pageId: String, controller: EditorController,
         store: WorkspaceStore
     ) async {
+        guard let data = await load(item, pageId: pageId, store: store) else { return }
+
         do {
-            guard let data = try await item.loadTransferable(type: Data.self) else { return }
             let name: String
             let bytes: Data
             if let ext = AssetName.storableExtension(for: item.supportedContentTypes) {
@@ -43,5 +44,24 @@ enum PhotoInsert {
             log.error("adding a photo to \(pageId, privacy: .public) failed: \(FailureText.kind(error), privacy: .public)")
             store.failure = FailureNotice(doing: "add the photo", error: error)
         }
+    }
+
+    /// A photo kept in iCloud is downloaded here, so a phone that's offline fails at this step. The
+    /// picker's own error says only that a representation couldn't be loaded.
+    private static func load(_ item: PhotosPickerItem, pageId: String, store: WorkspaceStore) async -> Data? {
+        do {
+            if let data = try await item.loadTransferable(type: Data.self) { return data }
+            log.error("a picked photo for \(pageId, privacy: .public) came with nothing to load")
+        } catch {
+            log.error(
+                "loading a photo for \(pageId, privacy: .public) failed: \(FailureText.kind(error), privacy: .public): \(error.localizedDescription, privacy: .private)"
+            )
+        }
+        store.failure = FailureNotice(
+            title: String(localized: "Couldn't add the photo"),
+            message: String(
+                localized:
+                    "The photo couldn't be loaded. If it's kept in iCloud, check your connection, then add it again."))
+        return nil
     }
 }

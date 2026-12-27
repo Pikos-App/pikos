@@ -14,7 +14,7 @@ import Foundation
 /// the next save merges again.
 ///
 /// Typing whose save failed exists only on screen, so no stored body is offered over it; the next
-/// save merges the two.
+/// save, or `saveAgain()`, merges the two.
 @MainActor
 public final class OpenPageBody {
     /// Writes `typed` over `base` and returns the body stored after, or nil if nothing was written.
@@ -73,6 +73,19 @@ public final class OpenPageBody {
     }
 
     private var hasUnsavedTyping: Bool { shown != base }
+
+    /// Typing whose save failed, tried once more. Without it the words wait for the next keystroke.
+    public func saveAgain() {
+        guard hasUnsavedTyping, waiting == nil else { return }
+
+        waiting = shown
+        startWork()
+    }
+
+    /// What is on screen and not stored, for whoever keeps it once the screen goes.
+    public var unsaved: (typed: String, base: String)? {
+        hasUnsavedTyping ? (shown, base) : nil
+    }
 
     /// The editor's answer to the oldest body it took.
     public func answered(applied: Bool) {

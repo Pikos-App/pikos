@@ -52,6 +52,8 @@ public actor SyncCoordinator {
     /// the next save that goes through. Meanwhile only a fetch queues records again, so a full
     /// account is tried every few minutes rather than after every send.
     private var storageFull = false
+    /// Set when this device had no room to get a record ready, and cleared by the next one built.
+    private var deviceFull = false
     /// Records whose last send failed, by store name. A record that keeps failing is left to Apple's
     /// engine, which backs off, rather than sent again at every check for local changes.
     private var failing: Set<String> = []
@@ -110,6 +112,10 @@ public actor SyncCoordinator {
         let built: OutgoingRecord?
         do {
             built = try await store.buildRecords(names: [name]).first
+            deviceFull = false
+        } catch let error as DeviceFull {
+            deviceFull = true
+            throw error
         } catch {
             refusedForGood.insert(id.recordName)
             refusedCauses[id.recordName] = .unbuildable
@@ -201,6 +207,7 @@ public actor SyncCoordinator {
     /// What the status line says once a send or fetch finishes.
     public var settled: SyncStatus {
         if storageFull { return .storageFull }
+        if deviceFull { return .deviceFull }
         if let applyFailure, !unapplied.isEmpty { return applyFailure }
         guard !refusedForGood.isEmpty else { return .upToDate }
 

@@ -22,11 +22,16 @@ private actor FakeStore: ReplicaStore {
 
     func pendingRecords(limit: Int) async throws -> [RecordAddress] { Array(pending.prefix(limit)) }
 
+    var isDeviceFull = false
+
+    func fillDevice(_ isFull: Bool = true) { isDeviceFull = isFull }
+
     var unbuildable: Set<String> = []
 
     func failBuilding(_ name: String) { unbuildable.insert(name) }
 
     func buildRecords(names: [String]) async throws -> [OutgoingRecord] {
+        if isDeviceFull { throw DeviceFull() }
         if names.contains(where: unbuildable.contains) { throw CocoaError(.fileReadCorruptFile) }
         return names.compactMap { name in
             guard let record = records[name],
@@ -51,6 +56,7 @@ private actor FakeStore: ReplicaStore {
     func failApplying(_ fails: Bool = true) { applyFails = fails }
 
     func applyRecords(_ records: [SyncRecord]) async throws {
+        if isDeviceFull { throw DeviceFull() }
         if applyFails { throw CocoaError(.fileWriteUnknown) }
         applied.append(contentsOf: records)
         let live = Set(records.map(\.name))
@@ -904,5 +910,88 @@ final class SyncCoordinatorTests: XCTestCase {
         let sendsNextEdit = await coordinator.hasNewChanges(try await coordinator.pending())
 
         XCTAssertTrue(sendsNextEdit)
+    }
+
+    // qa: CLOUD-153:4
+    func testChangesAFullDeviceCouldNotPrepareSayWhyAndGoOnceThereIsRoom() async throws {
+        let store = FakeStore()
+        await store.queue(page("p1", title: "Lisbon"), storeName: "page:p1")
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let ids = try await coordinator.pending()
+
+        await store.fillDevice()
+        do {
+            _ = try await coordinator.record(for: ids[0])
+            XCTFail("a full device can't prepare a record")
+        } catch {
+            XCTAssertEqual(SyncFailure.status(for: error), .deviceFull)
+        }
+        let whileFull = await coordinator.settled
+        XCTAssertEqual(whileFull, .deviceFull)
+
+        await store.fillDevice(false)
+        let again = try await coordinator.pending()
+        XCTAssertEqual(again, ids, "the change still waits, without a relaunch")
+        let built = try await coordinator.record(for: ids[0])
+        XCTAssertNotNil(built)
+        let settled = await coordinator.settled
+        XCTAssertEqual(settled, .upToDate)
+    }
+
+    // qa: CLOUD-153:4
+    func testChangesFromICloudAFullDeviceCouldNotSaveLandAtTheNextFetchOnceThereIsRoom() async throws {
+        let store = FakeStore()
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let id = CKRecord.ID(recordName: "page:p1", zoneID: workspaceZone)
+        let outgoing = OutgoingRecord(
+            record: page("p1", title: "Lisbon"), storeName: "page:p1", builtAt: "clock-1")
+        let record = RecordCodec.encode(outgoing, zone: workspaceZone)
+
+        await store.fillDevice()
+        try? await coordinator.fetched([record])
+        try await coordinator.stateUpdated(Data("past it".utf8))
+        let whileFull = await coordinator.settled
+        XCTAssertEqual(whileFull, .deviceFull)
+        let saved = await store.state
+        XCTAssertNil(saved, "a relaunch fetches it again too")
+
+        await store.fillDevice(false)
+        try await coordinator.retryUnapplied { asked in
+            XCTAssertEqual(asked, [id])
+            return .init(records: [record])
+        }
+
+        let applied = await store.applied
+        XCTAssertEqual(applied.map(\.name), ["page:p1"])
+        let settled = await coordinator.settled
+        XCTAssertEqual(settled, .upToDate)
+    }
+
+    // qa: CLOUD-154:2
+    func testANetworkThatDropsPartwayThroughASendKeepsEveryChangeItDidNotConfirm() async throws {
+        let store = FakeStore()
+        for id in ["p1", "p2", "p3"] {
+            await store.queue(page(id, title: id), storeName: "page:\(id)")
+        }
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let ids = try await coordinator.pending()
+        var built: [CKRecord] = []
+        for id in ids {
+            let record = try await coordinator.record(for: id)
+            built.append(try XCTUnwrap(record))
+        }
+
+        _ = try await coordinator.saved([built[0]])
+        for id in ids.dropFirst() {
+            let isQueuedAgain = await coordinator.failed(id, code: .networkFailure)
+            XCTAssertTrue(isQueuedAgain)
+        }
+
+        let sent = await store.sent
+        XCTAssertEqual(sent.map(\.name), ["page:p1"])
+        for id in ids.dropFirst() {
+            let again = try await coordinator.record(for: id)
+            XCTAssertNotNil(again, "it goes once the network is back")
+        }
     }
 }

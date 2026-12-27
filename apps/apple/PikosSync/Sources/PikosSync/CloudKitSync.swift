@@ -24,6 +24,10 @@ public enum SyncStatus: Equatable, Sendable {
     case encryptionReset
     /// The account's iCloud storage is full: changes wait on this device until there's room.
     case storageFull
+    /// This device has no room to save what iCloud sends, or to get its own changes ready.
+    case deviceFull
+    /// iCloud can't be reached. Sync goes on by itself once it can.
+    case offline
     /// iCloud is busy or asked this device to slow down. Sync tries again by itself, after this
     /// many seconds when CloudKit said.
     case retrying(after: TimeInterval?)
@@ -36,7 +40,8 @@ public enum SyncStatus: Equatable, Sendable {
     /// itself and records it refused are counted on the Settings line, so neither warns.
     public var isStopped: Bool {
         switch self {
-        case .noAccount, .accountSettingUp, .accountRestricted, .accountChanged, .zoneDeleted, .encryptionReset, .storageFull, .failed:
+        case .noAccount, .accountSettingUp, .accountRestricted, .accountChanged, .zoneDeleted, .encryptionReset, .storageFull, .deviceFull, .offline,
+            .failed:
             true
         case .syncing, .upToDate, .retrying, .unsent:
             false

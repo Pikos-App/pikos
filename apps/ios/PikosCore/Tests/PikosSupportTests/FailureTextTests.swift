@@ -32,7 +32,7 @@ final class FailureTextTests: XCTestCase {
         let errors: [WorkspaceError] = [
             .Open(message: "a", cause: "Io/NotFound", detail: "io: a"),
             .Damaged(message: "a", cause: "Corrupt", detail: "corrupt: a"), .NotFound(entity: "page", id: "p1"), databaseFailure, .ReadOnly,
-            .InvalidInput(message: "c"), .Refused(message: "d"), .Network(message: "e", detail: "e"),
+            .OutOfSpace(message: "b", detail: "db error: b"), .InvalidInput(message: "c"), .Refused(message: "d"), .Network(message: "e", detail: "e"),
             .MadeByAnotherBuild(message: "f"), .TooNew,
         ]
 
@@ -50,8 +50,18 @@ final class FailureTextTests: XCTestCase {
     }
 
     func testAnyOtherErrorKeepsTheSystemsMessage() {
-        let error = CocoaError(.fileWriteOutOfSpace)
+        let error = CocoaError(.fileReadCorruptFile)
 
         XCTAssertEqual(FailureText.message(error), error.localizedDescription)
+    }
+
+    // qa: IOS-231:4
+    func testAFullDeviceReadsTheSameWhereverTheWriteFailed() {
+        let sentence = "This device is out of space. Free some up, then try again."
+        let wrapped = CocoaError(.fileWriteUnknown, userInfo: [NSUnderlyingErrorKey: POSIXError(.ENOSPC)])
+
+        XCTAssertEqual(FailureText.message(WorkspaceError.OutOfSpace(message: sentence, detail: "code 13")), sentence)
+        XCTAssertEqual(FailureText.message(CocoaError(.fileWriteOutOfSpace)), sentence)
+        XCTAssertEqual(FailureText.message(wrapped), sentence)
     }
 }

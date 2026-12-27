@@ -49,6 +49,14 @@ public struct OutgoingRecord: Equatable, Sendable {
     }
 }
 
+/// Thrown by a store whose device has no room left. Kept apart from every other failure because
+/// nothing is wrong with the record, so it goes or lands once there's room.
+public struct DeviceFull: LocalizedError {
+    public init() {}
+
+    public var errorDescription: String? { "This device is out of space." }
+}
+
 /// The workspace's sync engine, as the CloudKit transport drives it. Each app backs it with its
 /// workspace's Rust bridge; tests back it with a fake.
 public protocol ReplicaStore: Sendable {

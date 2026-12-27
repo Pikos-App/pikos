@@ -10548,6 +10548,12 @@ enum WorkspaceError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError
     case Database(message: String, cause: String, detail: String
     )
     /**
+     * The device has no room left. Distinct because freeing some is all it takes, so sync waits
+     * and tries again instead of giving up on what it couldn't write.
+     */
+    case OutOfSpace(message: String, detail: String
+    )
+    /**
      * A write was attempted through a read-only handle. A programming error
      * rather than a runtime condition — see the note on `ReadOnlyWorkspace`.
      */
@@ -10641,21 +10647,25 @@ public struct FfiConverterTypeWorkspaceError: FfiConverterRustBuffer {
             cause: try FfiConverterString.read(from: &buf), 
             detail: try FfiConverterString.read(from: &buf)
             )
-        case 5: return .ReadOnly
-        case 6: return .InvalidInput(
-            message: try FfiConverterString.read(from: &buf)
-            )
-        case 7: return .Refused(
-            message: try FfiConverterString.read(from: &buf)
-            )
-        case 8: return .Network(
+        case 5: return .OutOfSpace(
             message: try FfiConverterString.read(from: &buf), 
             detail: try FfiConverterString.read(from: &buf)
             )
-        case 9: return .MadeByAnotherBuild(
+        case 6: return .ReadOnly
+        case 7: return .InvalidInput(
             message: try FfiConverterString.read(from: &buf)
             )
-        case 10: return .TooNew
+        case 8: return .Refused(
+            message: try FfiConverterString.read(from: &buf)
+            )
+        case 9: return .Network(
+            message: try FfiConverterString.read(from: &buf), 
+            detail: try FfiConverterString.read(from: &buf)
+            )
+        case 10: return .MadeByAnotherBuild(
+            message: try FfiConverterString.read(from: &buf)
+            )
+        case 11: return .TooNew
 
          default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -10695,33 +10705,39 @@ public struct FfiConverterTypeWorkspaceError: FfiConverterRustBuffer {
             FfiConverterString.write(detail, into: &buf)
             
         
-        case .ReadOnly:
+        case let .OutOfSpace(message,detail):
             writeInt(&buf, Int32(5))
+            FfiConverterString.write(message, into: &buf)
+            FfiConverterString.write(detail, into: &buf)
+            
+        
+        case .ReadOnly:
+            writeInt(&buf, Int32(6))
         
         
         case let .InvalidInput(message):
-            writeInt(&buf, Int32(6))
-            FfiConverterString.write(message, into: &buf)
-            
-        
-        case let .Refused(message):
             writeInt(&buf, Int32(7))
             FfiConverterString.write(message, into: &buf)
             
         
-        case let .Network(message,detail):
+        case let .Refused(message):
             writeInt(&buf, Int32(8))
+            FfiConverterString.write(message, into: &buf)
+            
+        
+        case let .Network(message,detail):
+            writeInt(&buf, Int32(9))
             FfiConverterString.write(message, into: &buf)
             FfiConverterString.write(detail, into: &buf)
             
         
         case let .MadeByAnotherBuild(message):
-            writeInt(&buf, Int32(9))
+            writeInt(&buf, Int32(10))
             FfiConverterString.write(message, into: &buf)
             
         
         case .TooNew:
-            writeInt(&buf, Int32(10))
+            writeInt(&buf, Int32(11))
         
         }
     }

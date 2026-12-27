@@ -442,6 +442,54 @@ final class OpenPageTests: PikosUITestCase {
         wait(until: { (field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false })
     }
 
+    private static let refuseEveryEdit =
+        "CREATE TRIGGER refuse BEFORE UPDATE ON pages BEGIN SELECT RAISE(ABORT, 'refused'); END"
+
+    /// Clears the alert that says a save failed, and any that another try raises.
+    private func dismissFailures() {
+        let failure = app.alerts.firstMatch
+        XCTAssertTrue(failure.exists(within: Self.timeout), "a save that failed is said")
+        repeat { failure.buttons["OK"].tap() } while failure.exists(within: 2)
+    }
+
+    // qa: IOS-231:4
+    func testWordsThatCouldNotBeSavedAreSavedOnComingBackWithNothingMoreTyped() {
+        launch(with: ["Trip notes today"])
+        openPage("Trip notes")
+        tapIntoBody()
+        alterWorkspace(Self.refuseEveryEdit)
+        app.typeText("Pack the charger")
+        dismissFailures()
+        XCTAssertFalse(storedBody(of: "Trip notes", contains: "Pack the charger"))
+
+        alterWhileAway("DROP TRIGGER refuse")
+
+        wait(until: { self.storedBody(of: "Trip notes", contains: "Pack the charger") })
+        XCTAssertTrue(bodyText("Pack the charger").exists)
+    }
+
+    // qa: IOS-231:4
+    func testWordsAndATitleThatCouldNotBeSavedOutliveTheirPageAndAreSavedOnComingBack() {
+        launch(with: ["Trip notes today"])
+        openPage("Trip notes")
+        textInput("Title").coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        alterWorkspace(Self.refuseEveryEdit)
+        app.typeText(" for Lisbon")
+        dismissFailures()
+        tapIntoBody()
+        dismissFailures()
+        app.typeText("Pack the charger")
+        dismissFailures()
+        app.navigationBars.buttons["Back"].tap()
+        dismissFailures()
+        assertRowExists("Trip notes")
+
+        alterWhileAway("DROP TRIGGER refuse")
+
+        wait(until: { self.storedBody(of: "Trip notes for Lisbon", contains: "Pack the charger") })
+        assertRowExists("Trip notes for Lisbon")
+    }
+
     /// Refuses every write to a page's column while `typing` is saved, until the app has said so.
     private func failTheSaveOf(_ column: String, typing: () -> Void) {
         alterWorkspace(

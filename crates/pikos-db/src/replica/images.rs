@@ -157,7 +157,7 @@ pub(crate) async fn build(
 /// returns, so it's copied rather than kept as a path. With no folder set the apply fails, so the
 /// transport fetches the record again rather than moving past an image it couldn't keep. A file
 /// that can't be kept is the inner error, that image's alone: `NotFound` when the download is
-/// already gone, as a held record's is, otherwise a file that can't be written, on a full disk say.
+/// already gone, as a held record's is, otherwise a file that can't be written.
 pub(crate) async fn apply(
     conn: &mut SqliteConnection,
     record: &Record,
@@ -204,8 +204,13 @@ fn copy_in(source: &Path, target: &Path) -> std::io::Result<()> {
         std::fs::create_dir_all(dir)?;
     }
     let partial = target.with_extension("part");
-    std::fs::copy(source, &partial)?;
-    std::fs::rename(&partial, target)
+    let copied = std::fs::copy(source, &partial).and_then(|_| std::fs::rename(&partial, target));
+    if copied.is_err() {
+        // Best effort: on a full disk the leftover would hold on to the last of the room.
+        let _ = std::fs::remove_file(&partial);
+    }
+
+    copied
 }
 
 /// A workspace moving into another zone, or starting over in one, has sent no images there.

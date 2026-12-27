@@ -7,7 +7,8 @@ extension WorkspaceError {
     /// replaced from here.
     public var userMessage: String {
         switch self {
-        case .Open(let message, _, _), .Damaged(let message, _, _), .Database(let message, _, _), .Network(let message, _), .Refused(let message):
+        case .Open(let message, _, _), .Damaged(let message, _, _), .Database(let message, _, _), .Network(let message, _), .OutOfSpace(let message, _),
+            .Refused(let message):
             return message
         case .InvalidInput:
             return String(
@@ -26,7 +27,8 @@ extension WorkspaceError {
     /// The failure's own text, for a log line kept private: it can quote what the person wrote.
     public var detail: String {
         switch self {
-        case .Open(_, _, let detail), .Damaged(_, _, let detail), .Database(_, _, let detail), .Network(_, let detail):
+        case .Open(_, _, let detail), .Damaged(_, _, let detail), .Database(_, _, let detail), .Network(_, let detail),
+            .OutOfSpace(_, let detail):
             return detail
         case .InvalidInput(let message), .Refused(let message), .MadeByAnotherBuild(let message):
             return message
@@ -48,6 +50,7 @@ extension WorkspaceError {
         case .InvalidInput: "InvalidInput"
         case .Refused: "Refused"
         case .Network: "Network"
+        case .OutOfSpace: "OutOfSpace"
         case .MadeByAnotherBuild: "MadeByAnotherBuild"
         case .TooNew: "TooNew"
         }
@@ -55,10 +58,19 @@ extension WorkspaceError {
 }
 
 public enum FailureText {
-    /// What the person reads for any error: a workspace error's own message, or the system's.
+    /// What the person reads for any error: a workspace error's own message, or the system's. The
+    /// system names the file and the disk when there's no room, neither of which means anything here.
     public static func message(_ error: Error) -> String {
         if let error = error as? WorkspaceError { return error.userMessage }
+        if isOutOfSpace(error) { return String(localized: "This device is out of space. Free some up, then try again.") }
         return error.localizedDescription
+    }
+
+    private static func isOutOfSpace(_ error: Error) -> Bool {
+        if (error as? CocoaError)?.code == .fileWriteOutOfSpace || (error as? POSIXError)?.code == .ENOSPC { return true }
+
+        let underlying = (error as NSError).userInfo[NSUnderlyingErrorKey] as? Error
+        return underlying.map(isOutOfSpace) ?? false
     }
 
     /// The error's own text, for a log line that stays private.

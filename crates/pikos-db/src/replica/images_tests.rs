@@ -415,3 +415,143 @@ async fn a_restore_queues_again_the_images_its_backup_had_only_queued() {
 
     assert_eq!(images_pending(&mac).await, vec![name]);
 }
+
+/// A volume of its own with almost no room left, so a write there meets a real full disk.
+#[cfg(target_os = "macos")]
+struct FullDisk {
+    folder: PathBuf,
+}
+
+#[cfg(target_os = "macos")]
+impl FullDisk {
+    fn new() -> Self {
+        let folder = images_dir();
+        let image = folder.join("disk.dmg");
+        let volume = folder.join("volume");
+        hdiutil(
+            &["create", "-size", "1m", "-fs", "HFS+", "-volname", "Full"],
+            &image,
+        );
+        let at = volume.to_string_lossy().into_owned();
+        hdiutil(&["attach", "-nobrowse", "-mountpoint", &at], &image);
+
+        FullDisk { folder }
+    }
+
+    fn images(&self) -> PathBuf {
+        self.folder.join("volume")
+    }
+}
+
+#[cfg(target_os = "macos")]
+impl Drop for FullDisk {
+    fn drop(&mut self) {
+        hdiutil(&["detach", "-force"], &self.images());
+        let _ = std::fs::remove_dir_all(&self.folder);
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn hdiutil(args: &[&str], on: &std::path::Path) {
+    let ran = std::process::Command::new("hdiutil")
+        .args(args)
+        .arg(on)
+        .arg("-quiet")
+        .status()
+        .unwrap();
+    assert!(ran.success(), "hdiutil {args:?}");
+}
+
+// qa: CLOUD-153:4
+#[cfg(target_os = "macos")]
+#[tokio::test]
+async fn a_photo_arriving_on_a_full_device_fails_its_batch_and_lands_once_there_is_room() {
+    let disk = FullDisk::new();
+    let phone = device().await;
+    set_assets_dir(&phone, &disk.images()).await.unwrap();
+    let name = format!("{}.png", uuid::Uuid::new_v4());
+    let download = std::env::temp_dir().join(format!("pkos_download_{}", uuid::Uuid::new_v4()));
+    let photo = vec![7u8; 600_000];
+    std::fs::write(&download, &photo).unwrap();
+    let image = image_record(&name, &download);
+    let filler = disk.images().join("filler");
+    std::fs::write(&filler, vec![0u8; 500_000]).unwrap();
+
+    let refused = crate::replica::apply::apply(&phone, std::slice::from_ref(&image))
+        .await
+        .unwrap_err();
+
+    assert!(refused.is_out_of_space(), "{refused}");
+    assert!(!disk.images().join(&name).with_extension("part").exists());
+
+    std::fs::remove_file(&filler).unwrap();
+    crate::replica::apply::apply(&phone, &[image])
+        .await
+        .unwrap();
+
+    assert_eq!(std::fs::read(disk.images().join(&name)).unwrap(), photo);
+}
+
+/// Leaves `room` more pages for the workspace to grow into, as a nearly full disk does.
+async fn nearly_fill(pool: &SqlitePool, room: i64) {
+    let used: i64 = sqlx::query_scalar("PRAGMA page_count")
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    limit_pages(pool, used + room).await;
+}
+
+async fn free_space(pool: &SqlitePool) {
+    limit_pages(pool, i64::from(u32::MAX) - 1).await;
+}
+
+async fn limit_pages(pool: &SqlitePool, pages: i64) {
+    let mut conns = Vec::new();
+    for _ in 0..pool.options().get_max_connections() {
+        let mut conn = pool.acquire().await.unwrap();
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "PRAGMA max_page_count = {pages}"
+        )))
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+        conns.push(conn);
+    }
+}
+
+// qa: CLOUD-153:4
+#[tokio::test]
+async fn a_page_arriving_on_a_nearly_full_device_is_never_set_aside_and_lands_once_there_is_room() {
+    let mac = device().await;
+    let mut long = new_page("Long");
+    long.content = build_tiptap_doc(&"words ".repeat(4_000));
+    let id = create_page_impl(&mac, long).await.unwrap().id;
+    let names = pending(&mac, 1_000).await.unwrap();
+    let records: Vec<_> = build(&mac, &names)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|b| (b.name, b.fields))
+        .collect();
+
+    let mut refusals = 0;
+    for room in (0..40).step_by(2) {
+        let phone = device().await;
+        nearly_fill(&phone, room).await;
+
+        match crate::replica::apply::apply(&phone, &records).await {
+            Ok(applied) => assert_eq!(applied.held, 0, "with room for {room} pages"),
+            Err(e) => {
+                assert!(e.is_out_of_space(), "with room for {room} pages: {e}");
+                refusals += 1;
+            }
+        }
+
+        free_space(&phone).await;
+        crate::replica::apply::apply(&phone, &records)
+            .await
+            .unwrap();
+        assert!(get_page(&phone, &id).await.unwrap().is_some());
+    }
+    assert!(refusals > 0, "no run was short of room");
+}

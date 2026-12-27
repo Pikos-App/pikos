@@ -78,7 +78,9 @@ struct EditorScreen: View {
             Task { await reloadFacts() }
             openBody?.storedMayHaveChanged()
         }
-        .onChange(of: scenePhase) { previous, _ in
+        .onChange(of: scenePhase) { previous, phase in
+            if phase == .active { openBody?.saveAgain() }
+
             let isLeaving = previous == .active
             guard isLeaving else { return }
 
@@ -90,7 +92,12 @@ struct EditorScreen: View {
             }
         }
         // The list is not refreshed per keystroke (see WorkspaceStore), so once, on the way out.
-        .onDisappear { Task { await store.refresh() } }
+        .onDisappear {
+            Task {
+                await holdWhatCouldNotBeSaved()
+                await store.refresh()
+            }
+        }
         .pageActionSheets($actions)
     }
 
@@ -313,6 +320,7 @@ struct EditorScreen: View {
             loadFailed = true
             return
         }
+        await store.saveUnsaved()
         let loaded = await store.page(id: pageId)
         page = loaded
         loadFailed = page == nil
@@ -326,6 +334,15 @@ struct EditorScreen: View {
             route.titleFocusPageId = nil
             headerFocus = .title
         }
+    }
+
+    private func holdWhatCouldNotBeSaved() async {
+        await openBody?.settled()
+        openBody?.saveAgain()
+        await openBody?.settled()
+        guard let left = openBody?.unsaved else { return }
+
+        store.holdUnsaved(PageEdit(content: left.typed, baseContent: left.base), pageId: pageId)
     }
 
     private func makeOpenBody(loaded: String) -> OpenPageBody {

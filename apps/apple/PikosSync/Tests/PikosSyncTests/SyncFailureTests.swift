@@ -36,6 +36,18 @@ final class SyncFailureTests: XCTestCase {
         XCTAssertEqual(SyncFailure.status(for: CKError(.quotaExceeded)), .storageFull)
     }
 
+    // qa: CLOUD-154:2
+    func testANetworkThatIsGoneOrDropsPartwaySaysChangesAreSafeRatherThanApplesMessage() {
+        for code in [CKError.networkUnavailable, .networkFailure] {
+            XCTAssertEqual(SyncFailure.status(for: CKError(code)), .offline)
+        }
+
+        let queue = SyncStatusLine.Queue(toSend: 3, needsUpdate: false, lastFetch: nil)
+        XCTAssertEqual(
+            SyncStatusLine(status: .offline, queue: queue).text,
+            "iCloud can't be reached. Your changes are saved on this device and sync once you're back online.")
+    }
+
     func testABusyICloudSaysSyncTriesAgainAndWhen() {
         let limited = CKError(.requestRateLimited, userInfo: [CKErrorRetryAfterKey: 300.0])
 

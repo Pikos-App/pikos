@@ -68,6 +68,11 @@ pub enum WorkspaceError {
         detail: String,
     },
 
+    /// The device has no room left. Distinct because freeing some is all it takes, so sync waits
+    /// and tries again instead of giving up on what it couldn't write.
+    #[error("{message}")]
+    OutOfSpace { message: String, detail: String },
+
     /// A write was attempted through a read-only handle. A programming error
     /// rather than a runtime condition — see the note on `ReadOnlyWorkspace`.
     #[error("this workspace is read-only")]
@@ -156,6 +161,10 @@ impl From<AppError> for WorkspaceError {
                 detail,
             },
             AppError::TooNew { .. } => WorkspaceError::TooNew,
+            full if full.is_out_of_space() => WorkspaceError::OutOfSpace {
+                message: DEVICE_IS_FULL.to_string(),
+                detail: full.to_string(),
+            },
             other => WorkspaceError::Database {
                 message: why_it_failed(&other),
                 cause: other.log_summary(),
@@ -177,7 +186,6 @@ fn why_it_failed(error: &AppError) -> String {
         AppError::Corrupt(_) => {
             "Part of your workspace is damaged. Restore a backup from Settings › Your data."
         }
-        _ if is_out_of_space(error) => DEVICE_IS_FULL,
         _ if is_busy(error) => "Your workspace was busy with another change. Try again.",
         _ => {
             "Your workspace couldn't be read or saved. Try again, and if it keeps happening, \
@@ -192,17 +200,10 @@ fn why_it_failed(error: &AppError) -> String {
 fn why_it_would_not_open(error: &AppError) -> &'static str {
     match error {
         AppError::Corrupt(_) => "The workspace file is damaged, so opening Pikos again won't help.",
-        _ if is_out_of_space(error) => DEVICE_IS_FULL,
+        _ if error.is_out_of_space() => {
+            "This device is out of space. Free some up, then come back to Pikos."
+        }
         _ => "The workspace file couldn't be read. Quit Pikos and open it again.",
-    }
-}
-
-fn is_out_of_space(error: &AppError) -> bool {
-    const SQLITE_FULL: i32 = 13;
-
-    match error {
-        AppError::Io(e) => e.kind() == std::io::ErrorKind::StorageFull,
-        other => sqlite_code(other) == Some(SQLITE_FULL),
     }
 }
 

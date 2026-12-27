@@ -107,7 +107,8 @@ final class SyncStatusLineTests: XCTestCase {
     // qa: CLOUD-144:3
     func testOnlyASyncThatCantGoOnByItselfCountsAsStopped() {
         let stopped: [SyncStatus] = [
-            .noAccount, .accountSettingUp, .accountRestricted, .accountChanged, .zoneDeleted, .encryptionReset, .storageFull, .failed("Offline"),
+            .noAccount, .accountSettingUp, .accountRestricted, .accountChanged, .zoneDeleted, .encryptionReset, .storageFull, .deviceFull,
+            .offline, .failed("It broke"),
         ]
         let going: [SyncStatus] = [
             .syncing(), .upToDate, .retrying(after: 30), .unsent(2, cause: .unbuildable),

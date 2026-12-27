@@ -232,7 +232,7 @@ public final class CalendarSyncStore {
                 isRetryable: false)
         } else if results.contains(where: { $0.status == "offline" }) {
             problem = Problem(
-                message: String(localized: "Could not reach the server. Nothing was changed."),
+                message: String(localized: "Your events are as they were. Check your connection, then sync again."),
                 isRetryable: true)
         }
     }

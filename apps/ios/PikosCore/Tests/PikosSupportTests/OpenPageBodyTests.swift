@@ -129,6 +129,25 @@ final class OpenPageBodyTests: XCTestCase {
         XCTAssertEqual(writer.stored, "A2")
     }
 
+    func testTypingWhoseSaveFailedIsSavedAgainWithNothingMoreTyped() async {
+        let body = openBody()
+        writer.failsNextSave = true
+        body.typed("A1")
+        await body.settled()
+        XCTAssertEqual(body.unsaved?.typed, "A1")
+        XCTAssertEqual(body.unsaved?.base, "A")
+
+        body.saveAgain()
+        await body.settled()
+
+        XCTAssertEqual(writer.stored, "A1")
+        XCTAssertNil(body.unsaved)
+
+        body.saveAgain()
+        await body.settled()
+        XCTAssertEqual(writer.saves.count, 2, "what is stored isn't written again")
+    }
+
     func testAnEditorWithNothingToSaveIsOfferedABodyChangedElsewhere() async {
         let body = openBody()
         writer.stored = "B"

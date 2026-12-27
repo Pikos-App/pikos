@@ -78,6 +78,14 @@ public struct SyncStatusLine: Equatable, Sendable {
             self.init(
                 text: "Your iCloud storage is full, so sync is paused. Changes send once there's room.",
                 action: .none)
+        case .deviceFull:
+            self.init(
+                text: "This device is out of space, so sync is paused. Free some up and it carries on by itself.",
+                action: .none)
+        case .offline:
+            self.init(
+                text: "iCloud can't be reached. Your changes are saved on this device and sync once you're back online.",
+                action: .none)
         case .retrying(let after):
             self.init(text: Self.retrying(after: after), action: .none)
         case .failed(let message):

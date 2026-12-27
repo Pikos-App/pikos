@@ -175,7 +175,10 @@ struct PikosApp: App {
             .onReceive(
                 NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
             ) { _ in
-                Task { await deviceSync.fetchNow() }
+                Task {
+                    if await store.reopenAfterFailure() { await deviceSync.resume() }
+                    await deviceSync.fetchNow()
+                }
             }
             .onReceive(
                 NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
@@ -397,6 +400,7 @@ struct RootView: View {
                     // while, then the list again if they brought anything: that second refresh bumps the
                     // version, which re-plans the reminders.
                     Task {
+                        await store.saveUnsaved()
                         await store.refresh()
                         await store.fileSharedItems()
                         if await calendars.syncIfStale() {

@@ -568,6 +568,15 @@ public final class WorkspaceStore {
 
     private var opening: Task<Void, Never>?
 
+    /// Try the open again as Pikos comes back to the front, which is all it takes once a full phone
+    /// has room. True once it opens. A damaged workspace waits for a backup instead.
+    func reopenAfterFailure() async -> Bool {
+        guard let openFailure, !openFailure.isDamaged else { return false }
+
+        await ensureStarted()
+        return workspace != nil
+    }
+
     public func refresh() async {
         guard let workspace else { return }
         #if DEBUG
@@ -1000,12 +1009,45 @@ public final class WorkspaceStore {
         return stored
     }
 
+    private var unsaved = UnsavedEdits()
+
+    func holdUnsaved(_ edit: PageEdit, pageId: String) {
+        unsaved.hold(edit, for: pageId)
+    }
+
+    /// Try again to save what was typed and couldn't be, as Pikos comes back to the front or a page
+    /// opens. The first that fails stops the rest, so a device still full says so once.
+    func saveUnsaved() async {
+        guard let workspace, !isSavingUnsaved, !unsaved.entries.isEmpty else { return }
+
+        isSavingUnsaved = true
+        defer { isSavingUnsaved = false }
+
+        // Read again each time: a newer title saved meanwhile takes the older one out.
+        while let held = unsaved.entries.first {
+            do {
+                _ = try await workspace.updatePage(id: held.pageId, edit: held.edit)
+                typedSaves += 1
+            } catch WorkspaceError.NotFound {
+                logQuietly("save what was typed on a page since deleted", WorkspaceError.NotFound(entity: "page", id: held.pageId))
+            } catch {
+                fail("save what you typed", error, id: held.pageId)
+                return
+            }
+            unsaved.remove(held)
+        }
+    }
+
+    /// Opening a page and coming to the front can both ask at once.
+    private var isSavingUnsaved = false
+
     /// Save the title or subtitle as it's typed. Like `saveDocument` it leaves the list alone; the
     /// field's commit when it lets go refreshes it. False when it wasn't saved.
     public func saveTypedHeader(pageId: String, edit: PageEdit) async -> Bool {
         guard let workspace else { return false }
         do {
             _ = try await workspace.updatePage(id: pageId, edit: edit)
+            unsaved.saved(edit, for: pageId)
             typedSaves += 1
             return true
         } catch {
@@ -1375,11 +1417,14 @@ public final class WorkspaceStore {
         guard let workspace else { return }
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        let edit = PageEdit(title: trimmed)
         await untilWritten {
             do {
-                _ = try await workspace.updatePage(id: id, edit: PageEdit(title: trimmed))
+                _ = try await workspace.updatePage(id: id, edit: edit)
+                unsaved.saved(edit, for: id)
                 await refresh()
             } catch {
+                holdUnsaved(edit, pageId: id)
                 fail("rename the page", error, id: id)
             }
         }
@@ -1502,11 +1547,14 @@ public final class WorkspaceStore {
     /// The one-sentence line under a title. An empty string takes it away.
     public func setSubtitle(pageId: String, to subtitle: String) async {
         guard let workspace else { return }
+        let edit = PageEdit(subtitle: subtitle)
         await untilWritten {
             do {
-                _ = try await workspace.updatePage(id: pageId, edit: PageEdit(subtitle: subtitle))
+                _ = try await workspace.updatePage(id: pageId, edit: edit)
+                unsaved.saved(edit, for: pageId)
                 await refresh()
             } catch {
+                holdUnsaved(edit, pageId: pageId)
                 fail("save the subtitle", error, id: pageId)
             }
         }
@@ -1784,12 +1832,12 @@ public final class WorkspaceStore {
     /// already hold that content.
     public func fillInAdded(page: Page, subtitle: String?, body: String?) async {
         guard let workspace else { return }
+        let edit = PageEdit(subtitle: subtitle, content: body, baseContent: body.map { _ in page.content })
         do {
-            _ = try await workspace.updatePage(
-                id: page.id,
-                edit: PageEdit(subtitle: subtitle, content: body, baseContent: body.map { _ in page.content }))
+            _ = try await workspace.updatePage(id: page.id, edit: edit)
             await refresh()
         } catch {
+            holdUnsaved(edit, pageId: page.id)
             fail("save the new page's subtitle and body", error, id: page.id)
         }
     }

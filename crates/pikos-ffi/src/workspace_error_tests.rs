@@ -25,6 +25,7 @@ fn parts(error: WorkspaceError) -> (String, String) {
         | WorkspaceError::Database {
             message, detail, ..
         }
+        | WorkspaceError::OutOfSpace { message, detail }
         | WorkspaceError::Network { message, detail } => (message, detail),
         other => panic!("expected a failure with a detail, got {other:?}"),
     }

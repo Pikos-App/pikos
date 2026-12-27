@@ -86,6 +86,20 @@ impl AppError {
         }
     }
 
+    /// The device has no room left, whether SQLite or a file write found out.
+    pub fn is_out_of_space(&self) -> bool {
+        const SQLITE_FULL: i32 = 13;
+
+        match self {
+            AppError::Io(e) => e.kind() == std::io::ErrorKind::StorageFull,
+            AppError::Db(sqlx::Error::Database(db)) => db
+                .code()
+                .and_then(|c| c.parse::<i32>().ok())
+                .is_some_and(|code| code & 0xFF == SQLITE_FULL),
+            _ => false,
+        }
+    }
+
     /// An io error that says what was being done and to which file, so "No such file or
     /// directory" becomes "copying the backup ~/…/backup.sqlite: No such file or directory". The
     /// io kind survives for `log_summary`, and the home folder is written `~`.

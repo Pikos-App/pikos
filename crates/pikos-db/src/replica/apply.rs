@@ -76,7 +76,9 @@ enum Hold {
     Unreadable,
     /// Its write here failed, with the error: an image file that couldn't be written, say. Failing
     /// the batch instead would roll back every other record in it, and the next launch would fetch
-    /// the same batch and fail the same way.
+    /// the same batch and fail the same way. A full device does fail the batch: every record would
+    /// be held, and the transport asks for a failed batch again soon and says why, where a held
+    /// record waits a day in silence.
     Failed(String),
 }
 
@@ -228,6 +230,9 @@ async fn apply_in(
                         None => match super::images::apply(tx.conn(), &record, map).await {
                             Ok(Ok(true)) => Outcome::Changed,
                             Ok(Ok(false)) => Outcome::Unchanged,
+                            Ok(Err(e)) if e.kind() == std::io::ErrorKind::StorageFull => {
+                                return Err(naming(AppError::Io(e), name));
+                            }
                             Ok(Err(e)) => {
                                 let download_gone = e.kind() == std::io::ErrorKind::NotFound;
                                 if download_gone {
@@ -274,8 +279,8 @@ async fn apply_in(
 }
 
 /// Applies one record inside a savepoint, so a write that fails partway is undone and the record
-/// is held rather than failing the batch. A busy database still fails it, so the whole apply is
-/// retried.
+/// is held rather than failing the batch. A busy database or a full device still fails it, so the
+/// whole apply is retried.
 async fn apply_alone(
     tx: &mut Uncaptured<'_>,
     entity: &EntityMap,
@@ -287,7 +292,7 @@ async fn apply_alone(
         .execute(tx.conn())
         .await?;
     let outcome = match apply_record(tx, entity, record, touched, applied).await {
-        Err(e) if crate::tx::is_retryable_busy(&e) => return Err(e),
+        Err(e) if crate::tx::is_retryable_busy(&e) || e.is_out_of_space() => return Err(e),
         Err(e) => {
             sqlx::query("ROLLBACK TO apply_record")
                 .execute(tx.conn())

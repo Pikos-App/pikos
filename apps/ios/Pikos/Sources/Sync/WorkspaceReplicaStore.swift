@@ -26,12 +26,13 @@ final class WorkspaceReplicaStore: ReplicaStore, @unchecked Sendable {
     }
 
     static func readable(_ error: Error, op: String) -> Error {
-        guard error is WorkspaceError else { return error }
+        guard let failure = error as? WorkspaceError else { return error }
 
         log.error(
             "\(op, privacy: .public) failed: \(FailureText.kind(error), privacy: .public): \(FailureText.detail(error), privacy: .private)"
         )
 
+        if case .OutOfSpace = failure { return DeviceFull() }
         return Failure(op: op, kind: FailureText.kind(error), message: FailureText.message(error))
     }
 

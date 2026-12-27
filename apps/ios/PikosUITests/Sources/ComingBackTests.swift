@@ -73,4 +73,22 @@ final class ComingBackTests: PikosUITestCase {
         quickAdd("Buy milk today")
         assertRowExists("Buy milk", "and capture writes to the new workspace")
     }
+
+    // qa: IOS-231:4
+    func testAWorkspaceThatCouldNotOpenOpensOnComingBackOnceItCan() throws {
+        launch(with: ["Trip notes today"])
+        assertRowExists("Trip notes")
+        kill()
+        let file = workspaceDirectory.appendingPathComponent("pikos.sqlite").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file)
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Pikos couldn't open its workspace"].exists(within: Self.timeout))
+
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: Self.timeout), "the app is put away")
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file)
+        app.activate()
+
+        assertRowExists("Trip notes")
+    }
 }

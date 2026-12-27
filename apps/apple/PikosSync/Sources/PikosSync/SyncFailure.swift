@@ -34,8 +34,10 @@ public enum SyncFailure {
     static let partialLimit = 20
 
     /// What the status line says about a failure. Account and storage problems have lines of their
-    /// own that say what to do; a busy iCloud says sync tries again by itself.
+    /// own that say what to do, and so does a device that's offline or full; a busy iCloud says sync
+    /// tries again by itself.
     public static func status(for error: Error) -> SyncStatus {
+        if error is DeviceFull { return .deviceFull }
         guard let error = error as? CKError else { return .failed(error.localizedDescription) }
 
         let (code, retryAfter) = topCause(error)
@@ -48,6 +50,8 @@ public enum SyncFailure {
             return .accountRestricted
         case .quotaExceeded:
             return .storageFull
+        case .networkUnavailable, .networkFailure:
+            return .offline
         case .requestRateLimited, .zoneBusy, .serviceUnavailable:
             return .retrying(after: retryAfter)
         default:

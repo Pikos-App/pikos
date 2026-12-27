@@ -220,9 +220,9 @@ pub unsafe extern "C" fn pikos_replica_call(
     };
     let reply = match tauri::async_runtime::block_on(dispatch(&op, input)) {
         Ok(value) => serde_json::json!({ "ok": value }),
-        Err(message) => {
-            log::warn!("icloud: {op} failed: {message}");
-            serde_json::json!({ "err": message })
+        Err(failed) => {
+            log::warn!("icloud: {op} failed: {}", failed.message);
+            serde_json::json!({ "err": failed.message, "full": failed.device_full })
         }
     };
     let mut bytes = reply.to_string().into_bytes().into_boxed_slice();
@@ -336,12 +336,32 @@ enum Request {
     Summary {},
 }
 
-async fn dispatch(op: &str, input: &[u8]) -> Result<serde_json::Value, String> {
-    let (pool, app) = WORKSPACE.get().ok_or("sync hasn't started")?;
+/// Why a call failed, for Swift's log, and whether room on the device is all it needs.
+struct Failed {
+    message: String,
+    device_full: bool,
+}
+
+impl From<String> for Failed {
+    fn from(message: String) -> Self {
+        Failed {
+            message,
+            device_full: false,
+        }
+    }
+}
+
+async fn dispatch(op: &str, input: &[u8]) -> Result<serde_json::Value, Failed> {
+    let (pool, app) = WORKSPACE
+        .get()
+        .ok_or_else(|| "sync hasn't started".to_string())?;
     let body: serde_json::Value = serde_json::from_slice(input).map_err(|e| unreadable(op, &e))?;
     let request: Request =
         serde_json::from_value(serde_json::json!({ op: body })).map_err(|e| unreadable(op, &e))?;
-    let failed = |e: pikos_db::error::AppError| format!("{}: {e}", e.log_summary());
+    let failed = |e: pikos_db::error::AppError| Failed {
+        message: format!("{}: {e}", e.log_summary()),
+        device_full: e.is_out_of_space(),
+    };
 
     match request {
         Request::Pending { limit } => {
@@ -515,8 +535,8 @@ fn unreadable(op: &str, e: &serde_json::Error) -> String {
     )
 }
 
-fn json<T: Serialize>(value: &T) -> Result<serde_json::Value, String> {
-    serde_json::to_value(value).map_err(|e| e.to_string())
+fn json<T: Serialize>(value: &T) -> Result<serde_json::Value, Failed> {
+    serde_json::to_value(value).map_err(|e| e.to_string().into())
 }
 
 fn address(name: &RecordName) -> Address {

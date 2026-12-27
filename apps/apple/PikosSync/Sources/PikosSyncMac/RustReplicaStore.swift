@@ -138,6 +138,7 @@
             do {
                 let reply = try JSONDecoder().decode(
                     Reply<Output>.self, from: Data(bytes: pointer, count: length))
+                if reply.full == true { throw DeviceFull() }
                 if let message = reply.err { throw Failure(op: op, message: message) }
                 guard let ok = reply.ok else {
                     return try JSONDecoder().decode(Output.self, from: Data("null".utf8))
@@ -145,6 +146,8 @@
                 return ok
             } catch let failure as Failure {
                 throw failure
+            } catch let full as DeviceFull {
+                throw full
             } catch {
                 throw Failure(op: op, message: "the reply didn't read: \(error.localizedDescription)")
             }
@@ -156,6 +159,8 @@
     private struct Reply<Value: Decodable>: Decodable {
         let ok: Value?
         let err: String?
+        /// The device had no room, which `err` then only says for the log.
+        let full: Bool?
     }
 
     private struct WireAddress: Decodable {
