@@ -44,7 +44,7 @@ struct WeekStrip: View {
         } label: {
             VStack(spacing: 3) {
                 Text(Self.weekdayLetter(day))
-                    .sectionLabelStyle(isToday ? .textAction : .textTertiary)
+                    .sectionLabelStyle(isToday ? .textAction : .textSecondary)
                 Text(DayLabel.number(day))
                     .font(.system(.subheadline, weight: isSelected || isToday ? .semibold : .regular))
                     .monospacedDigit()

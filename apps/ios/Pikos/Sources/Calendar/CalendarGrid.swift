@@ -106,8 +106,7 @@ struct CalendarGrid: View {
                     Text(Self.weekdayLabel(day))
                     Text(DayLabel.number(day)).monospacedDigit()
                 }
-                .sectionLabelStyle(isToday(day) ? .textAction : .textTertiary)
-                .fontWeight(isToday(day) ? .semibold : .medium)
+                .sectionLabelStyle(isToday(day) ? .textAction : .textSecondary)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 9)
                 .overlay(alignment: .leading) {

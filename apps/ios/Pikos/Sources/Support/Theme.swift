@@ -60,6 +60,7 @@ extension Font {
     static let pkBodySm = Font.system(.subheadline)
     static let pkUI = Font.system(.subheadline, weight: .medium)
     static let pkUISm = Font.system(.caption, weight: .medium)
+    static let pkSectionLabel = Font.system(.footnote, weight: .semibold)
     static let pkMono = Font.system(.footnote, design: .monospaced)
 
     /// The phone's own: a pane's name sits where the desktop has a sidebar, so it carries more weight.
@@ -73,11 +74,11 @@ extension Animation {
 }
 
 extension View {
-    /// The desktop's small-caps section label: "FOLDERS", "MON 14", "OVERDUE".
-    func sectionLabelStyle(_ color: Color = .textTertiary) -> some View {
-        self.font(.pkUISm)
-            .textCase(.uppercase)
-            .tracking(0.4)
+    /// The desktop's section label: "Folders", "Mon 14", "Overdue".
+    func sectionLabelStyle(_ color: Color = .textSecondary) -> some View {
+        self.font(.pkSectionLabel)
+            // A form's header is drawn in capitals unless told otherwise.
+            .textCase(nil)
             .foregroundStyle(color)
     }
 

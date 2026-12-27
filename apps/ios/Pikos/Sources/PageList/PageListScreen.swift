@@ -330,11 +330,11 @@ struct PageListScreen: View {
     private func sectionHeader(_ title: String, section: WorkspaceStore.Section) -> some View {
         let isOverdue = section.id == "overdue"
         return HStack(spacing: 6) {
-            HStack(spacing: 6) {
+            HStack(spacing: 4) {
                 Text(title)
-                    .sectionLabelStyle(isOverdue ? .statusOverdue : .textTertiary)
-                Text("\(section.pages.count)")
-                    .font(.pkUISm)
+                    .sectionLabelStyle()
+                Text(verbatim: "· \(section.pages.count)")
+                    .font(.footnote)
                     .monospacedDigit()
                     .foregroundStyle(.textTertiary)
             }
