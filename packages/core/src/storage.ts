@@ -343,10 +343,13 @@ export interface StorageAdapter {
    * completes the head's own occurrence; synced passes the client-rendered virtual
    * (occurrenceDate/scheduledStart). */
   completeRecurringPage(data: CompleteRecurringInput): Promise<CompleteRecurringResult>;
-  /** Reverse a recurring completion by occurrence date: delete the clone, drop the
+  /** {@link completeRecurringPage} with a skipped clone: the date stays, drawn as let go. A native
+   * series may name any of its dates. */
+  skipRecurringPage(data: CompleteRecurringInput): Promise<CompleteRecurringResult>;
+  /** Reverse a recurring completion or skip by occurrence date: delete the clone, drop the
    * completed-set entry, recompute the head. */
   uncompleteRecurringOccurrence(data: UncompleteRecurringInput): Promise<void>;
-  /** Dismiss one occurrence to the skip-set and recompute the head. The skip-set is user state,
+  /** The delete gesture: dismiss one occurrence to the skip-set, leaving no page, and recompute the head. The skip-set is user state,
    * distinct from provider EXDATEs. */
   skipOccurrence(data: SkipOccurrenceInput): Promise<void>;
   undoSkipOccurrence(data: SkipOccurrenceInput): Promise<void>;

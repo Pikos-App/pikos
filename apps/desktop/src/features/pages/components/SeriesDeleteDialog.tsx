@@ -6,7 +6,7 @@ import { usePageListContext } from "../PageListContext";
 /** Asks a series' Delete "this date or all of them", for the row menu and the shortcuts alike. */
 export function SeriesDeleteDialog() {
   const { deletingSeries, dismissSeriesDelete, handleDeleteRequest } = usePageListContext();
-  const { skipDate } = useRecurringGapDialog();
+  const { deleteDate } = useRecurringGapDialog();
 
   return (
     <ConfirmDialog
@@ -14,7 +14,7 @@ export function SeriesDeleteDialog() {
         label: "Delete this date",
         onSelect: () => {
           dismissSeriesDelete();
-          if (deletingSeries) skipDate(deletingSeries);
+          if (deletingSeries) deleteDate(deletingSeries);
         },
         tone: "destructive",
       }}

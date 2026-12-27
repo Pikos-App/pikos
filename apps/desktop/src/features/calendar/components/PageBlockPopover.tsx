@@ -1,13 +1,14 @@
 import type { PagePriority, PageSummary } from "@pikos/core";
 import {
   getLocalTimezone,
-  isDone,
+  isOpen,
   isTimedIso,
   rruleToLabel,
   snapAnchorToRule,
   syncedScheduleLabel,
+  toggledStatus,
 } from "@pikos/core";
-import { CalendarOff, CalendarX, Check, Trash2 } from "lucide-react";
+import { CalendarOff, CalendarX, Check, Minus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
@@ -22,6 +23,7 @@ import { usePageDateChange } from "@/shared/hooks/usePageDateChange";
 import { useRecurringStatusToggle } from "@/shared/hooks/useRecurringStatusToggle";
 import { useKeyboardScope } from "@/shared/keyboard/useKeyboard";
 
+import { useRecurringActions } from "../hooks/useRecurringActions";
 import { blockTitleEdit } from "../utils/blockTitleEdit";
 import { occurrenceDeleteLabel } from "../utils/occurrenceDeleteLabel";
 import {
@@ -53,6 +55,7 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
   } = usePages();
   const { onChange: handleDateChange, onEndChange: handleEndChange } = usePageDateChange(page);
   const togglePageStatus = useRecurringStatusToggle();
+  const { skipBlock } = useRecurringActions(page);
   const { openPage } = useUI();
 
   useKeyboardScope("modal");
@@ -73,10 +76,10 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
     }
   }
 
-  const done = isDone(page);
+  const isClosed = !isOpen(page);
 
   function handleStatusToggle() {
-    togglePageStatus(page, done ? "not_started" : "done");
+    togglePageStatus(page, toggledStatus(page));
   }
 
   function commitTitle(typed: string, emptyTitle: string) {
@@ -166,7 +169,7 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
   const isOccurrence = "originalDate" in page;
   // A one-off page completes from its Status row, which is named Complete; a repeating page's
   // date says it completes this date alone, as the phone's menu does.
-  const completesThisOne = !done && (isOccurrence || !!recurrenceRule);
+  const completesThisOne = !isClosed && (isOccurrence || !!recurrenceRule);
 
   function handleOpenPage(e: React.MouseEvent) {
     e.stopPropagation();
@@ -229,7 +232,7 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
                     kind: "date",
                     props: {
                       endValue: page.scheduledEnd ?? null,
-                      isDone: done,
+                      isDone: isClosed,
                       onChange: handleDateChange,
                       onEndChange: handleEndChange,
                       value: page.scheduledStart ?? null,
@@ -275,7 +278,12 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
           },
           {
             card: "page",
-            chips: [{ kind: "status", props: { checked: done, onToggle: handleStatusToggle } }],
+            chips: [
+              {
+                kind: "status",
+                props: { onSkip: skipBlock, onToggle: handleStatusToggle, status: page.status },
+              },
+            ],
             key: "Status",
           },
           {
@@ -332,6 +340,13 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
             icon={<Check size={BLOCK_ACTION_ICON_SIZE} />}
             label="Complete this date"
             onClick={handleStatusToggle}
+          />
+        )}
+        {completesThisOne && (
+          <TooltipIconButton
+            icon={<Minus size={BLOCK_ACTION_ICON_SIZE} />}
+            label="Skip this date"
+            onClick={skipBlock}
           />
         )}
         {onDelete && (

@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   maybeUncompleteRecurringClone: vi.fn<(page: PageSummary, next: PageStatus) => boolean>(),
   recurrenceRules: [] as PageRecurrenceRule[],
   requestComplete: vi.fn(),
+  requestSkip: vi.fn(),
   requestUndoableAction: vi.fn<(id: string, label: string, undo: () => void) => void>(),
   uncompleteRecurringOrFlip: vi.fn(),
   updatePage: vi.fn<(id: string, patch: PageUpdate) => void>(),
@@ -27,7 +28,10 @@ vi.mock("@/shared/context/PagesContext", () => ({
 }));
 
 vi.mock("@/shared/context/RecurringGapDialogContext", () => ({
-  useRecurringGapDialog: () => ({ requestComplete: mocks.requestComplete }),
+  useRecurringGapDialog: () => ({
+    requestComplete: mocks.requestComplete,
+    requestSkip: mocks.requestSkip,
+  }),
 }));
 
 vi.mock("@/shared/context/UndoDeleteContext", () => ({
@@ -56,6 +60,34 @@ describe("useRecurringStatusToggle", () => {
     expect(mocks.requestComplete).toHaveBeenCalledWith(PAGE);
     expect(mocks.uncompleteRecurringOrFlip).not.toHaveBeenCalled();
     expect(mocks.updatePage).not.toHaveBeenCalled();
+  });
+
+  it("routes a skip on a recurring series to the gap dialog, which owns its Undo", () => {
+    mocks.recurrenceRules = [ruleFor("p1")];
+
+    toggle()(PAGE, "skipped");
+
+    expect(mocks.requestSkip).toHaveBeenCalledWith(PAGE);
+    expect(mocks.requestComplete).not.toHaveBeenCalled();
+    expect(mocks.updatePage).not.toHaveBeenCalled();
+    expect(mocks.requestUndoableAction).not.toHaveBeenCalled();
+  });
+
+  it("skips a plain page at once, and Undo opens it again", () => {
+    const open = { ...PAGE, status: "not_started", title: "Write proposal" } as PageSummary;
+
+    toggle()(open, "skipped");
+
+    const [, patch] = mocks.updatePage.mock.calls[0]!;
+    expect(patch.status).toBe("skipped");
+    expect(typeof patch.completedAt).toBe("string");
+    const [, label, undo] = mocks.requestUndoableAction.mock.calls[0]!;
+    expect(label).toBe("Skipped “Write proposal”");
+    undo();
+    expect(mocks.updatePage).toHaveBeenLastCalledWith("p1", {
+      completedAt: null,
+      status: "not_started",
+    });
   });
 
   it("routes an un-done toggle on a recurring series to uncompleteRecurringOrFlip", () => {

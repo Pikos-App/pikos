@@ -748,6 +748,7 @@ const SUPPLEMENTARY_SEARCH_INPUTS: string[] = [
   // Operator values match case-insensitively except a tag's, which is kept verbatim.
   "is:DONE",
   "is:Open",
+  "is:skipped",
   "is:SCHEDULED",
   "due:TODAY",
   "due:Week..TOMORROW",

@@ -125,6 +125,7 @@ export const WRITE_COMMANDS = new Set([
   "reorder_pages",
   "set_pages_status",
   "complete_recurring_page",
+  "skip_recurring_page",
   "uncomplete_recurring_occurrence",
   "skip_occurrence",
   "undo_skip_occurrence",
@@ -515,6 +516,10 @@ export class TauriSQLiteAdapter implements StorageAdapter {
 
   completeRecurringPage(data: CompleteRecurringInput): Promise<CompleteRecurringResult> {
     return invoke<CompleteRecurringResult>("complete_recurring_page", { data });
+  }
+
+  skipRecurringPage(data: CompleteRecurringInput): Promise<CompleteRecurringResult> {
+    return invoke<CompleteRecurringResult>("skip_recurring_page", { data });
   }
 
   uncompleteRecurringOccurrence(data: UncompleteRecurringInput): Promise<void> {

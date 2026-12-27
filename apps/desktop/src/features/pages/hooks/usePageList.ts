@@ -1,5 +1,5 @@
 import type { PageRecurrenceRule, PageStatus, PageSummary } from "@pikos/core";
-import { deleteAsksWhichDates } from "@pikos/core";
+import { deleteAsksWhichDates, toggledStatus } from "@pikos/core";
 import { useState } from "react";
 
 import { usePages } from "@/shared/context/PagesContext";
@@ -106,10 +106,17 @@ export function usePageList() {
   }
 
   function handleToggleStatus(pageId: string, currentStatus: PageStatus) {
-    const nextStatus: PageStatus = currentStatus === "done" ? "not_started" : "done";
+    setStatus(pageId, toggledStatus({ status: currentStatus }));
+  }
+
+  function handleSkip(pageId: string) {
+    setStatus(pageId, "skipped");
+  }
+
+  function setStatus(pageId: string, nextStatus: PageStatus) {
     // The rendered row first: on Today it can be an occurrence standing in for
     // its series, and the tick has to land on the date shown. Then the series
-    // itself (held), then a done clone (in completedPages).
+    // itself (held), then a done or skipped clone (in completedPages).
     const page =
       visiblePages.find((p) => p.id === pageId) ??
       lookup(pageId) ??
@@ -134,6 +141,7 @@ export function usePageList() {
       if (page !== null) openPage(page, options);
       else setActivePage(null);
     },
+    handleSkip,
     handleToggleStatus,
     loadMoreCompleted: completed.loadMore,
     onExpandCompleted: completed.onExpand,

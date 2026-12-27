@@ -338,6 +338,48 @@ appTest(
   }
 );
 
+appTest(
+  "skipping a later date keeps it on the calendar as skipped, and Undo or a click brings it back",
+  { tag: ["@RECUR-20"] },
+  async ({ app, storage }) => {
+    appTest.skip(storage !== "bridge", "the mock has no skip for a repeating date");
+    await quickAdd(app, "standup every day at 9am");
+    await openCalendarMode(app);
+    await advanceCalendarOneWeek(app);
+    const calendar = calendarRegion(app);
+    const blocks = calendar.getByRole("button", { name: /^standup/ });
+    const skipped = calendar.getByRole("button", { name: /^standup, .+, skipped$/ });
+    await expect(blocks).toHaveCount(7);
+
+    async function skipFirstRepeat() {
+      const repeat = blocks.filter({ has: app.getByLabel("Repeat", { exact: true }) }).first();
+      await centreInView(repeat);
+      await repeat.click({ button: "right" });
+      await app.getByRole("menuitem", { exact: true, name: "Skip" }).click();
+      await expect(skipped).toHaveCount(1);
+    }
+
+    await appTest.step("RECUR-20 the block menu skips the date, which stays drawn", async () => {
+      await skipFirstRepeat();
+      await expect(blocks).toHaveCount(7);
+      await expect(app.getByRole("alert", { name: /Skipped “standup”/ })).toBeVisible();
+    });
+
+    await appTest.step("RECUR-20 Undo gives the date back to the series", async () => {
+      await app.keyboard.press(mod("Mod+z"));
+      await expect(skipped).toHaveCount(0);
+      await expect(blocks).toHaveCount(7);
+    });
+
+    await appTest.step("RECUR-20 a click on the skipped box brings it back too", async () => {
+      await skipFirstRepeat();
+      await skipped.locator("[data-skipped]").click();
+      await expect(skipped).toHaveCount(0);
+      await expect(blocks).toHaveCount(7);
+    });
+  }
+);
+
 // Recurring virtuals share the head's page id, and the all-day bar collapser merged consecutive same-id slots, so
 // a gap-free daily series with no empty columns coalesced into one bar spanning the whole row. Each occurrence is
 // a separate single-day chip and must render as such. Uses an all-day rule ("every day", no time) because the

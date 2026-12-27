@@ -1,4 +1,4 @@
-import type { CollapseGeometry } from "@pikos/core";
+import type { CollapseGeometry, PageStatus } from "@pikos/core";
 import { formatTimeRange, mapYToDate } from "@pikos/core";
 import { useRef, useState } from "react";
 
@@ -6,7 +6,7 @@ export interface GhostContent {
   folderColor: string | undefined;
   height: number;
   isCompact: boolean;
-  isDone: boolean;
+  status: PageStatus;
   title: string;
 }
 

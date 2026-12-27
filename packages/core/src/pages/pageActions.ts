@@ -4,6 +4,7 @@ import { dateKey, localToday } from "../utils/dates";
 /** The actions a page's menu can offer, in the order a menu lists them. */
 export type PageActionId =
   | "complete"
+  | "skip"
   | "send-today"
   | "send-tomorrow"
   | "priority"
@@ -51,9 +52,9 @@ function answer(id: PageActionId, reason: PageActionRefusal | null): PageAction 
 /**
  * Every page action, whether it is offered and, where it is not, why. What the UI
  * offers, not what the writer permits: the writer stays the enforcement point.
- * Delete, completion and priority are offered on every origin: a mirror can be
+ * Delete, completion, skipping and priority are offered on every origin: a mirror can be
  * removed locally, and its status and priority are the user's, not the calendar's.
- * On a selection, Complete finishes every open page and leaves done ones done, as the
+ * On a selection, Complete and Skip close every open page and leave closed ones as they are, as the
  * phone's select bar does; only one page's menu can say Reopen. Pick a date, Tags and Repeat open a
  * picker that shows one page's value, so they name one page too. Pick a date and
  * Repeat stay on a series of your own: they are how its date and its rule change.
@@ -70,6 +71,7 @@ export function pageActions(
   const sendToday = page.isRecurring && isOverdue ? owned : sendToDay;
   return [
     answer("complete", null),
+    answer("skip", null),
     answer("send-today", sendToday),
     answer("send-tomorrow", sendToDay),
     answer("priority", null),

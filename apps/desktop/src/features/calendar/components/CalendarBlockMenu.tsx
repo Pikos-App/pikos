@@ -39,7 +39,7 @@ interface CalendarBlockMenuProps {
 export function CalendarBlockMenu({ children, onOpen, onRename, page }: CalendarBlockMenuProps) {
   const { folders } = usePages();
   const { clearDates, moveToFolder, sendToDay, setPriority, stopRepeating } = usePageRowActions();
-  const { deleteBlock, showsCheckbox, toggleStatus } = useRecurringActions(page);
+  const { deleteBlock, showsCheckbox, skipBlock, toggleStatus } = useRecurringActions(page);
   const rowPicker = useRowPicker();
   const blockRef = useRef<HTMLElement | null>(null);
   const renameRequested = useRef(false);
@@ -80,6 +80,7 @@ export function CalendarBlockMenu({ children, onOpen, onRename, page }: Calendar
           renameRequested.current = true;
         }}
         onSendToDay={(day) => sendToDay([page], day)}
+        onSkip={skipBlock}
         onStopRepeating={() => void stopRepeating(page)}
         onToggleStatus={toggleStatus}
         page={page}

@@ -1,4 +1,5 @@
-import { Check, Repeat2 } from "lucide-react";
+import type { PageStatus } from "@pikos/core";
+import { Check, Minus, Repeat2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -21,8 +22,12 @@ const SIZE_CLASS = {
 const CORNER_CLASS = "rounded-[29%]";
 
 interface TaskCheckboxProps {
-  checked: boolean;
+  /** Done draws a tick and skipped a dash. */
+  status: PageStatus;
   onChange: (e: React.MouseEvent) => void;
+  /** Option-click on an open box. A plain click is always `onChange`, so nothing is skipped by
+   *  accident. */
+  onSkip?: ((e: React.MouseEvent) => void) | undefined;
   /** Stroke color for an unchecked box. Pass it whenever the box sits on a colored fill: the default
    *  neutral border sinks into a folder-colored chip, worst on the dark theme. */
   borderColor?: string | undefined;
@@ -42,52 +47,63 @@ interface TaskCheckboxProps {
 export function TaskCheckbox({
   as: Tag = "button",
   borderColor,
-  checked,
   className,
   maxPx,
   onChange,
+  onSkip,
   pageTitle,
   size = "md",
+  status,
 }: TaskCheckboxProps) {
   // Rendered as a `<span>` the box is nested in an interactive parent (a calendar block <button>),
   // and role="checkbox" there trips axe-core's nested-interactive rule.
   const isSpan = Tag === "span";
-  const verb = checked ? "Reopen" : "Complete";
+  const isOpenBox = status === "not_started";
+  const checked = status === "done";
+  const skipped = status === "skipped";
+  const verb = isOpenBox ? "Complete" : "Reopen";
   const label = pageTitle ? `${verb} ${pageTitle}` : verb;
 
   return (
     <Tag
-      aria-checked={isSpan ? undefined : checked}
+      aria-checked={isSpan ? undefined : skipped ? "mixed" : checked}
       aria-label={isSpan ? undefined : label}
       // The checked look keys off data-checked, so a ticked row's copy (shared/motion/listMotion.ts)
       // can tick its box by setting the attribute.
       className={cn(
-        "task-checkbox group/box flex shrink-0 items-center justify-center border-[1.5px] [transition:background-color_var(--motion-quick)_var(--ease-out),border-color_var(--motion-quick)_var(--ease-out),scale_80ms_var(--ease-out)] active:scale-[0.86] data-checked:border-muted-foreground/40 data-checked:bg-muted-foreground/40 motion-reduce:active:scale-100",
+        "task-checkbox group/box flex shrink-0 items-center justify-center border-[1.5px] [transition:background-color_var(--motion-quick)_var(--ease-out),border-color_var(--motion-quick)_var(--ease-out),scale_80ms_var(--ease-out)] active:scale-[0.86] data-checked:border-muted-foreground/40 data-checked:bg-muted-foreground/40 data-skipped:border-muted-foreground/40 motion-reduce:active:scale-100",
         CORNER_CLASS,
         SIZE_CLASS[size],
-        !checked && !borderColor && "border-border-control",
+        isOpenBox && !borderColor && "border-border-control",
         className
       )}
       data-checked={checked ? "" : undefined}
+      data-skipped={skipped ? "" : undefined}
       onClick={(e: React.MouseEvent) => {
         e.stopPropagation();
-        onChange(e);
+        const isSkipClick = e.altKey && isOpenBox && onSkip;
+        if (isSkipClick) onSkip(e);
+        else onChange(e);
       }}
       onMouseDown={(e: React.MouseEvent) => e.stopPropagation()}
       role={isSpan ? undefined : "checkbox"}
       style={{
-        ...(!checked && borderColor ? { borderColor } : {}),
+        ...(isOpenBox && borderColor ? { borderColor } : {}),
         ...(maxPx === undefined ? {} : { maxHeight: maxPx, maxWidth: maxPx }),
       }}
       tabIndex={isSpan ? undefined : -1}
     >
       {/* Always mounted, so the tick draws in when it is checked and not on every
           row that scrolls into view already done. */}
-      <Check
-        className="scale-50 text-white opacity-0 transition-[opacity,scale] group-data-checked/box:scale-100 group-data-checked/box:opacity-100"
-        size={9}
-        strokeWidth={2}
-      />
+      {skipped ? (
+        <Minus className="text-muted-foreground" size={9} strokeWidth={2.5} />
+      ) : (
+        <Check
+          className="scale-50 text-white opacity-0 transition-[opacity,scale] group-data-checked/box:scale-100 group-data-checked/box:opacity-100"
+          size={9}
+          strokeWidth={2}
+        />
+      )}
     </Tag>
   );
 }

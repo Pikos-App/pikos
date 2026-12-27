@@ -1391,6 +1391,10 @@ export class MockStorageAdapter implements StorageAdapter {
     return Promise.resolve({ clone: toSummary(clone), head: toSummary(this.pages.get(head.id)!) });
   }
 
+  skipRecurringPage(_input: CompleteRecurringInput): Promise<CompleteRecurringResult> {
+    return Promise.reject(new Error("skipRecurringPage is tested against the real writer"));
+  }
+
   uncompleteRecurringOccurrence(data: UncompleteRecurringInput): Promise<void> {
     const head = this.pages.get(data.pageId);
     const cloneId = head?.completedOccurrences?.[data.occurrenceDate];

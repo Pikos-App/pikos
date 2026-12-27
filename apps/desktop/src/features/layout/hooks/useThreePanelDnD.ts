@@ -11,7 +11,6 @@ import {
   addClockMinutes,
   clockMinutesBetween,
   isDateGroupedView,
-  isDone,
   isTimedIso,
   moveScheduleToDay,
   parseLocalISO,
@@ -126,7 +125,7 @@ export function useThreePanelDnD() {
         folder?.color ?? undefined,
         durationMin != null ? durationMin * 60_000 : undefined,
         page.title,
-        isDone(page)
+        page.status
       );
       calendarDropRef.current = result;
       const isOver = result !== null;

@@ -308,6 +308,7 @@ export {
   isBodyFromNewerBuild,
   isDone,
   isOpen,
+  toggledStatus,
   toPageSummary,
 } from "./utils/page";
 export { linkTargets, resolveWikilinks, wikilinkTitles } from "./utils/pageLinks";

@@ -10,6 +10,7 @@ export type ScreenMenuId =
   | "page_focus"
   | "page_move_to_folder"
   | "page_rename"
+  | "page_skip"
   | "page_today"
   | "page_tomorrow"
   | "toggle_sidebar";
@@ -47,6 +48,7 @@ const SCREEN_MENU_IDS = new Set<string>([
   "page_focus",
   "page_move_to_folder",
   "page_rename",
+  "page_skip",
   "page_today",
   "page_tomorrow",
   "toggle_sidebar",

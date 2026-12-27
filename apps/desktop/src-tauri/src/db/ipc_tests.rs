@@ -87,6 +87,7 @@ fn wire_cases() -> Vec<(&'static str, serde_json::Value)> {
             "complete_recurring_page",
             json!({ "data": { "pageId": "p1" } }),
         ),
+        ("skip_recurring_page", json!({ "data": { "pageId": "p1" } })),
         (
             "expand_recurrence_range",
             json!({ "rules": [], "rangeStart": "2026-06-01", "rangeEnd": "2026-06-30" }),
@@ -253,6 +254,7 @@ fn build_app(pool: sqlx::SqlitePool) -> tauri::App<tauri::test::MockRuntime> {
             super::pages::reorder_pages,
             super::pages::set_pages_status,
             super::pages::complete_recurring_page,
+            super::pages::skip_recurring_page,
             super::pages::skip_occurrence,
             super::pages::undo_skip_occurrence,
             super::pages::uncomplete_recurring_occurrence,

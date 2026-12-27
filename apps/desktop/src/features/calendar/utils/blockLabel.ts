@@ -1,5 +1,5 @@
 import type { PageRecurrenceRule, PageSummary, VirtualOccurrence } from "@pikos/core";
-import { isAllDayIso, isDone, parseLocalISO, rruleToShortLabel } from "@pikos/core";
+import { isAllDayIso, isOpen, parseLocalISO, rruleToShortLabel } from "@pikos/core";
 import { format } from "date-fns";
 
 /** How a calendar column, block or bar speaks its day, e.g. "Tuesday November 3". */
@@ -22,15 +22,15 @@ export function repeatsPhrase(page: PageSummary, rules: PageRecurrenceRule[]): s
 
 /**
  * The name a screen reader and Voice Control give a block: title first so a person can say what
- * they see, then its time as drawn and its day, whether it repeats, then "done", which the block
- * shows only by fading.
+ * they see, then its time as drawn and its day, whether it repeats, then "done" or
+ * "skipped", which the block shows only by fading and a mark.
  */
 function blockLabel(page: PageSummary, when: string, repeats: string | null): string {
   const title = page.title || "Untitled";
   const repeatsSuffix = repeats ? `, ${repeats}` : "";
-  const doneSuffix = isDone(page) ? ", done" : "";
+  const closedSuffix = isOpen(page) ? "" : `, ${page.status}`;
 
-  return `${title}, ${when}${repeatsSuffix}${doneSuffix}`;
+  return `${title}, ${when}${repeatsSuffix}${closedSuffix}`;
 }
 
 export function timedBlockLabel(

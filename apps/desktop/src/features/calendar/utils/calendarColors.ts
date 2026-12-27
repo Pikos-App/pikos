@@ -35,10 +35,10 @@ export const CHIP_BASE_CLASSES =
 export const CONTINUES_BEFORE_CLASS = "rounded-tl-none rounded-bl-none border-l-0";
 
 /**
- * A done block, bar or chip draws at half strength, with its title unstruck. One whose time has
- * passed but isn't done stays at full strength, since it is still to do.
+ * A done or skipped block, bar or chip draws at half strength, with its title unstruck. One whose time has
+ * passed but is still open stays at full strength, since it is still to do.
  */
-export const DONE_BLOCK_CLASS = "opacity-50";
+export const CLOSED_BLOCK_CLASS = "opacity-50";
 
 /** The day a dragged page would land on, three times the weekend's tint so the two can't be confused. */
 export const DROP_TARGET_CLASS = "bg-foreground/[0.06]";

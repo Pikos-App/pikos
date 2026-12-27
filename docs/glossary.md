@@ -89,16 +89,19 @@ replaces an override by exact match on it, while the render and derivation layer
 A mismatch double-renders, orphans the override, or lets a provider move mint a second row for
 the same occurrence.
 
-**Completed-set**: `(page_id, occurrence_date) → clone_id`, native and synced. The clone
-back-link is what makes uncomplete possible.
+**Completed-set**: `(page_id, occurrence_date) → clone_id`, native and synced. It holds every date
+that was closed, done or skipped, and the clone's status says which. The clone back-link is what
+makes reopening possible.
 
 **Skipped page**: status `skipped`, a page let go rather than finished. Open means exactly
 `not_started`, so a skipped page is closed like a done one: out of Today, Upcoming and the open
-counts, and listed under Completed, but never counted as done. `completed_at` says when it closed
+counts, and listed under Completed, but never counted as done. Skipping one date of a series mints
+a skipped page for that date the way completing one mints a [done clone](#recurrence). `completed_at` says when it closed
 and the status says how, so anything reading that time as "finished" filters on `done`.
 
-**Skip-set**: `(page_id, occurrence_date)`. Dismissals only. A moved occurrence is an
-override, never a skip.
+**Skip-set**: `(page_id, occurrence_date)`. Dates deleted from a series, which leave nothing
+behind. Despite the name, the Skip action doesn't write here: it leaves a
+[skipped page](#recurrence) in the completed-set. A moved occurrence is an override, never a skip.
 
 **EXDATE / `rrule_exdates`**: RFC 5545 excluded dates. Provider EXDATEs, plus the dates of
 detached clones. The exclusion union also honors every EXDATE older versions wrote for skips

@@ -27,6 +27,12 @@ describe("partitionToggleSelection", () => {
     expect(groups.toUncomplete).toEqual(["a"]);
   });
 
+  it("reopens a skipped page rather than completing it", () => {
+    const groups = partitionToggleSelection([page("a", "skipped")], () => false);
+    expect(groups.toComplete).toEqual([]);
+    expect(groups.toUncomplete).toEqual(["a"]);
+  });
+
   it("keeps recurring pages out of the bulk groups (they need clone + advance)", () => {
     const groups = partitionToggleSelection(
       [page("r1", "not_started"), page("a", "not_started"), page("r2", "done")],

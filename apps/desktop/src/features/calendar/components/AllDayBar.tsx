@@ -1,5 +1,5 @@
 import type { AllDayBar as AllDayBarData, VirtualOccurrence } from "@pikos/core";
-import { DEFAULT_EVENT_COLOR, isDone } from "@pikos/core";
+import { DEFAULT_EVENT_COLOR, isOpen } from "@pikos/core";
 import type { CSSProperties } from "react";
 
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
@@ -18,8 +18,8 @@ import {
   BLOCK_TIME_TEXT_CLASS,
   CHIP_BASE_CLASSES,
   chipFolderStyle,
+  CLOSED_BLOCK_CLASS,
   CONTINUES_BEFORE_CLASS,
-  DONE_BLOCK_CLASS,
 } from "../utils/calendarColors";
 import { BlockDeleteShortcut } from "./BlockDeleteShortcut";
 import { BlockPopoverContent } from "./BlockPopoverContent";
@@ -70,7 +70,8 @@ export function AllDayBar({
   "use no memo";
 
   const { continuesLeft, continuesRight, page } = bar;
-  const { deleteBlock, isVirtual, showsCheckbox, toggleStatus } = useRecurringActions(page);
+  const { deleteBlock, isVirtual, showsCheckbox, skipBlock, toggleStatus } =
+    useRecurringActions(page);
   const { recurrenceRules } = usePages();
   const { metrics } = useCalendarSettings();
   const { highlightRef, isHighlighted } = useBlockHighlight([page]);
@@ -123,6 +124,12 @@ export function AllDayBar({
     toggleStatus();
   }
 
+  function handleCheckboxSkip(e: React.MouseEvent) {
+    e.stopPropagation();
+    suppressPendingClick();
+    skipBlock();
+  }
+
   function handleMenuOpen() {
     suppressPendingClick();
     setPopoverOpen(false);
@@ -154,7 +161,7 @@ export function AllDayBar({
     };
   }
 
-  const done = isDone(page);
+  const isClosed = !isOpen(page);
   const isBeingDragged = draggingPageId === page.id;
   const chipStyle = chipFolderStyle(folderColor);
   // Edge handles only appear on a real (non-continuation) boundary, so a
@@ -172,7 +179,7 @@ export function AllDayBar({
             className={cn(
               "pointer-events-auto absolute flex cursor-default! items-center gap-1",
               CHIP_BASE_CLASSES,
-              done && DONE_BLOCK_CLASS,
+              isClosed && CLOSED_BLOCK_CLASS,
               isHighlighted && "animate-highlight-flash",
               isBeingDragged && "opacity-40",
               continuesLeft && CONTINUES_BEFORE_CLASS,
@@ -187,10 +194,11 @@ export function AllDayBar({
               <TaskCheckbox
                 as="span"
                 borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
-                checked={done}
                 maxPx={barContentMaxPx}
                 onChange={handleCheckboxClick}
+                onSkip={handleCheckboxSkip}
                 size="sm"
+                status={page.status}
               />
             ) : (
               <RepeatMark className={BLOCK_TIME_TEXT_CLASS} maxPx={barContentMaxPx} size="sm" />

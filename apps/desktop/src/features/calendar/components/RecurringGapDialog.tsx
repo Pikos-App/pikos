@@ -31,6 +31,7 @@ export function RecurringGapDialog() {
   const open = pending !== null;
   const others = pending?.missedDates.length ?? 0;
   const isDelete = pending?.kind === "delete";
+  const isSkip = pending?.kind === "skip";
   // The title names the page and the day the gesture acts on (a native series' head, not the day
   // clicked); the body lists every day the bulk option acts on, so the count is checkable.
   const name = pending ? `“${pending.pageTitle}”` : "";
@@ -40,7 +41,15 @@ export function RecurringGapDialog() {
     ? pending?.syncedActive
       ? `Remove ${name} on ${day} from Pikos?`
       : `Delete ${name} on ${day}?`
-    : `Complete ${name} for ${day}?`;
+    : isSkip
+      ? `Skip ${name} on ${day}?`
+      : `Complete ${name} for ${day}?`;
+  const oneHelper = isDelete ? `Deletes ${day}.` : isSkip ? `Skips ${day}.` : `Marks ${day} done.`;
+  const allHelper = isDelete
+    ? `Deletes all ${allDates.length} days.`
+    : isSkip
+      ? `Skips all ${allDates.length} days.`
+      : `Marks all ${allDates.length} days done.`;
   const othersStay =
     others === 1 ? "The other day stays open." : `The other ${others} days stay open.`;
 
@@ -62,17 +71,13 @@ export function RecurringGapDialog() {
 
         <div className="flex flex-col gap-1.5 pt-1">
           <ChoiceCard
-            helper={isDelete ? `Deletes ${day}. ${othersStay}` : `Marks ${day} done. ${othersStay}`}
+            helper={`${oneHelper} ${othersStay}`}
             isDefault
             onClick={() => confirm("one")}
             title="This date"
           />
           <ChoiceCard
-            helper={
-              isDelete
-                ? `Deletes all ${allDates.length} days.`
-                : `Marks all ${allDates.length} days done.`
-            }
+            helper={allHelper}
             onClick={() => confirm("all")}
             title={`All ${allDates.length} open days`}
           />

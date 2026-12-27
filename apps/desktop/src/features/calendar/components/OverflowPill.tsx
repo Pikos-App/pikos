@@ -3,7 +3,7 @@ import type {
   OverflowPill as OverflowPillData,
   VirtualOccurrence,
 } from "@pikos/core";
-import { DEFAULT_EVENT_COLOR, formatTimeRange, isDone } from "@pikos/core";
+import { DEFAULT_EVENT_COLOR, formatTimeRange, isOpen } from "@pikos/core";
 import { Repeat2 } from "lucide-react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -17,7 +17,7 @@ import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
 import { useRecurringActions } from "../hooks/useRecurringActions";
 import { blockKeys } from "../utils/blockKeys";
 import { repeatsPhrase, timedBlockLabel } from "../utils/blockLabel";
-import { chipFolderStyle, DONE_BLOCK_CLASS } from "../utils/calendarColors";
+import { chipFolderStyle, CLOSED_BLOCK_CLASS } from "../utils/calendarColors";
 import { BlockDeleteShortcut } from "./BlockDeleteShortcut";
 import { BlockPopoverContent } from "./BlockPopoverContent";
 import { CalendarBlockMenu } from "./CalendarBlockMenu";
@@ -116,7 +116,8 @@ function OverflowRow({ block, folderColor, onOpen }: OverflowRowProps) {
 
   const { endDate, page, startDate } = block;
   const { recurrenceRules } = usePages();
-  const { deleteBlock, isVirtual, showsCheckbox, toggleStatus } = useRecurringActions(page);
+  const { deleteBlock, isVirtual, showsCheckbox, skipBlock, toggleStatus } =
+    useRecurringActions(page);
   const {
     handleClick,
     handlePopoverOpenChange,
@@ -124,7 +125,7 @@ function OverflowRow({ block, folderColor, onOpen }: OverflowRowProps) {
     setPopoverOpen,
     suppressPendingClick,
   } = useCalendarBlockPopover({ onDoubleClick: () => onOpen(page.id) });
-  const done = isDone(page);
+  const isClosed = !isOpen(page);
   const time = formatTimeRange(startDate, endDate);
   const label = timedBlockLabel(page, startDate, time, repeatsPhrase(page, recurrenceRules));
 
@@ -137,7 +138,8 @@ function OverflowRow({ block, folderColor, onOpen }: OverflowRowProps) {
     // The list's keys, not the page list's behind it.
     e.preventDefault();
     e.stopPropagation();
-    if (e.key === " " && showsCheckbox) toggleStatus();
+    if (e.key === " " && e.shiftKey && isOpen(page)) skipBlock();
+    else if (e.key === " " && showsCheckbox) toggleStatus();
     if (e.key === "Enter") onOpen(page.id);
     if (isDelete) deleteBlock();
     if (isArrow) focusRow(e.currentTarget, e.key === "ArrowDown" ? 1 : -1);
@@ -147,6 +149,12 @@ function OverflowRow({ block, folderColor, onOpen }: OverflowRowProps) {
     e.stopPropagation();
     suppressPendingClick();
     toggleStatus();
+  }
+
+  function handleCheckboxSkip(e: React.MouseEvent) {
+    e.stopPropagation();
+    suppressPendingClick();
+    skipBlock();
   }
 
   function handleDelete() {
@@ -175,15 +183,19 @@ function OverflowRow({ block, folderColor, onOpen }: OverflowRowProps) {
             type="button"
           >
             <span
-              className={cn("flex min-w-0 flex-1 items-center gap-2", done && DONE_BLOCK_CLASS)}
+              className={cn(
+                "flex min-w-0 flex-1 items-center gap-2",
+                isClosed && CLOSED_BLOCK_CLASS
+              )}
             >
               {showsCheckbox ? (
                 <TaskCheckbox
                   as="span"
                   borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
-                  checked={done}
                   onChange={handleCheckboxClick}
+                  onSkip={handleCheckboxSkip}
                   size="sm"
+                  status={page.status}
                 />
               ) : (
                 <RepeatMark className="text-subtle" size="sm" />

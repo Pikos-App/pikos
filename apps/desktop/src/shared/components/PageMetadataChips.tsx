@@ -1,7 +1,7 @@
+import type { PageStatus } from "@pikos/core";
 // One renderer for every metadata chip row. Each call site keeps its own container element and
 // picks the chips, their order and their grouping; this module owns the scaffolding (byline
 // separators or labelled rows) and the shared prop wiring.
-
 import { Fragment, type ReactNode, useRef } from "react";
 
 import { cn } from "@/lib/utils";
@@ -22,8 +22,10 @@ import { TaskCheckbox } from "./TaskCheckbox";
 export type MetadataChipLayout = "byline" | "chips" | "rows";
 
 export interface StatusChipProps {
-  checked: boolean;
+  status: PageStatus;
   onToggle: () => void;
+  /** Option-click on an open page. */
+  onSkip: () => void;
 }
 
 /**
@@ -57,15 +59,22 @@ interface PageMetadataChipsProps {
   groups: (MetadataChipGroup | false | null | undefined)[];
 }
 
+const STATUS_WORDS: Record<PageStatus, string> = {
+  done: "Done",
+  not_started: "Open",
+  skipped: "Skipped",
+};
+
 function StatusChip({
-  checked,
   layout,
+  onSkip,
   onToggle,
+  status,
 }: StatusChipProps & { layout: MetadataChipLayout }) {
-  const label = checked ? "Done" : "Open";
+  const isOpenPage = status === "not_started";
   return (
     <button
-      aria-label={checked ? "Reopen" : "Complete"}
+      aria-label={isOpenPage ? "Complete" : "Reopen"}
       className={
         layout === "chips"
           ? cn("group/status", propertyChipClass(true))
@@ -73,21 +82,23 @@ function StatusChip({
             ? "group/status inline-flex items-center gap-ui-sm rounded focus-ring transition-colors hover:text-muted-foreground"
             : cn("group/status gap-ui-sm", rowValueClass(true))
       }
-      onClick={onToggle}
+      onClick={(e) => (e.altKey && isOpenPage ? onSkip() : onToggle())}
+      title={isOpenPage ? "Option-click to skip" : undefined}
     >
       <TaskCheckbox
         as="span"
-        checked={checked}
-        className={!checked ? "group-hover/status:border-foreground/60" : undefined}
+        className={isOpenPage ? "group-hover/status:border-foreground/60" : undefined}
         onChange={onToggle}
+        onSkip={onSkip}
+        status={status}
       />
       {/* The other word sits unseen in the same grid cell, so the chip is as wide as the wider
-          one and toggling moves nothing beside it. */}
+          one and ticking moves nothing beside it. */}
       <span
         className="inline-grid text-left after:invisible after:col-start-1 after:row-start-1 after:content-[attr(data-other)]"
-        data-other={checked ? "Open" : "Done"}
+        data-other={isOpenPage ? "Done" : "Open"}
       >
-        <span className="col-start-1 row-start-1">{label}</span>
+        <span className="col-start-1 row-start-1">{STATUS_WORDS[status]}</span>
       </span>
     </button>
   );

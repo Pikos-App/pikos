@@ -1,5 +1,5 @@
 import type { PageSummary } from "@pikos/core";
-import { isDone } from "@pikos/core";
+import { toggledStatus } from "@pikos/core";
 
 import { useRecurringGapDialog } from "@/shared/context/RecurringGapDialogContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
@@ -13,6 +13,8 @@ interface UseRecurringActionsResult {
    */
   showsCheckbox: boolean;
   toggleStatus: () => void;
+  /** Lets the block's own date go, on any date of a series; the page itself when it doesn't repeat. */
+  skipBlock: () => void;
   /**
    * The block's delete gesture. A rendered occurrence — a virtual, or a moved
    * synced instance, which is shaped from its series page and would otherwise
@@ -24,15 +26,19 @@ interface UseRecurringActionsResult {
 
 export function useRecurringActions(page: PageSummary): UseRecurringActionsResult {
   const togglePageStatus = useRecurringStatusToggle();
-  const { requestDelete } = useRecurringGapDialog();
+  const { requestDelete, requestSkip } = useRecurringGapDialog();
   const { requestDeletePage } = useUndoDelete();
 
   const isVirtual = "isVirtual" in page && (page as { isVirtual?: boolean }).isVirtual === true;
   const isOccurrence = isVirtual || "originalDate" in page;
-  const done = isDone(page);
 
   function toggleStatus() {
-    togglePageStatus(page, done ? "not_started" : "done");
+    togglePageStatus(page, toggledStatus(page));
+  }
+
+  function skipBlock() {
+    if (isOccurrence) requestSkip(page);
+    else togglePageStatus(page, "skipped");
   }
 
   function deleteBlock() {
@@ -44,6 +50,7 @@ export function useRecurringActions(page: PageSummary): UseRecurringActionsResul
     deleteBlock,
     isVirtual,
     showsCheckbox: !isVirtual || !!page.syncState,
+    skipBlock,
     toggleStatus,
   };
 }

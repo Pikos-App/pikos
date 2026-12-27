@@ -844,12 +844,15 @@ async fn occurrence_tools_skip_and_move_one_date_of_a_series() {
         "skip_occurrence",
         json!({ "id": ids[0], "date": "2026-06-08" }),
     );
-    assert_eq!(skipped["skippedOccurrences"], json!(["2026-06-08"]));
-    server.call(
+    let skipped_page = &skipped["completedOccurrences"]["2026-06-08"];
+    let listed = server.call(6, "list_pages", json!({ "status": "skipped" }));
+    assert_eq!(&listed[0]["id"], skipped_page, "{listed}");
+    let back = server.call(
         3,
         "unskip_occurrence",
         json!({ "id": ids[0], "date": "2026-06-08" }),
     );
+    assert!(back["completedOccurrences"].is_null());
 
     let moved = server.call(
         4,

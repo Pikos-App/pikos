@@ -185,7 +185,7 @@ pub enum CliCommand {
         )]
         date: Option<String>,
     },
-    /// Set a page's status: done | not_started
+    /// Set a page's status: done | skipped | not_started
     Status { id: String, state: String },
     /// Move a page to the trash, where Pikos can restore it
     Delete {
@@ -292,9 +292,9 @@ pub enum SkillCommand {
 
 #[derive(Subcommand)]
 pub enum OccurrenceCommand {
-    /// Skip one occurrence, as deleting it from the calendar does
+    /// Skip one occurrence: the series moves on, and the date stays on the calendar as skipped
     Skip { id: String, date: String },
-    /// Bring a skipped occurrence back
+    /// Bring back an occurrence that was skipped, or deleted from the calendar
     Unskip { id: String, date: String },
     /// Move one occurrence, keeping its length unless --end says otherwise
     Move {

@@ -16,6 +16,7 @@ use crate::dates::format_date_only;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SearchStatus {
     Done,
+    Skipped,
     NotStarted,
 }
 
@@ -25,6 +26,7 @@ impl SearchStatus {
     pub fn as_str(self) -> &'static str {
         match self {
             SearchStatus::Done => "done",
+            SearchStatus::Skipped => "skipped",
             SearchStatus::NotStarted => "not_started",
         }
     }
@@ -202,6 +204,10 @@ fn apply(parsed: &mut ParsedSearchQuery, key: &str, value: &str, reference: Naiv
         "is" => match value.to_lowercase().as_str() {
             "done" => {
                 parsed.status = Some(SearchStatus::Done);
+                true
+            }
+            "skipped" => {
+                parsed.status = Some(SearchStatus::Skipped);
                 true
             }
             "open" => {

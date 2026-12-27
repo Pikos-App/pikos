@@ -6,6 +6,7 @@
 
 import type {
   Folder,
+  PageStatus,
   PageSummary,
   ParsedSearchQuery,
   SearchResponse,
@@ -80,6 +81,11 @@ function markMatched(label: string, indices: number[]): React.ReactNode {
       ch
     )
   );
+}
+
+/** `is:done` and `is:skipped` ask for closed pages by name, so they show without the toggle. */
+function asksForClosed(status: PageStatus | null): boolean {
+  return status === "done" || status === "skipped";
 }
 
 function formatShortDate(iso: string): string {
@@ -293,7 +299,7 @@ export function SearchPalette() {
               folders,
               // `is:done` asks for completed pages outright — honour it whatever
               // the toggle says, and let the toggle report that below.
-              includeCompleted: showCompleted || parsedQuery.status === "done",
+              includeCompleted: showCompleted || asksForClosed(parsedQuery.status),
               searchPages,
               storage,
             })
@@ -488,8 +494,10 @@ export function SearchPalette() {
                     highlightText(item.title || "Untitled", queryWords, searchedText)
                   : item.title || "Untitled"}
               </span>
-              {isDone(item) && (
-                <span className="ml-auto shrink-0 text-3xs text-subtle">Completed</span>
+              {!isPageOpen(item) && (
+                <span className="ml-auto shrink-0 text-3xs text-subtle">
+                  {isDone(item) ? "Completed" : "Skipped"}
+                </span>
               )}
             </span>
             {secondLine != null && <span className={MENU_ITEM_DETAIL_CLASS}>{secondLine}</span>}
@@ -608,11 +616,13 @@ export function SearchPalette() {
 
               {showEmpty && <p className={PALETTE_EMPTY_CLASS}>No pages found</p>}
 
-              {/* `is:done` already asked for completed pages, so the toggle reports that state instead of offering to fight it. */}
+              {/* `is:done` or `is:skipped` already asked for completed pages, so the toggle reports that state instead of offering to fight it. */}
               {trimmedQuery &&
                 completedCount > 0 &&
-                (parsed.status === "done" ? (
-                  <p className="px-2.5 py-1.5 text-xs text-subtle">Showing completed: is:done</p>
+                (asksForClosed(parsed.status) ? (
+                  <p className="px-2.5 py-1.5 text-xs text-subtle">
+                    Showing completed: is:{parsed.status}
+                  </p>
                 ) : (
                   <div className="px-2.5 py-1.5">
                     <Button onClick={() => setShowCompleted((v) => !v)} variant="link-quiet">

@@ -1,9 +1,10 @@
 import type { PageStatus } from "../types";
+import { isOpen } from "../utils/page";
 
 export interface ToggleSelectionGroups<T> {
   /** Non-recurring open pages to mark done. */
   toComplete: string[];
-  /** Non-recurring done pages to reopen. */
+  /** Non-recurring done or skipped pages to reopen. */
   toUncomplete: string[];
   /** Recurring pages: completion clones and advances the head, so it isn't a status flip and
    *  keeps the per-page recurring path. */
@@ -22,10 +23,10 @@ export function partitionToggleSelection<T extends { id: string; status: PageSta
   for (const page of selected) {
     if (isRecurring(page.id)) {
       recurring.push(page);
-    } else if (page.status === "done") {
-      toUncomplete.push(page.id);
-    } else {
+    } else if (isOpen(page)) {
       toComplete.push(page.id);
+    } else {
+      toUncomplete.push(page.id);
     }
   }
   return { recurring, toComplete, toUncomplete };

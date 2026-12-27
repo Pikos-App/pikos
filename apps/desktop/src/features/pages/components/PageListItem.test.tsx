@@ -33,6 +33,8 @@ interface ItemHandlers {
   onDelete?: () => void;
   onSelect?: () => void;
   onSendToDay?: (day: string) => void;
+  onSkip?: () => void;
+  onToggleStatus?: () => void;
 }
 
 function renderItem(page: PageSummary, onRenameStart: () => void, handlers: ItemHandlers = {}) {
@@ -55,8 +57,9 @@ function renderItem(page: PageSummary, onRenameStart: () => void, handlers: Item
           onRenameStart={onRenameStart}
           onSelect={handlers.onSelect ?? (() => {})}
           onSendToDay={handlers.onSendToDay ?? (() => {})}
+          onSkip={handlers.onSkip ?? (() => {})}
           onStopRepeating={() => {}}
-          onToggleStatus={() => {}}
+          onToggleStatus={handlers.onToggleStatus ?? (() => {})}
           page={page}
         />
       </SortableContext>
@@ -101,6 +104,44 @@ describe("PageListItem names", () => {
     expect(screen.getByRole("button", { name: /^Date: / })).toHaveAccessibleName(
       "Date: Aug 10, Weekly 1:1"
     );
+  });
+});
+
+describe("PageListItem checkbox", () => {
+  afterEach(cleanup);
+
+  it("completes on a plain click and skips on Option-click", () => {
+    const onSkip = vi.fn();
+    const onToggleStatus = vi.fn();
+    renderItem(makePage(), vi.fn(), { onSkip, onToggleStatus });
+
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(onToggleStatus).toHaveBeenCalledTimes(1);
+    expect(onSkip).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("checkbox"), { altKey: true });
+    expect(onSkip).toHaveBeenCalledTimes(1);
+    expect(onToggleStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it("reopens a skipped page on any click", () => {
+    const onSkip = vi.fn();
+    const onToggleStatus = vi.fn();
+    renderItem(makePage({ status: "skipped" }), vi.fn(), { onSkip, onToggleStatus });
+
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("checkbox"), { altKey: true });
+
+    expect(onToggleStatus).toHaveBeenCalledTimes(2);
+    expect(onSkip).not.toHaveBeenCalled();
+  });
+
+  it("says a skipped page is skipped, and draws neither ticked nor open", () => {
+    renderItem(makePage({ status: "skipped" }), vi.fn());
+
+    expect(row()).toHaveAccessibleName("Weekly 1:1, skipped");
+    expect(screen.getByRole("checkbox")).toHaveAccessibleName("Reopen Weekly 1:1");
+    expect(screen.getByRole("checkbox")).toBePartiallyChecked();
   });
 });
 
@@ -221,6 +262,7 @@ describe("PageListItem menu", () => {
 
     expect(menuItems()).toEqual([
       "Complete",
+      "Skip",
       "Today",
       "Tomorrow",
       "Priority",
@@ -234,12 +276,23 @@ describe("PageListItem menu", () => {
     ]);
   });
 
-  it("offers Reopen on a done page", () => {
-    renderItem(makePage({ status: "done" }), vi.fn());
+  it.each(["done", "skipped"] as const)("offers Reopen and no Skip on a %s page", (status) => {
+    renderItem(makePage({ status }), vi.fn());
 
     fireEvent.contextMenu(row());
 
-    expect(screen.getByRole("menuitem", { name: "Reopen" })).toBeInTheDocument();
+    expect(menuItems()[0]).toBe("Reopen");
+    expect(menuItems()).not.toContain("Skip");
+  });
+
+  it("skips the page from Skip", () => {
+    const onSkip = vi.fn();
+    renderItem(makePage(), vi.fn(), { onSkip });
+
+    fireEvent.contextMenu(row());
+    fireEvent.click(screen.getByRole("menuitem", { name: "Skip" }));
+
+    expect(onSkip).toHaveBeenCalledTimes(1);
   });
 
   it("keeps a repeating page on its rule's dates, its stop under Repeat", () => {
@@ -249,6 +302,7 @@ describe("PageListItem menu", () => {
 
     expect(menuItems()).toEqual([
       "Complete",
+      "Skip",
       "Priority",
       "When…",
       "Move to folder",
@@ -268,7 +322,14 @@ describe("PageListItem menu", () => {
 
     fireEvent.contextMenu(row());
 
-    expect(menuItems()).toEqual(["Complete", "Priority", "Tags…", "Export as Markdown", "Delete"]);
+    expect(menuItems()).toEqual([
+      "Complete",
+      "Skip",
+      "Priority",
+      "Tags…",
+      "Export as Markdown",
+      "Delete",
+    ]);
   });
 
   it("sends the page to tomorrow", () => {
@@ -288,6 +349,7 @@ describe("PageListItem menu", () => {
 
     expect(menuItems()).toEqual([
       "Complete",
+      "Skip",
       "Today",
       "Tomorrow",
       "Priority",

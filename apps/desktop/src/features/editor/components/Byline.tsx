@@ -1,5 +1,5 @@
 import type { Folder, Page, PagePriority, PageStatus } from "@pikos/core";
-import { isDone, isTimedIso, rruleToLabel, syncedScheduleLabel } from "@pikos/core";
+import { isTimedIso, rruleToLabel, syncedScheduleLabel, toggledStatus } from "@pikos/core";
 import { Calendar, CalendarDays, CalendarSync, Repeat2 } from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -37,7 +37,6 @@ export function Byline({
   onTagToggle,
   page,
 }: BylineProps) {
-  const done = isDone(page);
   const { recurrenceRules } = usePages();
   const recurrenceRule = recurrenceRules.find((r) => r.pageId === page.id);
   const backlinks = useBacklinks(page.id);
@@ -122,8 +121,9 @@ export function Byline({
               {
                 kind: "status",
                 props: {
-                  checked: done,
-                  onToggle: () => onStatusChange(done ? "not_started" : "done"),
+                  onSkip: () => onStatusChange("skipped"),
+                  onToggle: () => onStatusChange(toggledStatus(page)),
+                  status: page.status,
                 },
               },
             ],

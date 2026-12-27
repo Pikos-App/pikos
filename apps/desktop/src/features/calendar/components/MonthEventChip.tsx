@@ -1,5 +1,5 @@
 import type { MonthCellEvent, PageSummary, VirtualOccurrence } from "@pikos/core";
-import { DEFAULT_EVENT_COLOR, formatClockTime, isDone } from "@pikos/core";
+import { DEFAULT_EVENT_COLOR, formatClockTime, isOpen } from "@pikos/core";
 
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -16,8 +16,8 @@ import {
   BLOCK_TIME_TEXT_CLASS,
   CHIP_BASE_CLASSES,
   chipFolderStyle,
+  CLOSED_BLOCK_CLASS,
   CONTINUES_BEFORE_CLASS,
-  DONE_BLOCK_CLASS,
 } from "../utils/calendarColors";
 import { BlockDeleteShortcut } from "./BlockDeleteShortcut";
 import { BlockPopoverContent } from "./BlockPopoverContent";
@@ -59,7 +59,8 @@ export function MonthEventChip({
   "use no memo";
 
   const { continuesAfter, continuesBefore, isAllDay, page, startDate } = event;
-  const { deleteBlock, isVirtual, showsCheckbox, toggleStatus } = useRecurringActions(page);
+  const { deleteBlock, isVirtual, showsCheckbox, skipBlock, toggleStatus } =
+    useRecurringActions(page);
   const { recurrenceRules } = usePages();
   const { highlightRef, isHighlighted } = useBlockHighlight([page]);
 
@@ -96,12 +97,18 @@ export function MonthEventChip({
     toggleStatus();
   }
 
+  function handleCheckboxSkip(e: React.MouseEvent) {
+    e.stopPropagation();
+    suppressPendingClick();
+    skipBlock();
+  }
+
   function handleDelete() {
     setPopoverOpen(false);
     deleteBlock();
   }
 
-  const done = isDone(page);
+  const isClosed = !isOpen(page);
   // Only a timed chip that starts on this very day shows a time — a
   // continuation cell's start time belongs to an earlier day.
   const timeLabel =
@@ -121,7 +128,7 @@ export function MonthEventChip({
           className={cn(
             "relative flex w-full cursor-default! items-center gap-1",
             CHIP_BASE_CLASSES,
-            done && DONE_BLOCK_CLASS,
+            isClosed && CLOSED_BLOCK_CLASS,
             isHighlighted && "animate-highlight-flash",
             isBeingDragged && "opacity-40",
             // Square ends say the event carries on into the previous or next week row.
@@ -139,9 +146,10 @@ export function MonthEventChip({
               <TaskCheckbox
                 as="span"
                 borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
-                checked={done}
                 onChange={handleCheckboxClick}
+                onSkip={handleCheckboxSkip}
                 size="xs"
+                status={page.status}
               />
             ) : (
               <RepeatMark className={BLOCK_TIME_TEXT_CLASS} size="xs" />

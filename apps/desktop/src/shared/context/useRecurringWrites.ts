@@ -4,6 +4,7 @@
 // is re-entrancy guarded.
 
 import type {
+  CompleteRecurringInput,
   CompleteRecurringResult,
   NewRecurrenceRule,
   PageRecurrenceRule,
@@ -33,6 +34,17 @@ export interface GapRunOptions {
   maxSteps?: number;
 }
 
+/** One occurrence as rendered: its original date, and its times as the engine emits them. */
+export interface RenderedOccurrence {
+  pageId: string;
+  occurrenceDate: string;
+  scheduledStart: string;
+  scheduledEnd?: string;
+}
+
+/** How a gesture closes an occurrence: finished, or let go. */
+type ClosedStatus = Exclude<PageStatus, "not_started">;
+
 export interface RecurringWrites {
   completeRecurringPage: (
     pageId: string,
@@ -42,12 +54,7 @@ export interface RecurringWrites {
     pageId: string,
     opts?: GapRunOptions
   ) => Promise<PageSummary | undefined>;
-  completeSyncedOccurrence: (input: {
-    pageId: string;
-    occurrenceDate: string;
-    scheduledStart: string;
-    scheduledEnd?: string;
-  }) => Promise<CompleteRecurringResult | null>;
+  completeSyncedOccurrence: (input: RenderedOccurrence) => Promise<CompleteRecurringResult | null>;
   createRecurrence: (data: NewRecurrenceRule) => Promise<PageRecurrenceRule>;
   deleteRecurrence: (ruleId: string) => Promise<void>;
   expandRecurrenceRange: (
@@ -68,6 +75,12 @@ export interface RecurringWrites {
     start: string,
     end?: string
   ) => Promise<PageSummary | null>;
+  skipRecurringPage: (
+    pageId: string,
+    head?: PageSummary
+  ) => Promise<CompleteRecurringResult | null>;
+  skipRecurringToToday: (pageId: string, opts?: GapRunOptions) => Promise<PageSummary | undefined>;
+  skipRenderedOccurrence: (input: RenderedOccurrence) => Promise<CompleteRecurringResult | null>;
   skipOccurrences: (pageId: string, dates: string[]) => Promise<() => Promise<void>>;
   /** The new series' page. */
   splitSeries: (
@@ -116,8 +129,8 @@ export function useRecurringWrites({
   // ruleId|originalDate). Callers are fire-and-forget, so a re-entrant call would mint a
   // duplicate. Checked and added before the first await; cleared on settle.
   const completingRecurringRef = useRef<Set<string>>(new Set());
-  // Same guard for synced occurrences, whose idempotent clone would otherwise append twice.
-  const completingSyncedRef = useRef<Set<string>>(new Set());
+  // Same guard for rendered occurrences, whose idempotent clone would otherwise append twice.
+  const closingRenderedRef = useRef<Set<string>>(new Set());
   const reschedulingVirtualRef = useRef<Set<string>>(new Set());
   const [overridesVersion, setOverridesVersion] = useState(0);
 
@@ -277,7 +290,16 @@ export function useRecurringWrites({
     return adapter.expandRecurrenceRange(rules, rangeStart, rangeEnd);
   }
 
-  async function completeRecurringPage(
+  function completeRecurringPage(pageId: string, head?: PageSummary) {
+    return closeRecurringPage("done", pageId, head);
+  }
+
+  function skipRecurringPage(pageId: string, head?: PageSummary) {
+    return closeRecurringPage("skipped", pageId, head);
+  }
+
+  async function closeRecurringPage(
+    as: ClosedStatus,
     pageId: string,
     head?: PageSummary
   ): Promise<CompleteRecurringResult | null> {
@@ -292,13 +314,21 @@ export function useRecurringWrites({
       // Runs on the per-page mutation queue: a drag's scheduleOnce writes may still be in flight, and
       // a completion racing past them lets the stale schedule write commit AFTER the advance,
       // rewinding the head. Refs are read inside the queued fn so the advance sees settled state.
-      return await enqueue(pageId, () => completeRecurringPageQueued(pageId, page));
+      return await enqueue(pageId, () => closeRecurringPageQueued(as, pageId, page));
     } finally {
       completingRecurringRef.current.delete(occKey);
     }
   }
 
-  async function completeRecurringPageQueued(
+  function writeClosed(
+    as: ClosedStatus,
+    input: CompleteRecurringInput
+  ): Promise<CompleteRecurringResult> {
+    return as === "done" ? adapter.completeRecurringPage(input) : adapter.skipRecurringPage(input);
+  }
+
+  async function closeRecurringPageQueued(
+    as: ClosedStatus,
     pageId: string,
     head: PageSummary | undefined
   ): Promise<CompleteRecurringResult | null> {
@@ -327,7 +357,7 @@ export function useRecurringWrites({
     // carries the truth. Only a call that sent an expectation absorbs its refusal.
     let result: CompleteRecurringResult;
     try {
-      result = await adapter.completeRecurringPage({ pageId, ...syncedHead, ...expected });
+      result = await writeClosed(as, { pageId, ...syncedHead, ...expected });
     } catch (err: unknown) {
       if (expected.expectedOccurrenceDate && toStorageError(err).kind === "Conflict") return null;
       throw err;
@@ -337,7 +367,7 @@ export function useRecurringWrites({
     return result;
   }
 
-  /** The advanced head and its done copy land in the same task, so the calendar draws the swap as
+  /** The advanced head and its closed copy land in the same task, so the calendar draws the swap as
    *  one frame. Held through `setPages` alone, the copy would join the range only at the refetch,
    *  and until then the day would be a page short and the pages beside it re-split the column. */
   function adoptCompletion(pageId: string, result: CompleteRecurringResult): void {
@@ -345,10 +375,19 @@ export function useRecurringWrites({
     adoptCreated(result.clone);
   }
 
-  /** Each step is the ordinary single completion, so the client never computes a date. Stops when
+  function completeRecurringToToday(pageId: string, opts?: GapRunOptions) {
+    return closeRecurringToToday("done", pageId, opts);
+  }
+
+  function skipRecurringToToday(pageId: string, opts?: GapRunOptions) {
+    return closeRecurringToToday("skipped", pageId, opts);
+  }
+
+  /** Each step is the ordinary single completion or skip, so the client never computes a date. Stops when
    * the recomputed head reaches today, stops advancing, or the step budget runs out, and returns
    * the head it stopped on. */
-  async function completeRecurringToToday(
+  async function closeRecurringToToday(
+    as: ClosedStatus,
     pageId: string,
     opts: GapRunOptions = {}
   ): Promise<PageSummary | undefined> {
@@ -359,7 +398,7 @@ export function useRecurringWrites({
       const start = head?.scheduledStart;
       if (!head || !start || head.status === "done") return head;
       if (dateKey(start) >= todayKey) return head;
-      const result = await completeRecurringPage(pageId, head);
+      const result = await closeRecurringPage(as, pageId, head);
       if (!result || result.head.scheduledStart === start) return head;
       head = result.head;
     }
@@ -368,7 +407,7 @@ export function useRecurringWrites({
   }
 
   async function skipOccurrences(pageId: string, dates: string[]): Promise<() => Promise<void>> {
-    // Skips are per-occurrence state in the skip-set, not rule EXDATEs. The head is adopted from the
+    // Dismissals are per-occurrence state in the skip-set, not rule EXDATEs. The head is adopted from the
     // recompute because a bulk dismissal can cover the head's own date.
     for (const date of dates) {
       await adapter.skipOccurrence({ occurrenceDate: date, pageId });
@@ -403,20 +442,28 @@ export function useRecurringWrites({
   // Routing to the unified command; the model is documented on `complete_recurring_page` in the
   // backend.
 
-  /** The occurrence as the engine emits it, in source-zone wall-clock, converted to the viewer's zone here. */
-  async function completeSyncedOccurrence(input: {
-    pageId: string;
-    occurrenceDate: string;
-    scheduledStart: string;
-    scheduledEnd?: string;
-  }): Promise<CompleteRecurringResult | null> {
+  function completeSyncedOccurrence(input: RenderedOccurrence) {
+    return closeRenderedOccurrence("done", input);
+  }
+
+  function skipRenderedOccurrence(input: RenderedOccurrence) {
+    return closeRenderedOccurrence("skipped", input);
+  }
+
+  /** A calendar's occurrence comes in source-zone wall-clock and is converted to the viewer's zone
+   *  here. One of a series made in Pikos is floating, and keeps its times. */
+  async function closeRenderedOccurrence(
+    as: ClosedStatus,
+    input: RenderedOccurrence
+  ): Promise<CompleteRecurringResult | null> {
     const key = `${input.pageId}:${input.occurrenceDate}`;
-    if (completingSyncedRef.current.has(key)) return null;
-    completingSyncedRef.current.add(key);
-    const timezone = pagesRef.current.find((p) => p.id === input.pageId)?.timezone;
+    if (closingRenderedRef.current.has(key)) return null;
+    closingRenderedRef.current.add(key);
+    const series = pagesRef.current.find((p) => p.id === input.pageId);
+    const timezone = series?.syncState ? series.timezone : null;
     let result: CompleteRecurringResult;
     try {
-      result = await adapter.completeRecurringPage({
+      result = await writeClosed(as, {
         ...input,
         scheduledStart: viewerWallClock(input.scheduledStart, timezone),
         ...(input.scheduledEnd
@@ -424,7 +471,7 @@ export function useRecurringWrites({
           : {}),
       });
     } finally {
-      completingSyncedRef.current.delete(key);
+      closingRenderedRef.current.delete(key);
     }
     adoptCompletion(input.pageId, result);
     return result;
@@ -438,7 +485,7 @@ export function useRecurringWrites({
   }
 
   /**
-   * Intercepts the un-check of a recurring done clone (native or synced). Returns true ONLY when it
+   * Intercepts the un-check of a recurring done or skipped clone (native or synced). Returns true ONLY when it
    * handled it, so the caller must not fall through: a plain status flip would be reverted by the
    * next recompute. Completion routes through the gap dialog instead.
    */
@@ -463,6 +510,9 @@ export function useRecurringWrites({
     patchRecomputedHead,
     rescheduleVirtualOccurrence,
     skipOccurrences,
+    skipRecurringPage,
+    skipRecurringToToday,
+    skipRenderedOccurrence,
     splitSeries,
     uncompleteRecurringClone,
     uncompleteRecurringHead,

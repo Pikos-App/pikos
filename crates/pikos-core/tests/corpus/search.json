@@ -881,6 +881,24 @@
           "dueFrom": null,
           "dueTo": null,
           "folder": null,
+          "hasOperators": true,
+          "priority": null,
+          "scheduled": false,
+          "status": "skipped",
+          "tags": [],
+          "text": ""
+        }
+      },
+      "query": "is:skipped",
+      "ref": "sun_noon"
+    },
+    {
+      "parsed": {
+        "ok": true,
+        "value": {
+          "dueFrom": null,
+          "dueTo": null,
+          "folder": null,
           "hasOperators": false,
           "priority": null,
           "scheduled": false,
@@ -2181,6 +2199,24 @@
         }
       },
       "query": "is:scheduled",
+      "ref": "wed_noon"
+    },
+    {
+      "parsed": {
+        "ok": true,
+        "value": {
+          "dueFrom": null,
+          "dueTo": null,
+          "folder": null,
+          "hasOperators": true,
+          "priority": null,
+          "scheduled": false,
+          "status": "skipped",
+          "tags": [],
+          "text": ""
+        }
+      },
+      "query": "is:skipped",
       "ref": "wed_noon"
     },
     {
@@ -3499,6 +3535,24 @@
           "dueFrom": null,
           "dueTo": null,
           "folder": null,
+          "hasOperators": true,
+          "priority": null,
+          "scheduled": false,
+          "status": "skipped",
+          "tags": [],
+          "text": ""
+        }
+      },
+      "query": "is:skipped",
+      "ref": "mon_morning"
+    },
+    {
+      "parsed": {
+        "ok": true,
+        "value": {
+          "dueFrom": null,
+          "dueTo": null,
+          "folder": null,
           "hasOperators": false,
           "priority": null,
           "scheduled": false,
@@ -4799,6 +4853,24 @@
         }
       },
       "query": "is:scheduled",
+      "ref": "sat_late"
+    },
+    {
+      "parsed": {
+        "ok": true,
+        "value": {
+          "dueFrom": null,
+          "dueTo": null,
+          "folder": null,
+          "hasOperators": true,
+          "priority": null,
+          "scheduled": false,
+          "status": "skipped",
+          "tags": [],
+          "text": ""
+        }
+      },
+      "query": "is:skipped",
       "ref": "sat_late"
     },
     {
@@ -6117,6 +6189,24 @@
           "dueFrom": null,
           "dueTo": null,
           "folder": null,
+          "hasOperators": true,
+          "priority": null,
+          "scheduled": false,
+          "status": "skipped",
+          "tags": [],
+          "text": ""
+        }
+      },
+      "query": "is:skipped",
+      "ref": "dst_eve"
+    },
+    {
+      "parsed": {
+        "ok": true,
+        "value": {
+          "dueFrom": null,
+          "dueTo": null,
+          "folder": null,
           "hasOperators": false,
           "priority": null,
           "scheduled": false,
@@ -7417,6 +7507,24 @@
         }
       },
       "query": "is:scheduled",
+      "ref": "leap_day"
+    },
+    {
+      "parsed": {
+        "ok": true,
+        "value": {
+          "dueFrom": null,
+          "dueTo": null,
+          "folder": null,
+          "hasOperators": true,
+          "priority": null,
+          "scheduled": false,
+          "status": "skipped",
+          "tags": [],
+          "text": ""
+        }
+      },
+      "query": "is:skipped",
       "ref": "leap_day"
     },
     {
@@ -8735,6 +8843,24 @@
           "dueFrom": null,
           "dueTo": null,
           "folder": null,
+          "hasOperators": true,
+          "priority": null,
+          "scheduled": false,
+          "status": "skipped",
+          "tags": [],
+          "text": ""
+        }
+      },
+      "query": "is:skipped",
+      "ref": "year_end"
+    },
+    {
+      "parsed": {
+        "ok": true,
+        "value": {
+          "dueFrom": null,
+          "dueTo": null,
+          "folder": null,
           "hasOperators": false,
           "priority": null,
           "scheduled": false,
@@ -9206,5 +9332,5 @@
     ],
     "timezone": "UTC"
   },
-  "queryCount": 71
+  "queryCount": 72
 }

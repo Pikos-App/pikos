@@ -1,6 +1,15 @@
 import type { PageActionId, PageSummary } from "@pikos/core";
-import { isDone, pageActions, writableFolders } from "@pikos/core";
-import { CircleCheck, Ellipsis, FolderOpen, Inbox, RotateCcw, Sun, Sunrise } from "lucide-react";
+import { isOpen, pageActions, toggledStatus, writableFolders } from "@pikos/core";
+import {
+  CircleCheck,
+  CircleMinus,
+  Ellipsis,
+  FolderOpen,
+  Inbox,
+  RotateCcw,
+  Sun,
+  Sunrise,
+} from "lucide-react";
 
 import {
   DropdownMenu,
@@ -36,7 +45,7 @@ export function PageMoreMenu({ page }: { page: PageSummary }) {
       .filter((a) => a.offered)
       .map((a) => a.id)
   );
-  const done = isDone(page);
+  const isOpenPage = isOpen(page);
 
   return (
     <DropdownMenu>
@@ -52,9 +61,15 @@ export function PageMoreMenu({ page }: { page: PageSummary }) {
       </Tooltip>
       <DropdownMenuContent align="end">
         {offered.has("complete") && (
-          <DropdownMenuItem onSelect={() => togglePageStatus(page, done ? "not_started" : "done")}>
-            {done ? <RotateCcw aria-hidden /> : <CircleCheck aria-hidden />}
-            {done ? "Reopen" : "Complete"}
+          <DropdownMenuItem onSelect={() => togglePageStatus(page, toggledStatus(page))}>
+            {isOpenPage ? <CircleCheck aria-hidden /> : <RotateCcw aria-hidden />}
+            {isOpenPage ? "Complete" : "Reopen"}
+          </DropdownMenuItem>
+        )}
+        {offered.has("skip") && isOpenPage && (
+          <DropdownMenuItem onSelect={() => togglePageStatus(page, "skipped")}>
+            <CircleMinus aria-hidden />
+            Skip
           </DropdownMenuItem>
         )}
         {offered.has("send-today") && (

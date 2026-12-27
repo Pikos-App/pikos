@@ -1903,10 +1903,22 @@ pub async fn complete_recurring_page_impl(
     // Read-then-write: a commit from another connection in between (e.g. the notification
     // scheduler) fails the write with SQLITE_BUSY_SNAPSHOT, which `busy_timeout` can't wait
     // out. Retry the whole attempt (see crate::tx).
-    crate::tx::retry_on_busy(|| complete_recurring_page_once(pool, &data)).await
+    crate::tx::retry_on_busy(|| close_occurrence_once(pool, &data, "done")).await
 }
 
-/// What differs between the clone flavors: a completion clone is 'done' at the completed
+/// Skips one occurrence of a recurring page: [`complete_recurring_page_impl`] with a skipped
+/// clone, so the date stays on the calendar and under Completed as let go. A native series may
+/// name any of its dates, not only the oldest open one. Undo is
+/// [`uncomplete_recurring_occurrence_impl`]; removing a date without a trace is
+/// [`skip_occurrence_impl`].
+pub async fn skip_recurring_page_impl(
+    pool: &sqlx::SqlitePool,
+    data: CompleteRecurringInput,
+) -> AppResult<CompleteRecurringResult> {
+    crate::tx::retry_on_busy(|| close_occurrence_once(pool, &data, "skipped")).await
+}
+
+/// What differs between the clone flavors: a completion clone is 'done' or 'skipped' at the closed
 /// occurrence, a reschedule clone 'not_started' at the new time.
 struct CloneSpec<'a> {
     clone_id: &'a str,
@@ -2001,9 +2013,10 @@ async fn insert_head_clone_tx(
     Ok(())
 }
 
-async fn complete_recurring_page_once(
+async fn close_occurrence_once(
     pool: &sqlx::SqlitePool,
     data: &CompleteRecurringInput,
+    status: &str,
 ) -> AppResult<CompleteRecurringResult> {
     let now = now_iso();
     // `completed_at` is local wall-clock, not UTC like created_at: the Completed view compares
@@ -2106,7 +2119,7 @@ async fn complete_recurring_page_once(
         &head,
         CloneSpec {
             clone_id: &clone_id,
-            status: "done",
+            status,
             completed_at: Some(&completed),
             scheduled_start: Some(&occurrence_start),
             scheduled_end: occurrence_end.as_deref(),
@@ -2305,7 +2318,8 @@ pub struct SkipOccurrenceInput {
     pub occurrence_date: String,
 }
 
-/// Dismisses one occurrence, native or synced, to the skip-set, then recomputes. The
+/// Dismisses one occurrence, native or synced, to the skip-set, then recomputes. This is the
+/// delete gesture, which leaves no page; Skip is [`skip_recurring_page_impl`]. The
 /// reconciler never writes the skip-set, so a synced skip survives sync. Mutually exclusive
 /// with a moved occurrence (a `page_schedules` override). Undo is
 /// [`undo_skip_occurrence_impl`].

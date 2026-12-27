@@ -24,6 +24,7 @@ import type {
 } from "@pikos/core";
 import {
   dateKey,
+  isOpen,
   localToday,
   planSeriesCatchUp,
   storageErrorUserMessage,
@@ -43,7 +44,11 @@ import { useFolderWrites } from "./useFolderWrites";
 import { usePagesStore } from "./usePagesStore";
 import { usePageWriteQueue } from "./usePageWriteQueue";
 import { type NewPageFields, usePageWrites } from "./usePageWrites";
-import { type GapRunOptions, useRecurringWrites } from "./useRecurringWrites";
+import {
+  type GapRunOptions,
+  type RenderedOccurrence,
+  useRecurringWrites,
+} from "./useRecurringWrites";
 import { useScheduleWrites } from "./useScheduleWrites";
 import { useWorkspaceInternal } from "./WorkspaceContext";
 
@@ -130,23 +135,29 @@ export interface PagesContextValue {
   ) => Promise<CompleteRecurringResult | null>;
   /** Complete one rendered occurrence of a synced-origin series, keyed on its original date. Null
    *  when the guard swallowed the call. */
-  completeSyncedOccurrence: (input: {
-    pageId: string;
-    occurrenceDate: string;
-    scheduledStart: string;
-    scheduledEnd?: string;
-  }) => Promise<CompleteRecurringResult | null>;
+  completeSyncedOccurrence: (input: RenderedOccurrence) => Promise<CompleteRecurringResult | null>;
   completeRecurringToToday: (
     pageId: string,
     opts?: GapRunOptions
   ) => Promise<PageSummary | undefined>;
+  /** `completeRecurringPage`, with the date left on the calendar as skipped rather than done. */
+  skipRecurringPage: (
+    pageId: string,
+    head?: PageSummary
+  ) => Promise<CompleteRecurringResult | null>;
+  /** `completeRecurringToToday`, skipping. */
+  skipRecurringToToday: (pageId: string, opts?: GapRunOptions) => Promise<PageSummary | undefined>;
+  /** Skip one rendered date of any series, wherever it falls. Null when the guard swallowed the
+   *  call. */
+  skipRenderedOccurrence: (input: RenderedOccurrence) => Promise<CompleteRecurringResult | null>;
+  /** Deletes dates from a series, leaving no page behind. Resolves to what puts them back. */
   skipOccurrences: (pageId: string, dates: string[]) => Promise<() => Promise<void>>;
   /** This and following: the series ends before `originalDate`, and a copy of its page repeats
    *  from the moved date, announced as `page:replaced`. A failure is posted as a notice, then
    *  thrown. */
   splitSeries: (ruleId: string, originalDate: string, start: string, end?: string) => Promise<void>;
   /**
-   * Uncomplete a recurring done clone (native or synced) rather than flip its status, which a
+   * Uncomplete a recurring done or skipped clone (native or synced) rather than flip its status, which a
    * recompute would revert. Returns true when handled; the caller must not fall through.
    */
   maybeUncompleteRecurringClone: (page: PageSummary, nextStatus: PageStatus) => boolean;
@@ -400,7 +411,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
 
   /**
    * Puts a date `moveHeadDate` copied out back into its series. What was changed on the copy since
-   * goes back onto the head, and a copy ticked since completes the date it returns to. The copy
+   * goes back onto the head, and a copy ticked or skipped since does the same to the date it returns to. The copy
    * goes last, so a step that fails leaves one page too many rather than one too few.
    */
   async function rejoinMovedDate(
@@ -428,7 +439,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
         setRecurrenceRules((prev) => prev.map((r) => (r.id === ruleId ? rule : r)));
         await recurring.patchRecomputedHead(pageId);
       });
-      if (copy?.status === "done") await completeDate(pageId, originalDate);
+      if (copy && !isOpen(copy)) await closeDate(pageId, originalDate, copy.status);
       emit("page:replaced", { from: copyId, to: pageId });
       if (copy) await deletePage(copyId);
     } catch (err) {
@@ -444,15 +455,14 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  /** Completes `date` of a series, which has to be the one the series is open on. */
-  async function completeDate(pageId: string, date: string): Promise<void> {
+  /** Completes or skips `date` of a series, which has to be the one the series is open on. */
+  async function closeDate(pageId: string, date: string, as: PageStatus): Promise<void> {
     const head = await enqueue(pageId, () => adapter.getPage(pageId));
     const isOpenOnDate = !!head?.scheduledStart && dateKey(head.scheduledStart) === date;
-    const completed = isOpenOnDate
-      ? await recurring.completeRecurringPage(pageId, toPageSummary(head))
-      : null;
+    const close = as === "skipped" ? recurring.skipRecurringPage : recurring.completeRecurringPage;
+    const closed = isOpenOnDate ? await close(pageId, toPageSummary(head)) : null;
 
-    if (!completed) throw new Error(`page ${pageId} is not open on ${date}`);
+    if (!closed) throw new Error(`page ${pageId} is not open on ${date}`);
   }
 
   async function rescheduleVirtualOccurrence(
@@ -513,6 +523,9 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     maybeUncompleteRecurringClone,
     overridesVersion,
     skipOccurrences,
+    skipRecurringPage,
+    skipRecurringToToday,
+    skipRenderedOccurrence,
     uncompleteRecurringClone,
     uncompleteRecurringHead,
     uncompleteRecurringOrFlip,
@@ -559,6 +572,9 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     searchTags,
     setPagesStatus,
     skipOccurrences,
+    skipRecurringPage,
+    skipRecurringToToday,
+    skipRenderedOccurrence,
     softDeleteFolder,
     softDeletePage,
     splitSeries,

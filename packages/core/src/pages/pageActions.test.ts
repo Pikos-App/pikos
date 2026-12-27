@@ -11,6 +11,7 @@ describe("pageActions", () => {
   it("lists every action in menu order, offered or not", () => {
     expect(pageActions(plain).map((a) => a.id)).toEqual([
       "complete",
+      "skip",
       "send-today",
       "send-tomorrow",
       "priority",
@@ -61,7 +62,7 @@ describe("pageActions", () => {
     const offered = pageActions({ ...dated, scheduleLocked: true })
       .filter((a) => a.offered)
       .map((a) => a.id);
-    expect(offered).toEqual(["complete", "priority", "tags", "delete"]);
+    expect(offered).toEqual(["complete", "skip", "priority", "tags", "delete"]);
   });
 
   it("completes a selection, as the phone's select bar does", () => {

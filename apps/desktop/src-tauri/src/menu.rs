@@ -273,8 +273,9 @@ const VIEW_MENU: &str = "view";
 
 /// What the list row's menu does to a page, for the open page or the selection. None takes a key:
 /// Space already completes in the list, and a menu key would take it from every text field.
-const PAGE_ITEMS: [(&str, &str); 5] = [
+const PAGE_ITEMS: [(&str, &str); 6] = [
     ("page_complete", "Complete"),
+    ("page_skip", "Skip"),
     ("page_today", "Today"),
     ("page_tomorrow", "Tomorrow"),
     ("page_move_to_folder", "Move to Folder…"),
@@ -341,10 +342,11 @@ fn page_menu<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
             .enabled(false)
             .build(handle)
     };
-    let [complete, today, tomorrow, move_to_folder, rename] = PAGE_ITEMS;
+    let [complete, skip, today, tomorrow, move_to_folder, rename] = PAGE_ITEMS;
 
     SubmenuBuilder::with_id(handle, PAGE_MENU, "Page")
         .item(&item(complete)?)
+        .item(&item(skip)?)
         .item(&item(today)?)
         .item(&item(tomorrow)?)
         .separator()

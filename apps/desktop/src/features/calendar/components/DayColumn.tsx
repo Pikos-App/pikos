@@ -1,4 +1,9 @@
-import type { CalendarBlock, OverflowPill as OverflowPillData, PageSummary } from "@pikos/core";
+import type {
+  CalendarBlock,
+  OverflowPill as OverflowPillData,
+  PageStatus,
+  PageSummary,
+} from "@pikos/core";
 import {
   buildDayBlocks,
   collapsedBandPillHeight,
@@ -15,7 +20,6 @@ import {
   uncoveredHeight,
 } from "@pikos/core";
 import { format, isSameDay } from "date-fns";
-import { Check } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
@@ -31,6 +35,7 @@ import {
   DROP_TARGET_CLASS,
   WEEKEND_TINT_CLASS,
 } from "../utils/calendarColors";
+import { GhostCheckbox } from "./GhostCheckbox";
 import { NowIndicator } from "./NowIndicator";
 import { OverflowPill } from "./OverflowPill";
 import { PageBlock } from "./PageBlock";
@@ -77,7 +82,7 @@ export interface DragGhost {
   isCompact: boolean;
   folderColor: string | undefined;
   title?: string | undefined;
-  isDone?: boolean | undefined;
+  status?: PageStatus | undefined;
 }
 
 export interface ResizeGhost {
@@ -389,16 +394,7 @@ export function DayColumn({
             >
               {dragGhost.isCompact ? (
                 <>
-                  <span
-                    className={cn(
-                      "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border",
-                      dragGhost.isDone
-                        ? "border-foreground/40 bg-foreground/10"
-                        : "border-current/30"
-                    )}
-                  >
-                    {dragGhost.isDone && <Check size={8} strokeWidth={2.5} />}
-                  </span>
+                  <GhostCheckbox status={dragGhost.status} />
                   <span className="type-body-sm min-w-0 truncate font-semibold! text-(--event-ink)">
                     {dragGhost.title || "Untitled"}
                   </span>
@@ -406,16 +402,7 @@ export function DayColumn({
               ) : (
                 <>
                   <div className="flex w-full min-w-0 items-center gap-1">
-                    <span
-                      className={cn(
-                        "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border",
-                        dragGhost.isDone
-                          ? "border-foreground/40 bg-foreground/10"
-                          : "border-current/30"
-                      )}
-                    >
-                      {dragGhost.isDone && <Check size={8} strokeWidth={2.5} />}
-                    </span>
+                    <GhostCheckbox status={dragGhost.status} />
                     <p className="type-body-sm min-w-0 truncate font-semibold! text-(--event-ink)">
                       {dragGhost.title || "Untitled"}
                     </p>

@@ -20,9 +20,16 @@ describe("externalDragUpdater", () => {
     const updater = vi.fn().mockReturnValue({ start: "2026-03-15T10:00:00" });
 
     act(() => result.current.registerExternalDragUpdater(updater));
-    const out = result.current.callExternalDragUpdater(100, 200, "#ff0000", 3600000, "Test", false);
+    const out = result.current.callExternalDragUpdater(
+      100,
+      200,
+      "#ff0000",
+      3600000,
+      "Test",
+      "done"
+    );
 
-    expect(updater).toHaveBeenCalledWith(100, 200, "#ff0000", 3600000, "Test", false);
+    expect(updater).toHaveBeenCalledWith(100, 200, "#ff0000", 3600000, "Test", "done");
     expect(out).toEqual({ start: "2026-03-15T10:00:00" });
   });
 

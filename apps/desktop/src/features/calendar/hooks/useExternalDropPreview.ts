@@ -1,4 +1,4 @@
-import type { CalendarMetrics, CollapseGeometry } from "@pikos/core";
+import type { CalendarMetrics, CollapseGeometry, PageStatus } from "@pikos/core";
 import { mapYToDate, snapYCollapse } from "@pikos/core";
 import { format } from "date-fns";
 import { useEffect, useRef, useState } from "react";
@@ -12,7 +12,7 @@ interface ExternalPreview {
   folderColor: string | undefined;
   durationMs?: number | undefined;
   title?: string | undefined;
-  isDone?: boolean | undefined;
+  status?: PageStatus | undefined;
 }
 
 export interface UseExternalDropPreviewOptions {
@@ -53,7 +53,7 @@ export function useExternalDropPreview({
     folderColor: string | undefined,
     durationMs?: number,
     title?: string,
-    isDone?: boolean
+    status?: PageStatus
   ): { start: string } | null {
     const gridEl = weekGridRef.current;
     const scrollEl = scrollRef.current;
@@ -89,7 +89,7 @@ export function useExternalDropPreview({
     }
 
     if (clientY < scrollRect.top) {
-      setExternalPreview({ dayIndex, folderColor, isAllDay: true, isDone, title, top: 0 });
+      setExternalPreview({ dayIndex, folderColor, isAllDay: true, status, title, top: 0 });
       return { start: format(targetDay, "yyyy-MM-dd") };
     }
 
@@ -107,7 +107,7 @@ export function useExternalDropPreview({
       dayIndex,
       folderColor,
       isAllDay: false,
-      isDone,
+      status,
       title,
       top,
       ...(durationMs != null && { durationMs }),
@@ -121,8 +121,8 @@ export function useExternalDropPreview({
     latestUpdaterRef.current = updateExternalDrag;
   });
   useEffect(() => {
-    registerExternalDragUpdater((clientX, clientY, folderColor, durationMs, title, isDone) =>
-      latestUpdaterRef.current(clientX, clientY, folderColor, durationMs, title, isDone)
+    registerExternalDragUpdater((clientX, clientY, folderColor, durationMs, title, status) =>
+      latestUpdaterRef.current(clientX, clientY, folderColor, durationMs, title, status)
     );
     return () => {
       registerExternalDragUpdater(null);

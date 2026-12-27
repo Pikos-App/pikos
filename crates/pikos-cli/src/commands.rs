@@ -214,6 +214,7 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
             no_end,
         } => {
             let before = require_page(&pool, &id).await?;
+            let closes_as = status.clone().unwrap_or_default();
             let page = update_page(
                 &pool,
                 &id,
@@ -241,7 +242,7 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
             if json {
                 print_json(&page);
             } else {
-                println!("{}", render_status_change(&before, &page));
+                println!("{}", render_status_change(&before, &page, &closes_as));
             }
         }
         CliCommand::Done { id, date } => {
@@ -250,7 +251,7 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
             if json {
                 print_json(&page);
             } else {
-                println!("{}", render_status_change(&before, &page));
+                println!("{}", render_status_change(&before, &page, "done"));
             }
         }
         CliCommand::Status { id, state } => {
@@ -259,7 +260,7 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
             if json {
                 print_json(&page);
             } else {
-                println!("{}", render_status_change(&before, &page));
+                println!("{}", render_status_change(&before, &page, &state));
             }
         }
         CliCommand::Delete { id, hard } => {

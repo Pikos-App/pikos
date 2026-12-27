@@ -226,8 +226,8 @@ export function WeekGrid({
     ? {
         dayIndex: externalPreview.dayIndex,
         folderColor: externalPreview.folderColor,
-        isDone: externalPreview.isDone,
         pageId: null,
+        status: externalPreview.status,
         title: externalPreview.title,
       }
     : timedDragAllDayTarget
@@ -289,7 +289,7 @@ export function WeekGrid({
                               )
                             : metrics.compactBlockHeight,
                         isCompact: externalPreview.durationMs == null,
-                        isDone: externalPreview.isDone,
+                        status: externalPreview.status,
                         title: externalPreview.title,
                         top: externalPreview.top,
                       }

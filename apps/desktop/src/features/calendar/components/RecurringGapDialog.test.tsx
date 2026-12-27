@@ -13,7 +13,7 @@ import { RecurringGapDialog } from "./RecurringGapDialog";
 function Harness() {
   const { selectWorkspace } = useWorkspace();
   const pages = usePagesNow();
-  const { requestComplete, requestDelete } = useRecurringGapDialog();
+  const { requestComplete, requestDelete, requestSkip } = useRecurringGapDialog();
   const [seriesId, setSeriesId] = useState<string | null>(null);
 
   async function seed() {
@@ -50,6 +50,7 @@ function Harness() {
       {seriesId && (
         <>
           <button onClick={() => requestComplete(head())}>Tick the head</button>
+          <button onClick={() => requestSkip(head())}>Skip the head</button>
           <button onClick={() => requestDelete(occurrenceOn("2099-01-06"))}>Delete Jan 6</button>
         </>
       )}
@@ -101,6 +102,17 @@ describe("RecurringGapDialog", () => {
     expect(within(dialog).getByRole("button", { name: /^All \d+ open days/ })).not.toHaveAttribute(
       "data-default"
     );
+  });
+
+  it("a skip names the day it skips and lists the same days as a tick", async () => {
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Skip the head" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Skip “Standup” on Mon Jan 5?" });
+    expect(dialog).toHaveTextContent(BACKLOG);
+    expect(dialog).toHaveTextContent("Skips Mon Jan 5. The other 2 days stay open.");
+    expect(dialog).toHaveTextContent("Skips all 3 days.");
   });
 
   it("a delete names the day it deletes and lists the same days as a tick", async () => {

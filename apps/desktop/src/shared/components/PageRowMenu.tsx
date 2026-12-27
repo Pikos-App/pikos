@@ -1,11 +1,12 @@
 import type { Folder, PageActionId, PagePriority, PageSummary } from "@pikos/core";
-import { isDone, pageActions, PRIORITY_COLORS, rruleEditWouldDegrade } from "@pikos/core";
+import { isOpen, pageActions, PRIORITY_COLORS, rruleEditWouldDegrade } from "@pikos/core";
 import {
   ArrowDown,
   ArrowUp,
   Ban,
   CalendarDays,
   CircleCheck,
+  CircleMinus,
   Download,
   Flag,
   Hash,
@@ -43,6 +44,8 @@ interface PageRowMenuProps {
    *  Absent where the menu only ever acts on one page. */
   onCompleteSelection?: (() => void) | undefined;
   onToggleStatus: () => void;
+  /** Lets the page go; on a selection, every open page in it. */
+  onSkip: () => void;
   onSendToDay: (day: SendDay) => void;
   onPriorityChange: (priority: PagePriority) => void;
   onMoveToFolder: (folderId: string | null) => void;
@@ -77,6 +80,7 @@ export function PageRowMenu({
   onPriorityChange,
   onRename,
   onSendToDay,
+  onSkip,
   onStopRepeating,
   onToggleStatus,
   page,
@@ -92,7 +96,9 @@ export function PageRowMenu({
   );
   const offers = (id: PageActionId) => offered.has(id) && !withholds?.has(id);
   const canClearDate = offers("clear-date") && onClearDate !== undefined;
-  const hasTopRow = offers("complete") || offers("send-today") || offers("send-tomorrow");
+  const canSkip = offers("skip") && (!isOnePage || isOpen(page));
+  const hasTopRow =
+    canSkip || offers("complete") || offers("send-today") || offers("send-tomorrow");
   // The picker offers Next week and No date itself, but shows one page's date, so a selection
   // keeps them as a submenu.
   const canPickDate = offers("pick-date");
@@ -112,8 +118,14 @@ export function PageRowMenu({
       )}
       {offers("complete") && isOnePage && (
         <ContextMenuItem onSelect={onToggleStatus}>
-          {isDone(page) ? <RotateCcw aria-hidden /> : <CircleCheck aria-hidden />}
-          {isDone(page) ? "Reopen" : "Complete"}
+          {isOpen(page) ? <CircleCheck aria-hidden /> : <RotateCcw aria-hidden />}
+          {isOpen(page) ? "Complete" : "Reopen"}
+        </ContextMenuItem>
+      )}
+      {canSkip && (
+        <ContextMenuItem onSelect={onSkip}>
+          <CircleMinus aria-hidden />
+          Skip
         </ContextMenuItem>
       )}
       {offers("send-today") && (

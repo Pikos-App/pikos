@@ -1,7 +1,11 @@
 import type { PagePriority, PageRecurrenceRule, PageSummary } from "@pikos/core";
 import {
+  findRecurringOccurrenceClone,
   formatDateOnly,
+  isOpen,
   moveScheduleToDay,
+  nowLocalISO,
+  occurrenceDateOf,
   pageActions,
   planMoveOverdueToToday,
   PRIORITY_LABELS,
@@ -56,6 +60,10 @@ export function usePageRowActions() {
     folders,
     recurrenceRules,
     scheduleOnce,
+    setPagesStatus,
+    skipRecurringPage,
+    skipRenderedOccurrence,
+    uncompleteRecurringClone,
     updatePage,
   } = usePages();
   const { requestUndoableAction } = useUndoDelete();
@@ -216,6 +224,56 @@ export function usePageRowActions() {
     );
   }
 
+  /** Skips every open page of a selection. A repeating page skips one date and never asks how far
+   *  back to go, since the question has room for one page. */
+  async function skipPages(pages: PageSummary[]): Promise<void> {
+    const open = pages.filter(isOpen);
+    if (open.length === 0) return;
+
+    captureListMotion();
+    const plain = open.filter((p) => !p.isRecurring).map((p) => p.id);
+    if (plain.length > 0) await setPagesStatus(plain, "skipped", nowLocalISO());
+
+    const skippedDates: { seriesId: string; occurrenceDate: string }[] = [];
+    for (const page of open.filter((p) => p.isRecurring)) {
+      try {
+        const result = await skipOneDate(page);
+        const skipped = result && findRecurringOccurrenceClone([result.head], result.clone.id);
+        if (skipped) skippedDates.push(skipped);
+      } catch (err) {
+        log.error(`skipping a date of ${page.id} failed`, err);
+        postNotice(storageErrorUserMessage(toStorageError(err), "skipping a date"));
+      }
+    }
+
+    const count = plain.length + skippedDates.length;
+    if (count === 0) return;
+
+    async function undo(): Promise<void> {
+      if (plain.length > 0) await setPagesStatus(plain, "not_started", null);
+      for (const { occurrenceDate, seriesId } of skippedDates) {
+        await uncompleteRecurringClone(seriesId, occurrenceDate);
+      }
+    }
+    requestUndoableAction(
+      `skip:${crypto.randomUUID()}`,
+      `Skipped ${count} ${count === 1 ? "page" : "pages"}`,
+      () => void undo()
+    );
+  }
+
+  function skipOneDate(page: PageSummary) {
+    const occurrenceDate = occurrenceDateOf(page);
+    if (!occurrenceDate || !page.scheduledStart) return skipRecurringPage(page.id);
+
+    return skipRenderedOccurrence({
+      occurrenceDate,
+      pageId: page.id,
+      scheduledStart: page.scheduledStart,
+      ...(page.scheduledEnd ? { scheduledEnd: page.scheduledEnd } : {}),
+    });
+  }
+
   /** Ends a page's repeat; the undo puts the same rule back, skipped dates included. */
   async function stopRepeating(page: PageSummary): Promise<void> {
     const rule = recurrenceRules.find((r) => r.pageId === page.id);
@@ -229,5 +287,5 @@ export function usePageRowActions() {
     );
   }
 
-  return { clearDates, moveToFolder, sendToDay, setPriority, stopRepeating };
+  return { clearDates, moveToFolder, sendToDay, setPriority, skipPages, stopRepeating };
 }

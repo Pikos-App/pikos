@@ -17,10 +17,10 @@ pub fn priority_label(p: i64) -> &'static str {
 }
 
 pub fn status_box(status: &str) -> &'static str {
-    if status == "done" {
-        "[x]"
-    } else {
-        "[ ]"
+    match status {
+        "done" => "[x]",
+        "skipped" => "[-]",
+        _ => "[ ]",
     }
 }
 
@@ -92,8 +92,9 @@ pub fn render_page(page: &Page) -> String {
 
 /// A write that may have changed a page's status. Ticking off one occurrence of a repeating page
 /// hands back the series, which has already moved on to its next date, so printing it would read
-/// as not started straight after a done; that case says which date was done and what comes next.
-pub fn render_status_change(before: &Page, after: &Page) -> String {
+/// as not started straight after a done; that case says which date was closed, `closed_as` done or
+/// skipped, and what comes next.
+pub fn render_status_change(before: &Page, after: &Page, closed_as: &str) -> String {
     let done_before = before.completed_occurrences.as_ref();
     let ticked = after.completed_occurrences.as_ref().and_then(|done| {
         done.keys()
@@ -120,7 +121,7 @@ pub fn render_status_change(before: &Page, after: &Page) -> String {
         }
         _ => String::new(),
     };
-    format!("\"{title}\" is done for {day}.{next}")
+    format!("\"{title}\" is {closed_as} for {day}.{next}")
 }
 
 /// `2026-06-08T09:00:00` as "2026-06-08 at 09:00"; a bare date as it is.

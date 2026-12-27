@@ -1,9 +1,10 @@
-import type { PageSchedule, PageSummary } from "@pikos/core";
+import type { CompleteRecurringInput, PageSchedule, PageSummary } from "@pikos/core";
 import { MockStorageAdapter } from "@pikos/core/testing";
 import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useRecurringGapDialog } from "@/shared/context/RecurringGapDialogContext";
+import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
 import { renderHookWithProviders } from "@/test/renderWithProviders";
 import { usePagesNow } from "@/test/usePagesNow";
@@ -25,6 +26,7 @@ async function setup(opts: { synced?: boolean } = {}) {
   const hook = renderHookWithProviders(() => ({
     dialog: useRecurringGapDialog(),
     pages: usePagesNow(),
+    undo: useUndoDelete(),
     workspace: useWorkspace(),
   }));
   await act(async () => {
@@ -139,6 +141,7 @@ describe("when the dialog opens", () => {
     const hook = renderHookWithProviders(() => ({
       dialog: useRecurringGapDialog(),
       pages: usePagesNow(),
+      undo: useUndoDelete(),
       workspace: useWorkspace(),
     }));
     await act(async () => {
@@ -404,12 +407,12 @@ describe("deleting through the dialog", () => {
   });
 });
 
-describe("skipping one date", () => {
-  it("skips the date the head sits on, without asking about the backlog behind it", async () => {
+describe("deleting one date", () => {
+  it("deletes the date the head sits on, without asking about the backlog behind it", async () => {
     const { hook, pageId } = await setup();
 
     await act(async () => {
-      hook.result.current.dialog.skipDate(head(hook, pageId));
+      hook.result.current.dialog.deleteDate(head(hook, pageId));
       await Promise.resolve();
     });
 
@@ -419,14 +422,94 @@ describe("skipping one date", () => {
     expect(doneClones(hook)).toEqual([]);
   });
 
-  it("skips the date an occurrence row names, not the head's", async () => {
+  it("deletes the date an occurrence row names, not the head's", async () => {
     const { hook, pageId } = await setup();
 
     await act(async () => {
-      hook.result.current.dialog.skipDate(virtualAt(hook, pageId, "2099-01-07"));
+      hook.result.current.dialog.deleteDate(virtualAt(hook, pageId, "2099-01-07"));
       await Promise.resolve();
     });
 
     await waitFor(() => expect(head(hook, pageId).skippedOccurrences).toEqual(["2099-01-07"]));
+  });
+});
+
+describe("skipping through the dialog", () => {
+  /** The frozen mock has no skip, so this closes a date the way it completes one and marks the copy
+   *  skipped. The real writer's skip is proved in the database's own tests. */
+  function spyOnSkip() {
+    return vi
+      .spyOn(MockStorageAdapter.prototype, "skipRecurringPage")
+      .mockImplementation(async function (this: MockStorageAdapter, input: CompleteRecurringInput) {
+        const { clone, head: advanced } = await this.completeRecurringPage(input);
+        await this.updatePage(clone.id, { status: "skipped" });
+        return { clone: { ...clone, status: "skipped" as const }, head: advanced };
+      });
+  }
+
+  function skippedDays(hook: Hook): string[] {
+    return hook.result.current.pages.pages
+      .filter((p) => p.title === "Standup" && p.status === "skipped")
+      .map((p) => p.scheduledStart ?? "")
+      .sort();
+  }
+
+  async function skipAndConfirm(hook: Hook, page: PageSummary, scope: "all" | "one") {
+    act(() => hook.result.current.dialog.requestSkip(page));
+    await waitFor(() => expect(hook.result.current.dialog.pending?.kind).toBe("skip"));
+    await act(async () => {
+      hook.result.current.dialog.confirm(scope);
+      await Promise.resolve();
+    });
+  }
+
+  function pressUndo(hook: Hook, label: string) {
+    const toast = hook.result.current.undo.toastItems.find((t) => t.label === label);
+    if (!toast?.action) throw new Error(`no undo toast reads "${label}"`);
+    act(() => toast.action?.onClick());
+  }
+
+  it("keeps the skipped date as a page and moves the series on, and Undo puts both back", async () => {
+    const { hook, pageId } = await setup();
+    spyOnSkip();
+
+    await skipAndConfirm(hook, head(hook, pageId), "one");
+
+    await waitFor(() => expect(skippedDays(hook)).toEqual(["2099-01-05T09:00:00"]));
+    expect(head(hook, pageId).scheduledStart).toBe("2099-01-06T09:00:00");
+    expect(doneClones(hook)).toEqual([]);
+    expect(head(hook, pageId).skippedOccurrences ?? []).toEqual([]);
+
+    pressUndo(hook, "Skipped “Standup”");
+    await waitFor(() => expect(skippedDays(hook)).toEqual([]));
+    expect(head(hook, pageId).scheduledStart).toBe("2099-01-05T09:00:00");
+  });
+
+  it("skips a later date of a native series at the time it shows", async () => {
+    const { hook, pageId } = await setup();
+    const skip = spyOnSkip();
+
+    await skipAndConfirm(hook, virtualAt(hook, pageId, "2099-01-07"), "one");
+
+    await waitFor(() => expect(skip).toHaveBeenCalledTimes(1));
+    expect(skip.mock.calls[0]![0]).toMatchObject({
+      occurrenceDate: "2099-01-07",
+      pageId,
+      scheduledStart: "2099-01-07T09:00:00",
+    });
+  });
+
+  it("everything open before today is skipped too, and one Undo brings every date back", async () => {
+    const { hook, pageId } = await setup();
+    spyOnSkip();
+
+    await skipAndConfirm(hook, head(hook, pageId), "all");
+
+    await waitFor(() => expect(skippedDays(hook)).toHaveLength(5));
+    expect(head(hook, pageId).scheduledStart).toBe("2099-01-10T09:00:00");
+
+    pressUndo(hook, "Skipped 5 dates of “Standup”");
+    await waitFor(() => expect(skippedDays(hook)).toEqual([]));
+    expect(head(hook, pageId).scheduledStart).toBe("2099-01-05T09:00:00");
   });
 });

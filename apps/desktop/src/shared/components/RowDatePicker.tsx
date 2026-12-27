@@ -1,5 +1,5 @@
 import type { PageSummary } from "@pikos/core";
-import { isDone } from "@pikos/core";
+import { isOpen } from "@pikos/core";
 
 import { DateTimePicker } from "@/shared/components/DateTimePicker";
 import type { AnchoredOpen } from "@/shared/components/PickerTrigger";
@@ -13,7 +13,7 @@ export function RowDatePicker({ anchored, page }: { anchored: AnchoredOpen; page
     <DateTimePicker
       anchored={anchored}
       endValue={page.scheduledEnd ?? null}
-      isDone={isDone(page)}
+      isDone={!isOpen(page)}
       onChange={onChange}
       onEndChange={onEndChange}
       value={page.scheduledStart ?? null}

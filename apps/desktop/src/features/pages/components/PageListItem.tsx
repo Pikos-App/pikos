@@ -7,7 +7,6 @@ import {
   formatNowUntil,
   formatPageDate,
   isAllDayIso,
-  isDone,
   isOpen,
   nowUntil,
   pageActions,
@@ -63,6 +62,8 @@ interface PageListItemProps {
   onMoveUp?: (() => void) | undefined;
   onMoveDown?: (() => void) | undefined;
   onToggleStatus: () => void;
+  /** Lets the page go, or every open page in the selection the row is part of. */
+  onSkip: () => void;
   onCompleteSelection: () => void;
   onPriorityChange: (priority: PagePriority) => void;
   onSendToDay: (day: SendDay) => void;
@@ -89,6 +90,7 @@ export function PageListItem({
   onRenameStart,
   onSelect,
   onSendToDay,
+  onSkip,
   onStopRepeating,
   onToggleStatus,
   page,
@@ -114,9 +116,9 @@ export function PageListItem({
 
   const now = useNow();
   const title = page.title || "Untitled";
-  const isCompleted = isDone(page);
-  const date = page.scheduledStart ? rowDate(page, isCompleted, now) : undefined;
-  const rowName = [title, date?.spoken, isCompleted ? "done" : undefined]
+  const isClosed = !isOpen(page);
+  const date = page.scheduledStart ? rowDate(page, isClosed, now) : undefined;
+  const rowName = [title, date?.spoken, isClosed ? page.status : undefined]
     .filter(Boolean)
     .join(", ");
 
@@ -183,16 +185,17 @@ export function PageListItem({
           role="link"
           tabIndex={isActive ? 0 : -1}
         >
-          {/* Border color encodes priority when not done. Centred on the title's line, not the row's top
+          {/* Border color encodes priority while it's open. Centred on the title's line, not the row's top
               edge: the row is `items-start`, so a two-line row keeps the box beside the title instead of
               floating to the middle. */}
           <span className="type-body flex h-[1em] shrink-0 items-center leading-none">
             <TaskCheckbox
               borderColor={isOpen(page) ? PRIORITY_CHECKBOX_COLORS[page.priority] : undefined}
-              checked={isCompleted}
               onChange={() => onToggleStatus()}
+              onSkip={onSkip}
               pageTitle={title}
               size="lg"
+              status={page.status}
             />
           </span>
 
@@ -209,7 +212,7 @@ export function PageListItem({
                     isRenaming
                       ? "cursor-text overflow-hidden whitespace-nowrap caret-foreground data-[more-left]:mask-l-from-[calc(100%-16px)] data-[more-right]:mask-r-from-[calc(100%-16px)]"
                       : "truncate",
-                    isCompleted && !isRenaming && "text-subtle"
+                    isClosed && !isRenaming && "text-subtle"
                   )}
                   contentEditable={isRenaming}
                   data-row-title
@@ -264,7 +267,7 @@ export function PageListItem({
                 {date &&
                   (() => {
                     const { end, label, spoken, start, tooltip } = date;
-                    const tone = rowDateTone(start, end, isCompleted, isNextDue, now);
+                    const tone = rowDateTone(start, end, isClosed, isNextDue, now);
                     const hoverText = page.scheduleLocked
                       ? `${tooltip} · Its calendar sets this date`
                       : tooltip;
@@ -337,6 +340,7 @@ export function PageListItem({
         onPriorityChange={onPriorityChange}
         onRename={() => prepareRenameFromMenu(onRenameStart)}
         onSendToDay={onSendToDay}
+        onSkip={onSkip}
         onStopRepeating={onStopRepeating}
         onToggleStatus={onToggleStatus}
         page={page}
@@ -351,14 +355,14 @@ export function PageListItem({
 /** The row's date as the viewer reads it. A synced event's stored time is its source calendar's,
  *  so a London 5pm meeting would otherwise read as upcoming long after it happened here. An open
  *  page on now shows "Now" and is spoken with its end, as its chip reads. */
-function rowDate(page: PageSummary, isCompleted: boolean, now: Date) {
+function rowDate(page: PageSummary, isClosed: boolean, now: Date) {
   const start = viewerStart(page)!;
   const end = viewerEnd(page);
   // A multi-day all-day span shows the explicit range; timed events and a missing or equal end use the single date.
   const isAllDaySpan =
     isAllDayIso(start) && typeof end === "string" && isAllDayIso(end) && end > start;
   const single = formatPageDate(start, now);
-  const until = isCompleted ? null : nowUntil(start, end, now);
+  const until = isClosed ? null : nowUntil(start, end, now);
 
   if (until) {
     return { ...single, end, label: "Now", spoken: formatNowUntil(until, now), start };

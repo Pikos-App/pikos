@@ -215,4 +215,22 @@ describe("usePageRowActions", () => {
     );
     stop();
   });
+
+  it("skips the open pages of a selection, and Undo opens those again and no others", async () => {
+    const hook = await setup();
+    let ids!: string[];
+    await act(async () => {
+      const { pages } = hook.result.current;
+      const made = await Promise.all(["A", "B", "C"].map((title) => pages.createPage({ title })));
+      ids = made.map((page) => page.id);
+      await pages.setPagesStatus([ids[2]!], "done", "2099-01-01T09:00:00");
+    });
+    const statuses = () => ids.map((id) => pageNow(hook, id).status);
+
+    await act(() => hook.result.current.actions.skipPages(ids.map((id) => pageNow(hook, id))));
+    expect(statuses()).toEqual(["skipped", "skipped", "done"]);
+    pressUndo(hook, "Skipped 2 pages");
+
+    await waitFor(() => expect(statuses()).toEqual(["not_started", "not_started", "done"]));
+  });
 });

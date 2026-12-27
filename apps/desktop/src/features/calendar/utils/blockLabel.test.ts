@@ -74,4 +74,15 @@ describe("timedBlockLabel", () => {
       timedBlockLabel(page, new Date("2026-12-16T09:00:00"), "9–9:30am", "repeats daily")
     ).toBe("Water the plants, 9–9:30am, Wednesday December 16, repeats daily, done");
   });
+
+  it("says a skipped page is skipped", () => {
+    expect(
+      timedBlockLabel(
+        makePage({ status: "skipped" }),
+        new Date("2026-12-16T09:00:00"),
+        "9–9:30am",
+        null
+      )
+    ).toBe("Water the plants, 9–9:30am, Wednesday December 16, skipped");
+  });
 });

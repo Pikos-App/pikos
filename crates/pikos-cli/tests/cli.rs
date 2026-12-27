@@ -1402,9 +1402,18 @@ async fn occurrence_skip_and_unskip_round_trip_on_a_date_the_rule_gives() {
         "{}",
         String::from_utf8_lossy(&skipped.stderr)
     );
+    let skipped_page = json(&skipped)["completedOccurrences"]["2026-06-08"]
+        .as_str()
+        .expect("the skipped date keeps a page")
+        .to_string();
+    let read = json(&cli(dbs, &["read", &skipped_page, "--json"]));
+    assert_eq!(read["status"], "skipped");
+    assert_eq!(read["scheduledStart"], "2026-06-08T09:00:00");
+    assert_eq!(json(&skipped)["scheduledStart"], "2026-06-01T09:00:00");
+    let twice = cli(dbs, &["occurrence", "skip", &id, "2026-06-08", "--json"]);
     assert_eq!(
-        json(&skipped)["skippedOccurrences"],
-        serde_json::json!(["2026-06-08"])
+        json(&twice)["completedOccurrences"]["2026-06-08"],
+        skipped_page.as_str()
     );
 
     let tuesday = cli(dbs, &["occurrence", "skip", &id, "2026-06-09", "--json"]);
@@ -1413,11 +1422,75 @@ async fn occurrence_skip_and_unskip_round_trip_on_a_date_the_rule_gives() {
     assert_eq!(code(&shapeless), 2);
 
     let back = cli(dbs, &["occurrence", "unskip", &id, "2026-06-08", "--json"]);
-    assert!(json(&back)["skippedOccurrences"]
-        .as_array()
-        .is_none_or(Vec::is_empty));
+    assert!(json(&back)["completedOccurrences"].is_null());
+    assert_eq!(code(&cli(dbs, &["read", &skipped_page, "--json"])), 3);
     let again = cli(dbs, &["occurrence", "unskip", &id, "2026-06-08", "--json"]);
     assert_eq!(code(&again), 2);
+}
+
+#[tokio::test]
+async fn occurrence_unskip_brings_back_a_date_deleted_from_its_series() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let id = seed_weekly_meeting(dbs).await;
+    let pool = open_pool(dbs).await.unwrap();
+    pikos_db::skip_occurrence_impl(
+        &pool,
+        pikos_db::SkipOccurrenceInput {
+            page_id: id.clone(),
+            occurrence_date: "2026-06-01".into(),
+        },
+    )
+    .await
+    .unwrap();
+    pool.close().await;
+
+    let back = json(&cli(
+        dbs,
+        &["occurrence", "unskip", &id, "2026-06-01", "--json"],
+    ));
+    assert_eq!(back["scheduledStart"], "2026-06-01T09:00:00");
+}
+
+#[tokio::test]
+async fn status_skipped_lets_a_page_go_and_not_started_brings_it_back() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let ids = seed(dbs, vec![base_page("Write proposal")]).await;
+
+    let skipped = json(&cli(dbs, &["status", &ids[0], "skipped", "--json"]));
+    assert_eq!(skipped["status"], "skipped");
+    assert!(skipped["completedAt"].is_string());
+
+    let listed = cli(dbs, &["list", "--status", "skipped"]);
+    assert!(String::from_utf8_lossy(&listed.stdout).starts_with("[-] Write proposal"));
+
+    let back = json(&cli(dbs, &["status", &ids[0], "not_started", "--json"]));
+    assert_eq!(back["status"], "not_started");
+    assert!(back["completedAt"].is_null());
+}
+
+#[tokio::test]
+async fn status_skipped_on_a_series_skips_its_oldest_open_date() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let id = seed_weekly_meeting(dbs).await;
+
+    let said = cli(dbs, &["status", &id, "skipped"]);
+    let said = String::from_utf8_lossy(&said.stdout).into_owned();
+    assert!(said.contains("is skipped for 2026-06-01."), "{said}");
+    assert!(said.contains("2026-06-08 at 09:00"), "{said}");
+
+    let series = json(&cli(dbs, &["read", &id, "--json"]));
+    let skipped_page = series["completedOccurrences"]["2026-06-01"]
+        .as_str()
+        .unwrap();
+    let back = json(&cli(
+        dbs,
+        &["status", skipped_page, "not_started", "--json"],
+    ));
+    assert_eq!(back["id"], id.as_str());
+    assert_eq!(back["scheduledStart"], "2026-06-01T09:00:00");
 }
 
 // qa: CLI-13:3

@@ -1,4 +1,12 @@
-import { test as appTest, expect, flushWrites, openCalendarMode, quickAdd } from "./fixtures";
+import {
+  test as appTest,
+  expect,
+  flushWrites,
+  mod,
+  openCalendarMode,
+  quickAdd,
+  sidebarRow,
+} from "./fixtures";
 
 appTest(
   "tags added and removed in the tag picker update the chip and persist",
@@ -78,6 +86,68 @@ appTest(
       await app.reload();
       await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
       await expect(row.getByRole("checkbox", { name: /^Complete / })).toBeVisible();
+    });
+  }
+);
+
+appTest(
+  "a page is skipped and brought back from the box, the row menu, the keyboard and the open page",
+  { tag: ["@TASK-04"] },
+  async ({ app }) => {
+    await quickAdd(app, "Write proposal today");
+    const row = app.locator("[data-page-list-item]").filter({ hasText: "Write proposal" });
+    const notice = app.getByRole("alert", { name: /Skipped “Write proposal”/ });
+    const openBox = row.getByRole("checkbox", { name: "Complete Write proposal" });
+    const skippedBox = row.getByRole("checkbox", { name: "Reopen Write proposal" });
+    await app.getByRole("button", { name: /Inbox/ }).click();
+
+    async function expectSkipped() {
+      await expect(notice).toBeVisible();
+      await expect(row).toHaveCount(0);
+    }
+
+    await appTest.step("TASK-04 Option-click skips it, and Undo brings it back", async () => {
+      await openBox.click({ modifiers: ["Alt"] });
+      await expectSkipped();
+      await app.keyboard.press(mod("Mod+z"));
+      await expect(openBox).toBeVisible();
+    });
+
+    await appTest.step("TASK-04 the row menu skips it", async () => {
+      await row.click({ button: "right" });
+      await app.getByRole("menuitem", { exact: true, name: "Skip" }).click();
+      await expectSkipped();
+    });
+
+    await appTest.step("TASK-04 Today leaves it out", async () => {
+      await sidebarRow(app, "Today").click();
+      await expect(openBox).toHaveCount(0);
+      await app.getByRole("button", { name: /Inbox/ }).click();
+    });
+
+    await appTest.step(
+      "TASK-04 Completed shows it with a dash, and a click reopens it",
+      async () => {
+        await app.getByRole("button", { exact: true, name: "Completed" }).click();
+        await expect(skippedBox).toHaveAttribute("aria-checked", "mixed");
+        await skippedBox.click();
+        await expect(openBox).toBeVisible();
+      }
+    );
+
+    await appTest.step("TASK-04 Shift+Space skips the selected page", async () => {
+      await row.click();
+      await row.press("Shift+Space");
+      await expect(skippedBox).toHaveAttribute("aria-checked", "mixed");
+      await skippedBox.click();
+      await expect(openBox).toBeVisible();
+    });
+
+    await appTest.step("TASK-04 the open page's More menu skips it", async () => {
+      await row.click();
+      await app.getByRole("button", { name: /^More/ }).click();
+      await app.getByRole("menuitem", { exact: true, name: "Skip" }).click();
+      await expect(skippedBox).toHaveAttribute("aria-checked", "mixed");
     });
   }
 );

@@ -6,7 +6,7 @@ import {
   fallsShortOf,
   formatMultiDayTimeRange,
   formatTimeRange,
-  isDone,
+  isOpen,
   snapY,
 } from "@pikos/core";
 
@@ -29,7 +29,7 @@ import {
   BLOCK_TITLE_WEIGHT_CLASS,
   CHIP_BASE_CLASSES,
   chipFolderStyle,
-  DONE_BLOCK_CLASS,
+  CLOSED_BLOCK_CLASS,
 } from "../utils/calendarColors";
 import { BlockDeleteShortcut } from "./BlockDeleteShortcut";
 import { BlockPopoverContent } from "./BlockPopoverContent";
@@ -113,7 +113,8 @@ export function PageBlock({
     widthPct,
   } = block;
   const { metrics } = useCalendarSettings();
-  const { deleteBlock, isVirtual, showsCheckbox, toggleStatus } = useRecurringActions(page);
+  const { deleteBlock, isVirtual, showsCheckbox, skipBlock, toggleStatus } =
+    useRecurringActions(page);
   const { recurrenceRules } = usePages();
   // The second half of an event past midnight starts at the top of its day, away from the title.
   const { highlightRef, isHighlighted } = useBlockHighlight([page], {
@@ -160,7 +161,7 @@ export function PageBlock({
   // bottom, so the text shrinks to the block.
   const lineFontSize = (px: number) => Math.min(px * metrics.zoom, displayHeight * LINE_TEXT_FILL);
   const title = page.title || "Untitled";
-  const done = isDone(page);
+  const isClosed = !isOpen(page);
   const label = timedBlockLabel(page, startDate, timeLabel, repeatsPhrase(page, recurrenceRules));
   // Multi-day events read as one bar: only the first day shows the title and checkbox.
   const showLabel = !isContinuationBefore;
@@ -250,6 +251,12 @@ export function PageBlock({
     toggleStatus();
   }
 
+  function handleCheckboxSkip(e: React.MouseEvent) {
+    e.stopPropagation();
+    suppressPendingClick();
+    skipBlock();
+  }
+
   function handleMenuOpen() {
     suppressPendingClick();
     setPopoverOpen(false);
@@ -283,11 +290,12 @@ export function PageBlock({
     <TaskCheckbox
       as="span"
       borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
-      checked={done}
       className={iconOffset}
       maxPx={checkboxMaxPx}
       onChange={handleCheckboxClick}
+      onSkip={handleCheckboxSkip}
       size="sm"
+      status={page.status}
     />
   ) : (
     <RepeatMark className={cn(iconOffset, BLOCK_TIME_TEXT_CLASS)} maxPx={checkboxMaxPx} size="sm" />
@@ -340,7 +348,7 @@ export function PageBlock({
                 isTopAlignedLine
                   ? "items-start py-[calc(0.125rem*var(--calendar-zoom,1))]"
                   : "items-center",
-                done && DONE_BLOCK_CLASS,
+                isClosed && CLOSED_BLOCK_CLASS,
                 isHighlighted && "animate-highlight-flash",
                 isSettling && "animate-block-settle",
                 (isContinuationBefore || straddlesTopBand) && "rounded-tl-none rounded-tr-none",
@@ -404,7 +412,7 @@ export function PageBlock({
               className={cn(
                 "group/block absolute flex flex-col items-start overflow-hidden px-1.5 py-[calc(0.125rem*var(--calendar-zoom,1))] focus-ring transition-[opacity,box-shadow] select-none hover:shadow-sm",
                 BAR_EDGE_CLASSES,
-                done && DONE_BLOCK_CLASS,
+                isClosed && CLOSED_BLOCK_CLASS,
                 isHighlighted && "animate-highlight-flash",
                 isSettling && "animate-block-settle",
                 isResizing

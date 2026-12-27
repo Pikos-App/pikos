@@ -1,9 +1,8 @@
-import { Check } from "lucide-react";
-
 import { cn } from "@/lib/utils";
 
 import type { GhostContent } from "../hooks/useDragGhost";
 import { BAR_EDGE_CLASSES, BLOCK_TIME_TEXT_CLASS, chipFolderStyle } from "../utils/calendarColors";
+import { GhostCheckbox } from "./GhostCheckbox";
 
 export interface DragGhostOverlayProps {
   content: GhostContent;
@@ -34,14 +33,7 @@ export function DragGhostOverlay({
       >
         {content.isCompact ? (
           <>
-            <span
-              className={cn(
-                "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border",
-                content.isDone ? "border-foreground/40 bg-foreground/10" : "border-current/30"
-              )}
-            >
-              {content.isDone && <Check size={8} strokeWidth={2.5} />}
-            </span>
+            <GhostCheckbox status={content.status} />
             <span className="type-body-sm min-w-0 truncate font-semibold! text-(--event-ink)">
               {content.title || "Untitled"}
             </span>
@@ -49,14 +41,7 @@ export function DragGhostOverlay({
         ) : (
           <>
             <div className="flex w-full min-w-0 items-center gap-1">
-              <span
-                className={cn(
-                  "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border",
-                  content.isDone ? "border-foreground/40 bg-foreground/10" : "border-current/30"
-                )}
-              >
-                {content.isDone && <Check size={8} strokeWidth={2.5} />}
-              </span>
+              <GhostCheckbox status={content.status} />
               <p className="type-body-sm min-w-0 truncate font-semibold! text-(--event-ink)">
                 {content.title || "Untitled"}
               </p>

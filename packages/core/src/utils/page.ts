@@ -2,7 +2,7 @@
 // a change to how a done clone links back to its series has one site to update.
 
 import { CONTENT_SCHEMA_VERSION } from "../types";
-import type { Page, PageSummary, Tag } from "../types";
+import type { Page, PageStatus, PageSummary, Tag } from "../types";
 
 type PageLike = Pick<Page | PageSummary, "status">;
 
@@ -12,6 +12,11 @@ export function isOpen(page: PageLike): boolean {
 
 export function isDone(page: PageLike): boolean {
   return page.status === "done";
+}
+
+/** What a click on a page's status sets: an open page is done, and a done or skipped one opens again. */
+export function toggledStatus(page: PageLike): PageStatus {
+  return isOpen(page) ? "done" : "not_started";
 }
 
 /** A body a newer Pikos wrote. It opens read-only, because this editor may not know its nodes and
@@ -48,7 +53,7 @@ export function deriveTags(pages: PageSummary[]): Tag[] {
 }
 
 /**
- * The recurring series and date a done clone belongs to, or null, native or synced. Scans the
+ * The recurring series and date a done or skipped clone belongs to, or null, native or synced. Scans the
  * loaded series' completion maps, which is reliable because active series are always in the page
  * list and a done clone's series is active.
  */

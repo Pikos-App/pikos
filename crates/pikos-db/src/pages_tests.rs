@@ -3702,6 +3702,82 @@ fn synced_complete(date: &str, start: &str) -> CompleteRecurringInput {
 }
 
 #[tokio::test]
+async fn skipping_the_head_leaves_a_skipped_page_and_moves_the_series_on() {
+    let pool = test_pool().await;
+    insert_test_page(
+        &pool,
+        TestPage {
+            scheduled_start: Some("2026-05-21"),
+            ..TestPage::new("head", "Daily")
+        },
+    )
+    .await
+    .unwrap();
+    add_daily_rule(&pool, "head", "2026-05-21").await;
+
+    let result = skip_recurring_page_impl(
+        &pool,
+        CompleteRecurringInput {
+            page_id: "head".into(),
+            occurrence_date: None,
+            scheduled_start: None,
+            scheduled_end: None,
+            expected_occurrence_date: Some("2026-05-21".into()),
+        },
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(result.clone.status, "skipped");
+    assert_eq!(result.clone.scheduled_start.as_deref(), Some("2026-05-21"));
+    assert!(result.clone.completed_at.is_some());
+    assert_eq!(result.head.status, "not_started");
+    assert_eq!(result.head.scheduled_start.as_deref(), Some("2026-05-22"));
+
+    uncomplete_recurring_occurrence_impl(
+        &pool,
+        UncompleteRecurringInput {
+            page_id: "head".into(),
+            occurrence_date: "2026-05-21".into(),
+        },
+    )
+    .await
+    .unwrap();
+    assert!(!page_exists(&pool, &result.clone.id).await);
+    assert_eq!(
+        fetch_scheduled_start(&pool, "head").await.as_deref(),
+        Some("2026-05-21")
+    );
+}
+
+#[tokio::test]
+async fn skipping_a_later_date_of_a_native_series_keeps_the_head() {
+    let pool = test_pool().await;
+    insert_test_page(
+        &pool,
+        TestPage {
+            scheduled_start: Some("2026-05-21"),
+            ..TestPage::new("head", "Daily")
+        },
+    )
+    .await
+    .unwrap();
+    add_daily_rule(&pool, "head", "2026-05-21").await;
+
+    let result = skip_recurring_page_impl(&pool, synced_complete("2026-05-23", "2026-05-23"))
+        .await
+        .unwrap();
+
+    assert_eq!(result.clone.scheduled_start.as_deref(), Some("2026-05-23"));
+    assert_eq!(result.head.scheduled_start.as_deref(), Some("2026-05-21"));
+    assert!(result
+        .head
+        .completed_occurrences
+        .unwrap()
+        .contains_key("2026-05-23"));
+}
+
+#[tokio::test]
 async fn unified_completion_rejects_a_non_recurring_synced_page() {
     // Occurrence completion only applies to a recurring series. A synced ONE-OFF has
     // no rule, so the writer rejects rather than mint a clone expansion can't suppress.

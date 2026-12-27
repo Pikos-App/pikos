@@ -102,6 +102,10 @@ describe("parseSearchQuery — is", () => {
     expect(parseSearchQuery("is:done", REF).status).toBe("done");
   });
 
+  it("maps is:skipped to the skipped status", () => {
+    expect(parseSearchQuery("is:skipped", REF).status).toBe("skipped");
+  });
+
   it("maps is:open to not_started", () => {
     expect(parseSearchQuery("is:open", REF).status).toBe("not_started");
   });

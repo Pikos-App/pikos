@@ -1,11 +1,5 @@
 import type { CalendarMetrics, CollapseGeometry, PageSummary } from "@pikos/core";
-import {
-  computeAllDayEdgeResize,
-  isDone,
-  mapYToDate,
-  shiftAllDayEnd,
-  snapYCollapse,
-} from "@pikos/core";
+import { computeAllDayEdgeResize, mapYToDate, shiftAllDayEnd, snapYCollapse } from "@pikos/core";
 import { format } from "date-fns";
 import { useRef, useState } from "react";
 
@@ -122,7 +116,7 @@ export function useAllDayDrag({
       folderColor,
       height: metrics.compactBlockHeight,
       isCompact: true,
-      isDone: page != null && isDone(page),
+      status: page?.status ?? "not_started",
       title: page?.title ?? "Untitled",
     });
 

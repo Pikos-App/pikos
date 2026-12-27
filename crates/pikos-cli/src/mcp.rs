@@ -273,7 +273,7 @@ fn tool_definitions() -> Vec<Value> {
                 "hasReminders": { "type": "boolean", "description": "Only pages with a reminder; each result carries minutes before the start in `reminders` (-2 is 9am the day before, for an all-day page)." },
                 "oldestFirst": { "type": "boolean", "description": "Sort by when the page was created, oldest first: what has waited longest." },
                 "folder": string_prop("Folder name or id; \"inbox\" for unfiled pages."),
-                "status": { "type": "string", "enum": ["not_started", "done"], "description": "Only pages in this state." },
+                "status": { "type": "string", "enum": ["not_started", "done", "skipped"], "description": "Only pages in this state." },
                 "priority": { "type": "integer", "description": "Only pages at this priority: 0 none, 1 urgent, 2 high, 3 medium, 4 low." },
                 "query": string_prop("Only pages whose title or body contains this text."),
                 "hasSchedule": { "type": "boolean", "description": "Only pages that are scheduled at all." },
@@ -301,7 +301,7 @@ fn tool_definitions() -> Vec<Value> {
             json!({
                 "id": { "type": "string" },
                 "title": { "type": "string" },
-                "status": { "type": "string", "enum": ["not_started", "done"], "description": "New state. done on a repeating page ticks off its oldest open occurrence, as complete_page does." },
+                "status": { "type": "string", "enum": ["not_started", "done", "skipped"], "description": "New state. done on a repeating page ticks off its oldest open occurrence, as complete_page does, and skipped lets that one go." },
                 "due": string_prop("Move the page: YYYY-MM-DDTHH:MM:SS, or YYYY-MM-DD if it is not already timed."),
                 "allDay": string_prop("Make the page all-day on YYYY-MM-DD — the only way to drop an existing time."),
                 "end": string_prop("When the page ends, in the page's own shape. Valid on its own."),
@@ -317,11 +317,13 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "set_status",
-            "Set a page to done or not_started.",
+            "Set a page to done, skipped or not_started. Skipped means let go rather than finished: the \
+             page leaves Today and stays under Completed as skipped. On a repeating page, done and \
+             skipped act on its oldest open occurrence.",
             Effect::Changes,
             json!({
                 "id": string_prop("The page id."),
-                "status": { "type": "string", "enum": ["not_started", "done"], "description": "The state to set." },
+                "status": { "type": "string", "enum": ["not_started", "done", "skipped"], "description": "The state to set." },
             }),
             &["id", "status"],
         ),
@@ -338,7 +340,9 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "skip_occurrence",
-            "Skip one occurrence of a repeating page, named by its date. unskip_occurrence brings it back.",
+            "Skip one occurrence of a repeating page, named by its date. The series moves on, and the \
+             date keeps a page of its own with status skipped, whose id completedOccurrences gives. \
+             unskip_occurrence brings it back. To skip a whole page, use set_status.",
             Effect::Changes,
             json!({
                 "id": string_prop("The repeating page's id."),
@@ -348,7 +352,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "unskip_occurrence",
-            "Bring back an occurrence skip_occurrence skipped.",
+            "Bring back an occurrence that was skipped or deleted from its series.",
             Effect::Changes,
             json!({
                 "id": string_prop("The repeating page's id."),

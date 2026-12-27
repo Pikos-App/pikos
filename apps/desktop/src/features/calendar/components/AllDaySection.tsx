@@ -1,11 +1,10 @@
-import type { PageSummary } from "@pikos/core";
+import type { PageStatus, PageSummary } from "@pikos/core";
 import {
   allDayExtraDays,
   assignStableAllDayRows,
   barPositionStyle,
   buildAllDayBars,
   firstFreeRowInSpan,
-  isDone,
 } from "@pikos/core";
 import { format } from "date-fns";
 import { useState } from "react";
@@ -19,7 +18,7 @@ import {
   BAR_EDGE_CLASSES,
   CHIP_BASE_CLASSES,
   chipFolderStyle,
-  DONE_BLOCK_CLASS,
+  CLOSED_BLOCK_CLASS,
   DROP_TARGET_CLASS,
   WEEKEND_TINT_CLASS,
 } from "../utils/calendarColors";
@@ -40,7 +39,7 @@ const FADE_ROWS = 0.75;
 export interface AllDayDropTarget {
   dayIndex: number;
   folderColor: string | undefined;
-  isDone?: boolean | undefined;
+  status?: PageStatus | undefined;
   pageId: string | null;
   title?: string | undefined;
 }
@@ -158,6 +157,8 @@ export function AllDaySection({
     : 0;
 
   const dropPage = dropTarget?.pageId ? pages.find((p) => p.id === dropTarget.pageId) : undefined;
+  const dropStatus = (dropPage ?? dropTarget)?.status ?? "not_started";
+  const isDropClosed = dropStatus !== "not_started";
   const dropBounds = dropTarget
     ? {
         hi: Math.min(
@@ -262,7 +263,7 @@ export function AllDaySection({
                 className={cn(
                   "pointer-events-none absolute flex items-center gap-1 opacity-80",
                   CHIP_BASE_CLASSES,
-                  (dropPage ? isDone(dropPage) : dropTarget.isDone) && DONE_BLOCK_CLASS
+                  isDropClosed && CLOSED_BLOCK_CLASS
                 )}
                 data-testid="all-day-drop-preview"
                 style={{

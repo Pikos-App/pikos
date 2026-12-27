@@ -123,6 +123,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     handleRenameChange,
     handleRenameCommit,
     handleSelectPage,
+    handleSkip,
     handleToggleStatus,
     loadMoreCompleted,
     onExpandCompleted,
@@ -158,7 +159,8 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   } = useSelection();
   const { isDraggingOverCalendar } = useCalendarDnD();
   const { moveOverdueToToday } = useMoveOverdueToToday();
-  const { clearDates, moveToFolder, sendToDay, setPriority, stopRepeating } = usePageRowActions();
+  const { clearDates, moveToFolder, sendToDay, setPriority, skipPages, stopRepeating } =
+    usePageRowActions();
   const { requestUndoableAction } = useUndoDelete();
   const sortMode = useActiveSortMode();
   const { canStep, stepPage } = useStepPage(cached?.single ?? null);
@@ -218,7 +220,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   const nextDueId = nextDueTodayId(
     visiblePages.flatMap((p) => {
       const start = viewerStart(p);
-      return start ? [{ end: viewerEnd(p), id: p.id, isDone: isDone(p), start }] : [];
+      return start ? [{ end: viewerEnd(p), id: p.id, isDone: !isOpen(p), start }] : [];
     }),
     now
   );
@@ -236,7 +238,9 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   });
 
   const todayStr = formatDateOnly(now);
-  const isDayDone = completedPages.some((p) => viewerStart(p)?.slice(0, 10) === todayStr);
+  const isDayDone = completedPages.some(
+    (p) => isDone(p) && viewerStart(p)?.slice(0, 10) === todayStr
+  );
 
   const isEmptyView = rows[0]?.type === "empty-state";
   useEffect(() => {
@@ -443,7 +447,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
 
   async function completeSelected() {
     const selected = cached ? await selectedPages() : loadedSelection();
-    await flipStatuses(selected.filter((p) => !isDone(p)));
+    await flipStatuses(selected.filter(isOpen));
   }
 
   async function flipStatuses(selected: PageSummary[]) {
@@ -451,18 +455,21 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
       recurrenceRules.some((r) => r.pageId === id)
     );
     captureListMotion({
-      ticked: [...toComplete, ...recurring.filter((p) => !isDone(p)).map((p) => p.id)],
+      ticked: [...toComplete, ...recurring.filter(isOpen).map((p) => p.id)],
     });
+    const reopenedSkips = selected
+      .filter((p) => p.status === "skipped" && toUncomplete.includes(p.id))
+      .map((p) => p.id);
     clearSelection();
     // Plain flips are ONE transactional write per status group, awaited so nothing else writes concurrently.
     if (toComplete.length > 0) await setPagesStatus(toComplete, "done", nowLocalISO());
     if (toUncomplete.length > 0) await setPagesStatus(toUncomplete, "not_started", null);
-    offerFlipUndo(toComplete, toUncomplete);
+    offerFlipUndo(toComplete, toUncomplete, reopenedSkips);
     // Recurring completion clones and advances the head, so it can't be a plain flip. Done one at a
     // time to avoid racing the WAL pool, and never through the gap dialog (its single pending slot
     // would drop all but the last), so a bulk tick completes one occurrence each.
     for (const p of recurring) {
-      if (p.status === "done") {
+      if (!isOpen(p)) {
         if (!(await uncompleteRecurringHead(p.id)))
           await setPagesStatus([p.id], "not_started", null);
         continue;
@@ -479,22 +486,24 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     }
   }
 
-  /** Undo flips the plain pages back; a page it reopened is done again as of now, since the list
-   *  doesn't hold when it was first done. The selection's repeating pages stay as ticked. */
-  function offerFlipUndo(completed: string[], reopened: string[]) {
+  /** Undo flips the plain pages back; a page it reopened is done or skipped again as of now, since the list
+   *  doesn't hold when it was first closed. The selection's repeating pages stay as ticked. */
+  function offerFlipUndo(completed: string[], reopened: string[], reopenedSkips: string[]) {
     const isNothingFlipped = completed.length === 0 && reopened.length === 0;
     if (isNothingFlipped) return;
 
     requestUndoableAction(
       `flip-status:${crypto.randomUUID()}`,
       flipStatusLabel(completed.length, reopened.length),
-      () => void undoFlip(completed, reopened)
+      () => void undoFlip(completed, reopened, reopenedSkips)
     );
   }
 
-  async function undoFlip(completed: string[], reopened: string[]) {
+  async function undoFlip(completed: string[], reopened: string[], reopenedSkips: string[]) {
+    const wasDone = reopened.filter((id) => !reopenedSkips.includes(id));
     if (completed.length > 0) await setPagesStatus(completed, "not_started", null);
-    if (reopened.length > 0) await setPagesStatus(reopened, "done", nowLocalISO());
+    if (wasDone.length > 0) await setPagesStatus(wasDone, "done", nowLocalISO());
+    if (reopenedSkips.length > 0) await setPagesStatus(reopenedSkips, "skipped", nowLocalISO());
   }
   useKeyboardShortcut(
     "Space",
@@ -512,6 +521,23 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     {
       group: "Page list",
       label: "Complete or reopen",
+      preventDefault: true,
+      when: () =>
+        !renamingId && isListKeyFocus() && (selectedPageIds.size > 0 || activePage !== null),
+    }
+  );
+
+  useKeyboardShortcut(
+    "Shift+Space",
+    (e) => {
+      if (e.repeat) return;
+
+      skipFromMenu();
+      listRef.current?.focus();
+    },
+    {
+      group: "Page list",
+      label: "Skip",
       preventDefault: true,
       when: () =>
         !renamingId && isListKeyFocus() && (selectedPageIds.size > 0 || activePage !== null),
@@ -644,16 +670,19 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     moveToFolderFromMenu,
     renameFromMenu,
     sendFromMenu,
+    skipFromMenu,
   });
   menuCommandsRef.current = {
     completeFromMenu,
     moveToFolderFromMenu,
     renameFromMenu,
     sendFromMenu,
+    skipFromMenu,
   };
   useEffect(() => {
     const unregister = [
       registerScreenMenu("page_complete", () => menuCommandsRef.current.completeFromMenu()),
+      registerScreenMenu("page_skip", () => menuCommandsRef.current.skipFromMenu()),
       registerScreenMenu("page_today", () => menuCommandsRef.current.sendFromMenu("send-today")),
       registerScreenMenu("page_tomorrow", () =>
         menuCommandsRef.current.sendFromMenu("send-tomorrow")
@@ -675,7 +704,19 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
       return;
     }
 
-    if (activePage && !isDone(activePage)) handleToggleStatus(activePage.id, activePage.status);
+    if (activePage && isOpen(activePage)) handleToggleStatus(activePage.id, activePage.status);
+  }
+
+  function skipFromMenu() {
+    if (selectedPageIds.size === 0) {
+      if (activePage && isOpen(activePage)) handleSkip(activePage.id);
+      return;
+    }
+
+    void selectedPages().then((pages) => {
+      void skipPages(pages);
+      clearSelection();
+    });
   }
 
   function sendFromMenu(day: SendDay) {
@@ -754,6 +795,10 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         onRenameStart={() => setRenamingId(page.id)}
         onSelect={(e) => handlePageClick(page, e)}
         onSendToDay={(day) => onMenuTargets(page, (pages) => sendToDay(pages, day))}
+        onSkip={() => {
+          if (menuActsOn(page.id) > 1) onMenuTargets(page, (pages) => void skipPages(pages));
+          else handleSkip(page.id);
+        }}
         onStopRepeating={() => void stopRepeating(page)}
         onToggleStatus={() => {
           // A multi-select status toggle routes through toggleSelected, which serializes its writes; N

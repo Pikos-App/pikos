@@ -1,4 +1,4 @@
-// The gesture already carries the intent (tick = complete, delete = dismiss); the dialog only
+// The gesture already carries the intent (tick = complete, skip = let go, delete = dismiss); the dialog only
 // asks how far it reaches: just this occurrence, or everything still open before today. No
 // backlog means no dialog. A native series funnels every tick to its head (the oldest open
 // occurrence), while a synced-origin series ticks the instance the user pointed at.
@@ -22,10 +22,11 @@ import { usePages } from "@/shared/context/PagesContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { flipStatusLabel } from "@/shared/utils/flipStatusLabel";
 import { quoteTitle } from "@/shared/utils/quoteTitle";
+import { skippedLabel } from "@/shared/utils/skippedLabel";
 import { usePageLookup } from "@/shared/viewCache/useHeldPages";
 
 /** Which gesture opened the dialog: it decides the copy and the write, never the scope question. */
-export type GapKind = "complete" | "delete";
+export type GapKind = "complete" | "delete" | "skip";
 export type GapScope = "one" | "all";
 
 interface PendingGap {
@@ -41,7 +42,8 @@ interface PendingGap {
 export interface RecurringGapDialogContextValue {
   requestComplete: (page: PageSummary) => void;
   requestDelete: (page: PageSummary) => void;
-  skipDate: (page: PageSummary) => void;
+  requestSkip: (page: PageSummary) => void;
+  deleteDate: (page: PageSummary) => void;
   pending: PendingGap | null;
   confirm: (scope: GapScope) => void;
   cancel: () => void;
@@ -96,12 +98,13 @@ function missedBefore(
   return dates.filter((d) => d !== gesturedDate && (!floor || d >= floor));
 }
 
-/** What a screen reader hears after a tick: the words a sighted person reads on the row. */
-function completionAnnouncement(head: PageSummary | undefined): string {
+/** What a screen reader hears after a tick or a skip: the words a sighted person reads on the row. */
+function closedAnnouncement(kind: GapKind, head: PageSummary | undefined): string {
+  const said = kind === "skip" ? "Skipped" : "Done";
   const nextStart = head?.status === "done" ? undefined : head?.scheduledStart;
-  if (!nextStart) return "Done";
+  if (!nextStart) return said;
 
-  return `Done. ${formatComesBack(nextStart)}`;
+  return `${said}. ${formatComesBack(nextStart)}`;
 }
 
 export function RecurringGapDialogProvider({ children }: { children: ReactNode }) {
@@ -112,6 +115,9 @@ export function RecurringGapDialogProvider({ children }: { children: ReactNode }
     listOverridesForRules,
     recurrenceRules,
     skipOccurrences,
+    skipRecurringPage,
+    skipRecurringToToday,
+    skipRenderedOccurrence,
     uncompleteRecurringClone,
   } = usePages();
   const { requestUndoableAction } = useUndoDelete();
@@ -168,29 +174,53 @@ export function RecurringGapDialogProvider({ children }: { children: ReactNode }
   ): Promise<void> {
     if (kind === "delete") return dismiss(page, scope, missedDates);
 
+    const isSkip = kind === "skip";
+    const closeOccurrence = isSkip ? skipRenderedOccurrence : completeSyncedOccurrence;
+    const closeHead = isSkip ? skipRecurringPage : completeRecurringPage;
+    const closeToToday = isSkip ? skipRecurringToToday : completeRecurringToToday;
     const occurrence = occurrenceDateOf(page);
     const result =
       occurrence && page.scheduledStart
-        ? await completeSyncedOccurrence({
+        ? await closeOccurrence({
             occurrenceDate: occurrence,
             pageId: page.id,
             scheduledStart: page.scheduledStart,
             ...(page.scheduledEnd ? { scheduledEnd: page.scheduledEnd } : {}),
           })
-        : await completeRecurringPage(page.id);
+        : await closeHead(page.id);
     if (scope === "one") {
       if (result) {
-        setAnnouncement(completionAnnouncement(result.head));
-        offerCompletionUndo(result);
+        setAnnouncement(closedAnnouncement(kind, result.head));
+        if (isSkip) offerSkipUndo(page, [closedDateOf(result)]);
+        else offerCompletionUndo(result);
       }
       return;
     }
 
-    const lastHead = await completeRecurringToToday(page.id, {
+    const lastHead = await closeToToday(page.id, {
       maxSteps: missedDates.length,
       ...(result?.head ? { fromHead: result.head } : {}),
     });
-    setAnnouncement(completionAnnouncement(lastHead));
+    setAnnouncement(closedAnnouncement(kind, lastHead));
+    if (isSkip) offerSkipUndo(page, [...(result ? [closedDateOf(result)] : []), ...missedDates]);
+  }
+
+  function closedDateOf({ clone, head }: CompleteRecurringResult): string | undefined {
+    return findRecurringOccurrenceClone([head], clone.id)?.occurrenceDate;
+  }
+
+  function offerSkipUndo(page: PageSummary, closed: (string | undefined)[]): void {
+    const dates = closed.filter((date) => date !== undefined);
+    if (dates.length === 0) return;
+
+    async function undo(): Promise<void> {
+      for (const date of dates) await uncompleteRecurringClone(page.id, date);
+    }
+    requestUndoableAction(
+      `skip:${page.id}:${dates[0]}`,
+      skippedLabel(page, dates.length),
+      () => void undo()
+    );
   }
 
   /** One tick is taken back by uncompleting the occurrence it finished, the write that unticking
@@ -216,7 +246,7 @@ export function RecurringGapDialogProvider({ children }: { children: ReactNode }
       dates.length === 1
         ? `Deleted this date of ${quoteTitle(page.title)}`
         : `Deleted ${dates.length} dates of ${quoteTitle(page.title)}`;
-    requestUndoableAction(`skip:${page.id}:${gesturedDate}`, label, () => void undo());
+    requestUndoableAction(`delete-date:${page.id}:${gesturedDate}`, label, () => void undo());
   }
 
   function requestComplete(page: PageSummary): void {
@@ -227,7 +257,11 @@ export function RecurringGapDialogProvider({ children }: { children: ReactNode }
     void open("delete", page);
   }
 
-  function skipDate(page: PageSummary): void {
+  function requestSkip(page: PageSummary): void {
+    void open("skip", page);
+  }
+
+  function deleteDate(page: PageSummary): void {
     void dismiss(page, "one", []);
   }
 
@@ -245,10 +279,11 @@ export function RecurringGapDialogProvider({ children }: { children: ReactNode }
   const value: RecurringGapDialogContextValue = {
     cancel,
     confirm,
+    deleteDate,
     pending,
     requestComplete,
     requestDelete,
-    skipDate,
+    requestSkip,
   };
 
   return (

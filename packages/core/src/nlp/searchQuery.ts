@@ -4,7 +4,7 @@
 
 import { addDays } from "date-fns";
 
-import type { Folder, PageFilter, PagePriority } from "../types";
+import type { Folder, PageFilter, PagePriority, PageStatus } from "../types";
 import { formatDateOnly } from "../utils/dates";
 import { fuzzyMatchFolder } from "../utils/fuzzyMatchFolder";
 
@@ -15,7 +15,7 @@ export interface ParsedSearchQuery {
   tags: string[];
   /** Raw; the caller resolves it against real folders. */
   folder: string | null;
-  status: "done" | "not_started" | null;
+  status: PageStatus | null;
   scheduled: boolean;
   priority: PagePriority | null;
   /** Inclusive, "YYYY-MM-DD". */
@@ -109,7 +109,7 @@ export function parseSearchQuery(raw: string, now?: Date): ParsedSearchQuery {
 
   const tags: string[] = [];
   let folder: string | null = null;
-  let status: "done" | "not_started" | null = null;
+  let status: PageStatus | null = null;
   let scheduled = false;
   let priority: PagePriority | null = null;
   let dueFrom: string | null = null;
@@ -143,6 +143,9 @@ export function parseSearchQuery(raw: string, now?: Date): ParsedSearchQuery {
               break;
             case "scheduled":
               scheduled = true;
+              break;
+            case "skipped":
+              status = "skipped";
               break;
             default:
               return match;

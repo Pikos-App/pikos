@@ -20,7 +20,7 @@ use pikos_db::{
     soft_delete_page_impl, today_local, update_folder_impl, update_page_impl, write_page_body_impl,
     CompleteRecurringInput, Folder, FolderUpdate, ListExtras, NewFolder, NewRecurrenceRule, Page,
     PageFilter, PageOrder, PageReminder, PageSummary, PageUpdate, SearchCursor, SearchPage, Terms,
-    TrashedPage, DAY_BEFORE_MINUTES,
+    TrashedPage, DAY_BEFORE_MINUTES, PAGE_STATUSES,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -134,9 +134,9 @@ fn no_page(id: &str) -> CliError {
 }
 
 pub fn validate_status(s: &str) -> Result<(), CliError> {
-    if s != "not_started" && s != "done" {
+    if !PAGE_STATUSES.contains(&s) {
         return Err(CliError::usage(format!(
-            "status must be \"not_started\" or \"done\" (got \"{s}\")"
+            "status must be \"not_started\", \"done\" or \"skipped\" (got \"{s}\")"
         )));
     }
     Ok(())
@@ -644,12 +644,7 @@ pub async fn mark_done(pool: &SqlitePool, id: &str, date: Option<&str>) -> Resul
         return Ok(page);
     }
     if rule.is_none() {
-        let upd = PageUpdate {
-            status: Some("done".to_string()),
-            completed_at: Some(Value::String(now_local_iso())),
-            ..Default::default()
-        };
-        return write_patch(pool, id, upd).await;
+        return close_page(pool, id, "done").await;
     }
     if page.schedule_locked {
         return crate::occurrences::complete_synced(pool, &page, date).await;
@@ -686,20 +681,48 @@ pub async fn mark_done(pool: &SqlitePool, id: &str, date: Option<&str>) -> Resul
     require_page(pool, id).await
 }
 
+/// On a repeating page this skips its oldest open occurrence, as [`mark_done`] ticks it off.
+async fn mark_skipped(pool: &SqlitePool, id: &str) -> Result<Page, CliError> {
+    let page = require_page(pool, id).await?;
+    if page.status == "skipped" {
+        return Ok(page);
+    }
+
+    let rule = get_recurrence_rule_impl(pool, id).await.map_err(classify)?;
+    if rule.is_some() {
+        return crate::occurrences::skip_oldest(pool, &page).await;
+    }
+
+    close_page(pool, id, "skipped").await
+}
+
+async fn close_page(pool: &SqlitePool, id: &str, status: &str) -> Result<Page, CliError> {
+    let upd = PageUpdate {
+        status: Some(status.to_string()),
+        completed_at: Some(Value::String(now_local_iso())),
+        ..Default::default()
+    };
+    write_patch(pool, id, upd).await
+}
+
 async fn write_patch(pool: &SqlitePool, id: &str, upd: PageUpdate) -> Result<Page, CliError> {
     update_page_impl(pool, id.to_string(), upd)
         .await
         .map_err(classify)
 }
 
-/// `done` goes through [`mark_done`] so a recurring series still advances.
+/// `done` and `skipped` go through [`mark_done`] and [`mark_skipped`] so a recurring series still
+/// advances.
 pub async fn set_status(pool: &SqlitePool, id: &str, state: &str) -> Result<Page, CliError> {
     validate_status(state)?;
     if state == "done" {
         return mark_done(pool, id, None).await;
     }
+    if state == "skipped" {
+        return mark_skipped(pool, id).await;
+    }
     let page = require_page(pool, id).await?;
-    if page.status == "done" {
+    if page.status != "not_started" {
         if let Some(series) = crate::occurrences::reopen_occurrence(pool, &page).await? {
             return Ok(series);
         }
@@ -1006,7 +1029,7 @@ pub async fn update_page(pool: &SqlitePool, id: &str, edit: PageEdit) -> Result<
     if let Some(p) = edit.priority {
         validate_priority(p)?;
     }
-    let reopens = edit.status.as_deref() == Some("not_started") && page.status == "done";
+    let reopens = edit.status.as_deref() == Some("not_started") && page.status != "not_started";
     if reopens
         && edit.changes_more_than_status()
         && crate::occurrences::completed_occurrence_of(pool, &page)
@@ -1014,7 +1037,7 @@ pub async fn update_page(pool: &SqlitePool, id: &str, edit: PageEdit) -> Result<
             .is_some()
     {
         return Err(CliError::usage(
-            "Reopening a ticked-off date gives it back to its series and removes this page, so \
+            "Reopening a ticked-off or skipped date gives it back to its series and removes this page, so \
              the other changes would have nowhere to go. Reopen it on its own first.",
         ));
     }

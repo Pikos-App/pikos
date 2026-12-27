@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { CONTENT_SCHEMA_VERSION } from "../types";
 import type { Page, PageSummary } from "../types";
-import { deriveTags, findRecurringOccurrenceClone, isDone, isOpen, toPageSummary } from "./page";
+import {
+  deriveTags,
+  findRecurringOccurrenceClone,
+  isDone,
+  isOpen,
+  toggledStatus,
+  toPageSummary,
+} from "./page";
 
 function makeSummary(overrides: Partial<PageSummary> = {}): PageSummary {
   return {
@@ -44,6 +51,14 @@ describe("isDone", () => {
 
   it("returns false for not_started", () => {
     expect(isDone({ status: "not_started" })).toBe(false);
+  });
+});
+
+describe("toggledStatus", () => {
+  it("completes an open page and reopens a closed one", () => {
+    expect(toggledStatus({ status: "not_started" })).toBe("done");
+    expect(toggledStatus({ status: "done" })).toBe("not_started");
+    expect(toggledStatus({ status: "skipped" })).toBe("not_started");
   });
 });
 

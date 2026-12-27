@@ -1,12 +1,12 @@
 import type { VirtualOccurrence } from "@pikos/core";
 import {
   computeScheduleTransition,
-  isDone,
+  isOpen,
   normalizeEndInput,
   PRIORITY_LABELS,
   syncedScheduleLabel,
 } from "@pikos/core";
-import { CalendarX, Check } from "lucide-react";
+import { CalendarX, Check, Minus } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { PageMetadataChips } from "@/shared/components/PageMetadataChips";
@@ -18,6 +18,7 @@ import { useNow } from "@/shared/hooks/useNow";
 import { useRecurringStatusToggle } from "@/shared/hooks/useRecurringStatusToggle";
 import { useKeyboardScope } from "@/shared/keyboard/useKeyboard";
 
+import { useRecurringActions } from "../hooks/useRecurringActions";
 import { occurrenceDeleteLabel } from "../utils/occurrenceDeleteLabel";
 import {
   BLOCK_ACTION_ICON_SIZE,
@@ -36,8 +37,9 @@ interface VirtualPageBlockPopoverProps {
 
 /**
  * Metadata popover for virtual rrule occurrences. Rows follow PageBlockPopover's order but render
- * only when populated. Status appears only on a synced-origin occurrence, which resolves per
- * instance; a native virtual has none, since its completions funnel to the head. Only Date is
+ * only when populated. Status appears only on a synced-origin occurrence, which completes per
+ * instance; a native virtual has none, since its completions funnel to the head, though any date
+ * can be skipped. Only Date is
  * editable: a virtual is an rrule expansion of the head, so editing Folder or Priority would
  * mutate every occurrence, while a new Date materialises a per-occurrence override. On a synced
  * series Date is read-only too, since the backend rejects the reschedule.
@@ -47,6 +49,7 @@ export function VirtualPageBlockPopover({ onClose, onDelete, page }: VirtualPage
   const { moveOccurrence } = useSeriesMove();
   const { openPage } = useUI();
   const togglePageStatus = useRecurringStatusToggle();
+  const { skipBlock } = useRecurringActions(page);
   const occurrence = { originalDate: page.originalDate, pageId: page.id, ruleId: page.ruleId };
 
   // Close the popover so it isn't left anchored to a chip that's about to move.
@@ -81,6 +84,11 @@ export function VirtualPageBlockPopover({ onClose, onDelete, page }: VirtualPage
     onClose?.();
   }
 
+  function handleSkip() {
+    skipBlock();
+    onClose?.();
+  }
+
   return (
     <BlockPopoverLayout>
       <p className={cn(BLOCK_POPOVER_TITLE_CLASS, "truncate")}>{page.title || "Untitled"}</p>
@@ -100,7 +108,7 @@ export function VirtualPageBlockPopover({ onClose, onDelete, page }: VirtualPage
                     kind: "date",
                     props: {
                       endValue: page.scheduledEnd ?? null,
-                      isDone: isDone(page),
+                      isDone: !isOpen(page),
                       onChange: handleDateChange,
                       onEndChange: handleEndChange,
                       value: page.scheduledStart ?? null,
@@ -126,7 +134,12 @@ export function VirtualPageBlockPopover({ onClose, onDelete, page }: VirtualPage
           },
           completable && {
             card: "page",
-            chips: [{ kind: "status", props: { checked: false, onToggle: handleStatusToggle } }],
+            chips: [
+              {
+                kind: "status",
+                props: { onSkip: handleSkip, onToggle: handleStatusToggle, status: page.status },
+              },
+            ],
             key: "Status",
           },
           folder && {
@@ -173,6 +186,11 @@ export function VirtualPageBlockPopover({ onClose, onDelete, page }: VirtualPage
             onClick={handleStatusToggle}
           />
         )}
+        <TooltipIconButton
+          icon={<Minus size={BLOCK_ACTION_ICON_SIZE} />}
+          label="Skip this date"
+          onClick={handleSkip}
+        />
         <TooltipIconButton
           className={BLOCK_DELETE_CLASS}
           icon={<CalendarX size={BLOCK_ACTION_ICON_SIZE} />}

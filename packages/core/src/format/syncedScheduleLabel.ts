@@ -1,6 +1,6 @@
 import type { PageSummary } from "../types";
 import { formatLocalISO, isTimedIso } from "../utils/dates";
-import { isDone } from "../utils/page";
+import { isOpen } from "../utils/page";
 import { resolveSyncedInstant } from "../utils/syncedTime";
 import { formatTriggerLabel } from "./dateTimePicker";
 
@@ -16,7 +16,7 @@ import { formatTriggerLabel } from "./dateTimePicker";
 export function syncedScheduleLabel(page: PageSummary, now: Date): string | null {
   const start = page.scheduledStart;
   if (!start) return null;
-  const done = isDone(page);
+  const isClosed = !isOpen(page);
   const tz = page.scheduleLocked ? (page.timezone ?? undefined) : undefined;
   if (isTimedIso(start) && tz) {
     const startIso = formatLocalISO(resolveSyncedInstant(start, tz));
@@ -24,7 +24,7 @@ export function syncedScheduleLabel(page: PageSummary, now: Date): string | null
       page.scheduledEnd && isTimedIso(page.scheduledEnd)
         ? formatLocalISO(resolveSyncedInstant(page.scheduledEnd, tz))
         : null;
-    return formatTriggerLabel(startIso, endIso, done, now).label;
+    return formatTriggerLabel(startIso, endIso, isClosed, now).label;
   }
-  return formatTriggerLabel(start, page.scheduledEnd ?? null, done, now).label;
+  return formatTriggerLabel(start, page.scheduledEnd ?? null, isClosed, now).label;
 }

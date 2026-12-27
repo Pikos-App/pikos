@@ -6,6 +6,7 @@ import { useRecurringGapDialog } from "@/shared/context/RecurringGapDialogContex
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { captureListMotion } from "@/shared/motion/listMotion";
 import { flipStatusLabel } from "@/shared/utils/flipStatusLabel";
+import { skippedLabel } from "@/shared/utils/skippedLabel";
 
 /**
  * The shared recurring-aware status toggle, centralised so a change to how a completion is
@@ -15,7 +16,7 @@ import { flipStatusLabel } from "@/shared/utils/flipStatusLabel";
 export function useRecurringStatusToggle(): (page: PageSummary, nextStatus: PageStatus) => void {
   const { maybeUncompleteRecurringClone, recurrenceRules, uncompleteRecurringOrFlip, updatePage } =
     usePages();
-  const { requestComplete } = useRecurringGapDialog();
+  const { requestComplete, requestSkip } = useRecurringGapDialog();
   const { requestUndoableAction } = useUndoDelete();
 
   return (page, nextStatus) => {
@@ -23,20 +24,23 @@ export function useRecurringStatusToggle(): (page: PageSummary, nextStatus: Page
     if (maybeUncompleteRecurringClone(page, nextStatus)) return;
     if (recurrenceRules.some((r) => r.pageId === page.id)) {
       if (nextStatus === "done") requestComplete(page);
+      else if (nextStatus === "skipped") requestSkip(page);
       else void uncompleteRecurringOrFlip(page.id);
       return;
     }
 
+    const isReopening = nextStatus === "not_started";
     updatePage(page.id, {
-      completedAt: nextStatus === "done" ? nowLocalISO() : null,
+      completedAt: isReopening ? null : nowLocalISO(),
       status: nextStatus,
     });
 
-    const isCompleting = nextStatus === "done";
-    requestUndoableAction(
-      `flip-status:${crypto.randomUUID()}`,
-      flipStatusLabel(isCompleting ? 1 : 0, isCompleting ? 0 : 1),
-      () => updatePage(page.id, { completedAt: page.completedAt ?? null, status: page.status })
+    const label =
+      nextStatus === "skipped"
+        ? skippedLabel(page)
+        : flipStatusLabel(isReopening ? 0 : 1, isReopening ? 1 : 0);
+    requestUndoableAction(`flip-status:${crypto.randomUUID()}`, label, () =>
+      updatePage(page.id, { completedAt: page.completedAt ?? null, status: page.status })
     );
   };
 }

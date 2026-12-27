@@ -1,11 +1,5 @@
 import type { CalendarBlock, CalendarMetrics, CollapseGeometry, PageSummary } from "@pikos/core";
-import {
-  addClockMinutes,
-  clockMinutesBetween,
-  isDone,
-  mapYToDate,
-  snapYCollapse,
-} from "@pikos/core";
+import { addClockMinutes, clockMinutesBetween, mapYToDate, snapYCollapse } from "@pikos/core";
 import { format } from "date-fns";
 import { useRef, useState } from "react";
 
@@ -122,7 +116,7 @@ export function useTimedDrag({
       folderColor,
       height: blockH,
       isCompact: block.isCompact,
-      isDone: page != null && isDone(page),
+      status: page?.status ?? "not_started",
       title: page?.title ?? "Untitled",
     });
 

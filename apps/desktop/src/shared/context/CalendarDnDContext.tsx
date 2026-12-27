@@ -1,8 +1,8 @@
+import type { PageStatus } from "@pikos/core";
 // Imperative bridge between page-list drag and the calendar grid's drop preview. The week or
 // month grid registers a function that maps cursor coords to a drop target (and updates its own
 // preview); the page list's drag handler calls it on every mousemove. Lives outside UIContext
 // because the imperative-ref pattern is calendar-specific noise for the rest of the UI.
-
 import { createContext, type ReactNode, useContext, useRef, useState } from "react";
 
 /** Where a page let go over the calendar lands. A slot (`start`, a timed or all-day wall-clock
@@ -16,7 +16,7 @@ export type ExternalDragUpdater = (
   folderColor: string | undefined,
   durationMs?: number,
   title?: string,
-  isDone?: boolean
+  status?: PageStatus
 ) => CalendarDropTarget | null;
 
 export interface CalendarDnDContextValue {
@@ -42,9 +42,9 @@ export function CalendarDnDProvider({ children }: { children: ReactNode }) {
     folderColor,
     durationMs,
     title,
-    isDone
+    status
   ) =>
-    externalDragUpdaterRef.current?.(clientX, clientY, folderColor, durationMs, title, isDone) ??
+    externalDragUpdaterRef.current?.(clientX, clientY, folderColor, durationMs, title, status) ??
     null;
 
   const value: CalendarDnDContextValue = {

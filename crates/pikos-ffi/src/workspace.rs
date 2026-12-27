@@ -3584,7 +3584,10 @@ async fn search_in(
     // words, which FTS5 can't express since the operators are questions about columns.
     let (_, now) = pikos_db::now_local_parts();
     let parsed = pikos_core::parse_search_query(&query, now);
-    let asked_for_completed = parsed.status == Some(pikos_core::SearchStatus::Done);
+    let asked_for_completed = matches!(
+        parsed.status,
+        Some(pikos_core::SearchStatus::Done | pikos_core::SearchStatus::Skipped)
+    );
     let indexed_text = if parsed.has_operators {
         parsed.text.as_str()
     } else {

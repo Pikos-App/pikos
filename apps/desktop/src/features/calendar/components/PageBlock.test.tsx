@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CalendarSettingsProvider } from "@/shared/context/CalendarSettingsContext";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
-import { DONE_BLOCK_CLASS } from "../utils/calendarColors";
+import { CLOSED_BLOCK_CLASS } from "../utils/calendarColors";
 import { PageBlock } from "./PageBlock";
 
 // globals: false in vitest config → @testing-library's auto-cleanup never runs.
@@ -69,7 +69,7 @@ describe("PageBlock — detached synced rendering", () => {
     expect(screen.getByLabelText("Not synced with a calendar")).toBeInTheDocument();
     expect(screen.getByText("Standup")).toBeInTheDocument();
     const block = screen.getByRole("button", { name: /Standup/ });
-    expect(block.className).not.toContain(DONE_BLOCK_CLASS);
+    expect(block.className).not.toContain(CLOSED_BLOCK_CLASS);
   });
 
   it("is drawn at full strength, the same as a native page", () => {
@@ -86,7 +86,7 @@ describe("PageBlock — detached synced rendering", () => {
   it("applies the done treatment when the page is done", () => {
     renderBlock(makePage({ status: "done", syncState: "detached" }));
     const block = screen.getByRole("button", { name: /Standup/ });
-    expect(block.className).toContain(DONE_BLOCK_CLASS);
+    expect(block.className).toContain(CLOSED_BLOCK_CLASS);
     expect(screen.getByText("Standup").className).not.toContain("line-through");
   });
 });
@@ -114,7 +114,7 @@ describe("PageBlock — past and short blocks", () => {
     );
 
     const block = screen.getByRole("button", { name: /Standup/ });
-    expect(block.className).not.toContain(DONE_BLOCK_CLASS);
+    expect(block.className).not.toContain(CLOSED_BLOCK_CLASS);
     expect(block.className).toBe(upcomingClasses);
   });
 

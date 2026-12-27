@@ -297,6 +297,8 @@ db_commands! {
             = set_pages_status_impl(&ids, &status, completed_at.as_deref());
         complete_recurring_page(data: CompleteRecurringInput) -> CompleteRecurringResult
             = complete_recurring_page_impl(data);
+        skip_recurring_page(data: CompleteRecurringInput) -> CompleteRecurringResult
+            = skip_recurring_page_impl(data);
         reschedule_virtual_occurrence(data: RescheduleVirtualInput) -> RescheduleVirtualResult
             = reschedule_virtual_occurrence_impl(data);
         split_series(data: SplitSeriesInput) -> SplitSeriesResult = split_series_impl(data);
