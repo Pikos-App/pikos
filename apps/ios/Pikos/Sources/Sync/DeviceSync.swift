@@ -20,6 +20,7 @@ final class DeviceSync {
 
     private(set) var isOn = false
     private(set) var line = SyncStatusLine(status: nil, queue: DeviceSync.nothingQueued)
+    private(set) var unsentGuard = UnsentGuard.clear
     private(set) var zone = "No zone yet"
     private(set) var counts = ""
     private(set) var lastError = "No errors"
@@ -237,7 +238,14 @@ final class DeviceSync {
         Task { await refreshLine() }
     }
 
-    private func refreshLine() async {
+    func refreshLine() async {
+        #if DEBUG
+            if let pretended = Self.pretendedGuard {
+                unsentGuard = pretended
+                return
+            }
+        #endif
+
         var summary: SyncSummary?
         do {
             summary = try await workspace()?.syncSummary()
@@ -260,10 +268,22 @@ final class DeviceSync {
         syncingNote.update(status, toSend: queue?.toSend ?? 0, isCatchingUp: catchUp.isRunning)
         notSyncingBanner.update(status, line: line)
         if let summary {
+            unsentGuard = UnsentGuard(
+                status: status, toSend: Int(summary.pending), isUnderWay: syncingNote.progress.isUnderWay)
             counts =
                 "\(summary.pending) to send · \(summary.held) held · \(batchesApplied) batches in · fetched \(summary.lastFetchAt ?? "never")"
         }
     }
+
+    #if DEBUG
+        /// A UI test's `PIKOS_UNSENT`, such as "sending 1284", since no simulator reaches iCloud.
+        private static let pretendedGuard: UnsentGuard? = {
+            let words = ProcessInfo.processInfo.environment["PIKOS_UNSENT"]?.split(separator: " ") ?? []
+            guard words.count == 2, let count = Int(words[1]) else { return nil }
+
+            return words[0] == "sending" ? .sending(count) : .stuck(count)
+        }()
+    #endif
 
     private static func parse(_ iso: String) -> Date? {
         let formatter = ISO8601DateFormatter()

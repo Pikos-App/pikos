@@ -114,7 +114,7 @@
                 }
             let wire = WireStatus(
                 text: line.text, action: action, syncing: progress.isUnderWay, progress: progress.text,
-                stopped: status.isStopped)
+                sentPercent: progress.sentPercent, stopped: status.isStopped, refused: status.refused)
             let _: Empty? = try call("status", wire)
         }
 
@@ -265,7 +265,14 @@
         let action: String
         let syncing: Bool
         let progress: String
+        let sentPercent: Int?
         let stopped: Bool
+        let refused: Int
+
+        enum CodingKeys: String, CodingKey {
+            case text, action, syncing, progress, stopped, refused
+            case sentPercent = "sent_percent"
+        }
     }
 
     private struct WireSummary: Decodable {

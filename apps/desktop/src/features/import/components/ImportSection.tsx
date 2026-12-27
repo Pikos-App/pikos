@@ -1,4 +1,11 @@
-import { CircleAlert, ExternalLink, FileSpreadsheet, FolderOpen, Loader2 } from "lucide-react";
+import {
+  CircleAlert,
+  CloudUpload,
+  ExternalLink,
+  FileSpreadsheet,
+  FolderOpen,
+  Loader2,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/shared/components/Notice";
@@ -18,6 +25,11 @@ interface ImportSectionProps {
   parseMarkdownDir: (dirPath: string) => Promise<void>;
   parseCSVFile: (content: string) => void;
   reset: () => void;
+  /** Off until iCloud sync has caught up, with `waitingNote` saying so. */
+  waiting?: boolean;
+  waitingNote?: string | null;
+  /** Said while sync is stuck, when an import can still start. */
+  stuckNote?: string | null;
 }
 
 export function ImportSection({
@@ -26,6 +38,9 @@ export function ImportSection({
   parseMarkdownDir,
   reset,
   state,
+  stuckNote = null,
+  waiting = false,
+  waitingNote = null,
 }: ImportSectionProps) {
   async function handleMarkdownImport() {
     // Test-mode escape hatch: use a path injected by the e2e harness; readVaultFiles returns prebuilt content.
@@ -60,6 +75,8 @@ export function ImportSection({
   }
 
   const isBusy = state.step !== "idle" && state.step !== "done" && state.step !== "error";
+  const isOff = isBusy || waiting;
+  const syncNote = waitingNote ?? stuckNote;
 
   return (
     <>
@@ -69,7 +86,7 @@ export function ImportSection({
           label="Markdown"
         >
           <Button
-            disabled={isBusy}
+            disabled={isOff}
             onClick={() => void handleMarkdownImport()}
             ref={(el) => {
               if (el && claimReturnFocus("markdown")) el.focus();
@@ -85,7 +102,7 @@ export function ImportSection({
           label="CSV"
         >
           <Button
-            disabled={isBusy}
+            disabled={isOff}
             onClick={() => void handleCSVImport()}
             ref={(el) => {
               if (el && claimReturnFocus("csv")) el.focus();
@@ -96,6 +113,11 @@ export function ImportSection({
             Select file…
           </Button>
         </SettingsRow>
+        {syncNote && (
+          <SettingsRowStatus icon={<CloudUpload className="size-3.5" />} tone="quiet">
+            {syncNote}
+          </SettingsRowStatus>
+        )}
         <ImportStatusBar onReset={reset} state={state} />
       </SettingsCard>
     </>

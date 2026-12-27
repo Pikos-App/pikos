@@ -276,6 +276,54 @@ final class SettingsTests: PikosUITestCase {
         XCTAssertTrue(deleteAll.exists(within: Self.timeout), "cancel keeps everything")
     }
 
+    // qa: CLOUD-151:4, CLOUD-152:3
+    func testDeleteAndRestoreWaitForUnsentChangesAndOnlyWarnWhenSyncIsStuck() throws {
+        try? FileManager.default.removeItem(at: appDocuments().appendingPathComponent("Backups"))
+        backUpToFiles()
+
+        relaunch(unsent: "sending 1284")
+        openYourData()
+        let backup = app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pikos '")).firstMatch
+        scroll(to: backup)
+        XCTAssertFalse(backup.isEnabled, "a restore waits")
+        let deleteAll = app.collectionViews.buttons["Delete all data"].firstMatch
+        scroll(to: deleteAll)
+        XCTAssertFalse(deleteAll.isEnabled, "a delete waits")
+        let why = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS 'Sending 1,284 changes to iCloud. You can delete once'")
+        ).firstMatch
+        scroll(to: why)
+
+        relaunch(unsent: "stuck 1284")
+        openYourData()
+        scroll(to: deleteAll)
+        deleteAll.tap()
+        let warning = app.alerts.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS %@", "1,284 changes haven't reached iCloud yet. Delete now")
+        ).firstMatch
+        XCTAssertTrue(warning.exists(within: Self.timeout), "the confirm says what would be lost")
+        app.alerts.buttons["Cancel"].tap()
+
+        relaunch(unsent: nil)
+        openYourData()
+        scroll(to: backup)
+        XCTAssertTrue(backup.isEnabled, "a restore is open again")
+        scroll(to: deleteAll)
+        XCTAssertTrue(deleteAll.isEnabled, "a delete is open again")
+    }
+
+    private func relaunch(unsent: String?) {
+        app.terminate()
+        app.launchEnvironment["PIKOS_UNSENT"] = unsent
+        app.launch()
+    }
+
+    private func scroll(to element: XCUIElement) {
+        XCTAssertTrue(app.collectionViews.firstMatch.exists(within: Self.timeout), "Your data is open")
+        for _ in 0..<6 where !(element.exists && element.isHittable) { app.collectionViews.firstMatch.swipeUp() }
+        XCTAssertTrue(element.exists, "\(element) is on the page")
+    }
+
     /// From the menu drawer, where Settings lives.
     private func openCalendarAccounts() {
         openSettings()

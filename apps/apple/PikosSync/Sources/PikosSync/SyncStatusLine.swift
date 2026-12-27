@@ -128,10 +128,10 @@ public struct SyncStatusLine: Equatable, Sendable {
     }
 
     /// Someone who has just imported thousands of pages watches this line and wonders what they may
-    /// do meanwhile. Everything is safe because the queue is kept in the workspace, so a quit or an
+    /// do meanwhile. Importing more isn't offered, since `UnsentGuard` has it wait. Everything is safe because the queue is kept in the workspace, so a quit or an
     /// update only resumes the send at the next launch.
     static let reassurance =
-        "You can keep editing, import more, or quit and update Pikos: what's waiting stays on this device and sends at the next launch."
+        "You can keep editing, or quit and update Pikos: what's waiting stays on this device and sends at the next launch."
 
     private static func withReassurance(_ text: String, _ queue: Queue) -> String {
         let isWaiting = queue.toSend > 0

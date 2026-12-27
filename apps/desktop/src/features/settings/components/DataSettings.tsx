@@ -28,8 +28,10 @@ import { useStillGoing } from "@/shared/hooks/useStillGoing";
 import { createLogger } from "@/shared/logger";
 import { getPlatform } from "@/shared/platform";
 
-import { useICloudSync } from "../hooks/useICloudSync";
+import { type ICloudSync, useICloudSync } from "../hooks/useICloudSync";
 import { RestoreSection } from "./RestoreSection";
+import { lossWarning, NOTHING_UNSENT, unsentChanges } from "./unsentChanges";
+import { UnsentChangesNotice } from "./UnsentChangesNotice";
 import { UsageStats } from "./UsageStats";
 import type { UsageStatsData } from "./UsageStats";
 
@@ -39,13 +41,8 @@ const log = createLogger("DataSettings");
 const DELETE_ALL_WARNING =
   "Deletes every page, folder, tag, setting and calendar connection on this device for good, so back up first if you want a copy.";
 
-/** Mounted only in a build with iCloud sync, since reading the state fails in one without it. */
-function ICloudCopyStays() {
-  const { state } = useICloudSync();
-  if (!state?.on) return null;
-
-  return " The copy in iCloud stays, and iCloud sync turns off on this device until you turn it on again.";
-}
+const ICLOUD_COPY_STAYS =
+  " The copy in iCloud stays, and iCloud sync turns off on this device until you turn it on again.";
 
 type ExportState =
   | { status: "idle" }
@@ -120,7 +117,22 @@ interface DataSettingsProps {
   usageStats: UsageStatsData | null;
 }
 
-export function DataSettings({
+export function DataSettings(props: DataSettingsProps) {
+  return __PIKOS_ICLOUD_SYNC__ ? (
+    <SyncedDataSettings {...props} />
+  ) : (
+    <DataSettingsPanel {...props} sync={null} />
+  );
+}
+
+/** Mounted only in a build with iCloud sync, since reading the state fails in one without it. */
+function SyncedDataSettings(props: DataSettingsProps) {
+  const sync = useICloudSync();
+
+  return <DataSettingsPanel {...props} sync={sync} />;
+}
+
+function DataSettingsPanel({
   claimImportReturnFocus,
   importState,
   lastImportResult,
@@ -129,8 +141,9 @@ export function DataSettings({
   parseCSVFile,
   parseMarkdownDir,
   resetImport,
+  sync,
   usageStats,
-}: DataSettingsProps) {
+}: DataSettingsProps & { sync: ICloudSync | null }) {
   const { storage, workspace } = useWorkspace();
   const { notificationsEnabled } = useAppSettings();
   const { folders } = usePages();
@@ -143,12 +156,15 @@ export function DataSettings({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  const unsent = sync ? unsentChanges(sync) : NOTHING_UNSENT;
   const hasSyncedCalendar = folders.some((f) => f.isExternalCalendar);
 
   async function handleDeleteAll() {
     if (deleting || !storage) return;
-    setDeleting(true);
     setDeleteOpen(false);
+    if (unsent.isWaiting) return;
+
+    setDeleting(true);
     showNotice("Deleting all data…", 5000);
     // Brief pause so the toast renders before relaunch tears down the WebView.
     await new Promise((r) => setTimeout(r, 800));
@@ -222,11 +238,14 @@ export function DataSettings({
           parseMarkdownDir={parseMarkdownDir}
           reset={resetImport}
           state={importState}
+          stuckNote={unsent.stuck && `${unsent.stuck.text} What you import waits too.`}
+          waiting={unsent.isWaiting}
+          waitingNote={unsent.waitingNote}
         />
       </SettingsGroup>
 
       {/* Renders nothing until there is a backup to put back. */}
-      <RestoreSection storage={storage} />
+      <RestoreSection storage={storage} unsent={unsent} />
 
       <SettingsGroup description="Download your data in different formats." title="Export">
         <SettingsCard>
@@ -282,11 +301,12 @@ export function DataSettings({
       {/* Lives here, not General: it sits next to Export (back up before you wipe). Quiet, as one red
           word, since the typed confirmation is what guards it. */}
       <SettingsGroup title="Danger zone">
+        {sync?.state?.guard === "sending" && <UnsentChangesNotice state={sync.state} />}
         <SettingsCard>
           <SettingsRow description={DELETE_ALL_WARNING} label="Delete all data">
             <Button
               className="text-destructive-raised"
-              disabled={deleting}
+              disabled={deleting || unsent.isWaiting}
               onClick={() => setDeleteOpen(true)}
               variant="raised"
             >
@@ -305,7 +325,8 @@ export function DataSettings({
         description={
           <>
             {DELETE_ALL_WARNING}
-            {__PIKOS_ICLOUD_SYNC__ && <ICloudCopyStays />}
+            {lossWarning(unsent, "Delete")}
+            {sync?.state?.on && ICLOUD_COPY_STAYS}
           </>
         }
         onConfirm={() => void handleDeleteAll()}

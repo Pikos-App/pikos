@@ -16,13 +16,17 @@ vi.mock("@tauri-apps/api/event", () => ({
 
 const upToDate: ICloudSyncState = {
   action: "none",
+  guard: "clear",
   on: true,
   progress: "",
+  sentPercent: null,
   stopped: false,
   syncing: false,
   text: "Up to date",
+  toSend: 0,
 };
 const otherAccount: ICloudSyncState = {
+  ...upToDate,
   action: "useThisAccount",
   on: true,
   progress: "",

@@ -4,7 +4,7 @@
 import type { BackupEntry, BackupKind, StorageAdapter } from "@pikos/core";
 import { formatClockTime, storageErrorUserMessage, toStorageError } from "@pikos/core";
 import { format } from "date-fns";
-import { CircleAlert, RotateCcw } from "lucide-react";
+import { CircleAlert, CloudUpload, RotateCcw } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,8 @@ import {
   SettingsRowStatus,
 } from "@/shared/components/SettingsGroup";
 import { createLogger } from "@/shared/logger";
+
+import { lossWarning, NOTHING_UNSENT, type UnsentChanges } from "./unsentChanges";
 
 const log = createLogger("RestoreSection");
 
@@ -48,10 +50,12 @@ type Load =
 export function RestoreSection({
   isDamaged = false,
   storage,
+  unsent = NOTHING_UNSENT,
 }: {
   /** The workspace can't be read, so a restore leaves the other devices' pages alone. */
   isDamaged?: boolean;
   storage: StorageAdapter | null;
+  unsent?: UnsentChanges;
 }) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [chosen, setChosen] = useState<BackupEntry | null>(null);
@@ -82,6 +86,11 @@ export function RestoreSection({
 
   async function confirmRestore() {
     if (!storage || !chosen) return;
+    if (unsent.isWaiting) {
+      setChosen(null);
+      return;
+    }
+
     setRestoring(true);
     setFailure(null);
     try {
@@ -131,7 +140,7 @@ export function RestoreSection({
           >
             <Button
               aria-label={`Restore the backup from ${formatWhen(backup.createdAt)}`}
-              disabled={restoring}
+              disabled={restoring || unsent.isWaiting}
               onClick={() => setChosen(backup)}
               variant="raised"
             >
@@ -140,6 +149,11 @@ export function RestoreSection({
             </Button>
           </SettingsRow>
         ))}
+        {unsent.waitingNote && (
+          <SettingsRowStatus icon={<CloudUpload className="size-3.5" />} tone="quiet">
+            {unsent.waitingNote}
+          </SettingsRowStatus>
+        )}
         {failure && (
           <SettingsRowStatus icon={<CircleAlert className="size-3.5" />} role="alert">
             {failure}
@@ -152,7 +166,9 @@ export function RestoreSection({
         busy={restoring}
         cancelLabel="Keep current data"
         description={
-          chosen ? `Pikos will close, put this backup in place, and open again. ${effect}` : ""
+          chosen
+            ? `Pikos will close, put this backup in place, and open again. ${effect}${lossWarning(unsent, "Restore")}`
+            : ""
         }
         onOpenChange={(open) => {
           if (!open && !restoring) setChosen(null);

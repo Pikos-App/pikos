@@ -16,10 +16,12 @@ final class SyncProgressTests: XCTestCase {
         progress.update(.upToDate, toSend: 3000)
         progress.update(.syncing(), toSend: 1000)
         XCTAssertEqual(progress.text, "Syncing 75%")
+        XCTAssertEqual(progress.sentPercent, 75)
 
         progress.update(.upToDate, toSend: 0)
         progress.update(.syncing(), toSend: 3)
         XCTAssertFalse(progress.isCounted)
+        XCTAssertNil(progress.sentPercent)
     }
 
     // qa: CLOUD-146:4

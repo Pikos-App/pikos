@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 use tauri::{AppHandle, Emitter, Manager};
 
-use super::icloud_settings::ICloudSyncState;
+use super::icloud_settings::{ICloudSyncState, UnsentGuard};
 use crate::error::{AppError, AppResult};
 
 const CONTAINER: &str = env!("PIKOS_ICLOUD_CONTAINER");
@@ -34,7 +34,9 @@ struct Line {
     action: String,
     syncing: bool,
     progress: String,
+    sent_percent: Option<i64>,
     stopped: bool,
+    refused: i64,
 }
 
 extern "C" {
@@ -111,7 +113,10 @@ pub async fn state(pool: &SqlitePool) -> AppResult<ICloudSyncState> {
             action: "none".to_owned(),
             syncing: false,
             progress: String::new(),
-            stopped: false,
+            sent_percent: None,
+            // Turned off, nothing sends, so what waits counts as stuck.
+            stopped: true,
+            refused: 0,
         },
         (true, Some(line)) => line,
         (true, None) => Line {
@@ -119,16 +124,22 @@ pub async fn state(pool: &SqlitePool) -> AppResult<ICloudSyncState> {
             action: "none".to_owned(),
             syncing: false,
             progress: String::new(),
+            sent_percent: None,
             stopped: false,
+            refused: 0,
         },
     };
+    let to_send = pikos_db::replica::summary(pool).await?.pending;
     Ok(ICloudSyncState {
         on,
         text: line.text,
         action: line.action,
         syncing: line.syncing,
         progress: line.progress,
-        stopped: line.stopped,
+        stopped: on && line.stopped,
+        guard: UnsentGuard::new(to_send, line.syncing, line.stopped, line.refused),
+        to_send,
+        sent_percent: line.sent_percent,
     })
 }
 
@@ -318,7 +329,9 @@ enum Request {
         action: String,
         syncing: bool,
         progress: String,
+        sent_percent: Option<i64>,
         stopped: bool,
+        refused: i64,
     },
     Summary {},
 }
@@ -462,14 +475,18 @@ async fn dispatch(op: &str, input: &[u8]) -> Result<serde_json::Value, String> {
             action,
             syncing,
             progress,
+            sent_percent,
             stopped,
+            refused,
         } => {
             *LINE.lock().unwrap() = Some(Line {
                 text,
                 action,
                 syncing,
                 progress,
+                sent_percent,
                 stopped,
+                refused,
             });
             let _ = app.emit(STATUS_EVENT, ());
             Ok(serde_json::Value::Null)

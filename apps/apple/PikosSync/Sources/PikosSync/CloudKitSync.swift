@@ -42,6 +42,13 @@ public enum SyncStatus: Equatable, Sendable {
             false
         }
     }
+
+    /// Records that wait on this device until the next launch, since iCloud refused them or they
+    /// couldn't be built.
+    public var refused: Int {
+        if case .unsent(let count, _) = self { return count }
+        return 0
+    }
 }
 
 /// Why records weren't sent.

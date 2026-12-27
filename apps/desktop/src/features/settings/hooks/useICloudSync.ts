@@ -21,6 +21,12 @@ export interface ICloudSyncState {
   syncing: boolean;
   progress: string;
   stopped: boolean;
+  /** "sending" has Delete all data, restore and import wait; "stuck" lets them go ahead, warned. */
+  guard: "clear" | "sending" | "stuck";
+  /** Changes on this Mac that iCloud doesn't have yet. */
+  toSend: number;
+  /** How much of a send big enough to count has gone. */
+  sentPercent: number | null;
 }
 
 const STATUS_EVENT = "icloud-sync:status";

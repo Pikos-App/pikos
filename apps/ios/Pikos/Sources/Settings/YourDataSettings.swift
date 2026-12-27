@@ -1,4 +1,5 @@
 import PikosSupport
+import PikosSync
 import SwiftUI
 
 /// The promise, made checkable, and the ways to take the data elsewhere or wipe it.
@@ -41,6 +42,7 @@ struct YourDataSettings: View {
             deleteSection
         }
         .task { exports.refreshDataFacts() }
+        .task { await deviceSync.refreshLine() }
         .sheet(item: exportReady, onDismiss: exports.removeExport) { ready in
             ShareSheet(url: ready.url) { exports.ready = nil }
         }
@@ -101,12 +103,18 @@ struct YourDataSettings: View {
                         } label: {
                             BackupLabel(backup: backup)
                         }
+                        .disabled(deviceSync.unsentGuard.isWaiting)
                     }
                 }
             } header: {
                 Text("Restore a backup").sectionLabelStyle()
             } footer: {
-                Text("Replaces everything on this phone with the backup. What's here now is backed up first, so you can come straight back.")
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Replaces everything on this phone with the backup. What's here now is backed up first, so you can come straight back.")
+                    if let waiting = waitingText(then: String(localized: "restore")) {
+                        Text(waiting).foregroundStyle(.statusDueSoon)
+                    }
+                }
             }
             .alert(
                 "Restore this backup?", isPresented: isRestoreAsked,
@@ -121,7 +129,9 @@ struct YourDataSettings: View {
                 .disabled(!isRestoreWordTyped)
                 Button("Cancel", role: .cancel) {}
             } message: { backup in
-                if deviceSync.isOn {
+                if let loss = lossText(doing: String(localized: "Restore")) {
+                    Text("\(loss) \(backup.name), \(backup.when). Type \(Self.restoreWord) to confirm.")
+                } else if deviceSync.isOn {
                     Text(
                         "\(backup.name), \(backup.when). Type \(Self.restoreWord) to confirm. The backup replaces your pages on every device that syncs with iCloud, not just this phone."
                     )
@@ -145,6 +155,9 @@ struct YourDataSettings: View {
     /// Sync stays on through a restore: stopped only while the file is swapped, then
     /// resumed from the restored workspace, which sends the backup to the other devices.
     private func restore(_ backup: WorkspaceFiles.Backup) async {
+        await deviceSync.refreshLine()
+        guard !deviceSync.unsentGuard.isWaiting else { return }
+
         isRestoring = true
         defer { isRestoring = false }
 
@@ -242,6 +255,7 @@ struct YourDataSettings: View {
                     typedDeleteWord = ""
                     isDeleteConfirmed = true
                 }
+                .disabled(deviceSync.unsentGuard.isWaiting)
                 .alert("Delete everything on this device?", isPresented: $isDeleteConfirmed) {
                     TextField(Self.deleteWord, text: $typedDeleteWord)
                         .textInputAutocapitalization(.never)
@@ -252,7 +266,11 @@ struct YourDataSettings: View {
                     .disabled(!isDeleteWordTyped)
                     Button("Cancel", role: .cancel) {}
                 } message: {
-                    if deviceSync.isOn {
+                    if let loss = lossText(doing: String(localized: "Delete")) {
+                        Text(
+                            "\(loss) Type \(Self.deleteWord) to confirm. The copy in iCloud stays, and iCloud sync turns off on this device until you turn it on again."
+                        )
+                    } else if deviceSync.isOn {
                         Text(
                             "Type \(Self.deleteWord) to confirm. The copy in iCloud stays, and iCloud sync turns off on this device until you turn it on again."
                         )
@@ -262,10 +280,46 @@ struct YourDataSettings: View {
                 }
             }
         } footer: {
-            Text(
-                "Deletes every page, image, folder, tag, setting and calendar connection on this device for good. Backups you saved to Files stay, so back up first if you want a copy."
+            VStack(alignment: .leading, spacing: 8) {
+                Text(
+                    "Deletes every page, image, folder, tag, setting and calendar connection on this device for good. Backups you saved to Files stay, so back up first if you want a copy."
+                )
+                if let waiting = waitingText(then: String(localized: "delete")) {
+                    Text(waiting).foregroundStyle(.statusDueSoon)
+                }
+            }
+        }
+    }
+
+    /// Why the actions are off while sync has changes on the way, or nil when it hasn't.
+    private func waitingText(then action: String) -> String? {
+        guard case .sending(let count) = deviceSync.unsentGuard else { return nil }
+
+        switch count {
+        case 0:
+            return String(localized: "Getting changes from iCloud. You can \(action) once they're here.")
+        case 1:
+            return String(
+                localized:
+                    "Sending 1 change to iCloud. You can \(action) once it's gone, so your other devices get it first.")
+        default:
+            return String(
+                localized:
+                    "Sending \(count.formatted()) changes to iCloud. You can \(action) once they've gone, so your other devices get them first."
             )
         }
+    }
+
+    /// What going ahead costs while sync is stuck, or nil when it isn't.
+    private func lossText(doing action: String) -> String? {
+        guard case .stuck(let count) = deviceSync.unsentGuard else { return nil }
+
+        return count == 1
+            ? String(localized: "1 change hasn't reached iCloud yet. \(action) now and your other devices never get it.")
+            : String(
+                localized:
+                    "\(count.formatted()) changes haven't reached iCloud yet. \(action) now and your other devices never get them."
+            )
     }
 
     /// Typed, as on the Mac, so one stray tap can't wipe the phone.
@@ -288,6 +342,9 @@ struct YourDataSettings: View {
     }
 
     private func deleteEverything() async {
+        await deviceSync.refreshLine()
+        guard !deviceSync.unsentGuard.isWaiting else { return }
+
         isDeleting = true
         defer { isDeleting = false }
         let wasSyncOn = deviceSync.isOn

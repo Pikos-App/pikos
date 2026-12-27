@@ -78,6 +78,11 @@ final class SyncStatusLineTests: XCTestCase {
         XCTAssertEqual(line.text, "Sending \(1819.formatted()) changes. \(SyncStatusLine.reassurance)")
     }
 
+    // qa: CLOUD-151:4
+    func testTheReassuranceNeverSaysMoreCanBeImported() {
+        XCTAssertFalse(SyncStatusLine.reassurance.contains("import"))
+    }
+
     func testSyncingWithNothingToSendStaysShort() {
         XCTAssertEqual(SyncStatusLine(status: .syncing(), queue: empty).text, "Syncing…")
     }

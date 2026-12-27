@@ -17,6 +17,9 @@ public struct SyncProgress: Equatable, Sendable {
     /// joining and the sends before its fetch each report a status of their own.
     public private(set) var isUnderWay = false
 
+    /// How much of a send big enough to count has gone, nil for any other.
+    public private(set) var sentPercent: Int?
+
     /// The most changes waiting to send since the queue was last empty, which is what the ones
     /// sent so far count toward. It outlives a single send, since a big queue goes out over several.
     private var sendTotal = 0
@@ -36,15 +39,16 @@ public struct SyncProgress: Equatable, Sendable {
             isUnderWay = isWaitedOn
         }
 
-        text = Self.text(sent: sendTotal - toSend, of: sendTotal, received: received, isWaitedOn: isWaitedOn)
+        let isSendingMany = sendTotal >= Self.countedFrom
+        sentPercent = isSendingMany ? (sendTotal - toSend) * 100 / sendTotal : nil
+        text = Self.text(sentPercent: sentPercent, received: received, isWaitedOn: isWaitedOn)
     }
 
-    private static func text(sent: Int, of total: Int, received: Int, isWaitedOn: Bool) -> String {
-        let isSendingMany = total >= countedFrom
+    private static func text(sentPercent: Int?, received: Int, isWaitedOn: Bool) -> String {
         let isReceivingMany = received >= countedFrom
 
-        if isSendingMany {
-            return "Syncing \(sent * 100 / total)%"
+        if let sentPercent {
+            return "Syncing \(sentPercent)%"
         }
 
         return isReceivingMany || isWaitedOn ? "Syncing…" : ""
