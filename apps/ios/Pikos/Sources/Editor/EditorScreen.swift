@@ -162,7 +162,7 @@ struct EditorScreen: View {
                 onLinkTapped: { url in
                     // The webview never navigates; the app decides, so a tapped link cannot
                     // replace the editor with a web page.
-                    Task { @MainActor in openURL(url) }
+                    Task { @MainActor in open(url) }
                 },
                 onImageRequested: {
                     Task { @MainActor in isPickingPhoto = true }
@@ -312,6 +312,16 @@ struct EditorScreen: View {
     private func editTitle() {
         isHeaderRevealed = true
         Task { @MainActor in headerFocus = .title }
+    }
+
+    /// A link to another page is a step from this one, so Back returns here. Handed to the system it
+    /// would replace the stack, or open another build of Pikos that takes the same links.
+    private func open(_ url: URL) {
+        if case .page(let linkedId, _)? = parseDeepLink(url: url.absoluteString) {
+            route.open(page: linkedId)
+        } else {
+            openURL(url)
+        }
     }
 
     private static let log = Logger(subsystem: "app.pikos", category: "editor")

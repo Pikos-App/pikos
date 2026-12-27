@@ -113,8 +113,10 @@ function mount(): Mounted {
   element.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
-    const anchor = target.closest("a");
-    const href = anchor?.getAttribute("href");
+    const linkedPageId = target.closest("[data-page-link]")?.getAttribute("data-page-id");
+    const href = linkedPageId
+      ? `pikos://page/${linkedPageId}`
+      : target.closest("a")?.getAttribute("href");
     if (!href) return;
     event.preventDefault();
     send("linkTapped", { url: href });

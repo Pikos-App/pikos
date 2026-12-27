@@ -286,6 +286,14 @@ body {
   text-decoration: none;
 }
 
+/* As on the Mac, a link to another page is tinted, so it doesn't read as a web link. */
+.ProseMirror .page-link {
+  color: var(--pikos-accent);
+  background: color-mix(in srgb, var(--pikos-accent) 10%, transparent);
+  border-radius: 4px;
+  padding: 0 3px;
+}
+
 .ProseMirror table {
   border-collapse: collapse;
   width: 100%;

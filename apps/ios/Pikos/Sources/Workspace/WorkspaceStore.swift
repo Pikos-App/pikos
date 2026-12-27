@@ -435,18 +435,7 @@ public final class WorkspaceStore {
         }
     }
 
-    /// What a brand-new workspace starts with: the desktop's "Start here" folder and its three
-    /// pages, in the phone's own words.
-    ///
-    /// There is no onboarding; a first launch gets a folder of ordinary pages in the product's own
-    /// voice (where the data lives, how capture works, what to swipe). A folder rather than one
-    /// Inbox page, as the desktop has it, so the whole lesson goes in one delete.
-    ///
-    /// The welcome page and How it works are dated 9:00 and 9:30 tomorrow (PKOS-0258), so the week
-    /// isn't empty while Today is left for the person's own first page, and the second morning
-    /// finds them due that day rather than overdue. The tips stay undated. The dated pages never
-    /// remind: a reminder due would ask for notification permission before the person has made a
-    /// page, and a refusal there keeps reminders off until they find Settings.
+    /// Fill a brand-new workspace with `StarterPages`.
     ///
     /// Seeded only when the database did not exist before this open, so a restored or synced
     /// workspace is never given pages its owner did not write.
@@ -458,7 +447,7 @@ public final class WorkspaceStore {
         let folder: Folder
         do {
             folder = try await workspace.createFolder(
-                name: String(localized: "Start here"), color: Self.startHereColor)
+                name: StarterPages.folderName, color: StarterPages.folderColor)
         } catch {
             logQuietly("create the Start here folder", error)
             return
@@ -466,25 +455,25 @@ public final class WorkspaceStore {
         var preferences = Preferences.shared
         preferences.starterFolderID = folder.id
 
-        let halfHour: TimeInterval = 30 * 60
-        let nineTomorrow = Self.nineTomorrow(after: Date())
-        let starts = [nineTomorrow, nineTomorrow.addingTimeInterval(halfHour), nil]
-
-        for (page, start) in zip(Self.startHerePages, starts) {
-            let new = NewPage(
-                title: page.title, subtitle: page.subtitle, folderId: folder.id,
-                content: plainTextToDocument(text: page.text), tags: ["tutorial"],
-                scheduledStart: start.map(Self.wallClock),
-                scheduledEnd: start.map { Self.wallClock($0.addingTimeInterval(halfHour)) })
+        let firstLaunch = Date()
+        var welcomeId: String?
+        for page in StarterPages.all {
+            let schedule = page.slot?.schedule(from: firstLaunch)
             let created: Page
             do {
-                created = try await workspace.createPage(page: new)
+                created = try await workspace.createPage(
+                    page: NewPage(
+                        title: page.title, subtitle: page.lesson, folderId: folder.id,
+                        content: page.document(welcomeId: welcomeId), tags: StarterPages.tags,
+                        scheduledStart: schedule?.start, scheduledEnd: schedule?.end))
             } catch {
                 logQuietly("create a Start here page", error, id: folder.id)
                 continue
             }
+            let isWelcome = page.title == StarterPages.all.first?.title
+            if isWelcome { welcomeId = created.id }
 
-            guard start != nil else { continue }
+            guard schedule != nil else { continue }
             do {
                 try await workspace.addPageReminder(pageId: created.id, minutesBefore: PageReminders.never)
             } catch {
@@ -496,84 +485,6 @@ public final class WorkspaceStore {
         } catch {
             logQuietly("record the first-run seed", error)
         }
-    }
-
-    private static func nineTomorrow(after now: Date) -> Date {
-        let calendar = Calendar.current
-        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
-
-        return calendar.date(bySettingHour: 9, minute: 0, second: 0, of: tomorrow) ?? tomorrow
-    }
-
-    /// The desktop tutorial's folder colour, so the folder looks the same on both.
-    private static let startHereColor = "#6366f1"
-
-    /// Plain paragraphs, turned into documents by the shared Rust so they use the same schema.
-    private static var startHerePages: [(title: String, subtitle: String, text: String)] {
-        [
-            (
-                String(localized: "Welcome to Pikos"),
-                String(localized: "Notes, tasks and a calendar in one app, stored on your device."),
-                String(
-                    localized: """
-                        Every page is something you can write in, schedule, and tick off when it’s done. Your pages stay on this device unless you turn on iCloud sync. There is no account, and nothing is tracked.
-
-                        A few things to try:
-
-                        Tap + at the bottom and type a sentence, such as "call the dentist tomorrow at 3pm".
-
-                        Tap the calendar button at the bottom to see your day, and back to return to the list.
-
-                        Tap the search button to find any page by what is in it, not just its title.
-
-                        Tick the box beside a page to mark it done.
-
-                        When you’re done, tap the title at the top of the list, tap Edit beside Folders, and delete Start here. These pages go with it, and wait in the Trash in case you want one back.
-                        """)
-            ),
-            (
-                String(localized: "How it works"),
-                String(localized: "Type what you want, put it on a day, tick it off."),
-                String(
-                    localized: """
-                        Most of Pikos is three steps: add, schedule, complete.
-
-                        Add. Tap + and type what you want to do. Pikos reads the date, time, priority and tags out of the sentence:
-
-                        go for a run tomorrow 7am for 30m
-                        call the dentist monday 9am !high
-                        book club thursday 7pm #friends
-
-                        Schedule. Swipe a page left to send it to Tomorrow, or choose When for any other day. On the calendar, hold an empty slot until a block appears, then drag to set how long it runs.
-
-                        Complete. Tick its box in the list, on the page, or on the calendar.
-
-                        Repeats. Type something like "team meeting every monday at 9am", or hold a page and choose Repeat. To drop one date, hold it on the calendar, choose Delete, then Delete this date.
-
-                        Reminders. Pikos reminds you 10 minutes before a scheduled page starts. Change it for one page from the bell at the top of the page, or for every page in Settings › Reminders.
-                        """)
-            ),
-            (
-                String(localized: "Gestures & tips"),
-                String(localized: "A reference for when you want one. You don’t need these to use the app."),
-                String(
-                    localized: """
-                        Everything here is also in a menu, so none of it has to be learned. These are the ones worth knowing.
-
-                        In a list. Swipe left to send a page to another day, file it in a folder or delete it. Hold a page for everything else. Tap the title at the top to switch between Today, Upcoming, your Inbox and your folders.
-
-                        Several at once. Tap Select at the top, and act on everything you tick.
-
-                        On the calendar. Tap the title to jump to another date or show more days. Hold a block to move it, complete it or delete it, or hold the bar at its top or bottom edge and drag to change how long it runs.
-
-                        Search. Tap a chip under Narrow to, or type a folder or tag name, to search inside it.
-
-                        Without opening Pikos. Add a Pikos widget to your Home Screen and tap its + to start a page. In another app, tap Share and choose Pikos to keep a link or some text as a page. Say "Hey Siri, add a page to Pikos". On iOS 18 and later, New Page can go in Control Center or on the Action button.
-
-                        Settings › Your data shows how big your workspace is and puts a copy of it in the Files app whenever you like.
-                        """)
-            ),
-        ]
     }
 
     /// Open the workspace if nothing has yet, for entry points that can run before the first

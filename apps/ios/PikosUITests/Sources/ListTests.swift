@@ -33,12 +33,12 @@ final class ListTests: PikosUITestCase {
 
         XCTAssertTrue(app.staticTexts["What’s coming up this week?"].exists(within: Self.timeout), "Today is left for your own first page")
         XCTAssertEqual(scheduledStart(titled: "Welcome to Pikos"), "\(tomorrow)T09:00:00")
-        XCTAssertEqual(scheduledStart(titled: "How it works"), "\(tomorrow)T09:30:00")
-        XCTAssertNil(scheduledStart(titled: "Gestures & tips"), "and the tips stay undated")
+        XCTAssertEqual(scheduledStart(titled: "Link this page to another"), "\(tomorrow)T09:30:00")
+        XCTAssertNil(scheduledStart(titled: "Shortcuts and tips"), "and the tips stay undated")
 
         let neverReminds = "(SELECT group_concat(minutes_before) FROM page_reminders r WHERE r.page_id = pages.id)"
         XCTAssertEqual(pageColumn(neverReminds, titled: "Welcome to Pikos"), "-1", "the dated pages never remind")
-        XCTAssertEqual(pageColumn(neverReminds, titled: "How it works"), "-1")
+        XCTAssertEqual(pageColumn(neverReminds, titled: "Link this page to another"), "-1")
     }
 
     // qa: IOS-244:2

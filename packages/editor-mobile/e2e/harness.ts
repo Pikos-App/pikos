@@ -78,3 +78,15 @@ export function docWithLink(text: string, href: string): string {
     type: "doc",
   });
 }
+
+export function docWithPageLink(title: string, pageId: string): string {
+  return JSON.stringify({
+    content: [
+      {
+        content: [{ attrs: { label: null, pageId, title }, type: "pageLink" }],
+        type: "paragraph",
+      },
+    ],
+    type: "doc",
+  });
+}

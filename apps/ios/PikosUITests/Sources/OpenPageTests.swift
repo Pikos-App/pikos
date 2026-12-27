@@ -131,6 +131,20 @@ final class OpenPageTests: PikosUITestCase {
             "and the editor webview loads — a missing bundle fails here")
     }
 
+    // qa: IOS-245
+    func testTappingALinkToAPageOpensItAndBackReturns() {
+        showView("Start here")
+        openPage("Link this page to another")
+        let link = app.webViews.staticTexts["Welcome to Pikos"].firstMatch
+        XCTAssertTrue(link.exists(within: Self.timeout), "the starter page links to the first one")
+
+        link.tap()
+        wait(until: { self.textInput("Title").value as? String == "Welcome to Pikos" })
+
+        app.navigationBars.buttons.firstMatch.tap()
+        wait(until: { self.textInput("Title").value as? String == "Link this page to another" })
+    }
+
     // qa: IOS-18
     /// Leaving the app mid-title keeps the title, though focus never left the field.
     func testATitleTypedJustBeforeLeavingTheAppIsKept() {

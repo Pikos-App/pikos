@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import {
   clearMessages,
   docWithLink,
+  docWithPageLink,
   docWithText,
   installFakeHost,
   messagesOfType,
@@ -413,6 +414,18 @@ test.describe("links", () => {
     const [tapped] = await messagesOfType(page, "linkTapped");
     // Verbatim: the host escapes, and escaping twice breaks a URL with a space.
     expect(tapped?.payload["url"]).toBe("https://example.com/a b");
+  });
+
+  test("reports a tapped page link as that page's address", async ({ page }) => {
+    const pageId = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
+    await sendToEditor(page, "load", { doc: docWithPageLink("Trip notes", pageId), pageId: "p1" });
+    await clearMessages(page);
+
+    await page.getByText("Trip notes").click();
+
+    await expect.poll(async () => (await messagesOfType(page, "linkTapped")).length).toBe(1);
+    const [tapped] = await messagesOfType(page, "linkTapped");
+    expect(tapped?.payload["url"]).toBe(`pikos://page/${pageId}`);
   });
 
   test("a tap on ordinary text reports nothing", async ({ page }) => {
