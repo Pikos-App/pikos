@@ -77,6 +77,17 @@ if [ "$AGE_MONTHS" -gt 3 ]; then
   RECORD+=("Bypass: SKIP_COMPARISON_CHECK=1, published a comparison last checked $CHECKED.")
 fi
 
+# A release that changes how a workspace is stored leaves one behind, which every later build's tests
+# open. Saved from the commit being released, since only its own code writes what people will have.
+MIGRATIONS="crates/pikos-db/migrations"
+SAVED="crates/pikos-db/tests/fixtures/workspaces/$NEW.sqlite"
+if ! git -C "$ROOT" diff --quiet "v$CURRENT" HEAD -- "$MIGRATIONS" && [ ! -f "$ROOT/$SAVED" ]; then
+  echo "Error: ${NEW} changes how a workspace is stored, and none is saved from it. Run"
+  echo "  PIKOS_SAVE_WORKSPACE_AS=$NEW cargo test -p pikos-db save_this_builds_workspace -- --ignored"
+  echo "and commit $SAVED."
+  exit 1
+fi
+
 # What this release waits on is done before it, and nothing here takes long (PKOS-0269). The gates
 # stand in the order to do the work, so the first to fail is the next thing to do: what can send
 # you back to the code comes first, then the speed run, undone by any change to the app, and last the

@@ -114,6 +114,14 @@ static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 /// rebuilds when its definition changes.
 const DERIVED_TEXT_VERSION: i64 = 4;
 
+/// Ends a pre-migration snapshot's name until it is whole. A Pikos killed while writing one leaves
+/// it under this name, which the list of backups passes over.
+const UNFINISHED_BACKUP: &str = ".unfinished";
+
+/// How long an unfinished snapshot goes unwritten before it counts as abandoned, not as one another
+/// process, a widget say, is writing now.
+const ABANDONED_AFTER: Duration = Duration::from_secs(60);
+
 /// How many pre-migration snapshots to retain; recovery only needs the most recent few.
 const MAX_MIGRATION_BACKUPS: usize = 3;
 
@@ -699,16 +707,49 @@ async fn backup_for_migration(pool: &SqlitePool, path: &str, from: i64, to: i64)
     let ts = chrono::Utc::now().format("%Y%m%dT%H%M%S%3fZ");
     let dest = backup_dir.join(format!("pre-migration-{ts}-v{from}-to-v{to}.sqlite"));
 
+    let unfinished = backup_dir.join(format!(
+        "pre-migration-{ts}-v{from}-to-v{to}{UNFINISHED_BACKUP}"
+    ));
+
     // VACUUM INTO's target can't be a bound parameter; escape the literal.
-    let dest_str = dest.to_string_lossy();
-    let sql = format!("VACUUM INTO '{}'", dest_str.replace('\'', "''"));
+    let target = unfinished.to_string_lossy();
+    let sql = format!("VACUUM INTO '{}'", target.replace('\'', "''"));
     sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
         .execute(pool)
         .await
         .at_step("writing the backup file")?;
+    std::fs::rename(&unfinished, &dest)
+        .map_err(|e| AppError::io_at("naming the finished backup", &dest, e))?;
 
+    remove_unfinished_backups(&backup_dir);
     prune_migration_backups(&backup_dir, MAX_MIGRATION_BACKUPS);
     Ok(())
+}
+
+/// Deletes the snapshots a killed Pikos left half written, each up to the size of the workspace.
+/// Best-effort, as pruning is.
+fn remove_unfinished_backups(dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+
+    for entry in entries.flatten() {
+        let is_unfinished = entry
+            .file_name()
+            .to_string_lossy()
+            .ends_with(UNFINISHED_BACKUP);
+        let is_abandoned = entry
+            .metadata()
+            .and_then(|meta| meta.modified())
+            .is_ok_and(|at| at.elapsed().is_ok_and(|age| age > ABANDONED_AFTER));
+        if !(is_unfinished && is_abandoned) {
+            continue;
+        }
+
+        if let Err(e) = std::fs::remove_file(entry.path()) {
+            log::warn!("removing an unfinished backup failed: {:?}", e.kind());
+        }
+    }
 }
 
 /// Deletes all but the newest `keep` `pre-migration-*.sqlite` files in `dir`. Best-effort, as a

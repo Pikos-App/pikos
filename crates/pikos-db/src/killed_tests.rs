@@ -27,7 +27,7 @@ fn child_folder() -> Option<PathBuf> {
 fn spawn_child(test: &str, dir: &Path) -> Child {
     let begun = dir.join("begun");
     let _ = std::fs::remove_file(&begun);
-    let child = Command::new(std::env::current_exe().unwrap())
+    let mut child = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", &format!("killed_tests::{test}")])
         .env(FOLDER, dir)
         .stdout(Stdio::null())
@@ -41,6 +41,8 @@ fn spawn_child(test: &str, dir: &Path) -> Child {
         }
         std::thread::sleep(Duration::from_millis(5));
     }
+    child.kill().unwrap();
+    child.wait().unwrap();
     panic!("{test} never began");
 }
 
@@ -259,5 +261,52 @@ async fn a_first_upload_killed_over_and_over_carries_on_and_arrives_whole() {
     assert_converged(&from, &to).await;
     close_pool(&from).await;
     close_pool(&to).await;
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn child_updating_an_old_workspace() {
+    let Some(dir) = child_folder() else { return };
+    std::fs::write(dir.join("begun"), "").unwrap();
+    open_pool(&path_in(&dir, "workspace.sqlite")).await.unwrap();
+}
+
+#[tokio::test]
+async fn an_update_killed_over_and_over_finishes_and_offers_only_whole_backups() {
+    let dir = temp_dir();
+    let path = path_in(&dir, "workspace.sqlite");
+    let saved = crate::shipped_workspace_writer_tests::workspaces_dir().join("0.3.1.sqlite");
+    std::fs::copy(saved, &path).unwrap();
+    let old = SqlitePool::connect(&path).await.unwrap();
+    sqlx::query(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+         INSERT INTO pages (id, title, content, created_at, updated_at)
+         SELECT 'extra-' || i, 'Extra ' || i, (SELECT content FROM pages WHERE title LIKE '日本語%'),
+                '2026-07-01', '2026-07-01' FROM n",
+    )
+    .bind(PAGES)
+    .execute(&old)
+    .await
+    .unwrap();
+    let pages = count(&old, "SELECT COUNT(*) FROM pages").await;
+    old.close().await;
+
+    for round in 0..12u64 {
+        let delay = Duration::from_millis(round * 10);
+        kill_after(spawn_child("child_updating_an_old_workspace", &dir), delay);
+
+        for backup in crate::list_backups(&path).unwrap() {
+            crate::verify_restorable(&path, &backup.file_name)
+                .await
+                .unwrap_or_else(|e| {
+                    panic!("killed {delay:?} in: {} is offered: {e}", backup.file_name)
+                });
+        }
+    }
+
+    let updated = open_pool(&path).await.unwrap();
+    assert_undamaged(&updated, "after the last kill").await;
+    assert_eq!(count(&updated, "SELECT COUNT(*) FROM pages").await, pages);
+    close_pool(&updated).await;
     let _ = std::fs::remove_dir_all(&dir);
 }

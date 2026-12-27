@@ -6069,3 +6069,36 @@ async fn a_hand_arranged_inbox_keeps_its_order_and_ignores_pages_from_elsewhere(
         "a page in another folder is not renumbered"
     );
 }
+
+#[tokio::test]
+async fn the_phone_opens_every_shipped_workspace_and_reads_each_page() {
+    let saved = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../pikos-db/tests/fixtures/workspaces");
+    for entry in std::fs::read_dir(saved).unwrap() {
+        let from = entry.unwrap().path();
+        if from.is_dir() {
+            continue;
+        }
+        let copy = TempWorkspace::new();
+        std::fs::copy(&from, &copy.path).unwrap();
+        let when = from.display();
+
+        let ws = Workspace::open(copy.path.clone())
+            .await
+            .unwrap_or_else(|e| panic!("{when}: {e}"));
+        let mut images = 0;
+        let mut repeats = 0;
+        let mut titles = Vec::new();
+        for page in ws.list_pages(PageQuery::default()).await.unwrap() {
+            let read = ws.get_page(page.id.clone()).await.unwrap();
+            images += read.content.matches("\"image\"").count();
+            let repeat = ws.page_repeat(page.id).await.unwrap();
+            repeats += usize::from(read.title == "Standup" && !matches!(repeat, PageRepeat::Never));
+            titles.push(read.title);
+        }
+        assert_eq!((images, repeats), (2, 1), "{when}");
+        for title in ["Dentist", "Days off", "日本語 long notes"] {
+            assert!(titles.iter().any(|t| t == title), "{when}: no {title}");
+        }
+    }
+}
