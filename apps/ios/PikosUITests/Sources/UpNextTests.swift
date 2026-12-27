@@ -5,7 +5,7 @@ final class UpNextTests: PikosUITestCase {
     // qa: IOS-12:2
     func testDraggingAPageOntoTheDayGivesItATime() {
         launch(with: ["Plan the offsite today"], animated: true)
-        let title = app.staticTexts["Plan the offsite"].firstMatch
+        let title = app.collectionViews.staticTexts["Plan the offsite"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
 
         XCTAssertFalse(app.buttons["Day peek"].exists, "Today is already the schedule, so the day rests out of sight")
@@ -111,7 +111,7 @@ final class UpNextTests: PikosUITestCase {
     /// A drag that ends anywhere but the day must not leave the day waiting for a drop.
     func testALiftedPageLetGoOverTheListLeavesTheDayAsItWas() {
         launch(with: ["Plan the offsite today"], animated: true)
-        let title = app.staticTexts["Plan the offsite"].firstMatch
+        let title = app.collectionViews.staticTexts["Plan the offsite"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
 
         let window = app.windows.firstMatch.frame
@@ -120,7 +120,9 @@ final class UpNextTests: PikosUITestCase {
             besideTheMenu(of: title),
             .init(point: CGPoint(x: window.width * 0.6, y: window.height * 0.8), hold: 0.6),
             .init(point: CGPoint(x: window.width * 0.5, y: window.height * 0.35), hold: 0.5),
-        ]).perform()
+        ]).perform(whileDown: {
+            XCTAssertTrue(app.staticTexts["Drop on an hour"].exists(within: 3), "the lift opens the day")
+        })
 
         XCTAssertTrue(
             app.staticTexts["Drop on an hour"].isGone(within: Self.timeout), "the day stops waiting for a drop")
