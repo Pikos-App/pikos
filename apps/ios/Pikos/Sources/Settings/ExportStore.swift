@@ -73,7 +73,7 @@ public final class ExportStore {
 
     public private(set) var isBackingUp = false
 
-    /// The backups in Files that Restore offers, newest first.
+    /// What Restore offers, newest first: the backups in Files, and the copies Pikos made itself.
     public private(set) var backups: [WorkspaceFiles.Backup] = []
 
     /// Cheap, so the settings screen calls it on every appearance.
@@ -96,6 +96,28 @@ public final class ExportStore {
             backups = WorkspaceFiles.backups(in: directory)
         } catch {
             Self.log.error("finding the last backup failed: \(FailureText.kind(error), privacy: .public)")
+        }
+        do {
+            backups = (backups + (try Self.ownBackups())).sorted { $0.created > $1.created }
+        } catch {
+            Self.log.error("listing the backups Pikos made failed: \(FailureText.kind(error), privacy: .public)")
+        }
+    }
+
+    /// The copies Pikos made before something rewrote the workspace. What a restore replaced is left
+    /// out: Files already holds it, with its images.
+    private static func ownBackups() throws -> [WorkspaceFiles.Backup] {
+        try listSnapshots(workspacePath: WorkspaceLocation.databaseURL().path).compactMap { snapshot in
+            let name: String
+            switch snapshot.kind {
+            case .beforeUpdate: name = String(localized: "Before an update")
+            case .beforeImport: name = String(localized: "Before an import")
+            case .beforeRestore: return nil
+            }
+
+            return WorkspaceFiles.Backup(
+                name: name, database: URL(fileURLWithPath: snapshot.path), assets: nil,
+                created: Date(timeIntervalSince1970: Double(snapshot.createdAtMs) / 1000))
         }
     }
 

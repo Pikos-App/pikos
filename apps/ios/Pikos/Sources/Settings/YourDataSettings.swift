@@ -83,8 +83,7 @@ struct YourDataSettings: View {
         }
     }
 
-    /// The backups in Files, newest first, as the Mac lists its snapshots. Listed here rather than
-    /// picked in Files, so a backup is one the phone made and has its images beside it.
+    /// Listed here rather than picked in Files, so a backup is one the phone made.
     @ViewBuilder
     private var restoreSection: some View {
         if !exports.backups.isEmpty {
@@ -100,7 +99,7 @@ struct YourDataSettings: View {
                             typedRestoreWord = ""
                             backupToRestore = backup
                         } label: {
-                            Text(backup.name).foregroundStyle(.textPrimary)
+                            BackupLabel(backup: backup)
                         }
                     }
                 }
@@ -110,7 +109,7 @@ struct YourDataSettings: View {
                 Text("Replaces everything on this phone with the backup. What's here now is backed up first, so you can come straight back.")
             }
             .alert(
-                "Restore \(backupToRestore?.name ?? "")?", isPresented: isRestoreAsked,
+                "Restore this backup?", isPresented: isRestoreAsked,
                 presenting: backupToRestore
             ) { backup in
                 TextField(Self.restoreWord, text: $typedRestoreWord)
@@ -121,13 +120,13 @@ struct YourDataSettings: View {
                 }
                 .disabled(!isRestoreWordTyped)
                 Button("Cancel", role: .cancel) {}
-            } message: { _ in
+            } message: { backup in
                 if deviceSync.isOn {
                     Text(
-                        "Type \(Self.restoreWord) to confirm. The backup replaces your pages on every device that syncs with iCloud, not just this phone."
+                        "\(backup.name), \(backup.when). Type \(Self.restoreWord) to confirm. The backup replaces your pages on every device that syncs with iCloud, not just this phone."
                     )
                 } else {
-                    Text("Type \(Self.restoreWord) to confirm.")
+                    Text("\(backup.name), \(backup.when). Type \(Self.restoreWord) to confirm.")
                 }
             }
         }
@@ -165,9 +164,7 @@ struct YourDataSettings: View {
     /// the reader has to compare with the clock.
     private var lastBackupLabel: String {
         guard let date = exports.lastBackup else { return String(localized: "Never backed up") }
-        let day = DayLabel.relative(DayLabel.today(now: date), today: DayLabel.today())
-        let time = ClockTime.string(date)
-        return String(localized: "Last backup \(day) at \(time)")
+        return String(localized: "Last backup \(BackupLabel.when(date))")
     }
 
     /// Three formats, each saying what it is for before it is tapped.

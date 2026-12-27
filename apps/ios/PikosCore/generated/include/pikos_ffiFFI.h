@@ -944,6 +944,11 @@ RustBuffer uniffi_pikos_ffi_fn_func_resize_schedule(RustBuffer start, RustBuffer
 RustBuffer uniffi_pikos_ffi_fn_func_stretch_new_block(int32_t pressed, double reached, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_LIST_SNAPSHOTS
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_LIST_SNAPSHOTS
+RustBuffer uniffi_pikos_ffi_fn_func_list_snapshots(RustBuffer workspace_path, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_MOVE_REPEAT
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_MOVE_REPEAT
 RustBuffer uniffi_pikos_ffi_fn_func_move_repeat(RustBuffer rrule, RustBuffer scheduled_start, RustBuffer scheduled_end, RustCallStatus *_Nonnull out_status
@@ -957,6 +962,11 @@ RustBuffer uniffi_pikos_ffi_fn_func_place_on_repeat(RustBuffer rrule, RustBuffer
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_READ_REPEAT
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_READ_REPEAT
 RustBuffer uniffi_pikos_ffi_fn_func_read_repeat(RustBuffer rrule, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_RESTORE_DAMAGED_WORKSPACE
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_RESTORE_DAMAGED_WORKSPACE
+uint64_t uniffi_pikos_ffi_fn_func_restore_damaged_workspace(RustBuffer workspace_path, RustBuffer backup
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_WRITE_REPEAT
@@ -1338,6 +1348,12 @@ uint16_t uniffi_pikos_ffi_checksum_func_stretch_new_block(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_LIST_SNAPSHOTS
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_LIST_SNAPSHOTS
+uint16_t uniffi_pikos_ffi_checksum_func_list_snapshots(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_MOVE_REPEAT
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_MOVE_REPEAT
 uint16_t uniffi_pikos_ffi_checksum_func_move_repeat(void
@@ -1353,6 +1369,12 @@ uint16_t uniffi_pikos_ffi_checksum_func_place_on_repeat(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_READ_REPEAT
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_READ_REPEAT
 uint16_t uniffi_pikos_ffi_checksum_func_read_repeat(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_RESTORE_DAMAGED_WORKSPACE
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_RESTORE_DAMAGED_WORKSPACE
+uint16_t uniffi_pikos_ffi_checksum_func_restore_damaged_workspace(void
     
 );
 #endif

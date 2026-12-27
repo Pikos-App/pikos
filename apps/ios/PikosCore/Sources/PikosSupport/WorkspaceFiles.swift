@@ -52,14 +52,21 @@ public enum WorkspaceFiles {
         return folder
     }
 
-    /// A backup folder that can be put back: its database, and its images when it has any.
+    /// A backup that can be put back: its database, and its images when it has any.
     public struct Backup: Identifiable, Equatable {
         public let name: String
         public let database: URL
         public let assets: URL?
         public let created: Date
 
-        public var id: String { name }
+        public var id: String { database.path }
+
+        public init(name: String, database: URL, assets: URL?, created: Date) {
+            self.name = name
+            self.database = database
+            self.assets = assets
+            self.created = created
+        }
     }
 
     /// The backups under `directory` that can be restored, newest first. A folder without a

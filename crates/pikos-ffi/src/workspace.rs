@@ -47,6 +47,14 @@ pub enum WorkspaceError {
         detail: String,
     },
 
+    /// The workspace file is damaged, so only a backup put back over it opens again.
+    #[error("the workspace is damaged: {message}")]
+    Damaged {
+        message: String,
+        cause: String,
+        detail: String,
+    },
+
     /// The requested row does not exist. Distinct from a failure because it is
     /// routine: a widget can hold a page id that has since been deleted.
     #[error("{entity} {id} was not found")]
@@ -115,10 +123,21 @@ impl WorkspaceError {
                 };
             }
         }
-        WorkspaceError::Open {
-            message: why_it_would_not_open(&error).to_string(),
-            cause: error.log_summary(),
-            detail: error.to_string(),
+        let message = why_it_would_not_open(&error).to_string();
+        let cause = error.log_summary();
+        let detail = error.to_string();
+
+        match error {
+            AppError::Corrupt(_) => WorkspaceError::Damaged {
+                message,
+                cause,
+                detail,
+            },
+            _ => WorkspaceError::Open {
+                message,
+                cause,
+                detail,
+            },
         }
     }
 }
@@ -202,6 +221,85 @@ fn sqlite_code(error: &AppError) -> Option<i32> {
 
     let extended: i32 = db.code()?.parse().ok()?;
     Some(extended & 0xFF)
+}
+
+/// Why a snapshot was taken, as [`pikos_db::BackupKind`] has it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum SnapshotKind {
+    BeforeUpdate,
+    BeforeImport,
+    BeforeRestore,
+}
+
+/// A copy of the workspace Pikos made itself, before something rewrote it.
+#[derive(Debug, uniffi::Record)]
+pub struct Snapshot {
+    pub path: String,
+    pub kind: SnapshotKind,
+    /// Milliseconds since 1970.
+    pub created_at_ms: i64,
+}
+
+/// Every snapshot beside the workspace at `workspace_path`, newest first. Needs no open workspace,
+/// since a damaged one is when they're wanted most.
+#[uniffi::export]
+pub fn list_snapshots(workspace_path: String) -> Result<Vec<Snapshot>, WorkspaceError> {
+    let folder = pikos_db::backups_dir(&workspace_path);
+
+    pikos_db::list_backups(&workspace_path)?
+        .into_iter()
+        .map(|backup| {
+            let created_at =
+                chrono::DateTime::parse_from_rfc3339(&backup.created_at).map_err(|e| {
+                    AppError::Internal(format!("reading when {} was made: {e}", backup.file_name))
+                })?;
+
+            Ok(Snapshot {
+                path: folder
+                    .join(&backup.file_name)
+                    .to_string_lossy()
+                    .into_owned(),
+                kind: match backup.kind {
+                    pikos_db::BackupKind::PreMigration => SnapshotKind::BeforeUpdate,
+                    pikos_db::BackupKind::PreImport => SnapshotKind::BeforeImport,
+                    pikos_db::BackupKind::PreRestore => SnapshotKind::BeforeRestore,
+                },
+                created_at_ms: created_at.timestamp_millis(),
+            })
+        })
+        .collect()
+}
+
+/// Put the database at `backup` back over a workspace too damaged to open. The damaged file is kept
+/// beside the snapshots. Other devices keep what they have, and this one catches up from iCloud.
+#[uniffi::export(async_runtime = "tokio")]
+pub async fn restore_damaged_workspace(
+    workspace_path: String,
+    backup: String,
+) -> Result<(), WorkspaceError> {
+    put_back(&workspace_path, &backup).await
+}
+
+async fn put_back(workspace_path: &str, backup: &str) -> Result<(), WorkspaceError> {
+    let restored =
+        pikos_db::backups::restore_file_reporting(workspace_path, Path::new(backup)).await;
+
+    match restored {
+        Ok(_) => Ok(()),
+        Err(failed) => {
+            let is_backup_damaged = matches!(failed.error, AppError::Corrupt(_));
+            if is_backup_damaged {
+                return Err(WorkspaceError::Database {
+                    message: "That backup is damaged, so nothing was changed. Choose another one."
+                        .to_string(),
+                    cause: failed.error.log_summary(),
+                    detail: failed.error.to_string(),
+                });
+            }
+
+            Err(failed.error.into())
+        }
+    }
 }
 
 /// A page without its content, for list and calendar screens.
@@ -3082,10 +3180,7 @@ impl Workspace {
             .to_string();
         pikos_db::close_pool(&self.pool).await;
 
-        pikos_db::backups::restore_file_reporting(&workspace_path, std::path::Path::new(&backup))
-            .await
-            .map_err(|failed| failed.error)?;
-        Ok(())
+        put_back(&workspace_path, &backup).await
     }
 
     /// Note what a new workspace's first-run pages are, right after seeding them, so turning on

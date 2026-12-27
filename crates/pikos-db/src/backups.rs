@@ -7,6 +7,9 @@
 //! The restored workspace is built whole in a folder of its own, device sync carried over included,
 //! and replaces the live one in a single transaction. Pikos killed at any moment of a restore opens
 //! to the old workspace or the new one, never a mix.
+//!
+//! A damaged workspace can't be read to snapshot it or written through SQLite, so its files are kept
+//! as they are, beside the backups but not offered as one, and the restored file takes its place.
 
 use std::ffi::CStr;
 use std::path::{Path, PathBuf};
@@ -393,21 +396,15 @@ async fn build_and_replace(
     source: &Path,
     build_dir: &Path,
 ) -> Result<String, RestoreFailed> {
-    let ts = chrono::Utc::now().format("%Y%m%dT%H%M%S%3fZ");
-    let displaced = backups_dir(workspace_path).join(format!("pre-restore-{ts}.sqlite"));
-    let mut carried = None;
-    if Path::new(workspace_path).exists() {
-        let keeping = "keeping a copy of the current workspace";
-        // Named as a backup only once whole, or a kill would leave half of one on offer.
-        let partial = build_dir.join("displaced.sqlite");
-        snapshot_workspace(workspace_path, &partial)
-            .await
-            .map_err(RestoreFailed::at(keeping))?;
-        std::fs::rename(&partial, &displaced).map_err(RestoreFailed::io_at(keeping, &displaced))?;
-        carried = sync_before_restore(workspace_path)
-            .await
-            .map_err(RestoreFailed::at("reading device sync's state"))?;
-    }
+    let displaced = if Path::new(workspace_path).exists() {
+        keep_displaced(workspace_path, build_dir).await?
+    } else {
+        Kept {
+            file: backup_named(workspace_path, "pre-restore"),
+            sync: None,
+            is_damaged: false,
+        }
+    };
 
     let built = build_dir.join("workspace.sqlite");
     let built_path = built.to_string_lossy();
@@ -415,7 +412,7 @@ async fn build_and_replace(
     renew_epoch(&built_path)
         .await
         .map_err(RestoreFailed::at("renewing the change counter"))?;
-    if let Some(carried) = carried {
+    if let Some(carried) = displaced.sync {
         let carrying = "carrying device sync over to the restored workspace";
         let pool = crate::pool::open_pool_for_maintenance(&built_path)
             .await
@@ -425,11 +422,135 @@ async fn build_and_replace(
         result.map_err(RestoreFailed::at(carrying))?;
     }
 
-    replace_contents(workspace_path, &built)
-        .await
-        .map_err(RestoreFailed::at("replacing the workspace"))?;
+    let replaced = if displaced.is_damaged {
+        replace_damaged_file(workspace_path, &built, build_dir).await
+    } else {
+        replace_contents(workspace_path, &built).await
+    };
+    replaced.map_err(RestoreFailed::at("replacing the workspace"))?;
 
-    Ok(displaced.to_string_lossy().to_string())
+    Ok(displaced.file.to_string_lossy().to_string())
+}
+
+/// What a restore keeps of the workspace it replaces.
+struct Kept {
+    file: PathBuf,
+    /// None from a damaged workspace, even where it could still be read: whether it can is down to
+    /// where the damage fell, and carried over it deletes from every device what the backup lacks.
+    /// The backup's own sync state stands instead, so this device catches up from iCloud as one that
+    /// was away, and the other devices keep what they have.
+    sync: Option<crate::replica::Displaced>,
+    is_damaged: bool,
+}
+
+fn backup_named(workspace_path: &str, prefix: &str) -> PathBuf {
+    let ts = chrono::Utc::now().format("%Y%m%dT%H%M%S%3fZ");
+    backups_dir(workspace_path).join(format!("{prefix}-{ts}.sqlite"))
+}
+
+async fn keep_displaced(workspace_path: &str, build_dir: &Path) -> Result<Kept, RestoreFailed> {
+    let keeping = "keeping a copy of the current workspace";
+    let is_damaged = is_damaged(workspace_path)
+        .await
+        .map_err(RestoreFailed::at("checking the current workspace"))?;
+    if is_damaged {
+        return Ok(Kept {
+            file: keep_damaged_files(workspace_path).map_err(RestoreFailed::at(keeping))?,
+            sync: None,
+            is_damaged,
+        });
+    }
+
+    // Named as a backup only once whole, or a kill would leave half of one on offer.
+    let partial = build_dir.join("displaced.sqlite");
+    let file = backup_named(workspace_path, "pre-restore");
+    snapshot_workspace(workspace_path, &partial)
+        .await
+        .map_err(RestoreFailed::at(keeping))?;
+    std::fs::rename(&partial, &file).map_err(RestoreFailed::io_at(keeping, &file))?;
+    let sync = sync_before_restore(workspace_path)
+        .await
+        .map_err(RestoreFailed::at("reading device sync's state"))?;
+
+    Ok(Kept {
+        file,
+        sync,
+        is_damaged,
+    })
+}
+
+/// Checked whole rather than taken from whichever read fails first, since some damage lets a
+/// snapshot through. A file that is only busy isn't damaged, and is an error.
+async fn is_damaged(workspace_path: &str) -> AppResult<bool> {
+    let checked = quick_check(workspace_path).await;
+
+    match checked {
+        Ok(result) => Ok(result != "ok"),
+        Err(AppError::Corrupt(_)) => Ok(true),
+        Err(e) => Err(e),
+    }
+}
+
+async fn quick_check(path: &str) -> AppResult<String> {
+    let pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(
+            sqlx::sqlite::SqliteConnectOptions::new()
+                .filename(path)
+                .create_if_missing(false),
+        )
+        .await?;
+    let result = sqlx::query_scalar::<_, String>("PRAGMA quick_check(1)")
+        .fetch_one(&pool)
+        .await;
+    pool.close().await;
+
+    Ok(result?)
+}
+
+/// The file and its write-ahead log, which can hold the newest writes, byte for byte.
+fn keep_damaged_files(workspace_path: &str) -> AppResult<PathBuf> {
+    let kept = backup_named(workspace_path, "damaged");
+    for suffix in ["", "-wal"] {
+        let from = PathBuf::from(format!("{workspace_path}{suffix}"));
+        if from.exists() {
+            std::fs::copy(&from, format!("{}{suffix}", kept.to_string_lossy()))
+                .map_err(|e| AppError::io_at("copying the damaged workspace", &from, e))?;
+        }
+    }
+
+    Ok(kept)
+}
+
+/// [`replace_contents`] for a workspace SQLite can't write to. The old log goes first, since SQLite
+/// would replay it into the new file; killed before the rename, the workspace is still the damaged
+/// one, whose files are already kept.
+async fn replace_damaged_file(
+    workspace_path: &str,
+    built: &Path,
+    build_dir: &Path,
+) -> AppResult<()> {
+    // One file with no log of its own, so the rename moves all of it.
+    let whole = build_dir.join("whole.sqlite");
+    snapshot_workspace(&built.to_string_lossy(), &whole).await?;
+    std::fs::File::open(&whole)
+        .and_then(|file| file.sync_all())
+        .map_err(|e| AppError::io_at("writing the restored workspace to disk", &whole, e))?;
+
+    for suffix in ["-wal", "-shm"] {
+        let stale = PathBuf::from(format!("{workspace_path}{suffix}"));
+        if stale.exists() {
+            std::fs::remove_file(&stale)
+                .map_err(|e| AppError::io_at("removing the damaged workspace's log", &stale, e))?;
+        }
+    }
+    std::fs::rename(&whole, workspace_path).map_err(|e| {
+        AppError::io_at(
+            "moving the restored workspace into place",
+            Path::new(workspace_path),
+            e,
+        )
+    })
 }
 
 #[cfg(test)]
@@ -602,6 +723,42 @@ mod tests {
             "a WAL belonging to the replaced database survived the restore"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn overwrite(path: &str, from: usize, len: usize) {
+        let mut bytes = std::fs::read(path).unwrap();
+        let end = (from + len).min(bytes.len());
+        bytes[from..end].fill(0xA5);
+        std::fs::write(path, bytes).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_damaged_workspace_is_replaced_by_the_backup_and_kept_as_it_was() {
+        const PAGE: usize = 4096;
+        for (damage, from, len) in [
+            ("no header", 0, usize::MAX / 2),
+            ("four pages lost", 4 * PAGE, 4 * PAGE),
+        ] {
+            let (dir, path) = workspace().await;
+            let backup_name = "pre-migration-20260101T000000000Z-v8-to-v9.sqlite";
+            snapshot(&path, backup_name).await;
+            overwrite(&path, from, len);
+            let damaged = std::fs::read(&path).unwrap();
+            std::fs::write(format!("{path}-wal"), b"stale").unwrap();
+
+            let kept = restore_backup(&path, backup_name)
+                .await
+                .unwrap_or_else(|e| panic!("{damage}: {e}"));
+
+            assert_eq!(folder_count(&path).await, 1, "{damage}");
+            assert_eq!(std::fs::read(&kept).unwrap(), damaged, "{damage}");
+            assert_eq!(
+                list_backups(&path).unwrap().len(),
+                1,
+                "{damage}: the damaged file isn't offered as a backup"
+            );
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 
     #[tokio::test]
@@ -780,6 +937,43 @@ mod tests {
             title_clock > before.hlc,
             "it beats the edit made after the backup"
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn restoring_over_a_damaged_workspace_deletes_nothing_from_other_devices() {
+        let (dir, path) = workspace().await;
+        let backup_name = "pre-import-2026-10-17T00-00-00.sqlite";
+        let pool = crate::pool::open_pool(&path).await.unwrap();
+        let device = crate::replica::start(&pool).await.unwrap().device_id;
+        sqlx::query("DELETE FROM replica_ops")
+            .execute(&pool)
+            .await
+            .unwrap();
+        crate::pool::close_pool(&pool).await;
+        snapshot(&path, backup_name).await;
+        let pool = crate::pool::open_pool(&path).await.unwrap();
+        crate::insert_test_page(
+            &pool,
+            crate::TestPage::new("after", "Made after the backup"),
+        )
+        .await
+        .unwrap();
+        crate::pool::close_pool(&pool).await;
+        const FREE_PAGE_COUNT: usize = 36;
+        overwrite(&path, FREE_PAGE_COUNT, 4);
+        snapshot_workspace(&path, &dir.join("still-readable.sqlite"))
+            .await
+            .expect("damage a snapshot reads past");
+
+        restore_backup(&path, backup_name).await.unwrap();
+
+        let pool = crate::pool::open_pool(&path).await.unwrap();
+        let after = crate::replica::meta(&pool).await.unwrap();
+        crate::pool::close_pool(&pool).await;
+        assert!(after.started, "sync carries on from the backup");
+        assert_eq!(after.device_id, device);
+        assert!(pending(&path).await.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

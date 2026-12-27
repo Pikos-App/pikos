@@ -345,6 +345,18 @@ class PikosUITestCase: XCTestCase {
         XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK, String(cString: sqlite3_errmsg(db)))
     }
 
+    /// Copy the workspace into the folder Pikos keeps its own copies in, while the app isn't running.
+    func copyWorkspace(to name: String) {
+        let folder = workspaceDirectory.appendingPathComponent("backups", isDirectory: true)
+        XCTAssertNoThrow(try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true))
+        var db: OpaquePointer?
+        let path = workspaceDirectory.appendingPathComponent("pikos.sqlite").path
+        XCTAssertEqual(sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE, nil), SQLITE_OK)
+        defer { sqlite3_close(db) }
+        let sql = "VACUUM INTO '\(folder.appendingPathComponent(name).path)'"
+        XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK, String(cString: sqlite3_errmsg(db)))
+    }
+
     /// The workspace's triggers call functions only the app registers, and SQLite refuses a write
     /// whose trigger names one it doesn't know. With sync off, the one whose answer is stored is
     /// `pikos_writer`, which names who made the change.
@@ -482,10 +494,11 @@ class PikosUITestCase: XCTestCase {
         app.buttons["Done"].firstMatch.tap()
     }
 
-    /// Restore the newest backup from Settings, as far as confirming it.
-    func restoreTheBackup() {
+    /// Restore the newest backup whose name starts with `name` from Settings, as far as confirming it.
+    /// One saved to Files is named for Pikos and the day.
+    func restoreTheBackup(named name: String = "Pikos ") {
         openYourData()
-        let backup = app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pikos '")).firstMatch
+        let backup = app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
         XCTAssertTrue(backup.exists(within: Self.timeout), "the backup is offered")
         for _ in 0..<6 where !backup.isHittable { app.collectionViews.firstMatch.swipeUp() }
         backup.tap()

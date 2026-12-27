@@ -10,9 +10,10 @@
 
 use pikos_ffi::workspace::FocusOutcome;
 use pikos_ffi::workspace::{
-    move_repeat, place_on_repeat, read_repeat, write_repeat, CompletedScope, FolderAssignment,
-    FolderScope, NewPage, PageEdit, PageQuery, PageRepeat, ReadOnlyWorkspace, Repeat, RepeatEnds,
-    RepeatFreq, Workspace, WorkspaceError,
+    list_snapshots, move_repeat, place_on_repeat, read_repeat, restore_damaged_workspace,
+    write_repeat, CompletedScope, FolderAssignment, FolderScope, NewPage, PageEdit, PageQuery,
+    PageRepeat, ReadOnlyWorkspace, Repeat, RepeatEnds, RepeatFreq, SnapshotKind, Workspace,
+    WorkspaceError,
 };
 use pikos_ffi::{CalendarEntry, Occurrence};
 
@@ -5166,6 +5167,57 @@ async fn restoring_a_backup_puts_its_pages_back_and_leaves_the_handle_to_be_reop
         .map(|p| p.title)
         .collect();
     assert_eq!(titles, ["Kept"]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn a_damaged_workspace_opens_again_from_a_snapshot_listed_without_opening_it() {
+    let dir = std::env::temp_dir().join(format!("pikos-ffi-damaged-{}", unique_suffix()));
+    std::fs::create_dir_all(dir.join("backups")).unwrap();
+    let path = dir.join("pikos.sqlite").to_string_lossy().into_owned();
+    let made = dir.join("backups").join("pre-migration-1.sqlite");
+    let ws = Workspace::open(path.clone()).await.unwrap();
+    tagged_page(&ws, "Kept", None, &[], 0, None).await;
+    ws.backup_database(made.to_string_lossy().into_owned())
+        .await
+        .unwrap();
+    std::fs::write(dir.join("backups").join("pre-import-1.sqlite"), "broken").unwrap();
+    drop(ws);
+    for suffix in ["-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{path}{suffix}"));
+    }
+    std::fs::write(&path, vec![0x41; 8192]).unwrap();
+    assert!(matches!(
+        Workspace::open(path.clone()).await,
+        Err(WorkspaceError::Damaged { .. })
+    ));
+
+    let snapshots = list_snapshots(path.clone()).unwrap();
+    let of = |kind| snapshots.iter().find(|s| s.kind == kind).unwrap();
+    let refused =
+        restore_damaged_workspace(path.clone(), of(SnapshotKind::BeforeImport).path.clone())
+            .await
+            .unwrap_err();
+    assert!(
+        refused.to_string().contains("That backup is damaged"),
+        "{refused}"
+    );
+    let update = of(SnapshotKind::BeforeUpdate);
+    assert!(update.created_at_ms > 1_700_000_000_000);
+    restore_damaged_workspace(path.clone(), update.path.clone())
+        .await
+        .unwrap();
+
+    let pages = Workspace::open(path)
+        .await
+        .unwrap()
+        .list_pages(PageQuery::default())
+        .await
+        .unwrap();
+    assert_eq!(
+        pages.iter().map(|p| p.title.as_str()).collect::<Vec<_>>(),
+        ["Kept"]
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 

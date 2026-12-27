@@ -30,7 +30,8 @@ final class FailureTextTests: XCTestCase {
 
     func testNoWorkspaceFailureShowsTheSwiftTypeOrCaseName() {
         let errors: [WorkspaceError] = [
-            .Open(message: "a", cause: "Io/NotFound", detail: "io: a"), .NotFound(entity: "page", id: "p1"), databaseFailure, .ReadOnly,
+            .Open(message: "a", cause: "Io/NotFound", detail: "io: a"),
+            .Damaged(message: "a", cause: "Corrupt", detail: "corrupt: a"), .NotFound(entity: "page", id: "p1"), databaseFailure, .ReadOnly,
             .InvalidInput(message: "c"), .Refused(message: "d"), .Network(message: "e", detail: "e"),
             .MadeByAnotherBuild(message: "f"), .TooNew,
         ]

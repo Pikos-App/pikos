@@ -45,7 +45,14 @@ type Load =
 
 /** `storage` comes from the caller because the damaged-workspace screen shows this list
  *  before the workspace counts as loaded, when `useWorkspace().storage` is still null. */
-export function RestoreSection({ storage }: { storage: StorageAdapter | null }) {
+export function RestoreSection({
+  isDamaged = false,
+  storage,
+}: {
+  /** The workspace can't be read, so a restore leaves the other devices' pages alone. */
+  isDamaged?: boolean;
+  storage: StorageAdapter | null;
+}) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [chosen, setChosen] = useState<BackupEntry | null>(null);
   const [restoring, setRestoring] = useState(false);
@@ -88,6 +95,10 @@ export function RestoreSection({ storage }: { storage: StorageAdapter | null }) 
       setChosen(null);
     }
   }
+
+  const effect = isDamaged
+    ? "If this workspace syncs with iCloud, newer pages already in iCloud are kept. If sync is off afterwards, turn it on to get them back."
+    : "If this workspace syncs with iCloud, the backup replaces it on every device that syncs it, not just this Mac. Everything you have now is kept as a backup of its own, so you can come straight back.";
 
   // Nothing to restore means nothing to show: an empty state would explain a thing you can't act on,
   // since Pikos takes the backups, in the panel people open when they are already worried.
@@ -141,9 +152,7 @@ export function RestoreSection({ storage }: { storage: StorageAdapter | null }) 
         busy={restoring}
         cancelLabel="Keep current data"
         description={
-          chosen
-            ? `Pikos will close, put this backup in place, and open again. If this workspace syncs with iCloud, the backup replaces it on every device that syncs it, not just this Mac. Everything you have now is kept as a backup of its own, so you can come straight back.`
-            : ""
+          chosen ? `Pikos will close, put this backup in place, and open again. ${effect}` : ""
         }
         onOpenChange={(open) => {
           if (!open && !restoring) setChosen(null);

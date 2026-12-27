@@ -69,6 +69,16 @@ describe("RestoreSection", () => {
     expect(screen.getByText(/replaces it on every device that syncs it/)).toBeInTheDocument();
   });
 
+  it("says a damaged workspace's restore leaves what iCloud holds alone", async () => {
+    renderWithProviders(<RestoreSection isDamaged storage={new MockStorageAdapter()} />);
+    await waitFor(() => expect(screen.getByText("Before an import")).toBeInTheDocument());
+
+    fireEvent.click(screen.getAllByRole("button", { name: /^Restore the backup/ })[0]!);
+
+    expect(screen.getByText(/newer pages already in iCloud are kept/)).toBeInTheDocument();
+    expect(screen.queryByText(/replaces it on every device/)).not.toBeInTheDocument();
+  });
+
   // qa: EXP-09:3
   it("restores the chosen snapshot once confirmed", async () => {
     const restore = vi

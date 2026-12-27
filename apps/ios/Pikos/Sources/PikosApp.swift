@@ -272,16 +272,7 @@ struct RootView: View {
 
         return Group {
             if let failure = store.openFailure {
-                ContentUnavailableView {
-                    Label("Pikos couldn't open its workspace", systemImage: "externaldrive.badge.exclamationmark")
-                } description: {
-                    Text("\(failure) If you're stuck, report a bug.")
-                        .textSelection(.enabled)
-                } actions: {
-                    Link(destination: AboutSettings.bugReportURL) {
-                        Label("Report a bug", systemImage: "ladybug")
-                    }
-                }
+                FailedOpenScreen(failure: failure)
             } else if layout == .split {
                 WorkspaceSplitView()
             } else {

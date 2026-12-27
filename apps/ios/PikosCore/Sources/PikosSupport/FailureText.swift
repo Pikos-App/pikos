@@ -7,7 +7,7 @@ extension WorkspaceError {
     /// replaced from here.
     public var userMessage: String {
         switch self {
-        case .Open(let message, _, _), .Database(let message, _, _), .Network(let message, _), .Refused(let message):
+        case .Open(let message, _, _), .Damaged(let message, _, _), .Database(let message, _, _), .Network(let message, _), .Refused(let message):
             return message
         case .InvalidInput:
             return String(
@@ -26,7 +26,7 @@ extension WorkspaceError {
     /// The failure's own text, for a log line kept private: it can quote what the person wrote.
     public var detail: String {
         switch self {
-        case .Open(_, _, let detail), .Database(_, _, let detail), .Network(_, let detail):
+        case .Open(_, _, let detail), .Damaged(_, _, let detail), .Database(_, _, let detail), .Network(_, let detail):
             return detail
         case .InvalidInput(let message), .Refused(let message), .MadeByAnotherBuild(let message):
             return message
@@ -41,6 +41,7 @@ extension WorkspaceError {
     public var kind: String {
         switch self {
         case .Open(_, let cause, _): "Open \(cause)"
+        case .Damaged(_, let cause, _): "Damaged \(cause)"
         case .NotFound: "NotFound"
         case .Database(_, let cause, _): "Database \(cause)"
         case .ReadOnly: "ReadOnly"

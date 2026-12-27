@@ -19,6 +19,9 @@ fn parts(error: WorkspaceError) -> (String, String) {
         WorkspaceError::Open {
             message, detail, ..
         }
+        | WorkspaceError::Damaged {
+            message, detail, ..
+        }
         | WorkspaceError::Database {
             message, detail, ..
         }

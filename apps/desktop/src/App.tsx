@@ -449,7 +449,7 @@ function WorkspaceLoadError({ error }: { error: unknown }) {
               Show backups
             </Button>
             <div className="mt-6">
-              <RestoreSection storage={adapter} />
+              <RestoreSection isDamaged storage={adapter} />
             </div>
           </>
         ) : (

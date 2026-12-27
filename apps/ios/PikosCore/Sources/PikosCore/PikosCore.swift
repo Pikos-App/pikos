@@ -7561,6 +7561,73 @@ public func FfiConverterTypeSentRecord_lower(_ value: SentRecord) -> RustBuffer 
 
 
 /**
+ * A copy of the workspace Pikos made itself, before something rewrote it.
+ */
+public struct Snapshot: Equatable, Hashable {
+    public var path: String
+    public var kind: SnapshotKind
+    /**
+     * Milliseconds since 1970.
+     */
+    public var createdAtMs: Int64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(path: String, kind: SnapshotKind, 
+        /**
+         * Milliseconds since 1970.
+         */createdAtMs: Int64) {
+        self.path = path
+        self.kind = kind
+        self.createdAtMs = createdAtMs
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Snapshot: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSnapshot: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Snapshot {
+        return
+            try Snapshot(
+                path: FfiConverterString.read(from: &buf), 
+                kind: FfiConverterTypeSnapshotKind.read(from: &buf), 
+                createdAtMs: FfiConverterInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Snapshot, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.path, into: &buf)
+        FfiConverterTypeSnapshotKind.write(value.kind, into: &buf)
+        FfiConverterInt64.write(value.createdAtMs, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSnapshot_lift(_ buf: RustBuffer) throws -> Snapshot {
+    return try FfiConverterTypeSnapshot.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSnapshot_lower(_ value: Snapshot) -> RustBuffer {
+    return FfiConverterTypeSnapshot.lower(value)
+}
+
+
+/**
  * One connected calendar account.
  */
 public struct SyncAccount: Equatable, Hashable {
@@ -10259,6 +10326,82 @@ public func FfiConverterTypeSmartView_lower(_ value: SmartView) -> RustBuffer {
 
 
 /**
+ * Why a snapshot was taken, as [`pikos_db::BackupKind`] has it.
+ */
+
+public enum SnapshotKind: Equatable, Hashable {
+    
+    case beforeUpdate
+    case beforeImport
+    case beforeRestore
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension SnapshotKind: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSnapshotKind: FfiConverterRustBuffer {
+    typealias SwiftType = SnapshotKind
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SnapshotKind {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .beforeUpdate
+        
+        case 2: return .beforeImport
+        
+        case 3: return .beforeRestore
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: SnapshotKind, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .beforeUpdate:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .beforeImport:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .beforeRestore:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSnapshotKind_lift(_ buf: RustBuffer) throws -> SnapshotKind {
+    return try FfiConverterTypeSnapshotKind.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSnapshotKind_lower(_ value: SnapshotKind) -> RustBuffer {
+    return FfiConverterTypeSnapshotKind.lower(value)
+}
+
+
+
+/**
  * A record field's value, as CloudKit stores one. Absent fields are NULL.
  */
 
@@ -10367,6 +10510,11 @@ enum WorkspaceError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError
     case Open(message: String, cause: String, detail: String
     )
     /**
+     * The workspace file is damaged, so only a backup put back over it opens again.
+     */
+    case Damaged(message: String, cause: String, detail: String
+    )
+    /**
      * The requested row does not exist. Distinct from a failure because it is
      * routine: a widget can hold a page id that has since been deleted.
      */
@@ -10457,30 +10605,35 @@ public struct FfiConverterTypeWorkspaceError: FfiConverterRustBuffer {
             cause: try FfiConverterString.read(from: &buf), 
             detail: try FfiConverterString.read(from: &buf)
             )
-        case 2: return .NotFound(
-            entity: try FfiConverterString.read(from: &buf), 
-            id: try FfiConverterString.read(from: &buf)
-            )
-        case 3: return .Database(
+        case 2: return .Damaged(
             message: try FfiConverterString.read(from: &buf), 
             cause: try FfiConverterString.read(from: &buf), 
             detail: try FfiConverterString.read(from: &buf)
             )
-        case 4: return .ReadOnly
-        case 5: return .InvalidInput(
+        case 3: return .NotFound(
+            entity: try FfiConverterString.read(from: &buf), 
+            id: try FfiConverterString.read(from: &buf)
+            )
+        case 4: return .Database(
+            message: try FfiConverterString.read(from: &buf), 
+            cause: try FfiConverterString.read(from: &buf), 
+            detail: try FfiConverterString.read(from: &buf)
+            )
+        case 5: return .ReadOnly
+        case 6: return .InvalidInput(
             message: try FfiConverterString.read(from: &buf)
             )
-        case 6: return .Refused(
+        case 7: return .Refused(
             message: try FfiConverterString.read(from: &buf)
             )
-        case 7: return .Network(
+        case 8: return .Network(
             message: try FfiConverterString.read(from: &buf), 
             detail: try FfiConverterString.read(from: &buf)
             )
-        case 8: return .MadeByAnotherBuild(
+        case 9: return .MadeByAnotherBuild(
             message: try FfiConverterString.read(from: &buf)
             )
-        case 9: return .TooNew
+        case 10: return .TooNew
 
          default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -10500,46 +10653,53 @@ public struct FfiConverterTypeWorkspaceError: FfiConverterRustBuffer {
             FfiConverterString.write(detail, into: &buf)
             
         
-        case let .NotFound(entity,id):
+        case let .Damaged(message,cause,detail):
             writeInt(&buf, Int32(2))
+            FfiConverterString.write(message, into: &buf)
+            FfiConverterString.write(cause, into: &buf)
+            FfiConverterString.write(detail, into: &buf)
+            
+        
+        case let .NotFound(entity,id):
+            writeInt(&buf, Int32(3))
             FfiConverterString.write(entity, into: &buf)
             FfiConverterString.write(id, into: &buf)
             
         
         case let .Database(message,cause,detail):
-            writeInt(&buf, Int32(3))
+            writeInt(&buf, Int32(4))
             FfiConverterString.write(message, into: &buf)
             FfiConverterString.write(cause, into: &buf)
             FfiConverterString.write(detail, into: &buf)
             
         
         case .ReadOnly:
-            writeInt(&buf, Int32(4))
+            writeInt(&buf, Int32(5))
         
         
         case let .InvalidInput(message):
-            writeInt(&buf, Int32(5))
-            FfiConverterString.write(message, into: &buf)
-            
-        
-        case let .Refused(message):
             writeInt(&buf, Int32(6))
             FfiConverterString.write(message, into: &buf)
             
         
-        case let .Network(message,detail):
+        case let .Refused(message):
             writeInt(&buf, Int32(7))
+            FfiConverterString.write(message, into: &buf)
+            
+        
+        case let .Network(message,detail):
+            writeInt(&buf, Int32(8))
             FfiConverterString.write(message, into: &buf)
             FfiConverterString.write(detail, into: &buf)
             
         
         case let .MadeByAnotherBuild(message):
-            writeInt(&buf, Int32(8))
+            writeInt(&buf, Int32(9))
             FfiConverterString.write(message, into: &buf)
             
         
         case .TooNew:
-            writeInt(&buf, Int32(9))
+            writeInt(&buf, Int32(10))
         
         }
     }
@@ -11423,6 +11583,31 @@ fileprivate struct FfiConverterSequenceTypeSentRecord: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeSnapshot: FfiConverterRustBuffer {
+    typealias SwiftType = [Snapshot]
+
+    public static func write(_ value: [Snapshot], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeSnapshot.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Snapshot] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Snapshot]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeSnapshot.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeSyncAccountWithCalendars: FfiConverterRustBuffer {
     typealias SwiftType = [SyncAccountWithCalendars]
 
@@ -12018,6 +12203,18 @@ public func stretchNewBlock(pressed: Int32, reached: Double) -> MinuteRange  {
 })
 }
 /**
+ * Every snapshot beside the workspace at `workspace_path`, newest first. Needs no open workspace,
+ * since a damaged one is when they're wanted most.
+ */
+public func listSnapshots(workspacePath: String)throws  -> [Snapshot]  {
+    return try  FfiConverterSequenceTypeSnapshot.lift(try rustCallWithError(FfiConverterTypeWorkspaceError_lift) {
+        uniffiCallStatus in
+    uniffi_pikos_ffi_fn_func_list_snapshots(
+        FfiConverterString.lower(workspacePath),uniffiCallStatus
+    )
+})
+}
+/**
  * A repeat moved to start on another day, by the rule a stored series moves by
  * ([`Workspace::set_page_schedule`]): a weekly repeat on one day follows to the new one.
  */
@@ -12055,6 +12252,24 @@ public func readRepeat(rrule: String) -> PageRepeat  {
         FfiConverterString.lower(rrule),uniffiCallStatus
     )
 })
+}
+/**
+ * Put the database at `backup` back over a workspace too damaged to open. The damaged file is kept
+ * beside the snapshots. Other devices keep what they have, and this one catches up from iCloud.
+ */
+public func restoreDamagedWorkspace(workspacePath: String, backup: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_func_restore_damaged_workspace(FfiConverterString.lower(workspacePath),FfiConverterString.lower(backup)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
+            freeFunc: ffi_pikos_ffi_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
 }
 /**
  * The rule an editor's choice makes. `replacing` is the rule it was made from, whose own pattern
@@ -12142,6 +12357,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_func_stretch_new_block() != 10031) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_pikos_ffi_checksum_func_list_snapshots() != 24653) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_pikos_ffi_checksum_func_move_repeat() != 24556) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -12149,6 +12367,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_func_read_repeat() != 5104) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_func_restore_damaged_workspace() != 43867) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_func_write_repeat() != 53085) {

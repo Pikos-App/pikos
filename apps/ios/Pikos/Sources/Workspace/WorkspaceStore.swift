@@ -269,7 +269,14 @@ public final class WorkspaceStore {
 
     /// Set when the workspace couldn't be opened at all, so the app shows that instead of a list
     /// whose every action would do nothing.
-    public private(set) var openFailure: String?
+    public private(set) var openFailure: OpenFailure?
+
+    public struct OpenFailure: Equatable {
+        public let message: String
+        /// Only a backup put back opens it again. Any other failure is the phone's or the build's, and
+        /// a restore there would throw away good work.
+        public let isDamaged: Bool
+    }
 
     /// True until the first load completes, so "still loading" is distinct from "genuinely empty",
     /// which would read as data loss.
@@ -370,6 +377,7 @@ public final class WorkspaceStore {
                 startupNote = String(
                     localized: "This phone's workspace was made by a test build of Pikos that this one can't read, so Pikos started a new one. The old one is in Files, under Pikos › Set aside.")
             }
+            openFailure = nil
             // After the open, so SQLite's sidecar files get the class too. The app is the only
             // writer, so this is the one place it can be applied without racing.
             do {
@@ -395,7 +403,9 @@ public final class WorkspaceStore {
             await fileSharedItems()
         } catch {
             isLoading = false
-            openFailure = FailureText.message(error)
+            var isDamaged = false
+            if case WorkspaceError.Damaged = error { isDamaged = true }
+            openFailure = OpenFailure(message: FailureText.message(error), isDamaged: isDamaged)
             Self.log.fault(
                 "couldn't open the workspace: \(FailureText.kind(error), privacy: .public): \(FailureText.detail(error), privacy: .private)"
             )
@@ -1208,8 +1218,23 @@ public final class WorkspaceStore {
         guard let closing = workspace, opening == nil else { return }
 
         workspace = nil
+        await reopen(with: backup) { try await closing.restoreBackup(backup: $0) }
+    }
+
+    /// `restore`, over a workspace too damaged to have opened.
+    func restoreOverDamage(_ backup: WorkspaceFiles.Backup) async {
+        guard openFailure?.isDamaged == true, opening == nil else { return }
+
+        await reopen(with: backup) {
+            try await restoreDamagedWorkspace(workspacePath: WorkspaceLocation.databaseURL().path, backup: $0)
+        }
+    }
+
+    private func reopen(
+        with backup: WorkspaceFiles.Backup, replacing: @escaping (String) async throws -> Void
+    ) async {
         let task = Task {
-            await putBack(backup, closing: closing)
+            await putBack(backup, replacing: replacing)
             scope = .today
             await open()
         }
@@ -1218,14 +1243,16 @@ public final class WorkspaceStore {
         opening = nil
     }
 
-    private func putBack(_ backup: WorkspaceFiles.Backup, closing: Workspace) async {
+    private func putBack(
+        _ backup: WorkspaceFiles.Backup, replacing: (String) async throws -> Void
+    ) async {
         do {
             // Images first: killed between the two, Pikos opens to the old pages and some spare
             // images, not to the backup's pages with theirs missing.
             if let assets = backup.assets {
                 try WorkspaceFiles.restoreAssets(from: assets, into: WorkspaceLocation.assetsURL())
             }
-            try await closing.restoreBackup(backup: backup.database.path)
+            try await replacing(backup.database.path)
         } catch {
             fail("restore the backup", error)
         }
