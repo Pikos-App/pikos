@@ -78,7 +78,7 @@ struct FailedOpenScreen: View {
             Text("\(failure.message) Restore a backup to get your pages back. If you're stuck, report a bug.")
                 .foregroundStyle(.textSecondary)
                 .textSelection(.enabled)
-            reportLink
+            BugReportButton()
                 .labelStyle(.titleAndIcon)
                 .padding(.top, 8)
         }
@@ -89,12 +89,6 @@ struct FailedOpenScreen: View {
     private static let title = String(localized: "Pikos couldn't open its workspace")
     private static let symbol = "externaldrive.badge.exclamationmark"
 
-    private var reportLink: some View {
-        Link(destination: AboutSettings.bugReportURL) {
-            Label("Report a bug", systemImage: "ladybug")
-        }
-    }
-
     private var explanation: some View {
         ContentUnavailableView {
             Label(Self.title, systemImage: Self.symbol)
@@ -102,7 +96,7 @@ struct FailedOpenScreen: View {
             Text("\(failure.message) If you're stuck, report a bug.")
                 .textSelection(.enabled)
         } actions: {
-            reportLink
+            BugReportButton()
         }
     }
 

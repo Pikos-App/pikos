@@ -25,9 +25,7 @@ struct AboutSettings: View {
                         Label("Send feedback", systemImage: "envelope")
                     }
                 }
-                Link(destination: Self.bugReportURL) {
-                    Label("Report a bug", systemImage: "ladybug")
-                }
+                BugReportButton()
                 Link(destination: URL(string: "https://pikos.app/privacy")!) {
                     Label("Privacy", systemImage: "hand.raised")
                 }
@@ -57,19 +55,12 @@ struct AboutSettings: View {
         }
     }
 
-    /// The site's bug form, with the platform and version filled in as the desktop's link does.
-    static var bugReportURL: URL {
-        var components = URLComponents(string: "https://pikos.app/bugs")!
-        components.queryItems = [URLQueryItem(name: "os", value: "iOS"), URLQueryItem(name: "version", value: version)]
-        return components.url!
-    }
-
     /// The marketing version and build, as Xcode stamped them.
     ///
     /// Read from the bundle rather than from a constant in the source: a
     /// constant is a second place to remember on every release, and the one
     /// that gets forgotten is always the one the user is reading.
-    private static var version: String {
+    static var version: String {
         let info = Bundle.main.infoDictionary
         let short = info?["CFBundleShortVersionString"] as? String ?? "—"
         guard let build = info?["CFBundleVersion"] as? String, build != short else { return short }

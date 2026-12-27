@@ -15,6 +15,41 @@ final class SettingsTests: PikosUITestCase {
         XCTAssertFalse(app.switches["Sync with iCloud"].exists)
     }
 
+    // qa: IOS-229
+    func testABugReportHoldsTheLastCrashAndIsShownBeforeItIsSent() throws {
+        let crash = """
+            [{"kind": "crash", "at": 0, "ranOn": "Pikos 1.0.0 (12) on iPhone OS 27.1, iPhone17,1",
+              "reason": "signal 11", "frames": ["Pikos +4096"]}]
+            """
+        try Data(crash.utf8).write(to: workspaceDirectory.appendingPathComponent("breakdowns.json"))
+        openSettings()
+        let about = app.collectionViews.buttons["About"].firstMatch
+        XCTAssertTrue(about.exists(within: Self.timeout), "Settings lists About")
+        about.tap()
+        let reportABug = app.buttons["Report a bug"].firstMatch
+        XCTAssertTrue(reportABug.exists(within: Self.timeout), "About is open")
+
+        reportABug.tap()
+
+        let report = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'What happened:'")).firstMatch
+        XCTAssertTrue(report.exists(within: Self.timeout), "the report is on screen")
+        for part in ["Crashed 2001-01-01", "Pikos 1.0.0 (12)", "signal 11", "Pikos +4096"] {
+            XCTAssertTrue(report.label.contains(part), "\(part) is missing from: \(report.label)")
+        }
+
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        app.buttons["Email report"].tap()
+        let copyInstead = app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS 'Couldn\\'t open an email app'")
+        ).firstMatch
+        XCTAssertTrue(copyInstead.exists(within: Self.timeout), "a phone with no mail app says to copy it")
+        app.buttons["Copy report"].tap()
+        XCTAssertTrue(app.buttons["Copied"].exists(within: Self.timeout))
+    }
+
     // qa: IOS-48
     func testBackingUpToFilesSaysWhenAndLeavesTodaysFolderInTheAppsDocuments() throws {
         let backups = try appDocuments().appendingPathComponent("Backups", isDirectory: true)

@@ -1199,6 +1199,7 @@ public final class WorkspaceStore {
             try await workspace.deleteAllData()
             try SharedInbox.clear()
             try Route.QuickAddDraft.file.clear()
+            try Breakdown.file.clear()
             Route.shared.quickAddDraft = .init()
             // Back to the view that always has something to show, since the one
             // that was open may have been a folder that no longer exists.

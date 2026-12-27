@@ -1,6 +1,7 @@
 import AppIntents
 import BackgroundTasks
 import CoreSpotlight
+import MetricKit
 import PikosCore
 import PikosSupport
 import SwiftUI
@@ -28,7 +29,11 @@ struct PikosApp: App {
     /// delegate, and a dropped one would leave a reminder's tap opening the app wherever it was.
     private let notificationDelegate: ReminderNotificationDelegate
 
+    private let breakdownListener = BreakdownListener()
+
     init() {
+        MXMetricManager.shared.add(breakdownListener)
+
         // App Intents run in this process and reach the router through `@Dependency`. Registered
         // here because an intent may be what launched the app.
         AppDependencyManager.shared.add { Route.shared }
