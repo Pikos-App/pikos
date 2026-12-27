@@ -84,7 +84,7 @@ struct FolderManagerSheet: View {
                 }
             }
         }
-        .folderManagerNotice()
+        .sheetNotice()
         .task { await sync.load() }
     }
 

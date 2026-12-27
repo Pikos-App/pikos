@@ -61,6 +61,7 @@ final class ComingBackTests: PikosUITestCase {
     // qa: IOS-19
     /// A workspace a test build made under a migration number that now means something else.
     func testAWorkspaceFromAnotherBuildIsSetAsideAndANewOneWorks() {
+        launch(arguments: Self.inboxNeverUsed)
         showView("Inbox")
         assertRowExists("Nothing here yet")
         app.terminate()

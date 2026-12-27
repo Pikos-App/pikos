@@ -255,8 +255,8 @@ struct SchedulePageSheet: View {
     // MARK: - Saving
 
     /// Read before dismissing: the sheet's state is not there to read once it has gone. One page
-    /// is saved as the sheet disappears instead, since a repeating page's move asks This Date or
-    /// All Dates from the root, which can't present while this sheet is still up.
+    /// is saved as the sheet disappears instead, since a repeating page's move asks This date or
+    /// All dates from the root, which can't present while this sheet is still up.
     private func saveAndClose() {
         if !isBatch {
             dismiss()

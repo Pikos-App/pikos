@@ -89,20 +89,23 @@ struct CalendarSyncScreen: View {
         .alert(questionTitle, isPresented: isAsking, presenting: question) { question in
             switch question {
             case .disconnect(let account):
-                Button("Disconnect", role: .destructive) {
+                Button("Disconnect") {
                     Task { await sync.disconnect(accountID: account.id) }
                 }
+                .keyboardShortcut(.defaultAction)
             case .turnOff(let calendar):
                 Button("Turn off") { setEnabled(calendar, to: false) }
+                    .keyboardShortcut(.defaultAction)
             case .turnBackOn(let calendar):
                 Button("Turn on") { setEnabled(calendar, to: true) }
+                    .keyboardShortcut(.defaultAction)
             }
             Button("Cancel", role: .cancel) {}
         } message: { question in
             switch question {
             case .disconnect:
                 Text(
-                    "Synced calendars will stop updating. Events you've edited or completed are kept; untouched mirror events are removed."
+                    "Synced calendars will stop updating. Events you've edited or completed are kept; untouched synced events are removed."
                 )
             case .turnOff:
                 Text("Its events leave Pikos until you turn it back on. Anything you've changed stays.")

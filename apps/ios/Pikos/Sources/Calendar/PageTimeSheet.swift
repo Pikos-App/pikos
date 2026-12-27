@@ -7,7 +7,7 @@ import SwiftUI
 /// Tap an hour to put the page there, hold the page to carry it, or hold empty grid and draw out a
 /// length. The typed line takes what a finger can't land on, like 9:05, and is how VoiceOver sets
 /// a time. Like the When sheet, nothing asks to be confirmed: what is shown is handed back as the
-/// drawer closes, and a stored page that repeats is asked This Date or All Dates then.
+/// drawer closes, and a stored page that repeats is asked This date or All dates then.
 struct PageTimeSheet: View {
     /// The page as its block is drawn. One still being written in Quick Add has no id.
     struct Subject {

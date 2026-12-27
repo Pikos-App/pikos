@@ -129,6 +129,7 @@ struct ScopeSwitcher: View {
                 let name = renameText
                 Task { await store.renameFolder(id: folder.id, to: name) }
             }
+            .keyboardShortcut(.defaultAction)
         }
     }
 

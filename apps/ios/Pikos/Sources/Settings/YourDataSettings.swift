@@ -123,7 +123,7 @@ struct YourDataSettings: View {
                 TextField(Self.restoreWord, text: $typedRestoreWord)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                Button("Restore", role: .destructive) {
+                Button("Restore") {
                     Task { await restore(backup) }
                 }
                 .disabled(!isRestoreWordTyped)
@@ -355,6 +355,7 @@ struct YourDataSettings: View {
             return
         }
         settings.resetAll()
+        settings.inboxHasHeld = false
         // The home screen's search must forget the titles too: a phone wiped
         // of its notes that keeps offering them from Spotlight has not been
         // wiped.

@@ -264,7 +264,7 @@ final class ScreenTour: PikosUITestCase {
         if longPressBlock("Water the plants") {
             shot(section, 8, "Repeating block menu")
             if tapMenuItem(app.buttons["Delete"].firstMatch, "delete") {
-                if app.buttons["Delete This Date"].firstMatch.exists(within: 5) {
+                if app.buttons["Delete this date"].firstMatch.exists(within: 5) {
                     shot(section, 9, "Delete a repeating page, asked which dates")
                 } else {
                     missed.append("\(name): which dates to delete")

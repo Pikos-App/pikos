@@ -77,9 +77,9 @@ extension View {
         modifier(BottomChrome(host: .screen(screen)) { EmptyView() })
     }
 
-    /// Show the store's current notice over the folder manager, whose sheet covers every screen's.
-    func folderManagerNotice() -> some View {
-        modifier(BottomChrome(host: .folderManager) { EmptyView() })
+    /// Show the store's current notice over a sheet that says what it did, and covers every screen's.
+    func sheetNotice() -> some View {
+        modifier(BottomChrome(host: .sheet) { EmptyView() })
     }
 
     /// The shell's floating bar and its notice, laid out together so the notice sits above the bar
@@ -98,15 +98,18 @@ extension View {
 private enum NoticeHost {
     case shell
     case screen(Route.Destination)
-    case folderManager
+    /// The folder manager or the trash, which are never up together.
+    case sheet
 
     /// A covered host stays alive, and on an iPad in view, so without this the notice is drawn twice.
     @MainActor
     func isInFront(_ route: Route) -> Bool {
-        switch self {
-        case .folderManager: true
-        case .shell: !route.isFolderManagerPresented && route.path.isEmpty
-        case .screen(let screen): !route.isFolderManagerPresented && route.path.last == screen
+        let isUnderSheet = route.isFolderManagerPresented || route.isTrashPresented
+
+        return switch self {
+        case .sheet: true
+        case .shell: !isUnderSheet && route.path.isEmpty
+        case .screen(let screen): !isUnderSheet && route.path.last == screen
         }
     }
 }

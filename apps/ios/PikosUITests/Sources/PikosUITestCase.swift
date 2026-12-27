@@ -38,6 +38,10 @@ class PikosUITestCase: XCTestCase {
     /// are another process, which no override reaches.
     class var usesAppGroup: Bool { false }
 
+    /// For `launch(arguments:)`: the phone's settings outlive a test's workspace, and with them that an
+    /// earlier test's Inbox held a page.
+    static let inboxNeverUsed = ["-pikos.inboxHasHeld", "NO"]
+
     // The async pair rather than `setUpWithError`/`tearDownWithError`: an
     // override may add main-actor isolation only to an `async` method, and
     // everything below — the app handle included — is main-actor bound.

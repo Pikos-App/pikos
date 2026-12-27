@@ -31,7 +31,7 @@ final class ListTests: PikosUITestCase {
         formatter.dateFormat = "yyyy-MM-dd"
         let tomorrow = formatter.string(from: Calendar.current.date(byAdding: .day, value: 1, to: Date())!)
 
-        XCTAssertTrue(app.staticTexts["Nothing here yet"].exists(within: Self.timeout), "Today is left for your own first page")
+        XCTAssertTrue(app.staticTexts["Nothing scheduled for today"].exists(within: Self.timeout), "Today is left for your own first page")
         XCTAssertEqual(scheduledStart(titled: "Welcome to Pikos"), "\(tomorrow)T09:00:00")
         XCTAssertEqual(scheduledStart(titled: "How it works"), "\(tomorrow)T09:30:00")
         XCTAssertNil(scheduledStart(titled: "Gestures & tips"), "and the tips stay undated")
@@ -49,7 +49,7 @@ final class ListTests: PikosUITestCase {
         alterWorkspace(
             "UPDATE pages SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE title = 'Trip notes'")
         pullDown(on: row(titled: "Trip notes"))
-        let empty = app.staticTexts["Nothing here yet"].firstMatch
+        let empty = app.staticTexts["Inbox clear"].firstMatch
         XCTAssertTrue(empty.exists(within: Self.timeout))
 
         alterWorkspace("UPDATE pages SET deleted_at = NULL WHERE title = 'Trip notes'")
@@ -86,8 +86,8 @@ final class ListTests: PikosUITestCase {
 
         let trashBar = app.navigationBars["Trash"]
         XCTAssertTrue(trashBar.buttons["Done"].exists)
-        XCTAssertFalse(trashBar.buttons["Empty trash"].exists, "the top corners only leave")
-        app.buttons["Empty trash"].firstMatch.tap()
+        XCTAssertFalse(trashBar.buttons["Empty trash…"].exists, "the top corners only leave")
+        app.buttons["Empty trash…"].firstMatch.tap()
         let empty = app.sheets.buttons["Empty trash"].firstMatch
         XCTAssertTrue(empty.exists(within: 5), "emptying asks first")
         empty.tap()
@@ -119,13 +119,17 @@ final class ListTests: PikosUITestCase {
         let standup = app.cells.containing(.staticText, identifier: "Standup").firstMatch
         XCTAssertTrue(standup.exists(within: Self.timeout))
 
-        standup.swipeLeft()
-        app.buttons["Restore"].firstMatch.tap()
+        holdForMenu(standup)
+        let deleteForever = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Delete forever…'")).firstMatch
+        XCTAssertTrue(deleteForever.exists(within: 5), "the menu still names it")
+        XCTAssertFalse(deleteForever.isEnabled, "but only the calendar can delete its page for good")
+        tapInMenu(app.buttons["Restore"].firstMatch)
         XCTAssertTrue(app.staticTexts["Restore “Standup”?"].exists(within: 5), "a calendar's page asks first")
         XCTAssertNotNil(pageColumn("deleted_at", titled: "Standup"), "and stays in the trash meanwhile")
         app.sheets.buttons["Restore"].firstMatch.tap()
 
         XCTAssertTrue(app.staticTexts["Nothing deleted"].exists(within: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Restored “Standup” to Inbox"].exists(within: 5), "the notice says where it went")
         XCTAssertNil(pageColumn("deleted_at", titled: "Standup"), "the page is out of the trash")
     }
 
@@ -145,6 +149,7 @@ final class ListTests: PikosUITestCase {
             "and is counted as finished")
         XCTAssertTrue(
             app.staticTexts["All done for today"].exists, "the last of today's pages ends the day")
+        XCTAssertTrue(app.staticTexts["You finished 1 page."].exists, "and says what it added up to")
     }
 
     // qa: IOS-234:2

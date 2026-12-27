@@ -48,6 +48,11 @@ public final class SettingsStore {
 
     public var starterFolderID: String? { preferences.starterFolderID }
 
+    public var inboxHasHeld: Bool {
+        get { preferences.inboxHasHeld }
+        set { preferences.inboxHasHeld = newValue }
+    }
+
     public var remindersEnabled: Bool {
         get { preferences.remindersEnabled }
         set { preferences.remindersEnabled = newValue }

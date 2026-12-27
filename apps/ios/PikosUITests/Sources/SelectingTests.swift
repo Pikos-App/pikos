@@ -4,6 +4,7 @@ import XCTest
 final class SelectingTests: PikosUITestCase {
     // qa: IOS-22
     func testSelectIsOfferedOnlyWhenThereIsAPageToSelect() {
+        launch(arguments: Self.inboxNeverUsed)
         showView("Inbox")
         XCTAssertTrue(app.staticTexts["Nothing here yet"].exists(within: Self.timeout))
         XCTAssertFalse(app.buttons["Select"].exists, "an empty Inbox has nothing to select")

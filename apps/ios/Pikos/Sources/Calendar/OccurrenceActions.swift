@@ -29,24 +29,12 @@ enum OccurrenceActions {
             let day = DayLabel.short(page.occurrenceDate ?? "")
 
             switch gesture {
-            case .complete: return "Mark \(name) done for \(day)?"
+            case .complete: return "Complete \(name) for \(day)?"
             case .skip: return "Skip \(name) on \(day)?"
             }
         }
 
-        var oneLabel: String {
-            switch gesture {
-            case .complete: return String(localized: "Just this one")
-            case .skip: return String(localized: "This date")
-            }
-        }
-
-        var allLabel: String {
-            switch gesture {
-            case .complete: return String(localized: "This and everything before today")
-            case .skip: return String(localized: "All \(backlog.count + 1) open days")
-            }
-        }
+        var allLabel: String { String(localized: "All \(backlog.count + 1) open days") }
 
         /// Every day the second choice acts on, so its count can be checked. Three named at most,
         /// as on the Mac: eleven dates in a sheet's message go unread.
@@ -110,7 +98,7 @@ enum OccurrenceActions {
 extension CalendarEntry {
     /// An imported occurrence is resolved on its own day, and a native series from its head, which
     /// is a real block. A later native date up to today is offered too: the head behind it is
-    /// still open, so the tick asks Just this one or everything before today, the Mac's question.
+    /// still open, so the tick asks This date or All open days, the Mac's question.
     /// A native date after today stays the head's to reach, so a series isn't finished weeks early.
     @MainActor
     var canCompleteOccurrence: Bool {

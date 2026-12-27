@@ -54,6 +54,9 @@ struct PageListScreen: View {
         }
         .animation(reduceMotion ? nil : .pkQuick, value: isSelecting)
         .onChange(of: store.scope) { _, _ in leaveSelection() }
+        .onChange(of: isInboxHolding, initial: true) { _, isHolding in
+            if isHolding { settings.inboxHasHeld = true }
+        }
         .onChange(of: isSelecting) { _, selecting in route.isSelectingPages = selecting }
         .task {
             for await status in swipeTip.statusUpdates {
@@ -226,9 +229,8 @@ struct PageListScreen: View {
             }
 
             if visibleSections.isEmpty {
-                Text(nothingOpenMessage)
-                    .font(.pkBodySm)
-                    .foregroundStyle(.textTertiary)
+                nothingOpen
+                    .padding(.vertical, 48)
                     .listRowBackground(Color.surfacePrimary)
                     .listRowSeparator(.hidden)
             }
@@ -457,10 +459,19 @@ struct PageListScreen: View {
     }
 
     /// Shown once every open page is gone but some were finished or skipped. On Today a finished one
-    /// was finished today, so the day is done, in the desktop's words.
-    private var nothingOpenMessage: String {
+    /// was finished today, so the day is done. A folder isn't told it has no pages, since its
+    /// finished ones are in it.
+    @ViewBuilder
+    private var nothingOpen: some View {
         let isDayDone = store.scope == .today && store.completedDone > 0
-        return isDayDone ? String(localized: "All done for today") : String(localized: "Nothing open here.")
+        if isDayDone {
+            FinishedDayMessage(finished: Int(store.completedDone))
+        } else {
+            let isFolder = store.scope.isFolder
+            EmptyState(isFolder ? String(localized: "Nothing open here") : emptyTitle, systemImage: emptyIcon) {
+                EmptyView()
+            }
+        }
     }
 
     private var completedTitle: String {
@@ -507,14 +518,7 @@ struct PageListScreen: View {
 
     /// Manual by default and chronological for a calendar's folder, as the desktop picks.
     private var sortMode: PageSort.Mode {
-        let fallback: PageSort.Mode
-        if case .folder(let id, _) = store.scope,
-            store.folders.first(where: { $0.id == id })?.isExternalCalendar == true
-        {
-            fallback = .date
-        } else {
-            fallback = .manual
-        }
+        let fallback: PageSort.Mode = isCalendarFolder ? .date : .manual
         return settings.listSort(for: sortViewId, fallback: fallback)
     }
 
@@ -523,6 +527,8 @@ struct PageListScreen: View {
     }
 
     // MARK: - Empty state
+
+    private var isInboxHolding: Bool { store.scope == .inbox && !store.pages.isEmpty }
 
     /// The one place the app teaches capture: a sentence the parser reads, opening quick add with it.
     private var emptyState: some View {
@@ -536,20 +542,10 @@ struct PageListScreen: View {
     }
 
     private var emptyMessage: some View {
-        VStack(spacing: 12) {
-            Image(systemName: emptyIcon)
-                // access-ok: decoration, and growing it pushes the message down at the largest sizes.
-                .font(.system(size: 30, weight: .light))
-                .foregroundStyle(.textDisabled)
-                .padding(.bottom, 4)
-            Text("Nothing here yet")
-                .font(.pkHeadingSm)
-                .foregroundStyle(.textPrimary)
-            Text(emptyDescription)
-                .font(.pkBodySm)
-                .foregroundStyle(.textTertiary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 300)
+        VStack(spacing: 20) {
+            EmptyState(emptyTitle, systemImage: emptyIcon) {
+                if let detail = emptyDescription { Text(detail) }
+            }
             if let example = emptyExample {
                 Button {
                     route.presentQuickAdd(from: store, under: .list)
@@ -558,11 +554,10 @@ struct PageListScreen: View {
                     ExampleSentence(text: example)
                 }
                 .buttonStyle(.plain)
-                .padding(.top, 8)
+                .padding(.horizontal, 32)
                 .accessibilityLabel("Try “\(example)”")
             }
         }
-        .padding(.horizontal, 32)
     }
 
     /// Chosen so that adding it lands in the view the reader is looking at.
@@ -570,7 +565,7 @@ struct PageListScreen: View {
         switch store.scope {
         case .today: return "Call the dentist today at 3pm !high #health"
         case .upcoming: return "Review the budget Friday at 10am"
-        case .inbox: return "Ideas for the garden #home"
+        case .inbox: return settings.inboxHasHeld ? nil : "Ideas for the garden #home"
         case .folder: return nil
         }
     }
@@ -580,21 +575,43 @@ struct PageListScreen: View {
         case .today: return "sun.max"
         case .upcoming: return "calendar"
         case .inbox: return "tray"
-        case .folder: return "folder"
+        case .folder: return isCalendarFolder ? "arrow.triangle.2.circlepath" : "doc.badge.plus"
         }
     }
 
-    private var emptyDescription: String {
+    /// The desktop's words for the same screens, so an Inbox that was cleared isn't told it was never used.
+    private var emptyTitle: String {
+        switch store.scope {
+        case .today: return String(localized: "Nothing scheduled for today")
+        case .upcoming: return String(localized: "Nothing scheduled in the next 7 days")
+        case .inbox:
+            return settings.inboxHasHeld ? String(localized: "Inbox clear") : String(localized: "Nothing here yet")
+        case .folder:
+            return isCalendarFolder
+                ? String(localized: "No synced events here yet") : String(localized: "No pages in this folder")
+        }
+    }
+
+    private var emptyDescription: String? {
         switch store.scope {
         case .today:
-            return String(
-                localized: "Pages scheduled for today appear here. Type a sentence and Pikos reads the date, time, priority and tags out of it.")
-        case .upcoming: return String(localized: "Pages scheduled in the next 7 days will appear here.")
+            return String(localized: "Type a sentence and Pikos reads the date, time, priority and tags out of it.")
+        case .upcoming: return nil
         case .inbox:
-            return String(
-                localized: "Pages you haven't filed or dated wait here. Swipe one left to send it to tomorrow, another day or a folder.")
-        case .folder(_, let name): return String(localized: "Nothing in \(name) yet.")
+            return settings.inboxHasHeld
+                ? String(localized: "Everything’s filed or dated.")
+                : String(
+                    localized: "Pages you haven’t filed or dated wait here. Swipe one left to send it to tomorrow, another day or a folder.")
+        case .folder:
+            return isCalendarFolder
+                ? String(localized: "Events from this calendar will appear automatically.")
+                : String(localized: "Tap + to create a new page.")
         }
+    }
+
+    private var isCalendarFolder: Bool {
+        guard case .folder(let id, _) = store.scope else { return false }
+        return store.folders.first(where: { $0.id == id })?.isExternalCalendar == true
     }
 
     // MARK: - Selecting several
@@ -885,4 +902,32 @@ struct ExampleSentence: View {
     private static let dateWords: Set<String> = [
         "today", "tomorrow", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
     ]
+}
+
+/// What a finished day added up to, and what tomorrow starts with, which See tomorrow opens.
+private struct FinishedDayMessage: View {
+    let finished: Int
+
+    @Environment(WorkspaceStore.self) private var store
+    @State private var tomorrow: String?
+
+    var body: some View {
+        EmptyState(String(localized: "All done for today"), systemImage: "sun.max") {
+            Text(FinishedDay.finished(finished))
+            if let tomorrow {
+                Text(tomorrow)
+                Button {
+                    store.scope = .upcoming
+                } label: {
+                    Text("See tomorrow").touchTargetLabel()
+                }
+                .touchTargetControl()
+                .buttonStyle(.borderless)
+                .foregroundStyle(.textAction)
+                .padding(.top, 8)
+            }
+        }
+        // The tick that finished the day can be the one that moved a repeating page onto tomorrow.
+        .task(id: store.dataVersion) { tomorrow = await store.tomorrowLine() }
+    }
 }

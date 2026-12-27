@@ -61,10 +61,10 @@ struct EditorScreen: View {
             if let page, let assetsURL {
                 editor(page: page, assetsURL: assetsURL)
             } else if loadFailed {
-                ContentUnavailableView(
-                    "Page unavailable",
-                    systemImage: "doc.questionmark",
-                    description: Text("This page may have been deleted."))
+                EmptyState(String(localized: "Page unavailable"), systemImage: "doc.questionmark") {
+                    Text("This page may have been deleted.")
+                }
+                .frame(maxHeight: .infinity)
             } else {
                 ProgressView()
             }

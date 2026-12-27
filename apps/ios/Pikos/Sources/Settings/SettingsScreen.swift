@@ -86,7 +86,7 @@ struct SettingsScreen: View {
                         .confirmationDialog(
                             "Reset preferences?", isPresented: $isResetConfirmed, titleVisibility: .visible
                         ) {
-                            Button("Reset", role: .destructive) { settings.resetAll() }
+                            Button("Reset") { settings.resetAll() }
                             Button("Cancel", role: .cancel) {}
                         } message: {
                             Text("Theme, density, week start, default folder and reminders go back to their defaults.")

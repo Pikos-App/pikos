@@ -150,6 +150,33 @@ final class DateTests: PikosUITestCase {
         wait(until: { self.scheduledStart(titled: "Water the plants") == before })
     }
 
+    // qa: IOS-243
+    func testMovingAPageTwiceUndoesToWhereItStarted() {
+        launch(with: ["Water the plants today at 11:30pm"])
+        assertRowExists("Water the plants")
+        app.terminate()
+        app.launchEnvironment["PIKOS_NOTICE_WAITS"] = "1"
+        app.launch()
+        showView("Inbox")
+        assertRowExists("Water the plants")
+        let before = scheduledStart(titled: "Water the plants")
+        XCTAssertNotNil(before)
+
+        let date = row(titled: "Water the plants").buttons
+            .matching(NSPredicate(format: "label BEGINSWITH 'When: '")).firstMatch
+        for day in ["Tomorrow", "Next week"] {
+            date.tap()
+            let choice = app.buttons[day].firstMatch
+            XCTAssertTrue(choice.exists(within: 5))
+            choice.tap()
+            XCTAssertTrue(app.staticTexts["“Water the plants” moved to \(day)"].exists(within: 5))
+        }
+
+        XCTAssertEqual(app.buttons.matching(identifier: "Undo").count, 1, "two moves keep one notice")
+        app.buttons["Undo"].firstMatch.tap()
+        wait(until: { self.scheduledStart(titled: "Water the plants") == before })
+    }
+
     func testAnUndatedPagesHeaderOffersADate() {
         launch(with: ["Sort the receipts"])
         showView("Inbox")

@@ -53,6 +53,7 @@ struct FailedOpenScreen: View {
                 Button("Restore") {
                     Task { await restore(backup) }
                 }
+                .keyboardShortcut(.defaultAction)
                 Button("Cancel", role: .cancel) {}
             } message: { backup in
                 if DeviceSync.isAvailable {

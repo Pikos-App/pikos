@@ -12,9 +12,9 @@ final class RepeatTests: PikosUITestCase {
         XCTAssertTrue(tomorrow.exists(within: 5), "the date opens the days")
         tomorrow.tap()
 
-        let allDates = app.buttons["All Dates"].firstMatch
+        let allDates = app.buttons["All dates"].firstMatch
         XCTAssertTrue(allDates.exists(within: 5), "a series asks before it moves")
-        XCTAssertTrue(app.buttons["This Date"].exists)
+        XCTAssertTrue(app.buttons["This date"].exists)
         allDates.tap()
 
         XCTAssertTrue(app.buttons["When: Tomorrow"].exists(within: 5), "the page is on its new date")
@@ -92,14 +92,14 @@ final class RepeatTests: PikosUITestCase {
         XCTAssertTrue(complete.isEnabled, "a later date before today can be ticked")
         tapInMenu(complete)
 
-        let justThisOne = app.buttons["Just this one"].firstMatch
-        XCTAssertTrue(justThisOne.exists(within: 5), "the earlier open day makes it ask")
-        XCTAssertTrue(app.buttons["This and everything before today"].exists)
+        let thisDate = app.buttons["This date"].firstMatch
+        XCTAssertTrue(thisDate.exists(within: 5), "the earlier open day makes it ask")
+        XCTAssertTrue(app.buttons["All 2 open days"].exists)
         XCTAssertTrue(
-            app.staticTexts["Mark “Standup” done for \(shortDay(-1))?"].exists, "the Mac's title, naming yesterday")
-        justThisOne.tap()
+            app.staticTexts["Complete “Standup” for \(shortDay(-1))?"].exists, "the Mac's title, naming yesterday")
+        thisDate.tap()
 
-        XCTAssertTrue(justThisOne.isGone(within: Self.timeout))
+        XCTAssertTrue(thisDate.isGone(within: Self.timeout))
     }
 
     // qa: IOS-195
@@ -109,7 +109,7 @@ final class RepeatTests: PikosUITestCase {
         XCTAssertEqual(scheduledStart(titled: "Water the plants"), day(-4))
 
         row(titled: "Water the plants").buttons["Mark as done"].firstMatch.tap()
-        choose("Just this one")
+        choose("This date")
         wait(until: { self.scheduledStart(titled: "Water the plants") == self.day(-3) })
 
         app.buttons["Search"].firstMatch.tap()
@@ -119,13 +119,13 @@ final class RepeatTests: PikosUITestCase {
         let result = app.buttons["Water the plants"].firstMatch
         XCTAssertTrue(result.exists(within: Self.timeout))
         tapTheCheckboxOnScreen()
-        choose("Just this one")
+        choose("This date")
         wait(until: { self.scheduledStart(titled: "Water the plants") == self.day(-2) })
 
         result.tap()
         XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
         tapTheCheckboxOnScreen()
-        choose("This and everything before today")
+        choose("All 2 open days")
         wait(until: { self.scheduledStart(titled: "Water the plants") == self.day(0) })
     }
 
@@ -218,20 +218,20 @@ final class RepeatTests: PikosUITestCase {
         typedTime.tap()
         typedTime.typeText("3pm")
         app.buttons["Done"].firstMatch.tap()
-        choose("This Date")
+        choose("This date")
         wait(until: { self.pagesStarting(self.day(2) + "T15:00:00") == "1" })
 
         app.buttons["Next"].firstMatch.tap()
         holdTheBar()
         tapInMenu(app.buttons["Today"].firstMatch)
-        choose("This Date")
+        choose("This date")
         wait(until: { self.pagesStarting(self.day(0), status: "not_started") == "1" })
 
         app.buttons["Next"].firstMatch.tap()
         holdTheBar()
         scrollTheMenuToItsEnd()
         tapInMenu(app.buttons["Delete"].firstMatch)
-        choose("Delete This Date")
+        choose("Delete this date")
         wait(until: { self.deletedDates == self.day(4) })
         XCTAssertEqual(storedRule(titled: "Water the plants"), "FREQ=DAILY", "and the series goes on")
     }
@@ -323,9 +323,9 @@ final class RepeatTests: PikosUITestCase {
         XCTAssertTrue(delete.exists(within: Self.timeout))
         tapInMenu(delete)
 
-        let thisDate = app.buttons["Delete This Date"].firstMatch
+        let thisDate = app.buttons["Delete this date"].firstMatch
         XCTAssertTrue(thisDate.exists(within: 5), "a series asks before it goes")
-        XCTAssertTrue(app.buttons["Delete All Dates"].exists)
+        XCTAssertTrue(app.buttons["Delete all dates"].exists)
         thisDate.tap()
         XCTAssertTrue(app.buttons["Undo"].exists(within: 5), "the one date offers itself back")
         XCTAssertTrue(app.collectionViews.staticTexts["Standup"].firstMatch.exists, "and the series is still there")
@@ -341,11 +341,11 @@ final class RepeatTests: PikosUITestCase {
         let tomorrow = app.buttons["Tomorrow"].firstMatch
         XCTAssertTrue(tomorrow.exists(within: Self.timeout), "a repeating page can be sent to a day")
         tapInMenu(tomorrow)
-        let thisDate = app.buttons["This Date"].firstMatch
+        let thisDate = app.buttons["This date"].firstMatch
         XCTAssertTrue(thisDate.exists(within: 5), "a series asks before it moves")
-        XCTAssertTrue(app.buttons["All Dates"].exists)
+        XCTAssertTrue(app.buttons["All dates"].exists)
         XCTAssertFalse(
-            app.buttons["This and Following"].exists, "the series' first date has nothing before it to keep")
+            app.buttons["This and following dates"].exists, "the series' first date has nothing before it to keep")
         thisDate.tap()
 
         let moved = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "moved to Tomorrow")).firstMatch
@@ -375,10 +375,10 @@ final class RepeatTests: PikosUITestCase {
         let tomorrow = app.buttons["Tomorrow"].firstMatch
         XCTAssertTrue(tomorrow.exists(within: Self.timeout))
         tapInMenu(tomorrow)
-        let following = app.buttons["This and Following"].firstMatch
+        let following = app.buttons["This and following dates"].firstMatch
         XCTAssertTrue(following.exists(within: 5), "a date after the first can split the series there")
-        XCTAssertTrue(app.buttons["This Date"].exists)
-        XCTAssertTrue(app.buttons["All Dates"].exists)
+        XCTAssertTrue(app.buttons["This date"].exists)
+        XCTAssertTrue(app.buttons["All dates"].exists)
         following.tap()
 
         XCTAssertTrue(
@@ -401,7 +401,7 @@ final class RepeatTests: PikosUITestCase {
         let tomorrow = app.buttons["Tomorrow"].firstMatch
         XCTAssertTrue(tomorrow.exists(within: Self.timeout))
         tapInMenu(tomorrow)
-        let allDates = app.buttons["All Dates"].firstMatch
+        let allDates = app.buttons["All dates"].firstMatch
         XCTAssertTrue(allDates.exists(within: 5), "a series asks before it moves")
         allDates.tap()
 
@@ -434,7 +434,7 @@ final class RepeatTests: PikosUITestCase {
         XCTAssertTrue(nextWeek.exists(within: 5))
         nextWeek.tap()
 
-        let thisDate = app.buttons["This Date"].firstMatch
+        let thisDate = app.buttons["This date"].firstMatch
         XCTAssertTrue(thisDate.exists(within: 5), "the question follows the sheet rather than being lost with it")
         thisDate.tap()
         let moved = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "This date of “Standup” moved")).firstMatch

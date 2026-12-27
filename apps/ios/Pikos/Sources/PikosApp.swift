@@ -39,6 +39,11 @@ struct PikosApp: App {
         // here because an intent may be what launched the app.
         AppDependencyManager.shared.add { Route.shared }
 
+        // An alert fills its default answer with the tint and writes on it in white, which dark's own
+        // accent is too light for.
+        UIView.appearance(whenContainedInInstancesOf: [UIAlertController.self]).tintColor =
+            UIColor(Color.interactiveFill)
+
         // SwiftUI can't set a search token's ground, and the system's grey is too light for its white
         // text in dark. The app's own is light in light, which only iOS 26 is known to write on in dark ink.
         if #available(iOS 26.0, *) {
@@ -358,15 +363,16 @@ struct RootView: View {
                 ),
                 presenting: store.seriesMove,
                 actions: { move in
-                    Button("This Date") {
+                    Button("This date") {
                         Task { await store.moveDate(of: move.page, to: move.start, end: move.end, saying: move.day) }
                     }
+                    .keyboardShortcut(.defaultAction)
                     if move.canSplit {
-                        Button("This and Following") {
+                        Button("This and following dates") {
                             Task { await store.splitSeries(move) }
                         }
                     }
-                    Button("All Dates") {
+                    Button("All dates") {
                         Task { await store.moveSeries(move) }
                     }
                     Button("Cancel", role: .cancel) {}

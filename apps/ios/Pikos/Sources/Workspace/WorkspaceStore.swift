@@ -58,6 +58,11 @@ public final class WorkspaceStore {
             }
         }
 
+        var isFolder: Bool {
+            if case .folder = self { return true }
+            return false
+        }
+
         /// The Inbox and a folder are read a window at a time; the date views are read whole.
         var listScope: ListScope? {
             switch self {
@@ -230,6 +235,8 @@ public final class WorkspaceStore {
         public let action: Action?
         /// Set on a notice that stays until it's used or closed, and run when it's closed.
         public let onClose: (@MainActor () -> Void)?
+        /// The page a move's Undo puts back, and the date it had.
+        fileprivate let movedFrom: PreviousDate?
 
         /// The one thing worth offering on a notice, usually "Undo".
         public struct Action {
@@ -238,9 +245,16 @@ public final class WorkspaceStore {
         }
 
         public init(_ message: String, action: Action? = nil, onClose: (@MainActor () -> Void)? = nil) {
+            self.init(message, action: action, onClose: onClose, movedFrom: nil)
+        }
+
+        fileprivate init(
+            _ message: String, action: Action?, onClose: (@MainActor () -> Void)? = nil, movedFrom: PreviousDate?
+        ) {
             self.message = message
             self.action = action
             self.onClose = onClose
+            self.movedFrom = movedFrom
         }
 
         // By identity: a closure has no equality, and two notices with the
@@ -250,7 +264,7 @@ public final class WorkspaceStore {
 
     public var notice: Notice?
 
-    /// A repeating page put on a new date, waiting on This Date, This and Following or All Dates.
+    /// A repeating page put on a new date, waiting on This date, This and following dates or All dates.
     struct SeriesMove {
         let page: PageFacts
         let start: String
@@ -529,7 +543,7 @@ public final class WorkspaceStore {
 
                         Complete. Tick its box in the list, on the page, or on the calendar.
 
-                        Repeats. Type something like "team meeting every monday at 9am", or hold a page and choose Repeat. To drop one date, hold it on the calendar, choose Delete, then Delete This Date.
+                        Repeats. Type something like "team meeting every monday at 9am", or hold a page and choose Repeat. To drop one date, hold it on the calendar, choose Delete, then Delete this date.
 
                         Reminders. Pikos reminds you 10 minutes before a scheduled page starts. Change it for one page from the bell at the top of the page, or for every page in Settings › Reminders.
                         """)
@@ -738,6 +752,25 @@ public final class WorkspaceStore {
             nextWindow = window.next
             loadedRows = window.pages.count
             return [Section(id: "all", title: nil, pages: window.pages)]
+        }
+    }
+
+    /// What tomorrow starts with, for a finished day's last line. Nil when tomorrow is empty.
+    func tomorrowLine() async -> String? {
+        guard let workspace else { return nil }
+        let today = DayLabel.today()
+        do {
+            let days = try await workspace.listUpcoming()
+            guard let tomorrow = days.first(where: { DayLabel.isTomorrow($0.date, today: today) }),
+                let first = tomorrow.pages.first
+            else { return nil }
+
+            return FinishedDay.tomorrow(
+                title: first.title, start: first.scheduledStart ?? tomorrow.date, total: tomorrow.pages.count)
+        } catch {
+            // The day's own line still shows; only the look ahead is missing.
+            logQuietly("read what tomorrow starts with", error)
+            return nil
         }
     }
 
@@ -1526,7 +1559,8 @@ public final class WorkspaceStore {
             previousStart: page.scheduledStart, previousEnd: page.scheduledEnd, saying: day)
     }
 
-    /// A page dropped on an hour: the schedule moves, and the notice offers the old one back.
+    /// A page dropped on an hour: the schedule moves, and the notice offers the old one back. While
+    /// that notice is up, moving the same page again keeps the date it had before the first move.
     public func schedule(
         pageId: String, title: String, start: String, end: String?,
         previousStart: String?, previousEnd: String?, saying day: String? = nil
@@ -1540,17 +1574,17 @@ public final class WorkspaceStore {
             await refresh()
             let name = title.isEmpty ? String(localized: "Untitled") : title
             let when = ClockTime.string(of: start) ?? start
+            let lastMove = notice?.movedFrom
+            let isMovedAgain = lastMove?.pageId == pageId
+            let previous =
+                isMovedAgain
+                ? lastMove
+                : PreviousDate(pageId: pageId, start: previousStart, end: previousEnd, rule: nil, canPutBack: true)
             notice = Notice(
                 day.map { String(localized: "“\(name)” moved to \($0)") }
                     ?? String(localized: "“\(name)” at \(when)"),
-                action: Notice.Action(title: String(localized: "Undo")) { [weak self] in
-                    guard let self else { return }
-                    if let previousStart {
-                        await self.setSchedule(pageId: pageId, start: previousStart, end: previousEnd)
-                    } else {
-                        await self.clearDate(pageId: pageId)
-                    }
-                })
+                action: undoDates([previous].compactMap { $0 }),
+                movedFrom: previous)
         } catch {
             fail("change the date", error, id: pageId)
         }
@@ -1730,7 +1764,7 @@ public final class WorkspaceStore {
     }
 
     /// The date a page had before a change, and how it repeated, for the change's Undo.
-    private struct PreviousDate {
+    fileprivate struct PreviousDate {
         let pageId: String
         let start: String?
         let end: String?
@@ -2473,14 +2507,28 @@ public final class WorkspaceStore {
         }
     }
 
-    public func restore(pageId: String) async {
-        guard let workspace else { return }
+    /// Whether the page came back.
+    @discardableResult
+    public func restore(pageId: String) async -> Bool {
+        guard let workspace else { return false }
         do {
             try await workspace.restorePage(id: pageId)
             await refresh()
+            return true
         } catch {
             fail("restore the page", error, id: pageId)
+            return false
         }
+    }
+
+    /// Restore a page from the trash, and say which list it went back to.
+    func restoreFromTrash(_ page: TrashedPage) async {
+        let isRestored = await restore(pageId: page.id)
+        guard isRestored else { return }
+
+        let name = page.title.isEmpty ? String(localized: "Untitled") : page.title
+        let folder = page.folderName ?? String(localized: "Inbox")
+        notice = Notice(String(localized: "Restored “\(name)” to \(folder)"))
     }
 
     /// Destroy one trashed page. There is no undo, so the trash asks first.

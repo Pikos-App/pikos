@@ -200,7 +200,7 @@ final class LargeTextTests: PikosUITestCase {
 
     // qa: IOS-157
     func testAtTheLargestTextAnEmptyListScrollsToItsExample() {
-        relaunchAtTheLargestText()
+        launch(arguments: Self.largestText + Self.inboxNeverUsed)
         showView("Inbox")
         let example = app.buttons["Try “Ideas for the garden #home”"].firstMatch
         XCTAssertTrue(example.exists(within: Self.timeout))

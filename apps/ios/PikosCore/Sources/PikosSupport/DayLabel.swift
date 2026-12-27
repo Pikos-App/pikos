@@ -25,15 +25,17 @@ public enum DayLabel {
         if date == today { return "Today" }
         guard let day = self.date(from: date, in: calendar) else { return date }
 
-        let arithmetic = gregorian(like: calendar)
-        if let todayDate = self.date(from: today, in: calendar),
-            let tomorrow = arithmetic.date(byAdding: .day, value: 1, to: todayDate),
-            arithmetic.isDate(day, inSameDayAs: tomorrow)
-        {
-            return "Tomorrow"
-        }
+        if isTomorrow(date, today: today, calendar: calendar) { return "Tomorrow" }
 
         return day.formatted(.gregorianDay(in: calendar).weekday(.abbreviated).day().month(.abbreviated))
+    }
+
+    /// Whether `date` is the day after `today`, both `YYYY-MM-DD`.
+    public static func isTomorrow(_ date: String, today: String, calendar: Calendar = .current) -> Bool {
+        guard let day = self.date(from: date, in: calendar), let todayDate = self.date(from: today, in: calendar)
+        else { return false }
+
+        return days(from: todayDate, to: day, in: calendar) == 1
     }
 
     /// When a page is, as a sentence's ending: "tomorrow, 3:00pm", "Thu, Dec 17". A day with no

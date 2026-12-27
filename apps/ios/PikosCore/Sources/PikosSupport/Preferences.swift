@@ -101,6 +101,7 @@ public struct Preferences: @unchecked Sendable {
         static let weekStart = "pikos.weekStart"
         static let defaultFolderID = "pikos.defaultFolderId"
         static let starterFolderID = "pikos.starterFolderId"
+        static let inboxHasHeld = "pikos.inboxHasHeld"
         static let remindersEnabled = "pikos.remindersEnabled"
         static let defaultReminderMinutes = "pikos.defaultReminderMinutes"
         /// Followed by the view's id: one order per folder, as the desktop
@@ -199,6 +200,13 @@ public struct Preferences: @unchecked Sendable {
     public var starterFolderID: String? {
         get { store.string(forKey: Key.starterFolderID) }
         set { store.set(newValue, forKey: Key.starterFolderID) }
+    }
+
+    /// The Inbox has held a page, so an empty one has been cleared rather than never used. Not a
+    /// preference, so Reset preferences leaves it.
+    public var inboxHasHeld: Bool {
+        get { store.bool(forKey: Key.inboxHasHeld) }
+        set { store.set(newValue, forKey: Key.inboxHasHeld) }
     }
 
     /// Whether the phone plans local notifications for reminders at all. On by default: a reminder

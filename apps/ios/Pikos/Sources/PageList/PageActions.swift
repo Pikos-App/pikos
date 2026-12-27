@@ -620,10 +620,10 @@ private struct PageActionSheets: ViewModifier {
                 deletionTitle, isPresented: $state.isAskingAboutSeries, titleVisibility: .visible,
                 presenting: state.deletingSeries
             ) { deletion in
-                Button("Delete This Date", role: .destructive) {
+                Button("Delete this date", role: .destructive) {
                     Task { await store.deleteDate(of: deletion.page) }
                 }
-                Button("Delete All Dates", role: .destructive) {
+                Button("Delete all dates", role: .destructive) {
                     Task {
                         await store.trash(pageId: deletion.page.id, title: deletion.page.title)
                         deletion.afterDelete()
@@ -637,7 +637,7 @@ private struct PageActionSheets: ViewModifier {
                 state.closing?.title ?? "", isPresented: $state.isAskingWhatToClose,
                 titleVisibility: .visible, presenting: state.closing
             ) { question in
-                Button(question.oneLabel) {
+                Button("This date") {
                     Task { await OccurrenceActions.resolve(question, scope: .one, in: store) }
                 }
                 Button(question.allLabel) {
@@ -653,6 +653,7 @@ private struct PageActionSheets: ViewModifier {
                 TextField("Title", text: $state.renameText)
                 Button("Cancel", role: .cancel) { state.renaming = nil }
                 Button("Rename") { commitRename() }
+                    .keyboardShortcut(.defaultAction)
             }
     }
 

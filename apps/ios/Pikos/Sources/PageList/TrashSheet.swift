@@ -6,7 +6,8 @@ import SwiftUI
 ///
 /// Delete forever sits behind a swipe and the hold menu, never as a button beside Restore, since
 /// a permanent delete next to a restore is the mis-tap this screen exists to recover from. Both
-/// permanent deletes ask first.
+/// permanent deletes ask first. Restore is a word where the desktop has an icon, since a phone has
+/// no tooltip to name one.
 struct TrashSheet: View {
     @Environment(WorkspaceStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -24,28 +25,31 @@ struct TrashSheet: View {
                 if isLoading {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if pages.isEmpty {
-                    ContentUnavailableView(
-                        "Nothing deleted",
-                        systemImage: "trash",
-                        description: Text(
-                            "Deleted pages appear here for \(store.trashRetentionDays) days."))
+                    EmptyState(String(localized: "Nothing deleted"), systemImage: "trash") {
+                        Text(retentionRule)
+                    }
+                    .frame(maxHeight: .infinity)
                 } else {
                     List {
                         Group {
-                            Section {
-                                ForEach(pages, id: \.id) { page in
-                                    row(page)
-                                }
-                            } footer: {
-                                Text(retentionFooter)
+                            Text(retentionRule)
+                                .font(.footnote)
+                                .foregroundStyle(.textTertiary)
+                                .listRowSeparator(.hidden)
+                            ForEach(pages, id: \.id) { page in
+                                row(page)
                             }
                         }
-                        .pikosFormRows()
+                        .listRowBackground(Color.surfacePrimary)
+                        .listRowSeparatorTint(.borderSecondary)
                     }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
                 }
             }
+            .background(.surfacePrimary)
+            .sheetNotice()
             .navigationTitle("Trash")
-            .pikosFormStyle()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -54,7 +58,10 @@ struct TrashSheet: View {
                 }
                 if hasDestroyablePages {
                     ToolbarItem(placement: .bottomBar) {
-                        Button("Empty trash", role: .destructive) { isAskingToEmpty = true }
+                        Button("Empty trash…", role: .destructive) { isAskingToEmpty = true }
+                            // The bar draws a destructive role in black.
+                            .tint(.statusOverdue)
+                            .foregroundStyle(.statusOverdue)
                     }
                 }
             }
@@ -84,7 +91,8 @@ struct TrashSheet: View {
             } message: {
                 Text(emptyTrashMessage)
             }
-            .task { await load() }
+            // Read again as pages change under it: a restore, or Undo on a delete made just before.
+            .task(id: store.dataVersion) { await load() }
         }
     }
 
@@ -100,18 +108,22 @@ struct TrashSheet: View {
         return rowLayout {
             VStack(alignment: .leading, spacing: 2) {
                 Text(page.displayTitle)
+                    .font(.pkBodyMedium)
+                    .foregroundStyle(.textPrimary)
                     .lineLimit(2)
                 detailLayout {
-                    // Marked visibly, not only to VoiceOver: the retention sentence in the footer isn't true of
-                    // these rows.
-                    if page.isSynced {
-                        Image(systemName: "calendar")
-                            .accessibilityHidden(true)
-                    }
-                    if let folder = page.folderName {
-                        Text(folder)
+                    Text(page.displayFolder)
+                    if !stacks {
+                        Text(verbatim: "·").accessibilityHidden(true)
                     }
                     Text(Self.deletedLabel(page.deletedAt))
+                    // Marked visibly, not only to VoiceOver: the 30-day rule isn't true of these rows.
+                    if page.isSynced {
+                        Text("Synced")
+                            .foregroundStyle(.textTertiary)
+                            .padding(.horizontal, 4)
+                            .background(.surfaceHover, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    }
                 }
                 .font(.caption)
                 .foregroundStyle(.textSecondary)
@@ -147,13 +159,16 @@ struct TrashSheet: View {
             } label: {
                 Label("Restore", systemImage: "arrow.uturn.backward")
             }
-            if !page.isSynced {
-                Button(role: .destructive) {
-                    deletingForever = page
-                } label: {
-                    Label("Delete forever", systemImage: "trash")
+            Divider()
+            Button(role: .destructive) {
+                deletingForever = page
+            } label: {
+                Label("Delete forever…", systemImage: "trash")
+                if page.isSynced {
+                    Text("Delete it in its calendar, or disconnect the calendar first.")
                 }
             }
+            .disabled(page.isSynced)
         }
     }
 
@@ -169,13 +184,13 @@ struct TrashSheet: View {
         let hasCalendarPages = pages.contains(where: \.isSynced)
         return hasCalendarPages
             ? String(
-                localized: "Every page in the trash will be gone for good, except the ones a connected calendar still owns. Those stay so the calendar can't put them back.")
+                localized: "Every page in the trash will be gone for good, except the ones a connected calendar still owns. Those stay so the calendar can’t put them back.")
             : String(localized: "Every page in the trash will be gone for good. You can’t undo this.")
     }
 
     private func accessibleLabel(_ page: TrashedPage) -> String {
         var parts = [page.displayTitle]
-        if let folder = page.folderName { parts.append("in \(folder)") }
+        parts.append("in \(page.displayFolder)")
         parts.append(Self.deletedLabel(page.deletedAt))
         if page.isSynced { parts.append("from a calendar, kept until it is deleted there") }
         return parts.joined(separator: ", ")
@@ -186,10 +201,10 @@ struct TrashSheet: View {
     /// suppresses the upstream event, and destroying it would let the next sync re-create the page.
     /// So the retention sentence holds only for native pages, and the second appears only when a
     /// mirror row is on screen.
-    private var retentionFooter: String {
+    private var retentionRule: String {
         let base = String(localized: "Deleted pages go after \(store.trashRetentionDays) days.")
         guard pages.contains(where: \.isSynced) else { return base }
-        return base + " " + String(localized: "Pages from a calendar stay here until they're deleted in the calendar.")
+        return base + " " + String(localized: "Pages from a calendar stay here until they’re deleted in the calendar.")
     }
 
     /// Any other page comes back as it was, so only a calendar's page has something to ask about.
@@ -202,14 +217,10 @@ struct TrashSheet: View {
     }
 
     private func restore(_ page: TrashedPage) {
-        Task {
-            await store.restore(pageId: page.id)
-            await load()
-        }
+        Task { await store.restoreFromTrash(page) }
     }
 
     private func load() async {
-        isLoading = true
         pages = await store.trashedPages()
         isLoading = false
     }
@@ -255,4 +266,6 @@ extension TrashedPage {
     fileprivate var displayTitle: String {
         title.isEmpty ? String(localized: "Untitled") : title
     }
+
+    fileprivate var displayFolder: String { folderName ?? String(localized: "Inbox") }
 }
