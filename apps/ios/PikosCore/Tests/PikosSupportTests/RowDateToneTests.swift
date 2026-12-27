@@ -8,9 +8,9 @@ final class RowDateToneTests: XCTestCase {
     private let now = "2026-06-15T12:00"
     private let today = "2026-06-15"
 
-    private func page(_ id: String, _ start: String?, isDone: Bool = false) -> PageSummary {
+    private func page(_ id: String, _ start: String?, isClosed: Bool = false) -> PageSummary {
         PageSummary(
-            id: id, folderId: nil, title: id, subtitle: nil, status: isDone ? "done" : "todo", priority: 0, tags: [],
+            id: id, folderId: nil, title: id, subtitle: nil, status: isClosed ? "skipped" : "todo", priority: 0, tags: [],
             sortOrder: 0, scheduledStart: start, scheduledEnd: nil, completedAt: nil, parentId: nil, createdAt: "",
             updatedAt: "", isRecurring: false, scheduleLocked: false)
     }
@@ -21,7 +21,7 @@ final class RowDateToneTests: XCTestCase {
             uniqueKeysWithValues: pages.compactMap { page in
                 page.scheduledStart.map {
                     let tone = RowDateTone.row(
-                        start: $0, isDone: page.status == "done", isNextDue: page.id == nextId, today: today)
+                        start: $0, isClosed: page.pageStatus.isClosed, isNextDue: page.id == nextId, today: today)
                     return (page.id, tone)
                 }
             })
@@ -50,7 +50,7 @@ final class RowDateToneTests: XCTestCase {
         XCTAssertEqual(
             tones([
                 page("past today", "2026-06-15T09:00:00"),
-                page("done later", "2026-06-15T17:00:00", isDone: true),
+                page("done later", "2026-06-15T17:00:00", isClosed: true),
                 page("all-day today", "2026-06-15"),
                 page("second all-day", "2026-06-15"),
             ]),
@@ -60,16 +60,16 @@ final class RowDateToneTests: XCTestCase {
     }
 
     func testACompletedPagesDateIsGreyEvenFromAnEarlierDay() {
-        XCTAssertEqual(tones([page("done earlier", "2026-06-10", isDone: true)]), ["done earlier": .quiet])
+        XCTAssertEqual(tones([page("done earlier", "2026-06-10", isClosed: true)]), ["done earlier": .quiet])
     }
 
     func testAnOpenPagesOwnDateIsRedOnlyOnceItsLastDayIsPast() {
-        func chip(_ start: String, _ end: String? = nil, isDone: Bool = false) -> RowDateTone {
-            RowDateTone.chip(start: start, end: end, isDone: isDone, today: today)
+        func chip(_ start: String, _ end: String? = nil, isClosed: Bool = false) -> RowDateTone {
+            RowDateTone.chip(start: start, end: end, isClosed: isClosed, today: today)
         }
         XCTAssertEqual(chip("2026-06-14"), .overdue)
         XCTAssertEqual(chip("2026-06-14T09:00:00", "2026-06-14T10:00:00"), .overdue)
-        XCTAssertEqual(chip("2026-06-14", isDone: true), .quiet)
+        XCTAssertEqual(chip("2026-06-14", isClosed: true), .quiet)
         XCTAssertEqual(chip("2026-06-14", "2026-06-16"), .quiet)
         XCTAssertEqual(chip("2026-06-15T07:00:00"), .quiet)
     }

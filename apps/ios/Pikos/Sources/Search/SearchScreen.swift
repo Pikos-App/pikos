@@ -270,7 +270,7 @@ private struct ResultRow: View {
     var body: some View {
         let titleLine = AnyLayout.titleAndDate(at: typeSize)
         HStack(alignment: .top, spacing: 0) {
-            CompletionToggle(pageTitle: page.title, isDone: page.isDone, priority: PagePriority(stored: page.priority)) { _ in
+            CompletionToggle(pageTitle: page.title, status: page.pageStatus, priority: PagePriority(stored: page.priority)) { _ in
                 Task { await OccurrenceActions.toggleDone(page, asking: $actions, in: store) }
             }
             Button {
@@ -279,9 +279,9 @@ private struct ResultRow: View {
                 VStack(alignment: .leading, spacing: 3) {
                     titleLine {
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            PriorityWithoutColor(page.priority, isDone: page.isDone)
+                            PriorityWithoutColor(page.priority, isClosed: page.pageStatus.isClosed)
                             Text(highlighted(displayTitle, terms: titleTerms, font: .pkBodyMedium))
-                                .foregroundStyle(page.isDone ? Color.textTertiary : Color.textPrimary)
+                                .foregroundStyle(page.pageStatus.isClosed ? Color.textTertiary : Color.textPrimary)
                                 .lineLimit(2)
                         }
                         .font(.pkBody)
@@ -290,7 +290,7 @@ private struct ResultRow: View {
                             ScheduleLabel(
                                 iso: scheduledStart, end: page.scheduledEnd,
                                 tone: .row(
-                                    start: scheduledStart, isDone: page.isDone, isNextDue: false,
+                                    start: scheduledStart, isClosed: page.pageStatus.isClosed, isNextDue: false,
                                     today: DayLabel.today(now: route.today)),
                                 today: route.today)
                         }
@@ -310,7 +310,7 @@ private struct ResultRow: View {
             .buttonStyle(PressableRowStyle())
             .accessibilityLabel(displayTitle)
             .accessibilityValue(
-                [detail?.text, page.isDone ? String(localized: "Completed") : nil]
+                [detail?.text, page.pageStatus.spoken]
                     .compactMap { $0 }
                     .joined(separator: ", "))
         }

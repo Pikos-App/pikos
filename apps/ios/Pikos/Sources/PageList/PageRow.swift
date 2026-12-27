@@ -8,16 +8,16 @@ import SwiftUI
 /// reliably receive the tap.
 struct CompletionToggle: View {
     let pageTitle: String
-    let isDone: Bool
+    let status: PageStatus
     var priority: PagePriority? = nil
     var textStyle: Font.TextStyle = .callout
     let onToggle: (Bool) -> Void
 
     var body: some View {
         Button {
-            onToggle(!isDone)
+            onToggle(!status.isClosed)
         } label: {
-            TaskCheckboxMark(isDone: isDone, stroke: stroke, size: 19, beside: textStyle)
+            TaskCheckboxMark(status: status, stroke: stroke, size: 19, beside: textStyle)
                 .modifier(CheckboxSlot())
         }
         .buttonStyle(.plain)
@@ -25,21 +25,31 @@ struct CompletionToggle: View {
         .contentShape(Rectangle())
         // Ahead of the row's hold menu and drag, which made a plain button's tap wait about half a
         // second on a phone. The button stays for VoiceOver, which activates it directly.
-        .highPriorityGesture(TapGesture().onEnded { onToggle(!isDone) })
+        .highPriorityGesture(TapGesture().onEnded { onToggle(!status.isClosed) })
         .accessibilityLabel(markLabel)
         .accessibilityInputLabels([spokenCommand, markLabel])
-        .accessibilityValue(priority.map { "\($0.name) priority" } ?? "")
-        .accessibilityAddTraits(isDone ? .isSelected : [])
+        .accessibilityValue(spokenValue)
+        .accessibilityAddTraits(status == .done ? .isSelected : [])
     }
 
     private var markLabel: String {
-        isDone ? String(localized: "Mark as not done") : String(localized: "Mark as done")
+        switch status {
+        case .open: return String(localized: "Mark as done")
+        case .done: return String(localized: "Mark as not done")
+        case .skipped: return String(localized: "Reopen")
+        }
+    }
+
+    private var spokenValue: String {
+        let skipped = status == .skipped ? status.spoken : nil
+
+        return [skipped, priority.map { "\($0.name) priority" }].compactMap { $0 }.joined(separator: ", ")
     }
 
     private var spokenCommand: String {
         let title = pageTitle.isEmpty ? String(localized: "Untitled") : pageTitle
 
-        return isDone ? String(localized: "Reopen \(title)") : String(localized: "Complete \(title)")
+        return status.isClosed ? String(localized: "Reopen \(title)") : String(localized: "Complete \(title)")
     }
 
     private var stroke: Color {
@@ -52,8 +62,8 @@ struct CompletionToggle: View {
 }
 
 extension PriorityWithoutColor {
-    init(_ stored: Int64, isDone: Bool) {
-        self.init(stored: stored, isDone: isDone, color: PagePriority(stored: stored)?.textColor ?? .textPrimary)
+    init(_ stored: Int64, isClosed: Bool) {
+        self.init(stored: stored, isClosed: isClosed, color: PagePriority(stored: stored)?.textColor ?? .textPrimary)
     }
 }
 
@@ -120,7 +130,7 @@ struct PageRow: View {
     @Environment(Route.self) private var route
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var isDone: Bool { page.status == "done" }
+    private var isClosed: Bool { page.pageStatus.isClosed }
     private var displayTitle: String { page.title.isEmpty ? String(localized: "Untitled") : page.title }
 
     var body: some View {
@@ -129,9 +139,9 @@ struct PageRow: View {
         VStack(alignment: .leading, spacing: 3) {
             titleLine {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    PriorityWithoutColor(page.priority, isDone: isDone)
+                    PriorityWithoutColor(page.priority, isClosed: isClosed)
                     Text(displayTitle)
-                        .foregroundStyle(isDone ? Color.textTertiary : Color.textPrimary)
+                        .foregroundStyle(isClosed ? Color.textTertiary : Color.textPrimary)
                         .lineLimit(2)
                 }
                 .font(.pkBodyMedium)
@@ -140,7 +150,7 @@ struct PageRow: View {
                 }
                 if let scheduled = page.scheduledStart {
                     let tone = RowDateTone.row(
-                        start: scheduled, isDone: isDone, isNextDue: isNextDue, today: DayLabel.today(now: route.today))
+                        start: scheduled, isClosed: isClosed, isNextDue: isNextDue, today: DayLabel.today(now: route.today))
                     let label = ScheduleLabel(iso: scheduled, end: page.scheduledEnd, tone: tone, today: route.today)
                     if let dateActions, !page.scheduleLocked {
                         Menu {

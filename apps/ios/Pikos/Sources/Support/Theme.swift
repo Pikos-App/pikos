@@ -151,39 +151,47 @@ struct FolderDot: View {
     }
 }
 
-/// The square checkbox the desktop draws, with its stroke carrying priority while open. It grows as
-/// the `beside` style does.
+/// The square checkbox the desktop draws, with its stroke carrying priority while open, a tick once
+/// done and a dash once skipped. It grows as the `beside` style does.
 struct TaskCheckboxMark: View {
-    private let isDone: Bool
+    private let status: PageStatus
     private let stroke: Color
     @ScaledMetric private var size: CGFloat
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(isDone: Bool, stroke: Color = .borderControl, size: CGFloat, beside textStyle: Font.TextStyle) {
-        self.isDone = isDone
+    init(status: PageStatus, stroke: Color = .borderControl, size: CGFloat, beside textStyle: Font.TextStyle) {
+        self.status = status
         self.stroke = stroke
         _size = ScaledMetric(wrappedValue: size, relativeTo: textStyle)
     }
 
     var body: some View {
         RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
-            .strokeBorder(isDone ? Color.clear : stroke, lineWidth: max(1.5, size * 0.075))
+            .strokeBorder(outline, lineWidth: max(1.5, size * 0.075))
             .background(
                 RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
-                    .fill(isDone ? Color.textTertiary.opacity(0.55) : Color.clear)
+                    .fill(status == .done ? Color.textTertiary.opacity(0.55) : Color.clear)
             )
             .overlay {
-                if isDone {
-                    Image(systemName: "checkmark")
+                if status.isClosed {
+                    Image(systemName: status == .skipped ? "minus" : "checkmark")
                         .font(.system(size: size * 0.55, weight: .bold))
-                        // access-ok: on the tick's grey fill, as the desktop draws it.
-                        .foregroundStyle(.white)
+                        // access-ok: white is on the tick's grey fill, as the desktop draws it.
+                        .foregroundStyle(status == .skipped ? Color.textTertiary : .white)
                         .transition(
                             reduceMotion ? .opacity : .scale(scale: 0.4).combined(with: .opacity))
                 }
             }
             .frame(width: size, height: size)
-            .animation(.pkQuick, value: isDone)
+            .animation(.pkQuick, value: status)
+    }
+
+    private var outline: Color {
+        switch status {
+        case .open: return stroke
+        case .done: return .clear
+        case .skipped: return .textTertiary.opacity(0.55)
+        }
     }
 }

@@ -36,7 +36,7 @@ struct EditorHeader: View {
     /// a ticked row for a beat before it re-reads, and the page waited on that re-read, so the box
     /// took about a second to fill. Cleared when the stored status changes, so a change from sync
     /// still shows.
-    @State private var tickedTo: Bool?
+    @State private var tickedTo: PageStatus?
 
     @ScaledMetric(relativeTo: .title) private var checkboxSide: CGFloat = 26
 
@@ -46,7 +46,7 @@ struct EditorHeader: View {
     }
 
     private var facts: PageFacts { PageFacts(page) }
-    private var isDone: Bool { tickedTo ?? facts.isDone }
+    private var status: PageStatus { tickedTo ?? facts.pageStatus }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -55,17 +55,17 @@ struct EditorHeader: View {
             // field has no baseline of its own, so "Untitled" fell below the box.
             HStack(alignment: .top, spacing: 10) {
                 CompletionToggle(
-                    pageTitle: title.typed, isDone: isDone, priority: PagePriority(stored: page.priority), textStyle: .title
+                    pageTitle: title.typed, status: status, priority: PagePriority(stored: page.priority), textStyle: .title
                 ) { done in
                     // A repeating page advances instead of finishing, so it waits for the write.
-                    if !facts.isRecurring { tickedTo = done }
+                    if !facts.isRecurring { tickedTo = done ? .done : .open }
                     Task {
                         if facts.isRecurring {
                             await OccurrenceActions.toggleDone(facts, asking: $actions, in: store)
                         } else {
                             await store.setStatus(pageId: page.id, done: done)
                         }
-                        tickedTo = await store.page(id: page.id).map { $0.status == "done" }
+                        tickedTo = await store.page(id: page.id)?.pageStatus
                     }
                 }
                 .frame(width: checkboxSide, height: checkboxSide)
@@ -77,7 +77,7 @@ struct EditorHeader: View {
                 )
                 .font(.pkDisplay)
                 .tracking(-0.4)
-                .foregroundStyle(isDone ? Color.textTertiary : Color.textPrimary)
+                .foregroundStyle(status.isClosed ? Color.textTertiary : Color.textPrimary)
                 .lineLimit(1...4)
                 .focused(focus, equals: .title)
                 .submitLabel(.next)
@@ -214,7 +214,7 @@ struct EditorHeader: View {
         let date = ScheduleLabel(
             iso: String(start.prefix(10)), end: page.scheduledEnd.map { String($0.prefix(10)) },
             tone: .chip(
-                start: start, end: page.scheduledEnd, isDone: isDone, today: DayLabel.today(now: route.today)),
+                start: start, end: page.scheduledEnd, isClosed: status.isClosed, today: DayLabel.today(now: route.today)),
             today: route.today)
 
         return Button {

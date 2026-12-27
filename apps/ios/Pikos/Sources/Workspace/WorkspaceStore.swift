@@ -312,6 +312,7 @@ public final class WorkspaceStore {
             isCompletedExpanded = false
             completedPages = []
             completedTotal = 0
+            completedDone = 0
             hasLoadedCompleted = false
             loadedRows = 0
             nextWindow = nil
@@ -325,9 +326,12 @@ public final class WorkspaceStore {
     /// list.
     public private(set) var completedPages: [PageSummary] = []
 
-    /// How many finished pages this view has in total, which is usually more
+    /// How many done and skipped pages this view has in total, which is usually more
     /// than `completedPages.count`. The difference is what "Show more" is for.
     public private(set) var completedTotal: UInt32 = 0
+
+    /// The done ones alone, which is the count beside Completed.
+    public private(set) var completedDone: UInt32 = 0
 
     /// Whether the Completed section is open. Held here rather than by the list screen because it
     /// changes with what the section has loaded: while the screen owned it, a scope switch dropped
@@ -890,6 +894,7 @@ public final class WorkspaceStore {
             // A view switch while the read was out: these rows are the old view's.
             guard scope == asked else { return }
             completedTotal = result.total
+            completedDone = result.done
             if replacing {
                 completedPages = result.pages
             } else {
@@ -1934,7 +1939,7 @@ public final class WorkspaceStore {
             let page = try await workspace.getPage(id: pageId)
             guard page.isRecurring else { return }
 
-            let next = page.status == "done" ? nil : page.scheduledStart
+            let next = page.pageStatus.isClosed ? nil : page.scheduledStart
             let spoken =
                 next.map { String(localized: "Done. Next: \(DayLabel.short(String($0.prefix(10))))") }
                 ?? String(localized: "Done")
@@ -1968,12 +1973,12 @@ public final class WorkspaceStore {
 
     /// Finish every selected page. The batch verbs exist for select mode and use the same workspace
     /// call as the single verb, so a repeating page still advances; the list re-reads once at the
-    /// end. A page already done is left out, or Undo would reopen it.
+    /// end. A page already done or skipped is left out, or Undo would reopen it.
     public func completePages(_ pages: [PageSummary]) async {
         guard let workspace else { return }
         var finished: [FinishedPage] = []
         var anyFailed = false
-        for page in pages where page.status != "done" {
+        for page in pages where !page.pageStatus.isClosed {
             do {
                 // Read fresh, since it's the date the workspace is about to complete.
                 let date = page.isRecurring ? try await workspace.getPage(id: page.id).scheduledStart : nil
@@ -1993,15 +1998,86 @@ public final class WorkspaceStore {
             finished.count == 1
                 ? String(localized: "Completed 1 page")
                 : String(localized: "Completed \(finished.count) pages"),
-            action: Notice.Action(title: String(localized: "Undo")) { [weak self, finished] in
-                await self?.reopen(finished)
-            })
+            action: undoClosing(finished))
+    }
+
+    /// Skip every open page of a selection. A repeating page skips one date and never asks how far
+    /// back to go, since the question has room for one page.
+    public func skipPages(_ pages: [PageSummary]) async {
+        guard let workspace else { return }
+        var skipped: [FinishedPage] = []
+        for page in pages where PageFacts(page).canSkip {
+            do {
+                let date = try await workspace.skipPage(pageId: page.id)
+                skipped.append(FinishedPage(pageId: page.id, occurrenceDate: date))
+            } catch {
+                fail("skip a page", error, id: page.id)
+            }
+        }
+        await refresh()
+        guard !skipped.isEmpty else { return }
+
+        landings += 1
+        notice = Notice(
+            skipped.count == 1
+                ? String(localized: "Skipped 1 page")
+                : String(localized: "Skipped \(skipped.count) pages"),
+            action: undoClosing(skipped))
+    }
+
+    /// Let one page that doesn't repeat go. It stays under Completed, and Undo reopens it.
+    func skip(_ page: PageFacts) async {
+        guard let workspace else { return }
+        do {
+            let date = try await workspace.skipPage(pageId: page.id)
+            landings += 1
+            await refresh()
+            noticeSkipped(page, [FinishedPage(pageId: page.id, occurrenceDate: date)])
+        } catch {
+            fail("skip the page", error, id: page.id)
+        }
+    }
+
+    /// Skip this date of a series, and every open day before today when `backlog` holds them.
+    func skipDates(of page: PageFacts, andBacklog backlog: [String]) async {
+        guard let workspace, let date = page.occurrenceDate, let start = page.scheduledStart else { return }
+        var skipped: [String] = []
+        do {
+            let first = try await workspace.skipRecurringOccurrence(
+                pageId: page.id,
+                occurrence: Occurrence(originalDate: date, scheduledStart: start, scheduledEnd: page.scheduledEnd))
+            if let first { skipped.append(first) }
+            skipped += try await workspace.skipOccurrencesToToday(
+                pageId: page.id, maxSteps: UInt32(backlog.count))
+            landings += 1
+        } catch {
+            fail("skip a date of the page", error, id: page.id)
+        }
+        await refresh()
+        guard !skipped.isEmpty else { return }
+
+        noticeSkipped(page, skipped.map { FinishedPage(pageId: page.id, occurrenceDate: $0) })
+    }
+
+    private func noticeSkipped(_ page: PageFacts, _ skipped: [FinishedPage]) {
+        let title = page.title.isEmpty ? String(localized: "Untitled") : page.title
+        notice = Notice(
+            skipped.count == 1
+                ? String(localized: "Skipped “\(title)”")
+                : String(localized: "Skipped \(skipped.count) dates of “\(title)”"),
+            action: undoClosing(skipped))
+    }
+
+    private func undoClosing(_ closed: [FinishedPage]) -> Notice.Action {
+        Notice.Action(title: String(localized: "Undo")) { [weak self] in
+            await self?.reopen(closed)
+        }
     }
 
     private struct FinishedPage {
         let pageId: String
-        /// The one date finished on a repeating page. Reopening the page itself would take back its
-        /// newest finished date, which can be a later one ticked on the calendar.
+        /// The one date finished or skipped on a repeating page. Reopening the page itself would take
+        /// back its newest closed date, which can be a later one ticked on the calendar.
         let occurrenceDate: String?
     }
 
@@ -2244,33 +2320,33 @@ public final class WorkspaceStore {
         }
     }
 
-    /// Delete one date of a repeating page, the head's own included, as a skip: the series goes
-    /// on from its next date and Undo puts the date back.
+    /// Delete one date of a repeating page, the head's own included, which leaves no page behind: the
+    /// series goes on from its next date and Undo puts the date back.
     func deleteDate(of page: PageFacts) async {
         guard let workspace, let date = page.occurrenceDate else { return }
         let pageId = page.id
         let title = page.title.isEmpty ? String(localized: "Untitled") : page.title
         do {
-            let skipped = try await workspace.skipOccurrences(pageId: pageId, dates: [date])
+            let deleted = try await workspace.deleteOccurrences(pageId: pageId, dates: [date])
             await refresh()
-            guard !skipped.isEmpty else { return }
+            guard !deleted.isEmpty else { return }
             notice = Notice(
                 String(localized: "Deleted this date of “\(title)”"),
                 action: Notice.Action(title: String(localized: "Undo")) { [weak self] in
-                    await self?.unskipOccurrences(pageId: pageId, dates: skipped)
+                    await self?.restoreDates(pageId: pageId, dates: deleted)
                 })
         } catch {
             fail("delete one date of the page", error, id: pageId)
         }
     }
 
-    public func unskipOccurrences(pageId: String, dates: [String]) async {
+    private func restoreDates(pageId: String, dates: [String]) async {
         guard let workspace, !dates.isEmpty else { return }
         do {
-            try await workspace.unskipOccurrences(pageId: pageId, dates: dates)
+            try await workspace.restoreOccurrences(pageId: pageId, dates: dates)
             await refresh()
         } catch {
-            fail("undo the skip", error, id: pageId)
+            fail("put back a deleted date", error, id: pageId)
         }
     }
 

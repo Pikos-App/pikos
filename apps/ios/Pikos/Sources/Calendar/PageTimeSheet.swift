@@ -14,7 +14,7 @@ struct PageTimeSheet: View {
         let id: String?
         let title: String
         let folderId: String?
-        let isDone: Bool
+        let status: PageStatus
         let isRecurring: Bool
     }
 
@@ -52,7 +52,7 @@ struct PageTimeSheet: View {
         let start: String
         let end: String?
         let folderId: String?
-        let isDone: Bool
+        let status: PageStatus
         let isRecurring: Bool
     }
 
@@ -73,7 +73,7 @@ struct PageTimeSheet: View {
     init(page: PageFacts, onChange: @escaping (PageSchedule) -> Void) {
         self.init(
             page: Subject(
-                id: page.id, title: page.title, folderId: page.folderId, isDone: page.isDone,
+                id: page.id, title: page.title, folderId: page.folderId, status: page.pageStatus,
                 isRecurring: page.isRecurring),
             schedule: PageSchedule(start: page.scheduledStart ?? DayLabel.today(), end: page.scheduledEnd),
             onChange: onChange)
@@ -315,7 +315,7 @@ struct PageTimeSheet: View {
             title: block.title, time: time,
             tint: CalendarPalette.tint(
                 folderId: block.folderId, colors: CalendarPalette.folderColors(store.folders)),
-            isDone: block.isDone, height: frame.height, showsCheckbox: false, isRecurring: block.isRecurring
+            status: block.status, height: frame.height, showsCheckbox: false, isRecurring: block.isRecurring
         )
         .overlay {
             if isOwn {
@@ -352,14 +352,14 @@ struct PageTimeSheet: View {
             .map {
                 Block(
                     id: $0.key, createdAt: $0.createdAt, title: $0.title, start: $0.scheduledStart,
-                    end: $0.scheduledEnd, folderId: $0.folderId, isDone: $0.status == "done",
+                    end: $0.scheduledEnd, folderId: $0.folderId, status: $0.pageStatus,
                     isRecurring: $0.isRecurring)
             }
         if isTimed {
             blocks.append(
                 Block(
                     id: Self.ownBlock, createdAt: "", title: page.title, start: start, end: end,
-                    folderId: page.folderId, isDone: page.isDone, isRecurring: page.isRecurring))
+                    folderId: page.folderId, status: page.status, isRecurring: page.isRecurring))
         }
         return blocks
     }

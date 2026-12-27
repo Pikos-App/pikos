@@ -8,7 +8,7 @@ struct CalendarBlockView: View {
     let title: String
     let time: String?
     let tint: Color
-    let isDone: Bool
+    let status: PageStatus
     let height: CGFloat
     var showsText = true
     var showsCheckbox = true
@@ -58,7 +58,7 @@ struct CalendarBlockView: View {
         }
         .clipShape(shape)
         .overlay(shape.strokeBorder(.surfacePrimary.opacity(0.7), lineWidth: 1))
-        .opacity(isDone ? 0.5 : 1)
+        .opacity(status.isClosed ? 0.5 : 1)
     }
 
     @ViewBuilder
@@ -69,7 +69,7 @@ struct CalendarBlockView: View {
                 .foregroundStyle(Color(CalendarBlockColor.detail))
                 .frame(width: markSize, height: markSize)
         } else if showsCheckbox {
-            TaskCheckboxMark(isDone: isDone, stroke: tint, size: 12, beside: .caption)
+            TaskCheckboxMark(status: status, stroke: tint, size: 12, beside: .caption)
                 .frame(width: markSize + 10, height: markSize + 10)
                 .contentShape(Rectangle())
                 .onTapGesture { onToggle?() }

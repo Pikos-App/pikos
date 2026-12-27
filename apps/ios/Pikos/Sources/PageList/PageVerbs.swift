@@ -18,15 +18,25 @@ struct PageVerbs {
     }
 
     var all: [Verb] {
-        completion + dateVerbs + repeatVerbs + priorityVerbs + filingVerbs + pageVerbs
+        completion + skipVerbs + dateVerbs + repeatVerbs + priorityVerbs + filingVerbs + pageVerbs
     }
 
     private var completion: [Verb] {
         guard !page.waitsForEarlierDay else { return [] }
 
         return [
-            Verb(name: page.isDone ? String(localized: "Reopen") : String(localized: "Complete")) {
+            Verb(name: page.pageStatus.isClosed ? String(localized: "Reopen") : String(localized: "Complete")) {
                 Task { await OccurrenceActions.toggleDone(page, asking: $state, in: store) }
+            }
+        ]
+    }
+
+    private var skipVerbs: [Verb] {
+        guard page.canSkip else { return [] }
+
+        return [
+            Verb(name: String(localized: "Skip")) {
+                Task { await OccurrenceActions.skip(page, asking: $state, in: store) }
             }
         ]
     }

@@ -76,7 +76,7 @@ struct NowEntry: TimelineEntry {
 /// Today's open pages and the plan they make at an instant. Shared with the Start focus control.
 enum NowSource {
     static func pages() async throws -> [PageSummary] {
-        try await WidgetWorkspace.open().listToday().filter { $0.status != "done" }
+        try await WidgetWorkspace.open().listToday().filter { !$0.pageStatus.isClosed }
     }
 
     static func plan(_ pages: [PageSummary], at now: Date) -> NowPlan {

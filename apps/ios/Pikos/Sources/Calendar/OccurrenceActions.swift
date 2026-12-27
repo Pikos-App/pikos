@@ -2,7 +2,7 @@ import PikosCore
 import PikosSupport
 import SwiftUI
 
-/// Finishing a page from any checkbox or hold menu. One date of a series is finished as
+/// Finishing or skipping a page from any checkbox or hold menu. One date of a series is closed as
 /// that date, and asks first when earlier days are still open.
 @MainActor
 enum OccurrenceActions {
@@ -11,16 +11,41 @@ enum OccurrenceActions {
         case all
     }
 
+    enum Gesture {
+        case complete
+        case skip
+    }
+
     /// Held rather than acted on, because ticking last Monday's standup with three earlier Mondays
     /// open is ambiguous.
     struct ScopeQuestion {
+        let gesture: Gesture
         let page: PageFacts
         /// Open days before today, oldest first, not counting this one.
         let backlog: [String]
 
         var title: String {
             let name = "“\(page.title.isEmpty ? "Untitled" : page.title)”"
-            return "Mark \(name) done for \(DayLabel.short(page.occurrenceDate ?? ""))?"
+            let day = DayLabel.short(page.occurrenceDate ?? "")
+
+            switch gesture {
+            case .complete: return "Mark \(name) done for \(day)?"
+            case .skip: return "Skip \(name) on \(day)?"
+            }
+        }
+
+        var oneLabel: String {
+            switch gesture {
+            case .complete: return String(localized: "Just this one")
+            case .skip: return String(localized: "This date")
+            }
+        }
+
+        var allLabel: String {
+            switch gesture {
+            case .complete: return String(localized: "This and everything before today")
+            case .skip: return String(localized: "All \(backlog.count + 1) open days")
+            }
         }
 
         /// Every day the second choice acts on, so its count can be checked. Three named at most,
@@ -39,9 +64,10 @@ enum OccurrenceActions {
     static func toggleDone(
         _ page: PageFacts, asking state: Binding<PageActionState>, in store: WorkspaceStore
     ) async {
-        let finishesOneDate = page.actsOnOneDate && !page.isDone
+        let isOpen = !page.pageStatus.isClosed
+        let finishesOneDate = page.actsOnOneDate && isOpen
         guard finishesOneDate else {
-            await store.setStatus(pageId: page.id, done: !page.isDone)
+            await store.setStatus(pageId: page.id, done: isOpen)
             return
         }
 
@@ -49,12 +75,35 @@ enum OccurrenceActions {
         if backlog.isEmpty {
             await store.completeOccurrences(page, andBacklog: [])
         } else {
-            state.wrappedValue.completing = ScopeQuestion(page: page, backlog: backlog)
+            state.wrappedValue.closing = ScopeQuestion(gesture: .complete, page: page, backlog: backlog)
+        }
+    }
+
+    /// Asks only for a date before today, as the Mac does: a skip of today or later is of that date.
+    static func skip(
+        _ page: PageFacts, asking state: Binding<PageActionState>, in store: WorkspaceStore
+    ) async {
+        guard page.actsOnOneDate else {
+            await store.skip(page)
+            return
+        }
+
+        let isOverdue = page.occurrenceDate.map { $0 < DayLabel.today() } ?? false
+        let backlog = isOverdue ? await store.backlog(behind: page) : []
+        if backlog.isEmpty {
+            await store.skipDates(of: page, andBacklog: [])
+        } else {
+            state.wrappedValue.closing = ScopeQuestion(gesture: .skip, page: page, backlog: backlog)
         }
     }
 
     static func resolve(_ question: ScopeQuestion, scope: Scope, in store: WorkspaceStore) async {
-        await store.completeOccurrences(question.page, andBacklog: scope == .all ? question.backlog : [])
+        let backlog = scope == .all ? question.backlog : []
+
+        switch question.gesture {
+        case .complete: await store.completeOccurrences(question.page, andBacklog: backlog)
+        case .skip: await store.skipDates(of: question.page, andBacklog: backlog)
+        }
     }
 }
 

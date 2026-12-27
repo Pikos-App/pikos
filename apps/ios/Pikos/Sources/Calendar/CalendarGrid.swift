@@ -200,14 +200,14 @@ struct CalendarGrid: View {
         let covered = CalendarGeometry.covered(by: bar, of: days)
         let entry = allDayEntry(bar, from: covered.first ?? "")
         let tint = entry.map(color(for:)) ?? CalendarPalette.unfiled
-        let done = entry?.status == "done"
+        let status = entry?.pageStatus ?? .open
         let shape = UnevenRoundedRectangle(
             topLeadingRadius: bar.continuesLeft ? 0 : 3, bottomLeadingRadius: bar.continuesLeft ? 0 : 3,
             bottomTrailingRadius: bar.continuesRight ? 0 : 4, topTrailingRadius: bar.continuesRight ? 0 : 4)
 
         return HStack(spacing: 5) {
             if let entry, !entry.isRecurring {
-                TaskCheckboxMark(isDone: done, stroke: tint, size: 11, beside: .caption)
+                TaskCheckboxMark(status: status, stroke: tint, size: 11, beside: .caption)
             }
             Text(entry.map { $0.title.isEmpty ? String(localized: "Untitled") : $0.title } ?? "")
                 .font(.system(.caption, weight: .medium))
@@ -228,7 +228,7 @@ struct CalendarGrid: View {
             if !bar.continuesLeft { Rectangle().fill(tint).frame(width: 2) }
         }
         .clipShape(shape)
-        .opacity(done ? 0.5 : 1)
+        .opacity(status.isClosed ? 0.5 : 1)
         .offset(
             x: columnWidth * CGFloat(bar.startCol) + 1.5,
             y: CGFloat(bar.row) * metrics.allDayRowHeight)
@@ -515,7 +515,7 @@ struct CalendarGrid: View {
                         time: CalendarPalette.timeLabel(
                             start: entry.scheduledStart, end: columnWidth < 150 ? nil : entry.scheduledEnd),
                         tint: color(for: entry),
-                        isDone: entry.status == "done",
+                        status: entry.pageStatus,
                         height: placed.height,
                         showsText: slot.width >= Self.minimumTextWidth,
                         showsCheckbox: !PageFacts(entry).waitsForEarlierDay,
@@ -891,7 +891,7 @@ private struct LiftableBlock: ViewModifier {
             content.onDrag {
                 drag.itemProvider(for: page)
             } preview: {
-                PageDragPreview(title: page.title, isDone: page.isDone)
+                PageDragPreview(title: page.title, status: page.pageStatus)
             }
         } else {
             content

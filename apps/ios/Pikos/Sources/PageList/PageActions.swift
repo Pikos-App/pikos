@@ -74,7 +74,7 @@ struct PageFacts: Identifiable, Hashable {
         scheduleLocked = entry.scheduleLocked
         occurrenceDate = entry.originalDate ?? String(entry.scheduledStart.prefix(10))
         isCalendarBlock = true
-        waitsForEarlierDay = entry.isRecurring && entry.status != "done" && !entry.canCompleteOccurrence
+        waitsForEarlierDay = entry.isRecurring && !entry.pageStatus.isClosed && !entry.canCompleteOccurrence
     }
 
     init(_ hit: SearchHit) {
@@ -93,7 +93,10 @@ struct PageFacts: Identifiable, Hashable {
         waitsForEarlierDay = false
     }
 
-    var isDone: Bool { status == "done" }
+    var pageStatus: PageStatus { PageStatus(stored: status) }
+
+    /// Only an open page. A connected calendar's series is skipped a date at a time, from its block.
+    var canSkip: Bool { !pageStatus.isClosed && (!isRecurring || actsOnOneDate) }
 
     /// A repeating page is sent to a day one date at a time; a calendar's page belongs to the
     /// calendar.
@@ -149,12 +152,12 @@ struct PageActionState {
         let afterDelete: () -> Void
     }
 
-    /// A date whose Complete was chosen with earlier days still open.
-    var completing: OccurrenceActions.ScopeQuestion?
+    /// A date whose Complete or Skip was chosen with earlier days still open.
+    var closing: OccurrenceActions.ScopeQuestion?
 
-    var isAskingWhatToComplete: Bool {
-        get { completing != nil }
-        set { if !newValue { completing = nil } }
+    var isAskingWhatToClose: Bool {
+        get { closing != nil }
+        set { if !newValue { closing = nil } }
     }
 
     /// A page written out and waiting for the share sheet.
@@ -238,7 +241,7 @@ struct PageActionsMenu: View {
 
     /// The day itself, never Today or Tomorrow, which are the names of two buttons under it.
     private var dateHeader: String? {
-        guard page.actsOnOneDate, !page.isDone, let start = page.scheduledStart else { return nil }
+        guard page.actsOnOneDate, !page.pageStatus.isClosed, let start = page.scheduledStart else { return nil }
 
         let day = DayLabel.short(String(start.prefix(10)))
 
@@ -261,7 +264,9 @@ struct PageActionsMenu: View {
             Button {
                 Task { await OccurrenceActions.toggleDone(page, asking: $state, in: store) }
             } label: {
-                Label(page.isDone ? "Reopen" : "Complete", systemImage: page.isDone ? TaskSymbol.open : TaskSymbol.done)
+                Label(
+                    page.pageStatus.isClosed ? "Reopen" : "Complete",
+                    systemImage: page.pageStatus.isClosed ? TaskSymbol.open : TaskSymbol.done)
             }
             .disabled(page.waitsForEarlierDay)
             if page.canSendToDay {
@@ -272,6 +277,14 @@ struct PageActionsMenu: View {
                         Label(choice.label, systemImage: choice.systemImage)
                     }
                 }
+            }
+        }
+
+        if page.canSkip {
+            Button {
+                Task { await OccurrenceActions.skip(page, asking: $state, in: store) }
+            } label: {
+                Label("Skip", systemImage: TaskSymbol.skipped)
             }
         }
     }
@@ -621,13 +634,13 @@ private struct PageActionSheets: ViewModifier {
                 Text("It repeats. Delete just this date, or every date it has left.")
             }
             .confirmationDialog(
-                state.completing?.title ?? "", isPresented: $state.isAskingWhatToComplete,
-                titleVisibility: .visible, presenting: state.completing
+                state.closing?.title ?? "", isPresented: $state.isAskingWhatToClose,
+                titleVisibility: .visible, presenting: state.closing
             ) { question in
-                Button("Just this one") {
+                Button(question.oneLabel) {
                     Task { await OccurrenceActions.resolve(question, scope: .one, in: store) }
                 }
-                Button("This and everything before today") {
+                Button(question.allLabel) {
                     Task { await OccurrenceActions.resolve(question, scope: .all, in: store) }
                 }
                 Button("Cancel", role: .cancel) {}

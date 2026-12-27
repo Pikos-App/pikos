@@ -3591,14 +3591,13 @@ async fn daily_series(ws: &Workspace, title: &str, from: &str) -> (String, Strin
     )
 }
 
-/// Skipping is the third verb, and the one with no home before this.
 #[tokio::test]
-async fn skipping_an_occurrence_advances_the_head_past_it() {
+async fn deleting_a_date_advances_the_head_past_it() {
     let tmp = TempWorkspace::new();
     let ws = Workspace::open(tmp.path.clone()).await.unwrap();
     let (id, first) = daily_series(&ws, "Standup", "2099-03-02").await;
 
-    ws.skip_occurrence(id.clone(), first[..10].to_string())
+    ws.delete_occurrence(id.clone(), first[..10].to_string())
         .await
         .unwrap();
 
@@ -3614,14 +3613,13 @@ async fn skipping_an_occurrence_advances_the_head_past_it() {
     );
 }
 
-/// The difference between skipping and completing, stated as an assertion.
 #[tokio::test]
-async fn a_skipped_occurrence_is_not_a_completed_one() {
+async fn a_deleted_date_leaves_no_page() {
     let tmp = TempWorkspace::new();
     let ws = Workspace::open(tmp.path.clone()).await.unwrap();
     let (id, first) = daily_series(&ws, "Standup", "2099-03-02").await;
 
-    ws.skip_occurrence(id.clone(), first[..10].to_string())
+    ws.delete_occurrence(id.clone(), first[..10].to_string())
         .await
         .unwrap();
 
@@ -3632,27 +3630,28 @@ async fn a_skipped_occurrence_is_not_a_completed_one() {
     assert_eq!(
         completed.total,
         0,
-        "a skip writes no completed page: {:?}",
+        "deleting a date writes no page: {:?}",
         completed.pages.iter().map(|p| &p.title).collect::<Vec<_>>()
     );
 }
 
-/// Undo, and the reason a skip needs no confirmation.
 #[tokio::test]
-async fn unskipping_brings_the_occurrence_back() {
+async fn restoring_a_deleted_date_brings_it_back() {
     let tmp = TempWorkspace::new();
     let ws = Workspace::open(tmp.path.clone()).await.unwrap();
     let (id, first) = daily_series(&ws, "Standup", "2099-03-02").await;
     let date = first[..10].to_string();
 
-    ws.skip_occurrence(id.clone(), date.clone()).await.unwrap();
+    ws.delete_occurrence(id.clone(), date.clone())
+        .await
+        .unwrap();
     assert_ne!(
         ws.get_page(id.clone()).await.unwrap().scheduled_start,
         Some(first.clone()),
         "precondition: it moved on"
     );
 
-    ws.unskip_occurrence(id.clone(), date).await.unwrap();
+    ws.restore_occurrence(id.clone(), date).await.unwrap();
 
     assert_eq!(
         ws.get_page(id).await.unwrap().scheduled_start,
@@ -3663,36 +3662,40 @@ async fn unskipping_brings_the_occurrence_back() {
 
 /// Both halves are safe to retry.
 #[tokio::test]
-async fn skipping_and_unskipping_are_both_repeatable() {
+async fn deleting_and_restoring_a_date_are_both_repeatable() {
     let tmp = TempWorkspace::new();
     let ws = Workspace::open(tmp.path.clone()).await.unwrap();
     let (id, first) = daily_series(&ws, "Standup", "2099-03-02").await;
     let date = first[..10].to_string();
 
-    ws.skip_occurrence(id.clone(), date.clone()).await.unwrap();
+    ws.delete_occurrence(id.clone(), date.clone())
+        .await
+        .unwrap();
     let once = ws.get_page(id.clone()).await.unwrap().scheduled_start;
-    ws.skip_occurrence(id.clone(), date.clone()).await.unwrap();
+    ws.delete_occurrence(id.clone(), date.clone())
+        .await
+        .unwrap();
     assert_eq!(
         ws.get_page(id.clone()).await.unwrap().scheduled_start,
         once,
-        "a second skip of the same date must not eat another occurrence"
+        "deleting the same date twice must not eat another occurrence"
     );
 
-    ws.unskip_occurrence(id.clone(), date.clone())
+    ws.restore_occurrence(id.clone(), date.clone())
         .await
         .unwrap();
     let back = ws.get_page(id.clone()).await.unwrap().scheduled_start;
-    ws.unskip_occurrence(id.clone(), date).await.unwrap();
+    ws.restore_occurrence(id.clone(), date).await.unwrap();
     assert_eq!(
         ws.get_page(id).await.unwrap().scheduled_start,
         back,
-        "and un-skipping twice is the same as once"
+        "and restoring twice is the same as once"
     );
 }
 
 /// A date the series never produced is not an error.
 #[tokio::test]
-async fn skipping_a_date_outside_the_series_changes_nothing() {
+async fn deleting_a_date_outside_the_series_changes_nothing() {
     let tmp = TempWorkspace::new();
     let ws = Workspace::open(tmp.path.clone()).await.unwrap();
     let (id, first) = daily_series(&ws, "Weekly review", "2099-03-02").await;
@@ -3712,14 +3715,14 @@ async fn skipping_a_date_outside_the_series_changes_nothing() {
     .unwrap();
     let before = ws.get_page(id.clone()).await.unwrap().scheduled_start;
 
-    ws.skip_occurrence(id.clone(), "2099-03-03".to_string())
+    ws.delete_occurrence(id.clone(), "2099-03-03".to_string())
         .await
         .unwrap();
 
     assert_eq!(
         ws.get_page(id).await.unwrap().scheduled_start,
         before,
-        "the head is unmoved by a skip the rule cannot match: {first}"
+        "the head is unmoved by a date the rule cannot match: {first}"
     );
 }
 
@@ -3782,14 +3785,13 @@ async fn naming_an_occurrence_does_not_need_a_second_argument() {
     );
 }
 
-/// Skipping one occurrence out of the middle, with work still owed behind it.
 #[tokio::test]
-async fn an_occurrence_can_be_skipped_from_behind_a_backlog() {
+async fn a_date_can_be_deleted_from_behind_a_backlog() {
     let tmp = TempWorkspace::new();
     let ws = Workspace::open(tmp.path.clone()).await.unwrap();
     let (id, first) = daily_series(&ws, "Standup", "2099-03-02").await;
 
-    ws.skip_occurrence(id.clone(), "2099-03-04".to_string())
+    ws.delete_occurrence(id.clone(), "2099-03-04".to_string())
         .await
         .unwrap();
 
@@ -3799,17 +3801,17 @@ async fn an_occurrence_can_be_skipped_from_behind_a_backlog() {
         "the head stays on the oldest occurrence still open"
     );
 
-    // Clear the two in front of it and the skipped day is the one the series
+    // Clear the two in front of it and the deleted day is the one the series
     // steps over, rather than the one it lands on.
     for day in ["2099-03-02", "2099-03-03"] {
-        ws.skip_occurrence(id.clone(), day.to_string())
+        ws.delete_occurrence(id.clone(), day.to_string())
             .await
             .unwrap();
     }
     assert_eq!(
         ws.get_page(id).await.unwrap().scheduled_start.as_deref(),
         Some("2099-03-05T09:00:00"),
-        "the skipped day is passed over, not landed on"
+        "the deleted day is passed over, not landed on"
     );
 }
 
@@ -5554,12 +5556,12 @@ async fn a_series_that_is_not_behind_has_no_backlog() {
 
 /// A day already resolved is not missed — by any of the three routes.
 #[tokio::test]
-async fn days_already_completed_or_skipped_are_out_of_the_backlog() {
+async fn days_already_completed_or_deleted_are_out_of_the_backlog() {
     let tmp = TempWorkspace::new();
     let ws = Workspace::open(tmp.path.clone()).await.unwrap();
     let id = overdue_series(&ws, "Standup", 5).await;
 
-    ws.skip_occurrence(id.clone(), days_ago(4)).await.unwrap();
+    ws.delete_occurrence(id.clone(), days_ago(4)).await.unwrap();
     ws.complete_recurring_occurrence(
         id.clone(),
         Some(Occurrence {
@@ -5575,7 +5577,7 @@ async fn days_already_completed_or_skipped_are_out_of_the_backlog() {
     assert_eq!(
         backlog,
         vec![days_ago(2), days_ago(1)],
-        "a skipped day and a completed day are both resolved"
+        "a deleted day and a completed day are both resolved"
     );
 }
 
@@ -5733,17 +5735,17 @@ async fn a_page_with_no_repeat_has_nothing_behind_it() {
 }
 
 #[tokio::test]
-async fn skipping_a_backlog_drops_every_day_it_was_given() {
+async fn deleting_a_backlog_drops_every_day_it_was_given() {
     let tmp = TempWorkspace::new();
     let ws = Workspace::open(tmp.path.clone()).await.unwrap();
     let id = overdue_series(&ws, "Standup", 4).await;
 
     let dates = vec![days_ago(4), days_ago(3), days_ago(2), days_ago(1)];
-    let skipped = ws
-        .skip_occurrences(id.clone(), dates.clone())
+    let deleted = ws
+        .delete_occurrences(id.clone(), dates.clone())
         .await
         .unwrap();
-    assert_eq!(skipped, dates, "returned in order, for the undo");
+    assert_eq!(deleted, dates, "returned in order, for the undo");
 
     let head = ws.get_page(id.clone()).await.unwrap();
     assert_eq!(
@@ -5760,11 +5762,135 @@ async fn skipping_a_backlog_drops_every_day_it_was_given() {
         "and nothing was marked done — that is the other arm"
     );
 
-    ws.unskip_occurrences(id.clone(), dates).await.unwrap();
+    ws.restore_occurrences(id.clone(), dates).await.unwrap();
     assert_eq!(
         ws.get_page(id).await.unwrap().scheduled_start.as_deref(),
         Some(format!("{}T09:00:00", days_ago(4)).as_str()),
         "and the undo walks the whole batch back"
+    );
+}
+
+/// What a page's status and the Completed section say after a close: (status, done, total).
+async fn closed_as(ws: &Workspace, id: &str) -> (String, u32, u32) {
+    let page = ws.get_page(id.to_string()).await.unwrap();
+    let completed = ws
+        .list_completed(CompletedScope::Inbox, 50, 0)
+        .await
+        .unwrap();
+    (page.status, completed.done, completed.total)
+}
+
+#[tokio::test]
+async fn a_skipped_page_is_under_completed_but_not_counted_as_done_and_comes_back() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let done = ws.create_page(new_page("Pay rent")).await.unwrap();
+    ws.set_page_status(done.id, true).await.unwrap();
+    let page = ws.create_page(new_page("Write proposal")).await.unwrap();
+
+    assert_eq!(ws.skip_page(page.id.clone()).await.unwrap(), None);
+    assert_eq!(closed_as(&ws, &page.id).await, ("skipped".into(), 1, 2));
+
+    ws.set_page_status(page.id.clone(), false).await.unwrap();
+    assert_eq!(closed_as(&ws, &page.id).await, ("not_started".into(), 1, 1));
+}
+
+#[tokio::test]
+async fn skipping_a_repeating_page_skips_its_next_date_and_returns_it() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let (id, first) = daily_series(&ws, "Standup", "2099-03-02").await;
+
+    let skipped = ws.skip_page(id.clone()).await.unwrap();
+
+    assert_eq!(skipped.as_deref(), Some("2099-03-02"));
+    let head = ws.get_page(id.clone()).await.unwrap();
+    assert_eq!(head.status, "not_started");
+    assert_eq!(head.scheduled_start.as_deref(), Some("2099-03-03T09:00:00"));
+
+    ws.uncomplete_recurring_occurrence(id.clone(), "2099-03-02".to_string())
+        .await
+        .unwrap();
+    assert_eq!(ws.get_page(id).await.unwrap().scheduled_start, Some(first));
+}
+
+#[tokio::test]
+async fn a_skipped_later_date_stays_drawn_and_reopening_it_gives_it_back_to_the_series() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let (id, first) = daily_series(&ws, "Standup", "2099-03-02").await;
+    let drawn = || async {
+        let mut entries = ws
+            .calendar_range("2099-03-04".to_string(), "2099-03-04".to_string())
+            .await
+            .unwrap();
+        assert_eq!(entries.len(), 1, "one block on the day: {entries:?}");
+        entries.remove(0)
+    };
+
+    let skipped = ws
+        .skip_recurring_occurrence(
+            id.clone(),
+            Occurrence {
+                original_date: "2099-03-04".to_string(),
+                scheduled_start: "2099-03-04T09:00:00".to_string(),
+                scheduled_end: None,
+            },
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(skipped.as_deref(), Some("2099-03-04"));
+    let block = drawn().await;
+    assert_eq!(block.status, "skipped");
+    assert_eq!(
+        ws.get_page(id.clone()).await.unwrap().scheduled_start,
+        Some(first),
+        "the dates before it stay open"
+    );
+    let own_page = ws.get_page(block.page_id.clone()).await.unwrap();
+    assert_eq!(own_page.series_id.as_ref(), Some(&id));
+
+    ws.set_page_status(block.page_id, false).await.unwrap();
+    let block = drawn().await;
+    assert_eq!((block.status.as_str(), block.page_id), ("not_started", id));
+    assert!(block.is_virtual, "the series draws the day again");
+}
+
+#[tokio::test]
+async fn reopening_a_done_date_gives_it_back_to_the_series() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let (id, first) = daily_series(&ws, "Standup", "2099-03-02").await;
+    let done = ws
+        .complete_recurring_occurrence(id.clone(), None)
+        .await
+        .unwrap();
+
+    ws.set_page_status(done.clone_id.clone(), false)
+        .await
+        .unwrap();
+
+    assert_eq!(ws.get_page(id).await.unwrap().scheduled_start, Some(first));
+    assert!(matches!(
+        ws.get_page(done.clone_id).await,
+        Err(WorkspaceError::NotFound { .. })
+    ));
+}
+
+#[tokio::test]
+async fn skipping_a_backlog_leaves_a_skipped_page_per_day_and_says_which() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let id = overdue_series(&ws, "Standup", 3).await;
+
+    let dates = ws.skip_occurrences_to_today(id.clone(), 99).await.unwrap();
+
+    assert_eq!(dates, vec![days_ago(3), days_ago(2), days_ago(1)]);
+    assert_eq!(closed_as(&ws, &id).await, ("not_started".into(), 0, 3));
+    assert_eq!(
+        ws.get_page(id).await.unwrap().scheduled_start.as_deref(),
+        Some(format!("{}T09:00:00", pikos_db::today_local()).as_str()),
     );
 }
 
@@ -5918,12 +6044,12 @@ async fn a_calendar_series_occurrence_that_was_moved_is_drawn_where_it_went() {
 }
 
 #[tokio::test]
-async fn skipping_a_moved_occurrence_takes_it_off_the_calendar() {
+async fn deleting_a_moved_occurrence_takes_it_off_the_calendar() {
     let tmp = TempWorkspace::new();
     let ws = Workspace::open(tmp.path.clone()).await.unwrap();
     let id = series_with_a_moved_occurrence(&tmp, &ws).await;
 
-    ws.skip_occurrence(id, days_ago(2)).await.unwrap();
+    ws.delete_occurrence(id, days_ago(2)).await.unwrap();
 
     let entries = ws
         .calendar_range(days_ago(4), pikos_db::today_local())

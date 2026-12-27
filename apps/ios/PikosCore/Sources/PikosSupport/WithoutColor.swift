@@ -10,10 +10,10 @@ public struct PriorityWithoutColor: View {
     private let mark: String?
     private let color: Color
 
-    public init(stored: Int64, isDone: Bool, color: Color) {
+    public init(stored: Int64, isClosed: Bool, color: Color) {
         switch stored {
-        case 1 where !isDone: mark = "!!"
-        case 2 where !isDone: mark = "!"
+        case 1 where !isClosed: mark = "!!"
+        case 2 where !isClosed: mark = "!"
         default: mark = nil
         }
         self.color = color

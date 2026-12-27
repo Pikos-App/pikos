@@ -223,11 +223,11 @@ struct CalendarBlockMark: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let isDone = page.status == "done"
+        let status = page.pageStatus
         let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
         HStack(alignment: .top, spacing: 5) {
-            Button(intent: CompletePageIntent(pageId: page.id, done: !isDone)) {
-                Image(systemName: isDone ? "checkmark.square.fill" : "square")
+            Button(intent: CompletePageIntent(pageId: page.id, done: !status.isClosed)) {
+                Image(systemName: TaskSymbol.filled(status))
                     .font(.caption)
                     .foregroundStyle(tint)
                     .invalidatableContent()
@@ -235,7 +235,7 @@ struct CalendarBlockMark: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isDone ? "Reopen" : "Mark as done")
+            .accessibilityLabel(status.isClosed ? "Reopen" : "Mark as done")
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(displayTitle(page))
@@ -263,7 +263,7 @@ struct CalendarBlockMark: View {
             Rectangle().fill(tint).frame(width: 2)
         }
         .clipShape(shape)
-        .opacity(isDone ? 0.5 : 1)
+        .opacity(status.isClosed ? 0.5 : 1)
     }
 
     static func timeLabel(start: String, end: String?) -> String? {

@@ -147,6 +147,31 @@ final class ListTests: PikosUITestCase {
             app.staticTexts["All done for today"].exists, "the last of today's pages ends the day")
     }
 
+    // qa: IOS-234:2
+    func testASkippedPageIsUnderCompletedUncountedAndComesBackByUndoOrItsBox() {
+        launch(with: ["Write proposal today"])
+        assertRowExists("Write proposal")
+
+        holdForMenu(app.collectionViews.staticTexts["Write proposal"].firstMatch)
+        tapInMenu(app.buttons["Skip"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Skipped “Write proposal”"].exists(within: Self.timeout))
+        XCTAssertEqual(pageColumn("status", titled: "Write proposal"), "skipped")
+        app.buttons["Undo"].firstMatch.tap()
+        wait(until: { self.pageColumn("status", titled: "Write proposal") == "not_started" })
+
+        assertRowExists("Write proposal")
+        holdForMenu(app.collectionViews.staticTexts["Write proposal"].firstMatch)
+        tapInMenu(app.buttons["Skip"].firstMatch)
+        let completed = app.buttons["Completed"].firstMatch
+        XCTAssertTrue(completed.exists(within: Self.timeout), "a skipped page isn't in the count")
+        XCTAssertFalse(app.staticTexts["All done for today"].exists, "and skipping isn't finishing the day")
+        completed.tap()
+        assertRowExists("Write proposal")
+
+        row(titled: "Write proposal").buttons["Reopen"].firstMatch.tap()
+        wait(until: { self.pageColumn("status", titled: "Write proposal") == "not_started" })
+    }
+
     // qa: IOS-04:2
     func testTheCompletedSectionLoadsAgainAfterSwitchingViews() {
         launch(with: ["Buy milk"])

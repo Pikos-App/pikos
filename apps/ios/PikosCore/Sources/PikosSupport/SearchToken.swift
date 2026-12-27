@@ -30,6 +30,7 @@ public struct SearchToken: Identifiable, Hashable {
     public static let fixed: [SearchToken] = [
         SearchToken(operatorName: "is", value: "open", label: String(localized: "Open"), systemImage: "circle"),
         SearchToken(operatorName: "is", value: "done", label: String(localized: "Completed"), systemImage: TaskSymbol.done),
+        SearchToken(operatorName: "is", value: "skipped", label: String(localized: "Skipped"), systemImage: TaskSymbol.skipped),
         SearchToken(operatorName: "is", value: "scheduled", label: String(localized: "Scheduled"), systemImage: "calendar"),
         SearchToken(operatorName: "due", value: "today", label: String(localized: "Due today"), systemImage: "sun.max"),
         SearchToken(operatorName: "due", value: "week", label: String(localized: "Next 7 days"), systemImage: "calendar.badge.clock"),

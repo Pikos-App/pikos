@@ -281,7 +281,6 @@ struct PageListScreen: View {
     }
 
     private func row(_ page: PageSummary, isNextDue: Bool = false) -> some View {
-        let done = page.status == "done"
         let facts = PageFacts(page)
         let isSelected = selection.contains(page.id)
         // The checkbox sits beside the link, not inside it: a Button in a link's label loses its tap.
@@ -289,7 +288,7 @@ struct PageListScreen: View {
             if isSelecting {
                 SelectionMark(isSelected: isSelected)
             } else {
-                CompletionToggle(pageTitle: page.title, isDone: done, priority: PagePriority(stored: page.priority)) { _ in
+                CompletionToggle(pageTitle: page.title, status: page.pageStatus, priority: PagePriority(stored: page.priority)) { _ in
                     Task { await OccurrenceActions.toggleDone(facts, asking: $actions, in: store) }
                 }
             }
@@ -421,8 +420,8 @@ struct PageListScreen: View {
                     .rotationEffect(.degrees(store.isCompletedExpanded ? 90 : 0))
                 Text("Completed")
                     .font(.pkUI)
-                if store.completedTotal > 0 {
-                    Text("\(store.completedTotal)")
+                if store.completedDone > 0 {
+                    Text("\(store.completedDone)")
                         .font(.pkUISm)
                         .monospacedDigit()
                         .foregroundStyle(.textTertiary)
@@ -493,16 +492,16 @@ struct PageListScreen: View {
         .listRowSeparator(.hidden)
     }
 
-    /// Shown once every open page is gone but some were finished. On Today those were finished
-    /// today, so the day is done, in the desktop's words.
+    /// Shown once every open page is gone but some were finished or skipped. On Today a finished one
+    /// was finished today, so the day is done, in the desktop's words.
     private var nothingOpenMessage: String {
-        let isDayDone = store.scope == .today
+        let isDayDone = store.scope == .today && store.completedDone > 0
         return isDayDone ? String(localized: "All done for today") : String(localized: "Nothing open here.")
     }
 
     private var completedTitle: String {
-        store.completedTotal > 0
-            ? String(localized: "Completed (\(store.completedTotal))") : String(localized: "Completed")
+        store.completedDone > 0
+            ? String(localized: "Completed (\(store.completedDone))") : String(localized: "Completed")
     }
 
     // MARK: - Ordering
@@ -679,6 +678,16 @@ struct PageListScreen: View {
                 verb("More", systemImage: "ellipsis.circle") {}
             } else {
                 Menu {
+                    Button {
+                        let pages = orderedSelection
+                        Task {
+                            await store.skipPages(pages)
+                            leaveSelection()
+                        }
+                    } label: {
+                        Label("Skip", systemImage: TaskSymbol.skipped)
+                    }
+                    .disabled(!orderedSelection.contains { PageFacts($0).canSkip })
                     // Nothing ticked: the selected pages can each have a different priority.
                     Picker(selection: Binding(get: { Int64(-1) }, set: { setPriority($0) })) {
                         PriorityChoices()
@@ -865,7 +874,7 @@ private struct SchedulableRow: ViewModifier {
             content.onDrag {
                 drag.itemProvider(for: page)
             } preview: {
-                PageDragPreview(title: page.title, isDone: page.isDone)
+                PageDragPreview(title: page.title, status: page.pageStatus)
             }
         } else {
             content

@@ -129,6 +129,70 @@ final class RepeatTests: PikosUITestCase {
         wait(until: { self.scheduledStart(titled: "Water the plants") == self.day(0) })
     }
 
+    // qa: IOS-235
+    func testSkippingAnOverdueRepeatAsksHowFarItGoesAndUndoBringsEveryDateBack() {
+        launch(with: ["Water the plants \(day(-2)) every day"])
+        assertRowExists("Water the plants")
+
+        holdForMenu(app.collectionViews.staticTexts["Water the plants"].firstMatch)
+        tapInMenu(app.buttons["Skip"].firstMatch)
+        XCTAssertTrue(app.buttons["This date"].exists(within: 5))
+        XCTAssertTrue(app.staticTexts["Skip “Water the plants” on \(shortDay(-2))?"].exists)
+        choose("All 2 open days")
+
+        XCTAssertTrue(app.staticTexts["Skipped 2 dates of “Water the plants”"].exists(within: Self.timeout))
+        XCTAssertEqual(pagesStarting(day(-2), status: "skipped"), "1")
+        XCTAssertEqual(pagesStarting(day(-1), status: "skipped"), "1")
+        XCTAssertEqual(pagesStarting(day(0)), "1", "the series is on today")
+
+        app.buttons["Undo"].firstMatch.tap()
+        wait(until: { self.pagesStarting(self.day(-2)) == "1" })
+        XCTAssertEqual(pagesStarting(day(-1), status: "skipped"), "0")
+    }
+
+    // qa: IOS-236:2
+    func testALaterDateSkippedOnTheCalendarStaysThereAndReopeningItGivesItBack() {
+        launch(with: ["Water the plants today every day"])
+        assertRowExists("Water the plants")
+        openCalendar(daysAhead: 1)
+
+        holdTheBar()
+        tapInMenu(app.buttons["Skip"].firstMatch)
+        let skipped = app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH 'Water the plants, all day' AND label ENDSWITH 'skipped'")
+        ).firstMatch
+        XCTAssertTrue(skipped.exists(within: Self.timeout), "the date stays drawn")
+        XCTAssertEqual(pagesStarting(day(1), status: "skipped"), "1")
+        XCTAssertEqual(pagesStarting(day(0)), "1", "today's date is still open")
+        XCTAssertNil(deletedDates, "a skipped date isn't a deleted one")
+
+        holdForMenu(skipped)
+        tapInMenu(app.buttons["Reopen"].firstMatch)
+        XCTAssertTrue(skipped.isGone(within: Self.timeout))
+        XCTAssertEqual(pagesStarting(day(1), status: "skipped"), "0")
+        XCTAssertEqual(pagesStarting(day(1)), "0", "the series has the date again, not a page of its own")
+    }
+
+    // qa: IOS-236:2
+    func testReopeningASkippedDateFromItsOwnPageLeavesThePage() {
+        launch(with: ["Water the plants \(day(-1)) every day"])
+        assertRowExists("Water the plants")
+        holdForMenu(app.collectionViews.staticTexts["Water the plants"].firstMatch)
+        tapInMenu(app.buttons["Skip"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Skipped “Water the plants”"].exists(within: Self.timeout))
+        app.buttons["Completed"].firstMatch.tap()
+        let reopen = app.buttons["Reopen"].firstMatch
+        XCTAssertTrue(reopen.exists(within: Self.timeout))
+
+        app.collectionViews.staticTexts.matching(identifier: "Water the plants").allElementsBoundByIndex.last?.tap()
+        let title = textInput("Title")
+        XCTAssertTrue(title.exists(within: Self.timeout))
+        app.buttons.matching(identifier: "Reopen").allElementsBoundByIndex.last(where: \.isHittable)?.tap()
+
+        XCTAssertTrue(title.isGone(within: Self.timeout), "the date's page went back to its series")
+        XCTAssertEqual(pagesStarting(day(-1)), "1", "which is on that date again")
+    }
+
     // qa: IOS-182
     func testALaterDateOnTheCalendarHasTheListsMenuAndMovesTakesATimeAndDeletesAlone() {
         launch(with: ["Water the plants today every day"])
@@ -254,6 +318,7 @@ final class RepeatTests: PikosUITestCase {
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
         holdForMenu(title)
+        scrollTheMenuToItsEnd()
         let delete = app.buttons["Delete"].firstMatch
         XCTAssertTrue(delete.exists(within: Self.timeout))
         tapInMenu(delete)

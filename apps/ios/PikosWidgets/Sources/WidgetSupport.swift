@@ -193,28 +193,28 @@ struct WidgetPageRow: View {
     }
 
     private func checkbox(isList: Bool) -> some View {
-        let isDone = page.status == "done"
-        return Button(intent: CompletePageIntent(pageId: page.id, done: !isDone)) {
-            Image(systemName: isDone ? "checkmark.square.fill" : "square")
+        let status = page.pageStatus
+        return Button(intent: CompletePageIntent(pageId: page.id, done: !status.isClosed)) {
+            Image(systemName: TaskSymbol.filled(status))
                 .font(isList ? .body : .caption2)
-                .foregroundStyle(isDone ? WidgetInk.secondary : ringColor(priority: page.priority))
+                .foregroundStyle(status.isClosed ? WidgetInk.secondary : ringColor(priority: page.priority))
                 // Drawn dimmed while the tap is being written, so it reads as working, not ignored.
                 .invalidatableContent()
                 .frame(minWidth: isList ? 24 : nil, minHeight: isList ? 22 : nil, alignment: .leading)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isDone ? "Reopen" : "Mark as done")
+        .accessibilityLabel(status.isClosed ? "Reopen" : "Mark as done")
     }
 
     private func titleText(isList: Bool) -> some View {
-        let isDone = page.status == "done"
+        let status = page.pageStatus
         return HStack(alignment: .firstTextBaseline, spacing: 3) {
             PriorityWithoutColor(
-                stored: page.priority, isDone: isDone, color: ringColor(priority: page.priority))
+                stored: page.priority, isClosed: status.isClosed, color: ringColor(priority: page.priority))
             Text(displayTitle(page))
-                .strikethrough(isDone, color: WidgetInk.secondary)
-                .foregroundStyle(isDone ? WidgetInk.secondary : WidgetInk.primary)
+                .strikethrough(status == .done, color: WidgetInk.secondary)
+                .foregroundStyle(status.isClosed ? WidgetInk.secondary : WidgetInk.primary)
                 .lineLimit(lineLimit)
                 // A link centres a wrapped label; a row's second line starts under its first.
                 .multilineTextAlignment(.leading)

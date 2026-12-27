@@ -46,11 +46,11 @@ struct SpokenPageRow: ViewModifier {
 
         if let start = page.scheduledStart {
             let tone = RowDateTone.row(
-                start: start, isDone: page.isDone, isNextDue: false, today: DayLabel.today(now: route.today))
+                start: start, isClosed: page.pageStatus.isClosed, isNextDue: false, today: DayLabel.today(now: route.today))
             parts.append(ScheduleLabel(iso: start, end: page.scheduledEnd, tone: tone, today: route.today).spokenLabel)
         }
 
-        if page.isDone { parts.append(String(localized: "Completed")) }
+        if let closed = page.pageStatus.spoken { parts.append(closed) }
 
         if let priority = PagePriority(stored: page.priority) {
             parts.append(String(localized: "\(priority.name) priority"))

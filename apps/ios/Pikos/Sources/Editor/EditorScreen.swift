@@ -364,8 +364,14 @@ struct EditorScreen: View {
     /// first load owns the failure state, and a version bump mid-load must not flip a fine page to
     /// "deleted".
     private func reloadFacts() async {
-        guard page != nil, let latest = await store.page(id: pageId) else { return }
-        page = latest
+        guard let page else { return }
+        guard let latest = await store.page(id: pageId) else {
+            let wentBackToItsSeries = page.seriesId != nil
+            if wentBackToItsSeries { dismiss() }
+            return
+        }
+
+        self.page = latest
         reminders = await store.reminders(pageId: pageId)
     }
 }

@@ -89,7 +89,7 @@ struct MonthGrid: View {
                     ForEach(entries.prefix(Self.barLimit), id: \.key) { entry in
                         Capsule()
                             .fill(CalendarPalette.tint(folderId: entry.folderId, colors: folderColors))
-                            .opacity(entry.status == "done" || !inMonth ? 0.4 : 1)
+                            .opacity(entry.pageStatus.isClosed || !inMonth ? 0.4 : 1)
                             .frame(height: 4)
                     }
                     if entries.count > Self.barLimit {

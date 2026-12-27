@@ -188,7 +188,7 @@ struct TodayListIntent: AppIntent {
         let workspace = try await openForReading()
         let open: [PageSummary]
         do {
-            open = try await workspace.listToday().filter { $0.status != "done" }
+            open = try await workspace.listToday().filter { !$0.pageStatus.isClosed }
         } catch {
             throw PikosIntentError.failure("read today's list", error)
         }
@@ -266,7 +266,7 @@ struct PageEntity: AppEntity, Identifiable {
             PageEntity(
                 id: page.id, title: page.title,
                 date: page.scheduledStart.flatMap { StorageTimestamp.wallClock($0) },
-                folder: page.folderId.flatMap { names[$0] }, isDone: page.status == "done")
+                folder: page.folderId.flatMap { names[$0] }, isDone: page.pageStatus == .done)
         }
     }
 
@@ -306,7 +306,7 @@ struct PageEntityQuery: EntityStringQuery {
                 PageEntity(
                     id: page.id, title: page.title,
                     date: page.scheduledStart.flatMap { StorageTimestamp.wallClock($0) },
-                    isDone: page.status == "done"))
+                    isDone: page.pageStatus == .done))
         }
         return found
     }

@@ -234,7 +234,7 @@ public final class ReminderScheduler {
         return upcoming
     }
 
-    /// Take down delivered reminders for pages that are now done or gone. Pending requests are
+    /// Take down delivered reminders for pages that are now done, skipped or gone. Pending requests are
     /// rebuilt on every plan and so follow a completion, but delivered ones sit in Notification
     /// Center, and a banner for a task ticked an hour ago makes the rest untrusted. Only `NotFound`
     /// counts as gone; any other failure leaves the notification, since a stale banner beats one
@@ -255,7 +255,7 @@ public final class ReminderScheduler {
         for id in pageIds {
             do {
                 let page = try await workspace.getPage(id: id)
-                if page.status == "done" { finished.insert(id) }
+                if page.pageStatus.isClosed { finished.insert(id) }
             } catch WorkspaceError.NotFound {
                 finished.insert(id)
             } catch {

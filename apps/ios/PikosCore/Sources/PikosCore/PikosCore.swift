@@ -1114,19 +1114,9 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
     /**
      * Complete every open occurrence up to today — the other backlog arm.
      *
-     * Each day becomes its own done clone, by repeating the ordinary single
-     * completion until the head reaches today. Nothing goes to the skip-set:
-     * this is the arm that says the work happened, and a skipped day says the
-     * opposite.
-     *
-     * `max_steps` bounds it. The caller already knows how many days it is
-     * asking about, and a loop driven only by "is the head still behind" would
-     * run until the rule ran out if a completion ever failed to advance it. The
-     * same guard catches that directly: a step that does not move the head
-     * stops the loop.
-     *
-     * Returns how many were completed, which is not always `max_steps` — a
-     * series can exhaust, and a head that has caught up is done.
+     * Each day becomes its own done page, by repeating the ordinary single completion until the
+     * head reaches today. `max_steps` is the number of days the caller asked about. Returns how
+     * many were completed, which can be fewer.
      */
     func completeOccurrencesToToday(pageId: String, maxSteps: UInt32) async throws  -> UInt32
     
@@ -1230,6 +1220,25 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      * handle stays open, so the app and the widget carry on without a relaunch.
      */
     func deleteAllData() async throws 
+    
+    /**
+     * Delete one date of a repeating page, leaving the rest of the series.
+     *
+     * Nothing is left behind: no page, no history, nothing under Completed. Skipping a date, which
+     * keeps it, is `skip_recurring_occurrence`. `trash_page` on the head takes the whole series.
+     *
+     * `occurrence_date` is the rule's own date, a `CalendarEntry`'s `original_date`, not the day
+     * the block was drawn on, which differ once an occurrence has been moved.
+     *
+     * Deleting a date twice, or one the rule never produced, does nothing, so a retry after a
+     * dropped response is safe.
+     */
+    func deleteOccurrence(pageId: String, occurrenceDate: String) async throws 
+    
+    /**
+     * Delete several dates. Returns them in the order given, so an undo can put exactly those back.
+     */
+    func deleteOccurrences(pageId: String, dates: [String]) async throws  -> [String]
     
     func deletePageReminder(id: String) async throws 
     
@@ -1477,8 +1486,8 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      * that has not happened yet is not missed. The gestured date is dropped
      * from the result — it is the thing being acted on, not part of the
      * backlog behind it — and so is anything already excluded from the series:
-     * the rule's own exdates, dates already completed, and dates already
-     * skipped.
+     * the rule's own exdates, dates already done or skipped, and dates already
+     * deleted.
      *
      * Two things only a synced series has. Occurrences before the day the
      * calendar was connected are provider history rather than work anybody
@@ -1611,6 +1620,16 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      */
     func restoreFolder(id: String) async throws 
     
+    /**
+     * Put a deleted date back. Does nothing when the date wasn't deleted.
+     */
+    func restoreOccurrence(pageId: String, occurrenceDate: String) async throws 
+    
+    /**
+     * Put several deleted dates back.
+     */
+    func restoreOccurrences(pageId: String, dates: [String]) async throws 
+    
     func restorePage(id: String) async throws 
     
     /**
@@ -1726,6 +1745,10 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      * widget action or an App Intent completing a page it never listed would
      * take the corrupting path. Deciding here removes the trap rather than
      * documenting it.
+     *
+     * Unticking a done or skipped date of a series gives the date back to the series, which
+     * removes that date's own page. Flipping its status would leave the series counting the
+     * date as closed.
      */
     func setPageStatus(pageId: String, done: Bool) async throws 
     
@@ -1744,36 +1767,27 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
     func setRecurrence(pageId: String, rrule: String, scheduledStart: String, scheduledEnd: String?, timezone: String) async throws 
     
     /**
-     * Drop one occurrence of a repeating page without finishing it.
-     *
-     * The third thing that can happen to an occurrence, beside leaving it and
-     * completing it: this week's is cancelled, and the series carries on. It is
-     * deliberately not a completion — nothing is cloned, nothing lands in the
-     * Completed list, and no history is written saying the work was done. It is
-     * also not a delete: `trash_page` on the head would take the whole series,
-     * every past occurrence and every future one, which is the destructive
-     * mistake a user reaching for "delete this one" would otherwise make.
-     *
-     * `occurrence_date` is the rule's own date — a `CalendarEntry`'s
-     * `original_date`, not the day the block was drawn on, which differ once an
-     * occurrence has been moved.
-     *
-     * Skipping a date that is already skipped does nothing, and so does
-     * skipping a date the rule never produced: the set is keyed by date, and
-     * expansion simply never asks about a date outside the series. Both are
-     * silent rather than errors, so a retry after a dropped response is safe.
+     * Skip every open occurrence before today, bounded as `complete_occurrences_to_today` is.
+     * Returns the dates skipped, oldest first.
      */
-    func skipOccurrence(pageId: String, occurrenceDate: String) async throws 
+    func skipOccurrencesToToday(pageId: String, maxSteps: UInt32) async throws  -> [String]
     
     /**
-     * Drop several occurrences at once — the backlog arm of the scope prompt.
+     * Let a page go without doing it. It stays, marked skipped, under Completed and on its day.
      *
-     * One call per date rather than one statement, because each write recomputes
-     * the head and a bulk dismissal can cover the head's own date. Returns the
-     * dates that were skipped, in the order they were given, so an undo can put
-     * exactly those back.
+     * A repeating page skips its next-due date and returns it, which is what
+     * `uncomplete_recurring_occurrence` takes to undo the skip. Any other page returns nothing and
+     * is brought back by `set_page_status`.
      */
-    func skipOccurrences(pageId: String, dates: [String]) async throws  -> [String]
+    func skipPage(pageId: String) async throws  -> String?
+    
+    /**
+     * Skip one date of a repeating page, and return it for the undo, as `skip_page` does.
+     *
+     * The date keeps a page of its own, unlike `delete_occurrences`, which leaves nothing. A
+     * series made in Pikos can skip any of its dates, not only the oldest open one.
+     */
+    func skipRecurringOccurrence(pageId: String, occurrence: Occurrence) async throws  -> String?
     
     /**
      * This and following, keyed by the page as `move_page_date` is: the series ends before
@@ -1854,20 +1868,6 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      * it.
      */
     func undoOverdueMove(moved: [MovedPage]) async throws  -> UInt32
-    
-    /**
-     * Put a skipped occurrence back.
-     *
-     * The undo for the above, and the reason a skip is worth offering without a
-     * confirmation: nothing was destroyed, so bringing it back is one call. A
-     * no-op when the date was not skipped.
-     */
-    func unskipOccurrence(pageId: String, occurrenceDate: String) async throws 
-    
-    /**
-     * Put several skipped occurrences back.
-     */
-    func unskipOccurrences(pageId: String, dates: [String]) async throws 
     
     /**
      * Every reminder that will fire in the next `horizon_days`, soonest
@@ -2627,19 +2627,9 @@ open func clearPageSchedule(pageId: String)async throws  -> UInt32  {
     /**
      * Complete every open occurrence up to today — the other backlog arm.
      *
-     * Each day becomes its own done clone, by repeating the ordinary single
-     * completion until the head reaches today. Nothing goes to the skip-set:
-     * this is the arm that says the work happened, and a skipped day says the
-     * opposite.
-     *
-     * `max_steps` bounds it. The caller already knows how many days it is
-     * asking about, and a loop driven only by "is the head still behind" would
-     * run until the rule ran out if a completion ever failed to advance it. The
-     * same guard catches that directly: a step that does not move the head
-     * stops the loop.
-     *
-     * Returns how many were completed, which is not always `max_steps` — a
-     * series can exhaust, and a head that has caught up is done.
+     * Each day becomes its own done page, by repeating the ordinary single completion until the
+     * head reaches today. `max_steps` is the number of days the caller asked about. Returns how
+     * many were completed, which can be fewer.
      */
 open func completeOccurrencesToToday(pageId: String, maxSteps: UInt32)async throws  -> UInt32  {
     return
@@ -2845,6 +2835,53 @@ open func deleteAllData()async throws   {
             completeFunc: ffi_pikos_ffi_rust_future_complete_void,
             freeFunc: ffi_pikos_ffi_rust_future_free_void,
             liftFunc: { $0 },
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * Delete one date of a repeating page, leaving the rest of the series.
+     *
+     * Nothing is left behind: no page, no history, nothing under Completed. Skipping a date, which
+     * keeps it, is `skip_recurring_occurrence`. `trash_page` on the head takes the whole series.
+     *
+     * `occurrence_date` is the rule's own date, a `CalendarEntry`'s `original_date`, not the day
+     * the block was drawn on, which differ once an occurrence has been moved.
+     *
+     * Deleting a date twice, or one the rule never produced, does nothing, so a retry after a
+     * dropped response is safe.
+     */
+open func deleteOccurrence(pageId: String, occurrenceDate: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_delete_occurrence(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(pageId),FfiConverterString.lower(occurrenceDate)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
+            freeFunc: ffi_pikos_ffi_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * Delete several dates. Returns them in the order given, so an undo can put exactly those back.
+     */
+open func deleteOccurrences(pageId: String, dates: [String])async throws  -> [String]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_delete_occurrences(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(pageId),FfiConverterSequenceString.lower(dates)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceString.lift,
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -3453,8 +3490,8 @@ open func movePages(ids: [String], after: String?, before: String?)async throws 
      * that has not happened yet is not missed. The gestured date is dropped
      * from the result — it is the thing being acted on, not part of the
      * backlog behind it — and so is anything already excluded from the series:
-     * the rule's own exdates, dates already completed, and dates already
-     * skipped.
+     * the rule's own exdates, dates already done or skipped, and dates already
+     * deleted.
      *
      * Two things only a synced series has. Occurrences before the day the
      * calendar was connected are provider history rather than work anybody
@@ -3790,6 +3827,44 @@ open func restoreFolder(id: String)async throws   {
         )
 }
     
+    /**
+     * Put a deleted date back. Does nothing when the date wasn't deleted.
+     */
+open func restoreOccurrence(pageId: String, occurrenceDate: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_restore_occurrence(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(pageId),FfiConverterString.lower(occurrenceDate)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
+            freeFunc: ffi_pikos_ffi_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * Put several deleted dates back.
+     */
+open func restoreOccurrences(pageId: String, dates: [String])async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_restore_occurrences(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(pageId),FfiConverterSequenceString.lower(dates)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
+            freeFunc: ffi_pikos_ffi_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
 open func restorePage(id: String)async throws   {
     return
         try  await uniffiRustCallAsync(
@@ -4017,6 +4092,10 @@ open func setPageSchedule(pageId: String, scheduledStart: String, scheduledEnd: 
      * widget action or an App Intent completing a page it never listed would
      * take the corrupting path. Deciding here removes the trap rather than
      * documenting it.
+     *
+     * Unticking a done or skipped date of a series gives the date back to the series, which
+     * removes that date's own page. Flipping its status would leave the series counting the
+     * date as closed.
      */
 open func setPageStatus(pageId: String, done: Bool)async throws   {
     return
@@ -4063,61 +4142,66 @@ open func setRecurrence(pageId: String, rrule: String, scheduledStart: String, s
 }
     
     /**
-     * Drop one occurrence of a repeating page without finishing it.
-     *
-     * The third thing that can happen to an occurrence, beside leaving it and
-     * completing it: this week's is cancelled, and the series carries on. It is
-     * deliberately not a completion — nothing is cloned, nothing lands in the
-     * Completed list, and no history is written saying the work was done. It is
-     * also not a delete: `trash_page` on the head would take the whole series,
-     * every past occurrence and every future one, which is the destructive
-     * mistake a user reaching for "delete this one" would otherwise make.
-     *
-     * `occurrence_date` is the rule's own date — a `CalendarEntry`'s
-     * `original_date`, not the day the block was drawn on, which differ once an
-     * occurrence has been moved.
-     *
-     * Skipping a date that is already skipped does nothing, and so does
-     * skipping a date the rule never produced: the set is keyed by date, and
-     * expansion simply never asks about a date outside the series. Both are
-     * silent rather than errors, so a retry after a dropped response is safe.
+     * Skip every open occurrence before today, bounded as `complete_occurrences_to_today` is.
+     * Returns the dates skipped, oldest first.
      */
-open func skipOccurrence(pageId: String, occurrenceDate: String)async throws   {
+open func skipOccurrencesToToday(pageId: String, maxSteps: UInt32)async throws  -> [String]  {
     return
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
-                uniffi_pikos_ffi_fn_method_workspace_skip_occurrence(
-                        self.uniffiCloneHandle(),FfiConverterString.lower(pageId),FfiConverterString.lower(occurrenceDate)
-                )
-            },
-            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
-            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
-            freeFunc: ffi_pikos_ffi_rust_future_free_void,
-            liftFunc: { $0 },
-            errorHandler: FfiConverterTypeWorkspaceError_lift
-        )
-}
-    
-    /**
-     * Drop several occurrences at once — the backlog arm of the scope prompt.
-     *
-     * One call per date rather than one statement, because each write recomputes
-     * the head and a bulk dismissal can cover the head's own date. Returns the
-     * dates that were skipped, in the order they were given, so an undo can put
-     * exactly those back.
-     */
-open func skipOccurrences(pageId: String, dates: [String])async throws  -> [String]  {
-    return
-        try  await uniffiRustCallAsync(
-            rustFutureFunc: {
-                uniffi_pikos_ffi_fn_method_workspace_skip_occurrences(
-                        self.uniffiCloneHandle(),FfiConverterString.lower(pageId),FfiConverterSequenceString.lower(dates)
+                uniffi_pikos_ffi_fn_method_workspace_skip_occurrences_to_today(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(pageId),FfiConverterUInt32.lower(maxSteps)
                 )
             },
             pollFunc: ffi_pikos_ffi_rust_future_poll_rust_buffer,
             completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
             freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
             liftFunc: FfiConverterSequenceString.lift,
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * Let a page go without doing it. It stays, marked skipped, under Completed and on its day.
+     *
+     * A repeating page skips its next-due date and returns it, which is what
+     * `uncomplete_recurring_occurrence` takes to undo the skip. Any other page returns nothing and
+     * is brought back by `set_page_status`.
+     */
+open func skipPage(pageId: String)async throws  -> String?  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_skip_page(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(pageId)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterOptionString.lift,
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * Skip one date of a repeating page, and return it for the undo, as `skip_page` does.
+     *
+     * The date keeps a page of its own, unlike `delete_occurrences`, which leaves nothing. A
+     * series made in Pikos can skip any of its dates, not only the oldest open one.
+     */
+open func skipRecurringOccurrence(pageId: String, occurrence: Occurrence)async throws  -> String?  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_skip_recurring_occurrence(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(pageId),FfiConverterTypeOccurrence_lower(occurrence)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterOptionString.lift,
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -4317,48 +4401,6 @@ open func undoOverdueMove(moved: [MovedPage])async throws  -> UInt32  {
             completeFunc: ffi_pikos_ffi_rust_future_complete_u32,
             freeFunc: ffi_pikos_ffi_rust_future_free_u32,
             liftFunc: FfiConverterUInt32.lift,
-            errorHandler: FfiConverterTypeWorkspaceError_lift
-        )
-}
-    
-    /**
-     * Put a skipped occurrence back.
-     *
-     * The undo for the above, and the reason a skip is worth offering without a
-     * confirmation: nothing was destroyed, so bringing it back is one call. A
-     * no-op when the date was not skipped.
-     */
-open func unskipOccurrence(pageId: String, occurrenceDate: String)async throws   {
-    return
-        try  await uniffiRustCallAsync(
-            rustFutureFunc: {
-                uniffi_pikos_ffi_fn_method_workspace_unskip_occurrence(
-                        self.uniffiCloneHandle(),FfiConverterString.lower(pageId),FfiConverterString.lower(occurrenceDate)
-                )
-            },
-            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
-            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
-            freeFunc: ffi_pikos_ffi_rust_future_free_void,
-            liftFunc: { $0 },
-            errorHandler: FfiConverterTypeWorkspaceError_lift
-        )
-}
-    
-    /**
-     * Put several skipped occurrences back.
-     */
-open func unskipOccurrences(pageId: String, dates: [String])async throws   {
-    return
-        try  await uniffiRustCallAsync(
-            rustFutureFunc: {
-                uniffi_pikos_ffi_fn_method_workspace_unskip_occurrences(
-                        self.uniffiCloneHandle(),FfiConverterString.lower(pageId),FfiConverterSequenceString.lower(dates)
-                )
-            },
-            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
-            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
-            freeFunc: ffi_pikos_ffi_rust_future_free_void,
-            liftFunc: { $0 },
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -4937,21 +4979,31 @@ public func FfiConverterTypeCalendarSyncResult_lower(_ value: CalendarSyncResult
 
 
 /**
- * One page of finished pages, plus how many there are in total.
- *
- * `total` is the count matching the scope, not the length of `pages` — it is
- * what lets a "Show more" control know whether there is any more to show
- * without fetching a page to find out.
+ * One page of done and skipped pages, plus how many the scope holds.
  */
 public struct CompletedPages: Equatable, Hashable {
     public var pages: [PageSummary]
+    /**
+     * Done and skipped together, which is what paging runs to.
+     */
     public var total: UInt32
+    /**
+     * The done ones alone, which is the count to show.
+     */
+    public var done: UInt32
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(pages: [PageSummary], total: UInt32) {
+    public init(pages: [PageSummary], 
+        /**
+         * Done and skipped together, which is what paging runs to.
+         */total: UInt32, 
+        /**
+         * The done ones alone, which is the count to show.
+         */done: UInt32) {
         self.pages = pages
         self.total = total
+        self.done = done
     }
 
     
@@ -4971,13 +5023,15 @@ public struct FfiConverterTypeCompletedPages: FfiConverterRustBuffer {
         return
             try CompletedPages(
                 pages: FfiConverterSequenceTypePageSummary.read(from: &buf), 
-                total: FfiConverterUInt32.read(from: &buf)
+                total: FfiConverterUInt32.read(from: &buf), 
+                done: FfiConverterUInt32.read(from: &buf)
         )
     }
 
     public static func write(_ value: CompletedPages, into buf: inout [UInt8]) {
         FfiConverterSequenceTypePageSummary.write(value.pages, into: &buf)
         FfiConverterUInt32.write(value.total, into: &buf)
+        FfiConverterUInt32.write(value.done, into: &buf)
     }
 }
 
@@ -5958,6 +6012,11 @@ public struct Page: Equatable, Hashable {
      * A trashed page is still returned by id, so an editor holding it open can say so.
      */
     public var isTrashed: Bool
+    /**
+     * The series this page is a done or skipped date of. Reopening it gives the date back to
+     * that series and removes this page.
+     */
+    public var seriesId: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -5981,7 +6040,11 @@ public struct Page: Equatable, Hashable {
          */scheduleLocked: Bool, 
         /**
          * A trashed page is still returned by id, so an editor holding it open can say so.
-         */isTrashed: Bool) {
+         */isTrashed: Bool, 
+        /**
+         * The series this page is a done or skipped date of. Reopening it gives the date back to
+         * that series and removes this page.
+         */seriesId: String?) {
         self.id = id
         self.folderId = folderId
         self.title = title
@@ -5999,6 +6062,7 @@ public struct Page: Equatable, Hashable {
         self.isRecurring = isRecurring
         self.scheduleLocked = scheduleLocked
         self.isTrashed = isTrashed
+        self.seriesId = seriesId
     }
 
     
@@ -6033,7 +6097,8 @@ public struct FfiConverterTypePage: FfiConverterRustBuffer {
                 contentSchemaVersion: FfiConverterInt64.read(from: &buf), 
                 isRecurring: FfiConverterBool.read(from: &buf), 
                 scheduleLocked: FfiConverterBool.read(from: &buf), 
-                isTrashed: FfiConverterBool.read(from: &buf)
+                isTrashed: FfiConverterBool.read(from: &buf), 
+                seriesId: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -6055,6 +6120,7 @@ public struct FfiConverterTypePage: FfiConverterRustBuffer {
         FfiConverterBool.write(value.isRecurring, into: &buf)
         FfiConverterBool.write(value.scheduleLocked, into: &buf)
         FfiConverterBool.write(value.isTrashed, into: &buf)
+        FfiConverterOptionString.write(value.seriesId, into: &buf)
     }
 }
 
@@ -12527,7 +12593,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_clear_page_schedule() != 51741) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pikos_ffi_checksum_method_workspace_complete_occurrences_to_today() != 26535) {
+    if (uniffi_pikos_ffi_checksum_method_workspace_complete_occurrences_to_today() != 33476) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_complete_recurring_occurrence() != 65429) {
@@ -12549,6 +12615,12 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_delete_all_data() != 8094) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_delete_occurrence() != 14566) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_delete_occurrences() != 13868) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_delete_page_reminder() != 46272) {
@@ -12629,7 +12701,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_move_pages() != 15170) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pikos_ffi_checksum_method_workspace_occurrence_backlog() != 2014) {
+    if (uniffi_pikos_ffi_checksum_method_workspace_occurrence_backlog() != 40564) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_page_repeat() != 43934) {
@@ -12677,6 +12749,12 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_restore_folder() != 50398) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_pikos_ffi_checksum_method_workspace_restore_occurrence() != 21401) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_restore_occurrences() != 6605) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_pikos_ffi_checksum_method_workspace_restore_page() != 5661) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -12701,16 +12779,19 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_set_page_schedule() != 57788) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pikos_ffi_checksum_method_workspace_set_page_status() != 12587) {
+    if (uniffi_pikos_ffi_checksum_method_workspace_set_page_status() != 56245) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_set_recurrence() != 1536) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pikos_ffi_checksum_method_workspace_skip_occurrence() != 64454) {
+    if (uniffi_pikos_ffi_checksum_method_workspace_skip_occurrences_to_today() != 27599) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pikos_ffi_checksum_method_workspace_skip_occurrences() != 32713) {
+    if (uniffi_pikos_ffi_checksum_method_workspace_skip_page() != 19217) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_skip_recurring_occurrence() != 5506) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_split_page_series() != 17360) {
@@ -12738,12 +12819,6 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_undo_overdue_move() != 58522) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_pikos_ffi_checksum_method_workspace_unskip_occurrence() != 25782) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_pikos_ffi_checksum_method_workspace_unskip_occurrences() != 3081) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_upcoming_reminders() != 59004) {

@@ -250,7 +250,7 @@ struct DayPeek: View {
                     title: entry.title,
                     time: CalendarPalette.timeLabel(start: entry.scheduledStart, end: entry.scheduledEnd),
                     tint: CalendarPalette.tint(folderId: entry.folderId, colors: colors),
-                    isDone: entry.status == "done",
+                    status: entry.pageStatus,
                     height: placed.height,
                     showsCheckbox: !PageFacts(entry).waitsForEarlierDay,
                     isRecurring: entry.isRecurring,
@@ -380,7 +380,7 @@ private struct Timeline {
         hasAnythingToday =
             !timed.isEmpty || entries.contains { CalendarGeometry.day(of: $0.scheduledStart) == today }
         remaining = timed.filter { entry in
-            guard entry.status != "done" else { return false }
+            guard !entry.pageStatus.isClosed else { return false }
             let end =
                 entry.scheduledEnd.flatMap { CalendarGeometry.day(of: $0) == today ? $0 : nil }
                 .flatMap(CalendarGeometry.minutesIntoDay)
@@ -414,7 +414,7 @@ private struct Timeline {
         }
 
         let future = entries
-            .filter { ($0.scheduledStart.prefix(10)) > today && $0.status != "done" }
+            .filter { ($0.scheduledStart.prefix(10)) > today && !$0.pageStatus.isClosed }
             .sorted { $0.scheduledStart < $1.scheduledStart }
         next = future.first.map { entry in
             let title = entry.title.isEmpty ? String(localized: "Untitled") : entry.title

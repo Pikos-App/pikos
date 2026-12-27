@@ -449,7 +449,7 @@ struct QuickAddSheet: View {
             SchedulePageSheet(unsaved: schedule) { pick($0) }
         case .time:
             PageTimeSheet(
-                page: .init(id: nil, title: savedTitle, folderId: folderId, isDone: false, isRecurring: rrule != nil),
+                page: .init(id: nil, title: savedTitle, folderId: folderId, status: .open, isRecurring: rrule != nil),
                 schedule: schedule ?? today
             ) { pick($0) }
         case .repeats:

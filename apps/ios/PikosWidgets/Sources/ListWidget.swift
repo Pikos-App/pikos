@@ -236,7 +236,7 @@ private struct HomeScreenView: View {
     private func tone(_ page: PageSummary, nextDueId: String?) -> RowDateTone {
         guard let start = page.scheduledStart else { return .quiet }
         return .row(
-            start: start, isDone: page.status == "done", isNextDue: page.id == nextDueId, today: entry.today)
+            start: start, isClosed: page.pageStatus.isClosed, isNextDue: page.id == nextDueId, today: entry.today)
     }
 
     private func rows(_ count: Int) -> some View {

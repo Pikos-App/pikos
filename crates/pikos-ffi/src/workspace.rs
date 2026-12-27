@@ -394,6 +394,9 @@ pub struct Page {
     pub schedule_locked: bool,
     /// A trashed page is still returned by id, so an editor holding it open can say so.
     pub is_trashed: bool,
+    /// The series this page is a done or skipped date of. Reopening it gives the date back to
+    /// that series and removes this page.
+    pub series_id: Option<String>,
 }
 
 impl From<pikos_db::Page> for Page {
@@ -416,6 +419,7 @@ impl From<pikos_db::Page> for Page {
             is_recurring: p.is_recurring,
             schedule_locked: p.schedule_locked,
             is_trashed: p.is_trashed,
+            series_id: p.series_id,
         }
     }
 }
@@ -808,15 +812,14 @@ pub struct UpcomingDay {
     pub pages: Vec<PageSummary>,
 }
 
-/// One page of finished pages, plus how many there are in total.
-///
-/// `total` is the count matching the scope, not the length of `pages` — it is
-/// what lets a "Show more" control know whether there is any more to show
-/// without fetching a page to find out.
+/// One page of done and skipped pages, plus how many the scope holds.
 #[derive(Debug, uniffi::Record)]
 pub struct CompletedPages {
     pub pages: Vec<PageSummary>,
+    /// Done and skipped together, which is what paging runs to.
     pub total: u32,
+    /// The done ones alone, which is the count to show.
+    pub done: u32,
 }
 
 /// What happened to a finished focus session.
@@ -1516,6 +1519,7 @@ impl Workspace {
             // COUNT(*) is signed but never negative; saturating rather than casting keeps an
             // oversized count from wrapping to near zero and claiming nothing more to load.
             total: u32::try_from(response.total).unwrap_or(u32::MAX),
+            done: u32::try_from(response.done).unwrap_or(u32::MAX),
         };
         Ok(self.reads.noted(completed, |c| c.pages.len()))
     }
@@ -1666,6 +1670,10 @@ impl Workspace {
     /// widget action or an App Intent completing a page it never listed would
     /// take the corrupting path. Deciding here removes the trap rather than
     /// documenting it.
+    ///
+    /// Unticking a done or skipped date of a series gives the date back to the series, which
+    /// removes that date's own page. Flipping its status would leave the series counting the
+    /// date as closed.
     pub async fn set_page_status(&self, page_id: String, done: bool) -> Result<(), WorkspaceError> {
         let page = pikos_db::get_page(&self.pool, &page_id)
             .await?
@@ -1688,30 +1696,71 @@ impl Workspace {
             }
         }
 
-        let status = if done { "done" } else { "not_started" };
-        // Stamped here because `update_page_impl` writes `completed_at` only when a caller
-        // supplies it, and the Completed section selects on `date(completed_at)`: a page ticked
-        // without one is finished and invisible in every view, on the desktop too.
-        //
-        // Local wall clock, not UTC `now_iso()`: the view compares the first ten characters
-        // against the local day, and a UTC stamp hides a just-ticked page whenever the dates
-        // differ.
-        let completed_at = if done {
-            serde_json::Value::String(pikos_db::now_local_iso())
-        } else {
-            serde_json::Value::Null
-        };
+        if done {
+            return close_page(&self.pool, page_id, Closed::Done).await;
+        }
+
+        if let Some((series_id, date)) = closed_date_of(&self.pool, &page).await? {
+            return self.uncomplete_recurring_occurrence(series_id, date).await;
+        }
+
         pikos_db::update_page_impl(
             &self.pool,
             page_id,
             pikos_db::PageUpdate {
-                status: Some(status.to_string()),
-                completed_at: Some(completed_at),
+                status: Some("not_started".to_string()),
+                completed_at: Some(serde_json::Value::Null),
                 ..Default::default()
             },
         )
         .await?;
         Ok(())
+    }
+
+    /// Let a page go without doing it. It stays, marked skipped, under Completed and on its day.
+    ///
+    /// A repeating page skips its next-due date and returns it, which is what
+    /// `uncomplete_recurring_occurrence` takes to undo the skip. Any other page returns nothing and
+    /// is brought back by `set_page_status`.
+    pub async fn skip_page(&self, page_id: String) -> Result<Option<String>, WorkspaceError> {
+        let page = pikos_db::get_page(&self.pool, &page_id)
+            .await?
+            .ok_or_else(|| WorkspaceError::NotFound {
+                entity: "page".into(),
+                id: page_id.clone(),
+            })?;
+
+        if page.is_recurring {
+            let closed = close_occurrence(&self.pool, page_id, None, Closed::Skipped).await?;
+            return Ok(date_closed_by(&closed));
+        }
+
+        close_page(&self.pool, page_id, Closed::Skipped).await?;
+        Ok(None)
+    }
+
+    /// Skip one date of a repeating page, and return it for the undo, as `skip_page` does.
+    ///
+    /// The date keeps a page of its own, unlike `delete_occurrences`, which leaves nothing. A
+    /// series made in Pikos can skip any of its dates, not only the oldest open one.
+    pub async fn skip_recurring_occurrence(
+        &self,
+        page_id: String,
+        occurrence: Occurrence,
+    ) -> Result<Option<String>, WorkspaceError> {
+        let closed =
+            close_occurrence(&self.pool, page_id, Some(occurrence), Closed::Skipped).await?;
+        Ok(date_closed_by(&closed))
+    }
+
+    /// Skip every open occurrence before today, bounded as `complete_occurrences_to_today` is.
+    /// Returns the dates skipped, oldest first.
+    pub async fn skip_occurrences_to_today(
+        &self,
+        page_id: String,
+        max_steps: u32,
+    ) -> Result<Vec<String>, WorkspaceError> {
+        close_occurrences_to_today(&self.pool, page_id, max_steps, Closed::Skipped).await
     }
 
     /// Complete one occurrence of a recurring page.
@@ -1735,25 +1784,7 @@ impl Workspace {
         page_id: String,
         occurrence: Option<Occurrence>,
     ) -> Result<RecurringCompletion, WorkspaceError> {
-        let (occurrence_date, scheduled_start, scheduled_end) = match occurrence {
-            Some(o) => (
-                Some(o.original_date),
-                Some(o.scheduled_start),
-                o.scheduled_end,
-            ),
-            None => (None, None, None),
-        };
-        let result = pikos_db::complete_recurring_page_impl(
-            &self.pool,
-            pikos_db::CompleteRecurringInput {
-                page_id,
-                occurrence_date,
-                scheduled_start,
-                scheduled_end,
-                expected_occurrence_date: None,
-            },
-        )
-        .await?;
+        let result = close_occurrence(&self.pool, page_id, occurrence, Closed::Done).await?;
         Ok(RecurringCompletion {
             clone_id: result.clone.id,
             head_status: result.head.status,
@@ -1813,25 +1844,17 @@ impl Workspace {
         Ok(())
     }
 
-    /// Drop one occurrence of a repeating page without finishing it.
+    /// Delete one date of a repeating page, leaving the rest of the series.
     ///
-    /// The third thing that can happen to an occurrence, beside leaving it and
-    /// completing it: this week's is cancelled, and the series carries on. It is
-    /// deliberately not a completion — nothing is cloned, nothing lands in the
-    /// Completed list, and no history is written saying the work was done. It is
-    /// also not a delete: `trash_page` on the head would take the whole series,
-    /// every past occurrence and every future one, which is the destructive
-    /// mistake a user reaching for "delete this one" would otherwise make.
+    /// Nothing is left behind: no page, no history, nothing under Completed. Skipping a date, which
+    /// keeps it, is `skip_recurring_occurrence`. `trash_page` on the head takes the whole series.
     ///
-    /// `occurrence_date` is the rule's own date — a `CalendarEntry`'s
-    /// `original_date`, not the day the block was drawn on, which differ once an
-    /// occurrence has been moved.
+    /// `occurrence_date` is the rule's own date, a `CalendarEntry`'s `original_date`, not the day
+    /// the block was drawn on, which differ once an occurrence has been moved.
     ///
-    /// Skipping a date that is already skipped does nothing, and so does
-    /// skipping a date the rule never produced: the set is keyed by date, and
-    /// expansion simply never asks about a date outside the series. Both are
-    /// silent rather than errors, so a retry after a dropped response is safe.
-    pub async fn skip_occurrence(
+    /// Deleting a date twice, or one the rule never produced, does nothing, so a retry after a
+    /// dropped response is safe.
+    pub async fn delete_occurrence(
         &self,
         page_id: String,
         occurrence_date: String,
@@ -1995,8 +2018,8 @@ impl Workspace {
     /// that has not happened yet is not missed. The gestured date is dropped
     /// from the result — it is the thing being acted on, not part of the
     /// backlog behind it — and so is anything already excluded from the series:
-    /// the rule's own exdates, dates already completed, and dates already
-    /// skipped.
+    /// the rule's own exdates, dates already done or skipped, and dates already
+    /// deleted.
     ///
     /// Two things only a synced series has. Occurrences before the day the
     /// calendar was connected are provider history rather than work anybody
@@ -2088,92 +2111,48 @@ impl Workspace {
             .collect())
     }
 
-    /// Drop several occurrences at once — the backlog arm of the scope prompt.
-    ///
-    /// One call per date rather than one statement, because each write recomputes
-    /// the head and a bulk dismissal can cover the head's own date. Returns the
-    /// dates that were skipped, in the order they were given, so an undo can put
-    /// exactly those back.
-    pub async fn skip_occurrences(
+    /// Delete several dates. Returns them in the order given, so an undo can put exactly those back.
+    pub async fn delete_occurrences(
         &self,
         page_id: String,
         dates: Vec<String>,
     ) -> Result<Vec<String>, WorkspaceError> {
         for date in &dates {
-            self.skip_occurrence(page_id.clone(), date.clone()).await?;
+            self.delete_occurrence(page_id.clone(), date.clone())
+                .await?;
         }
         Ok(dates)
     }
 
-    /// Put several skipped occurrences back.
-    pub async fn unskip_occurrences(
+    /// Put several deleted dates back.
+    pub async fn restore_occurrences(
         &self,
         page_id: String,
         dates: Vec<String>,
     ) -> Result<(), WorkspaceError> {
         for date in dates {
-            self.unskip_occurrence(page_id.clone(), date).await?;
+            self.restore_occurrence(page_id.clone(), date).await?;
         }
         Ok(())
     }
 
     /// Complete every open occurrence up to today — the other backlog arm.
     ///
-    /// Each day becomes its own done clone, by repeating the ordinary single
-    /// completion until the head reaches today. Nothing goes to the skip-set:
-    /// this is the arm that says the work happened, and a skipped day says the
-    /// opposite.
-    ///
-    /// `max_steps` bounds it. The caller already knows how many days it is
-    /// asking about, and a loop driven only by "is the head still behind" would
-    /// run until the rule ran out if a completion ever failed to advance it. The
-    /// same guard catches that directly: a step that does not move the head
-    /// stops the loop.
-    ///
-    /// Returns how many were completed, which is not always `max_steps` — a
-    /// series can exhaust, and a head that has caught up is done.
+    /// Each day becomes its own done page, by repeating the ordinary single completion until the
+    /// head reaches today. `max_steps` is the number of days the caller asked about. Returns how
+    /// many were completed, which can be fewer.
     pub async fn complete_occurrences_to_today(
         &self,
         page_id: String,
         max_steps: u32,
     ) -> Result<u32, WorkspaceError> {
-        let (today, _) = pikos_db::now_local_parts();
-        let mut completed = 0u32;
-
-        for _ in 0..max_steps {
-            let Some(page) = pikos_db::get_page(&self.pool, &page_id).await? else {
-                break;
-            };
-            let Some(start) = page.scheduled_start.clone() else {
-                break;
-            };
-            if page.status != "not_started" || pikos_core::views::day_key(&start) >= today.as_str()
-            {
-                break;
-            }
-            self.complete_recurring_occurrence(page_id.clone(), None)
-                .await?;
-            completed += 1;
-
-            // A completion that left the head in place would loop forever on a rule the engine
-            // can't advance.
-            let moved = pikos_db::get_page(&self.pool, &page_id)
-                .await?
-                .and_then(|p| p.scheduled_start)
-                .is_none_or(|next| next != start);
-            if !moved {
-                break;
-            }
-        }
-        Ok(completed)
+        let dates =
+            close_occurrences_to_today(&self.pool, page_id, max_steps, Closed::Done).await?;
+        Ok(u32::try_from(dates.len()).unwrap_or(u32::MAX))
     }
 
-    /// Put a skipped occurrence back.
-    ///
-    /// The undo for the above, and the reason a skip is worth offering without a
-    /// confirmation: nothing was destroyed, so bringing it back is one call. A
-    /// no-op when the date was not skipped.
-    pub async fn unskip_occurrence(
+    /// Put a deleted date back. Does nothing when the date wasn't deleted.
+    pub async fn restore_occurrence(
         &self,
         page_id: String,
         occurrence_date: String,
@@ -3853,13 +3832,151 @@ async fn calendar_range_impl(
     Ok(entries)
 }
 
+/// How a page or a date stops being open.
+#[derive(Clone, Copy)]
+enum Closed {
+    Done,
+    Skipped,
+}
+
+impl Closed {
+    fn status(self) -> &'static str {
+        match self {
+            Closed::Done => "done",
+            Closed::Skipped => "skipped",
+        }
+    }
+}
+
+/// Close a page that doesn't repeat.
+///
+/// `completed_at` is stamped because `update_page_impl` writes it only when a caller supplies it,
+/// and the Completed section selects on it: a page closed without one is in no view, on the
+/// desktop too. It is the local wall clock, not UTC, because the section compares its day to the
+/// local day.
+async fn close_page(
+    pool: &sqlx::SqlitePool,
+    page_id: String,
+    closed: Closed,
+) -> Result<(), WorkspaceError> {
+    pikos_db::update_page_impl(
+        pool,
+        page_id,
+        pikos_db::PageUpdate {
+            status: Some(closed.status().to_string()),
+            completed_at: Some(serde_json::Value::String(pikos_db::now_local_iso())),
+            ..Default::default()
+        },
+    )
+    .await?;
+    Ok(())
+}
+
+/// Close the named date of a series, or its next-due one when none is named.
+async fn close_occurrence(
+    pool: &sqlx::SqlitePool,
+    page_id: String,
+    occurrence: Option<Occurrence>,
+    closed: Closed,
+) -> Result<pikos_db::CompleteRecurringResult, WorkspaceError> {
+    let (occurrence_date, scheduled_start, scheduled_end) = match occurrence {
+        Some(o) => (
+            Some(o.original_date),
+            Some(o.scheduled_start),
+            o.scheduled_end,
+        ),
+        None => (None, None, None),
+    };
+    let input = pikos_db::CompleteRecurringInput {
+        page_id,
+        occurrence_date,
+        scheduled_start,
+        scheduled_end,
+        expected_occurrence_date: None,
+    };
+
+    Ok(match closed {
+        Closed::Done => pikos_db::complete_recurring_page_impl(pool, input).await?,
+        Closed::Skipped => pikos_db::skip_recurring_page_impl(pool, input).await?,
+    })
+}
+
+/// Close the next-due date until the head reaches today, and return the dates closed.
+///
+/// `max_steps` bounds it, since a loop driven only by "is the head still behind" would run until
+/// the rule ran out if a close ever failed to advance it. A step that leaves the head in place
+/// stops the loop too.
+async fn close_occurrences_to_today(
+    pool: &sqlx::SqlitePool,
+    page_id: String,
+    max_steps: u32,
+    closed: Closed,
+) -> Result<Vec<String>, WorkspaceError> {
+    let (today, _) = pikos_db::now_local_parts();
+    let mut dates = Vec::new();
+
+    for _ in 0..max_steps {
+        let Some(page) = pikos_db::get_page(pool, &page_id).await? else {
+            break;
+        };
+        let Some(start) = page.scheduled_start else {
+            break;
+        };
+        let is_behind =
+            page.status == "not_started" && pikos_core::views::day_key(&start) < today.as_str();
+        if !is_behind {
+            break;
+        }
+
+        let result = close_occurrence(pool, page_id.clone(), None, closed).await?;
+        dates.extend(date_closed_by(&result));
+
+        let is_stuck = result.head.scheduled_start.as_ref() == Some(&start);
+        if is_stuck {
+            break;
+        }
+    }
+
+    Ok(dates)
+}
+
+/// The rule's date a close was recorded under, which its undo is keyed by.
+fn date_closed_by(result: &pikos_db::CompleteRecurringResult) -> Option<String> {
+    result
+        .head
+        .completed_occurrences
+        .as_ref()?
+        .iter()
+        .find(|(_, page_id)| **page_id == result.clone.id)
+        .map(|(date, _)| date.clone())
+}
+
+/// The series and date a done or skipped page stands for, or None for a page of its own.
+async fn closed_date_of(
+    pool: &sqlx::SqlitePool,
+    page: &pikos_db::Page,
+) -> Result<Option<(String, String)>, WorkspaceError> {
+    let Some(series_id) = &page.series_id else {
+        return Ok(None);
+    };
+    let Some(series) = pikos_db::get_page(pool, series_id).await? else {
+        return Ok(None);
+    };
+    let date = series
+        .completed_occurrences
+        .and_then(|closed| closed.into_iter().find(|(_, id)| *id == page.id))
+        .map(|(date, _)| date);
+
+    Ok(date.map(|date| (series_id.clone(), date)))
+}
+
 /// A calendar series' occurrences that were moved off their rule, drawn where they went.
 ///
 /// As the desktop's expansion draws them: only on a series with a sync origin, since a native
 /// move clones rather than writing an override row, and not once the original occurrence is
-/// completed or skipped, when its done page or nothing stands there instead. The expansion
+/// done, skipped or deleted, when its own page or nothing stands there instead. The expansion
 /// already keeps them off their original slot. Keyed and dated by the original occurrence, which
-/// is what completing or skipping one records.
+/// is what closing or deleting one records.
 fn moved_occurrences<'a>(
     overrides: &[pikos_db::PageSchedule],
     rules: &[SeriesRule],

@@ -129,11 +129,11 @@ struct PageDragWatch: DropDelegate {
 /// The small card that follows the finger.
 struct PageDragPreview: View {
     let title: String
-    let isDone: Bool
+    let status: PageStatus
 
     var body: some View {
         HStack(spacing: 10) {
-            TaskCheckboxMark(isDone: isDone, size: 16, beside: .callout)
+            TaskCheckboxMark(status: status, size: 16, beside: .callout)
             Text(title.isEmpty ? String(localized: "Untitled") : title)
                 .font(.pkBodyMedium)
                 .foregroundStyle(.textPrimary)

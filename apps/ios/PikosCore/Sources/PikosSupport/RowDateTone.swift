@@ -12,10 +12,10 @@ public enum RowDateTone: Equatable, Sendable {
 
     /// A row's date is red from the day after the page starts, as the Overdue section groups it, so
     /// a time already past today stays grey.
-    public static func row(start: String, isDone: Bool, isNextDue: Bool, today: String) -> RowDateTone {
+    public static func row(start: String, isClosed: Bool, isNextDue: Bool, today: String) -> RowDateTone {
         let isEarlierDay = start.prefix(10) < today
 
-        if isDone { return .quiet }
+        if isClosed { return .quiet }
         if isEarlierDay { return .overdue }
 
         return isNextDue ? .next : .quiet
@@ -23,9 +23,9 @@ public enum RowDateTone: Equatable, Sendable {
 
     /// An open page's own date is judged on its end, so a span still under way isn't red. It is
     /// never amber, since only a list can tell which page is next.
-    public static func chip(start: String, end: String?, isDone: Bool, today: String) -> RowDateTone {
+    public static func chip(start: String, end: String?, isClosed: Bool, today: String) -> RowDateTone {
         let lastDay = max(start, end ?? start).prefix(10)
-        let isOverdue = !isDone && lastDay < today
+        let isOverdue = !isClosed && lastDay < today
 
         return isOverdue ? .overdue : .quiet
     }
@@ -40,7 +40,7 @@ public enum RowDateTone: Equatable, Sendable {
         var nextTimed: (id: String, start: String)?
 
         for page in pages {
-            guard let start = page.scheduledStart, page.status != "done", start.hasPrefix(today) else { continue }
+            guard let start = page.scheduledStart, !page.pageStatus.isClosed, start.hasPrefix(today) else { continue }
 
             let isAllDay = !start.contains("T")
             if isAllDay {

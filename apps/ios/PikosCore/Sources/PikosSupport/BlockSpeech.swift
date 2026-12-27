@@ -26,7 +26,12 @@ public enum BlockSpeech {
         if continuesBefore { parts.append(String(localized: "continued from the previous day")) }
         if continuesAfter { parts.append(String(localized: "continues into the next day")) }
         if entry.isRecurring { parts.append(String(localized: "repeating")) }
-        if entry.status == "done" { parts.append(String(localized: "done")) }
+
+        switch entry.pageStatus {
+        case .open: break
+        case .done: parts.append(String(localized: "done"))
+        case .skipped: parts.append(String(localized: "skipped"))
+        }
 
         return parts.joined(separator: ", ")
     }

@@ -86,6 +86,26 @@ final class SelectingTests: PikosUITestCase {
         wait(until: { self.pageColumn("status", titled: "Alpha errand") == "not_started" && finishedDates() == "0" })
     }
 
+    // qa: IOS-234:2
+    func testSelectModesSkipLetsEveryOpenPageGoAndUndoBringsThemBack() {
+        launch(with: ["Alpha errand", "Stretch every day"])
+        showView("Inbox")
+        assertRowExists("Stretch")
+        let closedDates = { self.pageColumn("(SELECT count(*) FROM completed_set)", titled: "Alpha errand") }
+
+        select(["Alpha errand", "Stretch"])
+        app.buttons["More"].firstMatch.tap()
+        let skip = app.buttons["Skip"].firstMatch
+        XCTAssertTrue(skip.exists(within: 5))
+        skip.tap()
+        XCTAssertTrue(app.staticTexts["Skipped 2 pages"].exists(within: 5))
+        XCTAssertEqual(pageColumn("status", titled: "Alpha errand"), "skipped")
+        XCTAssertEqual(closedDates(), "1", "the repeating page skipped one date")
+
+        app.buttons["Undo"].firstMatch.tap()
+        wait(until: { self.pageColumn("status", titled: "Alpha errand") == "not_started" && closedDates() == "0" })
+    }
+
     // qa: IOS-124:2, IOS-131
     func testSelectModesWhenPutsEachPagesOwnDateAndRepeatBack() {
         launch(with: ["Alpha errand", "Beta errand today", "Stretch every day"])
