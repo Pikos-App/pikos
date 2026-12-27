@@ -1314,6 +1314,18 @@ async fn connected_with_a_backup() -> (std::path::PathBuf, DbState, &'static str
     (dir, state, backup)
 }
 
+/// The backup still copies and opens, then refuses the new epoch the restore gives it.
+async fn make_the_restore_stop(backup: &std::path::Path) {
+    let copy = open_existing(&backup.to_string_lossy()).await;
+    sqlx::query(
+        "CREATE TRIGGER held BEFORE UPDATE ON change_counter BEGIN SELECT RAISE(ABORT, 'held'); END",
+    )
+    .execute(&copy)
+    .await
+    .unwrap();
+    copy.close().await;
+}
+
 /// A restore that stops leaves the workspace open, so the app carries on rather than failing every
 /// command until a relaunch.
 #[tokio::test]
@@ -1322,15 +1334,7 @@ async fn a_restore_that_stops_reopens_the_workspace_it_left_alone() {
     insert_test_folder(&state.get_pool().await.unwrap(), "f2", "Later")
         .await
         .unwrap();
-    // The backup copies and opens, then refuses the new epoch the restore gives it.
-    let copy = open_existing(&dir.join("backups").join(backup).to_string_lossy()).await;
-    sqlx::query(
-        "CREATE TRIGGER held BEFORE UPDATE ON change_counter BEGIN SELECT RAISE(ABORT, 'held'); END",
-    )
-    .execute(&copy)
-    .await
-    .unwrap();
-    copy.close().await;
+    make_the_restore_stop(&dir.join("backups").join(backup)).await;
 
     let err = restore_backup_impl(&state, backup).await.unwrap_err();
 
@@ -1356,6 +1360,7 @@ async fn a_restore_that_stops_reopens_the_workspace_it_left_alone() {
 async fn a_restore_that_stops_with_no_workspace_to_reopen_asks_for_a_relaunch() {
     let (dir, state, backup) = connected_with_a_backup().await;
     let path = dir.join("workspace.sqlite");
+    make_the_restore_stop(&dir.join("backups").join(backup)).await;
     pikos_db::close_pool(&state.get_pool().await.unwrap()).await;
     std::fs::write(&path, b"this is not a database").unwrap();
 
