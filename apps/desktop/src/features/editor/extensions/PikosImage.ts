@@ -3,6 +3,8 @@ import { createPikosImageNode } from "@pikos/editor-schema";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 
+import { cn } from "@/lib/utils";
+import { FLOATING_CLASS } from "@/shared/components/floatingPanel";
 import { postNotice } from "@/shared/events/noticeBus";
 import { createLogger } from "@/shared/logger";
 import { getPlatform } from "@/shared/platform";
@@ -65,6 +67,55 @@ async function handleFiles(files: File[], view: EditorView, pos?: number): Promi
   return true;
 }
 
+/** Lucide's maximize-2, built by hand because a node view is drawn outside React. */
+function openIcon(): SVGSVGElement {
+  const namespace = "http://www.w3.org/2000/svg";
+  const icon = document.createElementNS(namespace, "svg");
+  const attributes = {
+    "aria-hidden": "true",
+    fill: "none",
+    height: "14",
+    stroke: "currentColor",
+    "stroke-linecap": "round",
+    "stroke-linejoin": "round",
+    "stroke-width": "2",
+    viewBox: "0 0 24 24",
+    width: "14",
+  };
+  for (const [name, value] of Object.entries(attributes)) icon.setAttribute(name, value);
+
+  const arrows = document.createElementNS(namespace, "path");
+  arrows.setAttribute("d", "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7");
+  icon.append(arrows);
+
+  return icon;
+}
+
+/** An image smaller than this would be mostly covered by its Open button, so it opens without one. */
+const MIN_SIZE_FOR_BUTTON_PX = 96;
+
+/** The image with its Open button in the corner, which shows only once there is a photo to open. */
+function photoFrame(img: HTMLImageElement) {
+  const frame = document.createElement("div");
+  frame.classList.add("pikos-image-frame");
+
+  const openButton = document.createElement("button");
+  openButton.type = "button";
+  openButton.hidden = true;
+  openButton.className = cn("pikos-image-open focus-ring", FLOATING_CLASS);
+  openButton.title = "Open photo";
+  openButton.setAttribute("aria-label", img.alt ? `Open photo, ${img.alt}` : "Open photo");
+  openButton.append(openIcon());
+
+  img.addEventListener("load", () => {
+    openButton.hidden = Math.min(img.naturalWidth, img.naturalHeight) < MIN_SIZE_FOR_BUTTON_PX;
+  });
+  img.addEventListener("error", () => (openButton.hidden = true));
+  frame.append(img, openButton);
+
+  return { frame, openButton };
+}
+
 const pikosImagePluginKey = new PluginKey("pikosImage");
 
 /**
@@ -95,7 +146,8 @@ export const PikosImage = createPikosImageNode(assetUrl).extend({
         img.title = node.attrs["title"] as string;
       }
 
-      dom.appendChild(img);
+      const { frame, openButton } = photoFrame(img);
+      dom.appendChild(frame);
 
       return {
         deselectNode() {
@@ -106,7 +158,9 @@ export const PikosImage = createPikosImageNode(assetUrl).extend({
           dom.classList.add("pikos-image-selected");
         },
         stopEvent: (event: Event) => {
-          return event.type === "dblclick" || event.type === "selectstart";
+          const isOnOpenButton = event.target instanceof Node && openButton.contains(event.target);
+
+          return isOnOpenButton || event.type === "dblclick" || event.type === "selectstart";
         },
       };
     };

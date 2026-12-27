@@ -188,6 +188,32 @@ final class OpenPageTests: PikosUITestCase {
         XCTAssertTrue(storedBody(of: "Trip notes", contains: "Pack the charger and"))
     }
 
+    // qa: IOS-237
+    func testAPhotoOpensFullSizeAndASwipeDownPutsItBackInThePage() throws {
+        launch(with: ["Trip notes today"], animated: true)
+        assertRowExists("Trip notes")
+        try leavePhoto(named: "harbour.png", inPage: "Trip notes")
+        openPage("Trip notes")
+        let photo = app.webViews.buttons["Open photo, Harbour"].firstMatch
+        XCTAssertTrue(photo.exists(within: Self.timeout))
+        let place = photo.settledFrame()
+
+        photo.tap()
+
+        let viewer = app.otherElements["QLPreviewControllerView"].firstMatch
+        XCTAssertTrue(viewer.exists(within: Self.timeout), "iOS's viewer is open")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "opening a photo doesn't start typing")
+        viewer.tap()
+        XCTAssertTrue(app.buttons["Share"].firstMatch.exists(within: Self.timeout), "a tap shows share and save")
+
+        viewer.swipeDown()
+
+        XCTAssertTrue(viewer.isGone(within: Self.timeout), "a swipe down closes it")
+        XCTAssertEqual(photo.settledFrame(), place, "back in its place in the page")
+        photo.tap()
+        XCTAssertTrue(viewer.exists(within: Self.timeout), "and it opens again")
+    }
+
     // qa: IOS-223
     func testReturnInTheTitleGoesToTheSubtitleAndInTheSubtitleEndsTyping() {
         launch(with: ["Errand today"])
@@ -500,6 +526,26 @@ final class OpenPageTests: PikosUITestCase {
         alterWorkspace("DROP TRIGGER refuse")
         failure.buttons["OK"].tap()
         XCTAssertTrue(failure.isGone(within: Self.timeout))
+    }
+
+    /// A page whose body is one photo, as if it had arrived from another device.
+    private func leavePhoto(named name: String, inPage title: String) throws {
+        let assets = workspaceDirectory.appendingPathComponent("assets", isDirectory: true)
+        try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 400, height: 300)).pngData { context in
+            UIColor.systemTeal.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 400, height: 300))
+        }
+        try photo.write(to: assets.appendingPathComponent(name))
+
+        let path = "assets/\(name)"
+        alterWhileAway(
+            """
+            INSERT INTO page_chunks (page_id, chunk_id, ord, body)
+            SELECT id, 'photo', 1024,
+                '[{"type":"image","attrs":{"src":"\(path)","alt":"Harbour","data-asset-path":"\(path)"}},{"type":"paragraph"}]'
+            FROM pages WHERE title = '\(title)'
+            """)
     }
 
     private func openPageAlteredElsewhere(_ title: String, from line: String, _ sql: String) {

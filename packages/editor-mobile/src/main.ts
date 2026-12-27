@@ -5,11 +5,12 @@
 // The webview never talks to the database. It reports what changed; Swift decides what to store.
 
 import { extractText, withLinkScheme } from "@pikos/core";
-import { createDocumentExtensions, createPikosImageNode } from "@pikos/editor-schema";
+import { createDocumentExtensions } from "@pikos/editor-schema";
 import { createDocument, Editor, type EditorOptions } from "@tiptap/core";
 
 import { resolveAssetUrl } from "./assetUrl";
 import { debounce, hasHost, send } from "./bridge";
+import { photoAt, TappableImage } from "./image";
 import { createInputTimings } from "./inputTimings";
 import { parseHostMessage, PROTOCOL_VERSION } from "./protocol";
 
@@ -75,7 +76,7 @@ function mount(): Mounted {
     element,
     extensions: [
       ...createDocumentExtensions({
-        image: createPikosImageNode(resolveAssetUrl),
+        image: TappableImage,
         resolveAssetUrl,
       }),
     ],
@@ -111,6 +112,32 @@ function mount(): Mounted {
     if (!href) return;
     event.preventDefault();
     send("linkTapped", { url: href });
+  });
+
+  // Without this the tap would also put the caret beside the photo and raise the keyboard.
+  element.addEventListener(
+    "mousedown",
+    (event) => {
+      if (!photoAt(event.target)) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+    },
+    { capture: true }
+  );
+  element.addEventListener("click", (event) => {
+    const photo = photoAt(event.target);
+    if (!photo) return;
+
+    const { height, left, top, width } = photo.getBoundingClientRect();
+    send("imageTapped", {
+      height,
+      label: photo.alt,
+      url: photo.src,
+      width,
+      x: left + window.scrollX,
+      y: top + window.scrollY,
+    });
   });
 
   // iOS can suspend the process soon after backgrounding, taking a pending debounce with it.

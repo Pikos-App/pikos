@@ -100,6 +100,17 @@ export const WEBVIEW_TO_HOST = {
     doc: "The content's height in CSS pixels, for hosts sizing the webview inline rather than letting it scroll itself.",
     fields: { px: "number" },
   },
+  imageTapped: {
+    doc: "A photo in the page was tapped, or activated by VoiceOver. `url` is the address it was loaded from and `label` its description, empty when it has none. The rest is its place in the document, in CSS pixels, for the viewer to grow out of and go back to.",
+    fields: {
+      height: "number",
+      label: "string",
+      url: "string",
+      width: "number",
+      x: "number",
+      y: "number",
+    },
+  },
   inputTiming: {
     doc: "How long the keystrokes since the last report took from input to the next painted frame, sent with each docChanged. What the phone's typing speed is measured by.",
     fields: { count: "integer", medianMs: "number", worstMs: "number" },

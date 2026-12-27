@@ -446,6 +446,68 @@ test.describe("links", () => {
   });
 });
 
+test.describe("photos", () => {
+  test("reports a tapped photo and its place in the document, and leaves the caret alone", async ({
+    page,
+  }) => {
+    await page.route("https://photos.test/harbour.svg", (route) =>
+      route.fulfill({
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"/>',
+        contentType: "image/svg+xml",
+      })
+    );
+    const above = Array.from({ length: 60 }, () => ({
+      content: [{ text: "Day", type: "text" }],
+      type: "paragraph",
+    }));
+    const photoNode = {
+      attrs: { alt: "Harbour", src: "https://photos.test/harbour.svg" },
+      type: "image",
+    };
+    await sendToEditor(page, "load", {
+      doc: JSON.stringify({ content: [...above, photoNode, above[0]], type: "doc" }),
+      pageId: "p1",
+    });
+    const photo = page.getByRole("button", { name: "Open photo, Harbour" });
+    await expect.poll(async () => (await photo.boundingBox())?.height).toBeGreaterThan(50);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await clearMessages(page);
+
+    await photo.click();
+
+    await expect.poll(async () => (await messagesOfType(page, "imageTapped")).length).toBe(1);
+    const [tapped] = await messagesOfType(page, "imageTapped");
+    const scrollY = await page.evaluate(() => window.scrollY);
+    const box = (await photo.boundingBox())!;
+    expect(scrollY).toBeGreaterThan(0);
+    expect(tapped?.payload).toMatchObject({
+      label: "Harbour",
+      url: "https://photos.test/harbour.svg",
+    });
+    expect(tapped?.payload["y"]).toBeCloseTo(box.y + scrollY, 0);
+    expect(tapped?.payload["width"]).toBeCloseTo(box.width, 0);
+    expect(await messagesOfType(page, "focusChanged")).toHaveLength(0);
+  });
+
+  test("a photo whose file is missing opens nothing", async ({ page }) => {
+    await page.route("https://photos.test/gone.png", (route) => route.abort());
+    await sendToEditor(page, "load", {
+      doc: JSON.stringify({
+        content: [
+          { attrs: { alt: "Gone", src: "https://photos.test/gone.png" }, type: "image" },
+          { type: "paragraph" },
+        ],
+        type: "doc",
+      }),
+      pageId: "p1",
+    });
+
+    await page.getByRole("button", { name: "Open photo, Gone" }).click({ force: true });
+
+    expect(await messagesOfType(page, "imageTapped")).toHaveLength(0);
+  });
+});
+
 test.describe("setting a link", () => {
   test("links the selected text, adding https:// to a bare address", async ({ page }) => {
     await sendToEditor(page, "load", { doc: docWithText("the docs"), pageId: "p1" });

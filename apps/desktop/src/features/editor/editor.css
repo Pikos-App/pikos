@@ -357,6 +357,37 @@
   line-height: 0;
 }
 
+.editor-content .pikos-image-frame {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.editor-content .pikos-image-open {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: var(--text-secondary);
+  cursor: default;
+  opacity: 0;
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+
+.editor-content .pikos-image-open[hidden] {
+  display: none;
+}
+
+.editor-content .pikos-image-frame:hover .pikos-image-open,
+.editor-content .pikos-image-selected .pikos-image-open,
+.editor-content .pikos-image-open:focus-visible {
+  opacity: 1;
+}
+
 .editor-content .pikos-image-wrapper img {
   display: block;
   max-width: 100%;

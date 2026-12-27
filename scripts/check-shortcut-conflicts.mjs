@@ -47,6 +47,11 @@ const ALLOWED_SHADOWING = new Map([
       "which is what a link is made of; with no selection the registry falls " +
       "through and the palette opens. Decided in Q18.",
   ],
+  [
+    "space",
+    "The editor's opens a photo only while one is selected in the page; the page " +
+      "list's ticks a page only while the list has the keyboard. Never both.",
+  ],
 ]);
 
 const MODIFIERS = new Set(["mod", "cmd", "meta", "ctrl", "control", "alt", "option", "shift"]);

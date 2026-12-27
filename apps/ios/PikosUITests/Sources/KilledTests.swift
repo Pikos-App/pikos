@@ -131,7 +131,7 @@ final class KilledTests: PikosUITestCase {
 
         XCTAssertTrue(photosNamed(inPage: "Trip notes").isSubset(of: photosOnDisk()), "the page names no missing photo")
         openPage("Trip notes")
-        XCTAssertTrue(app.webViews.firstMatch.images.firstMatch.exists(within: Self.timeout), "and shows the one it has")
+        XCTAssertTrue(app.webViews.buttons["Open photo"].firstMatch.exists(within: Self.timeout), "and shows the one it has")
     }
 
     func testARestoreCutOffByAKillLeavesOneWorkspaceOrTheOtherWithItsPhotos() throws {
@@ -149,7 +149,7 @@ final class KilledTests: PikosUITestCase {
         killAndRelaunch()
 
         openPage("Trip notes")
-        XCTAssertTrue(app.webViews.firstMatch.images.firstMatch.exists(within: Self.timeout), "the page shows its photo")
+        XCTAssertTrue(app.webViews.buttons["Open photo"].firstMatch.exists(within: Self.timeout), "the page shows its photo")
         XCTAssertTrue(photosNamed(inPage: "Trip notes").isSubset(of: photosOnDisk()), "the page names no missing photo")
     }
 

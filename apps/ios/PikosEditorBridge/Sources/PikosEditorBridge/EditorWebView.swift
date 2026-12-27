@@ -218,6 +218,7 @@ public struct EditorWebView: UIViewRepresentable {
         private var hasFocus = false
         /// Where the reader was when iOS ended the editor, until the one started in its place is there.
         private var interruptedPlace: EditorBridge.OutgoingRestorePlacePayload?
+        private var photoViewer: PhotoViewer?
         /// Held so `dismantleUIView` can detach it — the view itself is a value
         /// type and will not be the same instance by then.
         var controller: EditorController?
@@ -415,6 +416,9 @@ public struct EditorWebView: UIViewRepresentable {
                     parent.onLinkTapped(url)
                 }
 
+            case .imageTapped(let payload):
+                openPhoto(payload)
+
             case .requestImagePicker:
                 parent.onImageRequested()
 
@@ -428,6 +432,23 @@ public struct EditorWebView: UIViewRepresentable {
                 // Ignored: this host lets the webview scroll itself rather than sizing it inline.
                 break
             }
+        }
+
+        private func openPhoto(_ photo: EditorBridge.IncomingImageTappedPayload) {
+            guard photoViewer == nil, let webView, let url = URL(string: photo.url) else { return }
+            let assets = EditorAssetSchemeHandler(assetRoot: parent.assetRoot, editorBundle: EditorWebView.bundleURL())
+            guard let file = assets.resolve(url) else {
+                // A photo linked from the web has no file here, so it opens where it lives.
+                parent.onLinkTapped(url)
+                return
+            }
+
+            let title = photo.label.isEmpty ? String(localized: "Photo") : photo.label
+            let place = CGRect(x: photo.x, y: photo.y, width: photo.width, height: photo.height)
+            let viewer = PhotoViewer(file: file, title: title, place: place) { [weak self] in
+                self?.photoViewer = nil
+            }
+            if viewer.open(over: webView) { photoViewer = viewer }
         }
 
         public func webView(

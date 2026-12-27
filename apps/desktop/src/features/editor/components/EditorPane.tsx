@@ -49,6 +49,7 @@ import { LinkPopover } from "./LinkPopover";
 import { MetadataHeader } from "./MetadataHeader";
 import { PageInfoPopover } from "./PageInfoPopover";
 import { PageLinkPicker } from "./PageLinkPicker";
+import { PhotoViewer } from "./PhotoViewer";
 import { SaveStatus } from "./SaveStatus";
 import { SlashMenuExtension } from "./SlashMenu";
 import { TableToolbar } from "./TableToolbar";
@@ -452,6 +453,7 @@ export function EditorPane() {
         />
       )}
       {editor && <TableToolbar editor={editor} />}
+      {editor && <PhotoViewer editor={editor} key={page.id} />}
       {editor && (
         <LinkPopover
           editor={editor}

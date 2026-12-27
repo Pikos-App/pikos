@@ -303,11 +303,13 @@ appTest(
         const combo = keys.join("+");
         byCombo.set(combo, [...(byCombo.get(combo) ?? []), label!]);
       }
-      // The one deliberate split: link with a selection, palette without. Why is in
-      // scripts/check-shortcut-conflicts.mjs (ALLOWED_SHADOWING).
-      const split = ["Link selected text", "Run a command"];
+      // The deliberate splits. Why is in scripts/check-shortcut-conflicts.mjs (ALLOWED_SHADOWING).
+      const splits = [
+        ["Link selected text", "Run a command"],
+        ["Complete or reopen", "Open the selected photo"],
+      ].map((labels) => labels.join());
       const doubled = [...byCombo].filter(
-        ([, labels]) => labels.length > 1 && [...labels].sort().join() !== split.join()
+        ([, labels]) => labels.length > 1 && !splits.includes([...labels].sort().join())
       );
       expect(doubled).toEqual([]);
     });

@@ -279,6 +279,28 @@ public enum EditorBridge {
         }
     }
 
+    /// A photo in the page was tapped, or activated by VoiceOver. `url` is the
+    /// address it was loaded from and `label` its description, empty when it has
+    /// none. The rest is its place in the document, in CSS pixels, for the viewer
+    /// to grow out of and go back to.
+    public struct IncomingImageTappedPayload: Codable, Equatable {
+        public let height: Double
+        public let label: String
+        public let url: String
+        public let width: Double
+        public let x: Double
+        public let y: Double
+
+        public init(height: Double, label: String, url: String, width: Double, x: Double, y: Double) {
+            self.height = height
+            self.label = label
+            self.url = url
+            self.width = width
+            self.x = x
+            self.y = y
+        }
+    }
+
     /// How long the keystrokes since the last report took from input to the next
     /// painted frame, sent with each docChanged. What the phone's typing speed is
     /// measured by.
@@ -370,6 +392,7 @@ public enum EditorBridge {
         case docChanged(IncomingDocChangedPayload)
         case focusChanged(IncomingFocusChangedPayload)
         case heightChanged(IncomingHeightChangedPayload)
+        case imageTapped(IncomingImageTappedPayload)
         case inputTiming(IncomingInputTimingPayload)
         case linkTapped(IncomingLinkTappedPayload)
         case ready(IncomingReadyPayload)
@@ -405,6 +428,8 @@ public enum EditorBridge {
                 self = .focusChanged(try container.decode(IncomingFocusChangedPayload.self, forKey: .payload))
             case "heightChanged":
                 self = .heightChanged(try container.decode(IncomingHeightChangedPayload.self, forKey: .payload))
+            case "imageTapped":
+                self = .imageTapped(try container.decode(IncomingImageTappedPayload.self, forKey: .payload))
             case "inputTiming":
                 self = .inputTiming(try container.decode(IncomingInputTimingPayload.self, forKey: .payload))
             case "linkTapped":
