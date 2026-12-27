@@ -24,6 +24,8 @@ public final class EditorAssetSchemeHandler: NSObject, WKURLSchemeHandler {
     /// Asset paths resolve within this directory; see `resolve(_:)`.
     private let assetRoot: URL
     private let editorBundle: URL
+    /// In pixels. A wider photo is served as a smaller copy.
+    private let maxPhotoWidth: Int
     private let queue = DispatchQueue(label: "app.pikos.editor.assets", qos: .userInitiated)
 
     /// Tasks WebKit has started and not yet stopped.
@@ -34,9 +36,10 @@ public final class EditorAssetSchemeHandler: NSObject, WKURLSchemeHandler {
     /// touched on the main thread.
     private var live: Set<ObjectIdentifier> = []
 
-    public init(assetRoot: URL, editorBundle: URL) {
+    init(assetRoot: URL, editorBundle: URL, maxPhotoWidth: Int = PagePhoto.phoneWidth) {
         self.assetRoot = assetRoot.standardizedFileURL
         self.editorBundle = editorBundle
+        self.maxPhotoWidth = maxPhotoWidth
         super.init()
     }
 
@@ -85,10 +88,10 @@ public final class EditorAssetSchemeHandler: NSObject, WKURLSchemeHandler {
 
         queue.async {
             do {
-                let data = try Data(contentsOf: file)
+                let (data, mimeType) = try self.contents(of: file)
                 let response = URLResponse(
                     url: url,
-                    mimeType: Self.mimeType(for: file.pathExtension),
+                    mimeType: mimeType,
                     expectedContentLength: data.count,
                     textEncodingName: nil
                 )
@@ -127,6 +130,13 @@ public final class EditorAssetSchemeHandler: NSObject, WKURLSchemeHandler {
     /// Refuses a second time too, so a double delivery cannot slip through.
     func finish(_ token: ObjectIdentifier) -> Bool {
         live.remove(token) != nil
+    }
+
+    /// A photo wider than a page is ever drawn comes as a smaller copy; anything else as it's stored.
+    func contents(of file: URL) throws -> (data: Data, mimeType: String) {
+        if let photo = PagePhoto.smallerCopy(of: file, maxWidth: maxPhotoWidth) { return photo }
+
+        return (try Data(contentsOf: file), Self.mimeType(for: file.pathExtension))
     }
 
     /// An explicit list, not a lookup: anything else is served as binary so an

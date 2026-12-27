@@ -1,3 +1,5 @@
+import ImageIO
+import UniformTypeIdentifiers
 import XCTest
 
 @testable import PikosEditorBridge
@@ -372,5 +374,92 @@ final class EditorAssetSchemeHandlerTests: XCTestCase {
         XCTAssertEqual(EditorAssetSchemeHandler.mimeType(for: "js"), "application/octet-stream")
         XCTAssertEqual(EditorAssetSchemeHandler.mimeType(for: "html"), "text/html")
         XCTAssertEqual(EditorAssetSchemeHandler.mimeType(for: "PNG"), "image/png")
+    }
+
+    func testAWidePhotoIsServedSmallerAndItsFileIsLeftAlone() throws {
+        let file = try storeImage("wide.jpg", .jpeg, width: 4032, height: 3024)
+        let stored = try Data(contentsOf: file)
+
+        let served = try handler.contents(of: file)
+
+        XCTAssertEqual(served.mimeType, "image/jpeg")
+        XCTAssertEqual(try pixelSize(of: served.data), CGSize(width: 1512, height: 1134))
+        XCTAssertEqual(try Data(contentsOf: file), stored)
+    }
+
+    /// Sized by its stored width, an upright photo would come out narrower than the page.
+    func testAPhotoTakenUprightIsServedUpright() throws {
+        let file = try storeImage("upright.jpg", .jpeg, width: 4032, height: 3024, orientation: 6)
+
+        let served = try handler.contents(of: file)
+
+        XCTAssertEqual(try pixelSize(of: served.data), CGSize(width: 1512, height: 2016))
+    }
+
+    func testATallScreenshotIsServedAsStored() throws {
+        let file = try storeImage("tall.png", .png, width: 1320, height: 9000)
+
+        let served = try handler.contents(of: file)
+
+        XCTAssertEqual(served.data, try Data(contentsOf: file))
+        XCTAssertEqual(served.mimeType, "image/png")
+    }
+
+    func testAWidePictureWithSeeThroughPartsKeepsThem() throws {
+        let file = try storeImage("logo.png", .png, width: 3000, height: 300, isOpaque: false)
+
+        let served = try handler.contents(of: file)
+
+        XCTAssertEqual(served.mimeType, "image/png")
+        XCTAssertEqual(try pixelSize(of: served.data).width, 1512)
+    }
+
+    func testAnAnimationIsServedAsStored() throws {
+        let file = try storeImage("wave.gif", .gif, width: 2400, height: 20, frames: 2)
+
+        let served = try handler.contents(of: file)
+
+        XCTAssertEqual(served.data, try Data(contentsOf: file))
+        XCTAssertEqual(served.mimeType, "image/gif")
+    }
+
+    func testAFileThatIsNoPictureIsServedAsStored() throws {
+        let served = try handler.contents(of: root.appendingPathComponent("photo.png"))
+
+        XCTAssertEqual(served.data, Data("image".utf8))
+    }
+
+    private func storeImage(
+        _ name: String, _ type: UTType, width: Int, height: Int, orientation: Int = 1, isOpaque: Bool = true,
+        frames: Int = 1
+    ) throws -> URL {
+        let alpha: CGImageAlphaInfo = isOpaque ? .noneSkipLast : .premultipliedLast
+        let context = try XCTUnwrap(
+            CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: alpha.rawValue))
+        context.setFillColor(CGColor(red: 0, green: 0.5, blue: 0.5, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width / 2, height: height))
+        let image = try XCTUnwrap(context.makeImage())
+
+        let file = root.appendingPathComponent(name)
+        let destination = try XCTUnwrap(
+            CGImageDestinationCreateWithURL(file as CFURL, type.identifier as CFString, frames, nil))
+        for _ in 0..<frames {
+            CGImageDestinationAddImage(
+                destination, image, [kCGImagePropertyOrientation: orientation] as CFDictionary)
+        }
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        return file
+    }
+
+    /// The way up a browser draws it.
+    private func pixelSize(of data: Data) throws -> CGSize {
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
+        let properties = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
+        let width = try XCTUnwrap(properties[kCGImagePropertyPixelWidth] as? Int)
+        let height = try XCTUnwrap(properties[kCGImagePropertyPixelHeight] as? Int)
+        let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
+        return orientation >= 5 ? CGSize(width: height, height: width) : CGSize(width: width, height: height)
     }
 }

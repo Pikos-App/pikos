@@ -111,7 +111,10 @@ public struct EditorWebView: UIViewRepresentable {
     public func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.setURLSchemeHandler(
-            EditorAssetSchemeHandler(assetRoot: assetRoot, editorBundle: Self.bundleURL()),
+            EditorAssetSchemeHandler(
+                assetRoot: assetRoot, editorBundle: Self.bundleURL(),
+                maxPhotoWidth: UIDevice.current.userInterfaceIdiom == .pad
+                    ? PagePhoto.padWidth : PagePhoto.phoneWidth),
             forURLScheme: EditorAssetSchemeHandler.scheme
         )
         configuration.userContentController.add(context.coordinator, name: Self.messageHandlerName)
