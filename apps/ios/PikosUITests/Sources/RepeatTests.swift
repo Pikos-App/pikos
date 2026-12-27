@@ -104,29 +104,29 @@ final class RepeatTests: PikosUITestCase {
 
     // qa: IOS-195
     func testTickingAnOverdueRepeatAsksHowFarItGoesInTheListInSearchAndOnThePage() {
-        launch(with: ["Water the plants \(day(-4)) every day"])
-        assertRowExists("Water the plants")
-        XCTAssertEqual(scheduledStart(titled: "Water the plants"), day(-4))
+        launch(with: ["Feed the fern \(day(-4)) every day"])
+        assertRowExists("Feed the fern")
+        XCTAssertEqual(scheduledStart(titled: "Feed the fern"), day(-4))
 
-        row(titled: "Water the plants").buttons["Mark as done"].firstMatch.tap()
+        row(titled: "Feed the fern").buttons["Mark as done"].firstMatch.tap()
         choose("This date")
-        wait(until: { self.scheduledStart(titled: "Water the plants") == self.day(-3) })
+        wait(until: { self.scheduledStart(titled: "Feed the fern") == self.day(-3) })
 
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.exists(within: Self.timeout))
-        field.typeText("water")
-        let result = app.buttons["Water the plants"].firstMatch
+        field.typeText("fern")
+        let result = app.buttons["Feed the fern"].firstMatch
         XCTAssertTrue(result.exists(within: Self.timeout))
         tapTheCheckboxOnScreen()
         choose("This date")
-        wait(until: { self.scheduledStart(titled: "Water the plants") == self.day(-2) })
+        wait(until: { self.scheduledStart(titled: "Feed the fern") == self.day(-2) })
 
         result.tap()
         XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
         tapTheCheckboxOnScreen()
         choose("All 2 open days")
-        wait(until: { self.scheduledStart(titled: "Water the plants") == self.day(0) })
+        wait(until: { self.scheduledStart(titled: "Feed the fern") == self.day(0) })
     }
 
     // qa: IOS-235
