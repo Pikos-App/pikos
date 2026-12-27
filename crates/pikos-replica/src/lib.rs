@@ -16,4 +16,5 @@ pub use record::{Entity, ParseRecordNameError, RecordName, ALL_ENTITIES};
 
 /// Bump when a record's shape changes or a migration changes a synced value, so a
 /// device that hasn't updated stops syncing instead of holding a clock with another value.
+/// A column added at the end of a field needs no bump: an older build ignores it.
 pub const FORMAT_VERSION: u32 = 1;

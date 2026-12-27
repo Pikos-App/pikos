@@ -26,7 +26,7 @@
 use super::manifest::{watched_column, EntityMap, Lifecycle, Scope, ENTITIES, PURGE_NULLED};
 
 /// Where the generated triggers are checked in, relative to the crate.
-pub const MIGRATION: &str = "migrations/039_replica_tomb_at_triggers.sql";
+pub const MIGRATION: &str = "migrations/047_replica_capture_import_path.sql";
 
 /// Triggers an earlier capture migration made that the manifest no longer generates.
 const RETIRED: &[&str] = &["replica_page_delete", "replica_folder_delete"];

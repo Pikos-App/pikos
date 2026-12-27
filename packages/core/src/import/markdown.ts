@@ -372,7 +372,9 @@ export interface VaultFile {
   content: string;
 }
 
-export function parseMarkdownVault(files: VaultFile[]): ImportPlan {
+/** `vaultRoot` is the folder the files were read from. */
+export function parseMarkdownVault(files: VaultFile[], vaultRoot = ""): ImportPlan {
+  const vaultName = vaultRoot.split("/").filter(Boolean).pop() ?? "";
   const pages: ImportPage[] = [];
   const folderMap = new Map<string, ImportFolder>();
   const warnings: ImportWarning[] = [];
@@ -416,6 +418,8 @@ export function parseMarkdownVault(files: VaultFile[]): ImportPlan {
       createdAt: frontmatter.created,
       folderKey,
       imageRefs,
+      // One form for an accented name, which a Mac and a synced folder can spell differently.
+      importPath: `${vaultName}/${file.path}`.normalize("NFC"),
       priority: frontmatter.priority,
       reminderMinutes: [],
       rrule: null,
@@ -455,6 +459,7 @@ export function parseMarkdownVault(files: VaultFile[]): ImportPlan {
     meta,
     pages,
     source: "markdown",
+    ...(vaultRoot ? { vaultRoot } : {}),
     warnings,
   };
 }

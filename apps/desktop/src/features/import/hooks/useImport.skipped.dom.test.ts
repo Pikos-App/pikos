@@ -9,7 +9,9 @@ vi.mock("@/shared/context/ImportContext", () => ({
   useImportBatch: () => ({ importBatch: vi.fn() }),
 }));
 vi.mock("@/shared/context/PagesContext", () => ({ usePages: () => ({}) }));
-vi.mock("@/shared/context/WorkspaceContext", () => ({ useWorkspace: () => ({ storage: {} }) }));
+vi.mock("@/shared/context/WorkspaceContext", () => ({
+  useWorkspace: () => ({ storage: { listImportedPages: () => Promise.resolve([]) } }),
+}));
 
 /** What the preview says it skipped in a vault of `files`, by path; a note's value is its text. */
 async function skippedIn(files: Record<string, string>) {

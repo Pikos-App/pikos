@@ -41,6 +41,7 @@ DEFINE SCHEMA
         "deleted_at_0" ENCRYPTED STRING,
         "created_at_at" ENCRYPTED STRING,
         "created_at_0" ENCRYPTED STRING,
+        "created_at_1" ENCRYPTED STRING,
         "status_at" ENCRYPTED STRING,
         "status_0" ENCRYPTED STRING,
         "status_1" ENCRYPTED STRING,

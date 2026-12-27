@@ -158,6 +158,7 @@ async fn apply(pool: &sqlx::SqlitePool, ids: &mut HashMap<String, String>, step:
                     last_opened_at: None,
                     created_at: None,
                     updated_at: None,
+                    import_path: None,
                 },
             )
             .await

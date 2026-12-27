@@ -32,6 +32,7 @@ pub fn base_page(folder_id: Option<String>, title: String) -> NewPage {
         last_opened_at: None,
         created_at: None,
         updated_at: None,
+        import_path: None,
     }
 }
 

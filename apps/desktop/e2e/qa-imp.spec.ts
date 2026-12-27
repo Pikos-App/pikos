@@ -432,3 +432,47 @@ appTest(
     });
   }
 );
+
+appTest(
+  "importing the same vault again brings in only its new files, unless asked for all of them",
+  { tag: ["@IMP-13"] },
+  async ({ app }) => {
+    const settings = app.getByRole("region", { name: "Settings" });
+    const soup = { content: "One.", path: "Recipes/Soup.md" };
+    const bread = { content: "Goes with [[Soup]].", path: "Recipes/Bread.md" };
+    const closeSettings = async () => {
+      await settings.getByRole("button", { name: "Close settings" }).click();
+      await expect(settings).not.toBeVisible();
+    };
+    const titles = async () =>
+      (await bridgeCall<{ title: string }[]>(app, "list_pages")).map((p) => p.title);
+
+    await importVault(app, [soup]);
+    await app.getByRole("button", { name: /^Import 1 page/ }).click();
+    await expect(settings.getByText(/^Imported 1 page/)).toBeVisible();
+    await closeSettings();
+
+    await appTest.step("IMP-13 a file already brought in is skipped", async () => {
+      await importVault(app, [soup, bread]);
+      await expect(app.getByRole("switch", { name: "Skip 1 already imported" })).toBeChecked();
+      await app.getByRole("button", { name: /^Import 1 page/ }).click();
+      await expect(settings.getByText(/^Imported 1 page/)).toBeVisible();
+
+      await expect.poll(async () => (await titles()).filter((t) => t === "Soup")).toHaveLength(1);
+      expect(await titles()).toContain("Bread");
+      await closeSettings();
+    });
+
+    await appTest.step("IMP-13 with nothing new there is nothing to import", async () => {
+      await importVault(app, [soup, bread]);
+      await expect(app.getByRole("button", { name: "Import 0 pages" })).toBeDisabled();
+    });
+
+    await appTest.step("IMP-13 turning the skip off brings them in again", async () => {
+      await app.getByRole("switch", { name: "Skip 2 already imported" }).uncheck();
+      await app.getByRole("button", { name: /^Import 2 pages/ }).click();
+      await expect(settings.getByText(/^Imported 2 pages/)).toBeVisible();
+      await expect.poll(async () => (await titles()).filter((t) => t === "Soup")).toHaveLength(2);
+    });
+  }
+);

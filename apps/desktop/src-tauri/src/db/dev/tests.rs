@@ -61,6 +61,7 @@ fn bare_page(title: &str) -> NewPage {
         last_opened_at: None,
         created_at: None,
         updated_at: None,
+        import_path: None,
     }
 }
 
@@ -646,6 +647,7 @@ fn page_from_export(v: &serde_json::Value, folder_map: &HashMap<String, String>)
         last_opened_at: s("last_opened_at"),
         created_at: s("created_at"),
         updated_at: s("updated_at"),
+        import_path: None,
     }
 }
 

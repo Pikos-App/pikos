@@ -431,6 +431,25 @@ pub async fn list_tags(pool: &SqlitePool) -> AppResult<Vec<TagCount>> {
     .await?)
 }
 
+#[derive(Debug, Serialize, PartialEq, Eq, sqlx::FromRow, ts_rs::TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportedPage {
+    pub id: String,
+    pub import_path: String,
+}
+
+/// The pages an import made, with the file each came from, so importing it again can skip them.
+/// A trashed page is left out: importing its file again brings it back.
+pub async fn list_imported_pages(pool: &SqlitePool) -> AppResult<Vec<ImportedPage>> {
+    Ok(sqlx::query_as(
+        "SELECT id, import_path FROM pages
+         WHERE import_path IS NOT NULL AND deleted_at IS NULL ORDER BY import_path, id",
+    )
+    .fetch_all(pool)
+    .await?)
+}
+
 #[cfg(test)]
 #[path = "reads_tests.rs"]
 mod reads_tests;

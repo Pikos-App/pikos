@@ -44,6 +44,7 @@ fn base_page(title: &str) -> NewPage {
         last_opened_at: None,
         created_at: None,
         updated_at: None,
+        import_path: None,
     }
 }
 

@@ -12,6 +12,7 @@ import type {
   CompleteRecurringResult,
   FocusSession,
   Folder,
+  ImportedPage,
   MoveOutcome,
   NotificationHistoryEntry,
   Page,
@@ -174,6 +175,7 @@ export const READ_COMMANDS = new Set([
   "get_pages",
   "list_backlinks",
   "list_completed_window",
+  "list_imported_pages",
   "list_range",
   "list_recent_pages",
   "list_series_heads",
@@ -383,6 +385,10 @@ export class TauriSQLiteAdapter implements StorageAdapter {
 
   listRecentPages(exclude: string | null, limit: number): Promise<PageSummary[]> {
     return invoke<PageSummary[]>("list_recent_pages", { exclude, limit });
+  }
+
+  listImportedPages(): Promise<ImportedPage[]> {
+    return invoke<ImportedPage[]>("list_imported_pages");
   }
 
   listTags(): Promise<TagCount[]> {

@@ -641,6 +641,7 @@ async fn linking(pool: &SqlitePool, title: &str, targets: &[&str]) -> String {
             last_opened_at: None,
             created_at: None,
             updated_at: None,
+            import_path: None,
         },
     )
     .await
@@ -703,4 +704,24 @@ async fn backlinks_read_the_linking_pages_through_their_index() {
 
     let uses_index = plan.iter().any(|d| d.contains("idx_pages_links"));
     assert!(uses_index, "{plan:?}");
+}
+
+#[tokio::test]
+async fn a_trashed_page_no_longer_counts_as_imported() {
+    let pool = test_pool().await;
+    let imported = crate::pages::NewPage {
+        import_path: Some("Vault/Plan.md".into()),
+        ..crate::pages::pages_tests::new_page("Plan")
+    };
+    let page = crate::pages::create_page_impl(&pool, imported)
+        .await
+        .unwrap();
+    let known = list_imported_pages(&pool).await.unwrap();
+    assert_eq!(known.len(), 1);
+
+    crate::pages::soft_delete_page_impl(&pool, &page.id)
+        .await
+        .unwrap();
+
+    assert_eq!(list_imported_pages(&pool).await.unwrap(), []);
 }

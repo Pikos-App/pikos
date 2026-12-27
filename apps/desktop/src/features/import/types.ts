@@ -11,6 +11,8 @@ export interface ImportBatchItem {
   title: string;
   content: string;
   folderKey: string | null;
+  /** The file the page came from, which it keeps. */
+  importPath: string | null;
   status: PageStatus;
   priority: PagePriority;
   tags: string[];

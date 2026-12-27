@@ -2,6 +2,7 @@
 
 import type { ImportPage, ImportPlan } from "@pikos/core";
 import {
+  choosePages,
   cleanTitle,
   counted,
   emojiAwareCompare,
@@ -44,13 +45,15 @@ function sortPagesCompletedLast(pages: ImportPage[]): ImportPage[] {
 
 interface ImportPreviewModalProps {
   plan: ImportPlan;
-  onConfirm: (skipCompleted: boolean) => void;
+  /** Given the plan with only the pages to bring in. */
+  onConfirm: (plan: ImportPlan) => void;
   onCancel: () => void;
 }
 
 export function ImportPreviewModal({ onCancel, onConfirm, plan }: ImportPreviewModalProps) {
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
   const [skipCompleted, setSkipCompleted] = useState(false);
+  const [skipExisting, setSkipExisting] = useState(true);
 
   const sourceLabel =
     plan.source === "markdown"
@@ -62,12 +65,15 @@ export function ImportPreviewModal({ onCancel, onConfirm, plan }: ImportPreviewM
           : "CSV Import";
 
   const completedCount = plan.pages.filter(isDone).length;
-  const activeCount = plan.pages.length - completedCount;
+  const existingCount = plan.pages.filter((p) => p.existingId !== undefined).length;
+  const candidates = choosePages(plan, { skipCompleted: false, skipExisting }).pages;
+  const skippableCompletedCount = candidates.filter(isDone).length;
   const scheduledCount = plan.pages.filter((p) => p.scheduledStart).length;
   const tagCount = new Set(plan.pages.flatMap((p) => p.tags)).size;
   const totalSkipped = plan.meta.skipped.reduce((sum, s) => sum + s.count, 0);
 
-  const visiblePages = skipCompleted ? plan.pages.filter(isOpen) : plan.pages;
+  const chosenPlan = choosePages(plan, { skipCompleted, skipExisting });
+  const visiblePages = chosenPlan.pages;
   const importCount = visiblePages.length;
 
   const grouped = new Map<string | null, ImportPage[]>();
@@ -145,19 +151,34 @@ export function ImportPreviewModal({ onCancel, onConfirm, plan }: ImportPreviewM
             </div>
           )}
 
-          {completedCount > 0 && (
+          {(existingCount > 0 || skippableCompletedCount > 0) && (
             <SettingsCard>
-              <SettingsRow
-                description={`${counted(activeCount, "page")} would be left to import`}
-                htmlFor="import-skip-completed"
-                label={`Skip ${completedCount} completed`}
-              >
-                <Switch
-                  checked={skipCompleted}
-                  id="import-skip-completed"
-                  onCheckedChange={setSkipCompleted}
-                />
-              </SettingsRow>
+              {existingCount > 0 && (
+                <SettingsRow
+                  description="Turn this off to bring them in again as new pages"
+                  htmlFor="import-skip-existing"
+                  label={`Skip ${existingCount} already imported`}
+                >
+                  <Switch
+                    checked={skipExisting}
+                    id="import-skip-existing"
+                    onCheckedChange={setSkipExisting}
+                  />
+                </SettingsRow>
+              )}
+              {skippableCompletedCount > 0 && (
+                <SettingsRow
+                  description={`${counted(candidates.length - skippableCompletedCount, "page")} would be left to import`}
+                  htmlFor="import-skip-completed"
+                  label={`Skip ${skippableCompletedCount} completed`}
+                >
+                  <Switch
+                    checked={skipCompleted}
+                    id="import-skip-completed"
+                    onCheckedChange={setSkipCompleted}
+                  />
+                </SettingsRow>
+              )}
             </SettingsCard>
           )}
 
@@ -193,7 +214,7 @@ export function ImportPreviewModal({ onCancel, onConfirm, plan }: ImportPreviewM
         <Button onClick={onCancel}>Cancel</Button>
         <Button
           disabled={importCount === 0}
-          onClick={() => onConfirm(skipCompleted)}
+          onClick={() => onConfirm(chosenPlan)}
           variant="primary"
         >
           Import {counted(importCount, "page")}

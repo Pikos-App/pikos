@@ -97,6 +97,7 @@ export function ImportProvider({ children }: { children: ReactNode }) {
         content: p.content,
         folderId,
         id: p.id,
+        importPath: p.importPath,
         priority: p.priority,
         status: p.status,
         tags: p.tags,

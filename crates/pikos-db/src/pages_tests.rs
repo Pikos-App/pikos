@@ -730,6 +730,7 @@ pub(crate) fn new_page(title: &str) -> NewPage {
         last_opened_at: None,
         created_at: None,
         updated_at: None,
+        import_path: None,
     }
 }
 
@@ -3328,6 +3329,7 @@ async fn creating_a_page_in_an_external_folder_is_rejected() {
             last_opened_at: None,
             created_at: None,
             updated_at: None,
+            import_path: None,
         },
     )
     .await

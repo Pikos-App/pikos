@@ -20,4 +20,8 @@ export type NewPage = {
   lastOpenedAt?: string | null;
   createdAt?: string | null;
   updatedAt?: string | null;
+  /**
+   * The file an import read the page from: see [`crate::reads::list_imported_pages`].
+   */
+  importPath?: string | null;
 };

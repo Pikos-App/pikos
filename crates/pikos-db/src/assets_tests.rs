@@ -26,6 +26,7 @@ fn page_with_images(title: &str, srcs: &[&str]) -> NewPage {
         last_opened_at: None,
         created_at: None,
         updated_at: None,
+        import_path: None,
     }
 }
 

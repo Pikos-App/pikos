@@ -30,6 +30,7 @@ function item(overrides: Partial<ImportBatchItem> = {}): ImportBatchItem {
     createdAt: null,
     folderKey: null,
     id: crypto.randomUUID(),
+    importPath: null,
     priority: 0,
     reminderMinutes: [],
     rrule: null,

@@ -15,6 +15,7 @@ import {
   detectUniqueValues,
   imageRefCandidates,
   importLinkResolver,
+  markExisting,
   parseMarkdownVault,
   prepareCSVRows,
   resolveWikilinks,
@@ -410,7 +411,8 @@ export function useImport() {
         setState({ message: "No .md files found in the selected folder.", step: "error" });
         return;
       }
-      const plan = parseMarkdownVault(files);
+      const importedPages = (await storage?.listImportedPages()) ?? [];
+      const plan = markExisting(parseMarkdownVault(files, dirPath), importedPages);
       plan.meta.skipped.push(...skipped);
       const unusedCount = countUnusedFiles(otherFiles, plan.pages);
       if (unusedCount > 0) {
@@ -419,7 +421,6 @@ export function useImport() {
           reason: `non-Markdown file${unusedCount === 1 ? "" : "s"} (images, PDFs, etc.)`,
         });
       }
-      plan.vaultRoot = dirPath;
       setState({ plan, step: "preview" });
     } catch (e) {
       // The fs plugin's error quotes the file path, which is a note's title: kind only.
@@ -535,8 +536,9 @@ export function useImport() {
 
       const imported = converted.map(({ title }) => ({ id: crypto.randomUUID(), title }));
       const linkedTitles = converted.flatMap(({ doc }) => wikilinkTitles(doc));
-      const workspace = storage ? await workspacePagesTitled(storage, linkedTitles, imported) : [];
-      const resolve = importLinkResolver(imported, workspace);
+      const fromFiles = [...imported, ...(plan.existing ?? [])];
+      const workspace = storage ? await workspacePagesTitled(storage, linkedTitles, fromFiles) : [];
+      const resolve = importLinkResolver(fromFiles, workspace);
       let unlinkedLinks = 0;
       const resolveCounting = (title: string) => {
         const id = resolve(title);
@@ -552,6 +554,7 @@ export function useImport() {
           createdAt: p.createdAt,
           folderKey: p.folderKey,
           id: imported[i]!.id,
+          importPath: p.importPath ?? null,
           priority: p.priority,
           reminderMinutes: p.reminderMinutes,
           rrule: p.rrule,

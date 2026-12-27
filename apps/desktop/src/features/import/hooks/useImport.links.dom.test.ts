@@ -35,8 +35,8 @@ beforeEach(() => {
   storage.current = new MockStorageAdapter();
 });
 
-async function runImport(files: VaultFile[]) {
-  const plan: ImportPlan = parseMarkdownVault(files);
+async function runImport(files: VaultFile[], extra: Partial<ImportPlan> = {}) {
+  const plan: ImportPlan = { ...parseMarkdownVault(files), ...extra };
   const { result } = renderHook(() => useImport());
   await act(() => result.current.executeImport(plan));
 
@@ -115,6 +115,16 @@ describe("a Markdown import's [[links]]", () => {
         type: "pageLink",
       },
     ]);
+  });
+
+  it("link the page an earlier import made from a skipped file, whatever it's called now", async () => {
+    const renamed = await addWorkspacePage("Paris, spring");
+
+    const { linksIn } = await runImport([{ content: "[[Paris]]", path: "Packing.md" }], {
+      existing: [{ id: renamed, title: "Paris" }],
+    });
+
+    expect(linksIn("Packing")[0]?.attrs?.["pageId"]).toBe(renamed);
   });
 
   it("leave a title no page has, or two pages share, as text and count it", async () => {

@@ -20,6 +20,7 @@ export type { CompletedWindow } from "./generated/CompletedWindow";
 export type { DateBounds } from "./generated/DateBounds";
 export type { FocusSession } from "./generated/FocusSession";
 export type { Folder } from "./generated/Folder";
+export type { ImportedPage } from "./generated/ImportedPage";
 export type { MoveOutcome } from "./generated/MoveOutcome";
 export type { NotificationHistoryEntry } from "./generated/NotificationHistoryEntry";
 export type { Page } from "./generated/Page";

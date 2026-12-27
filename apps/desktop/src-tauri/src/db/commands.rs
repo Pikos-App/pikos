@@ -27,7 +27,7 @@ mod prelude {
     };
     pub use pikos_db::changes::ChangeState;
     pub use pikos_db::moves::{MoveOutcome, Placement};
-    pub use pikos_db::reads::{PageIfNewer, TagCount, ViewCounts};
+    pub use pikos_db::reads::{ImportedPage, PageIfNewer, TagCount, ViewCounts};
     pub use pikos_db::views::{
         CompletedCursor, CompletedWindow, ViewCursor, ViewKey, ViewScope, ViewWindow,
     };
@@ -333,6 +333,7 @@ db_commands! {
         list_recent_pages(exclude: Option<String>, limit: u32) -> Vec<PageSummary>
             = reads::list_recent_pages(exclude.as_deref(), limit as usize);
         list_tags() -> Vec<TagCount> = reads::list_tags();
+        list_imported_pages() -> Vec<ImportedPage> = reads::list_imported_pages();
         list_backlinks(id: String) -> Vec<PageSummary> = reads::list_backlinks(&id);
         move_pages(ids: Vec<String>, place: Placement) -> MoveOutcome
             = moves::move_pages(&ids, &place);

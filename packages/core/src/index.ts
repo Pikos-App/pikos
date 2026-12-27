@@ -179,6 +179,8 @@ export {
   suggestValueMappings,
 } from "./import/csv";
 export type { PreparedCSV, SuggestedMappings } from "./import/csv";
+export type { ImportChoices } from "./import/existing";
+export { choosePages, markExisting } from "./import/existing";
 export { importLinkResolver } from "./import/links";
 export type { TitledPage } from "./import/links";
 export {

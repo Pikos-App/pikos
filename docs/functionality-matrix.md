@@ -708,7 +708,9 @@ sqlx decodes a NULL SQLite column into `Ok("")` rather than an error, so an abse
 not be read with `try_get::<String, _>(col).ok()`.
 ⁵⁷ Import matches folders **by name** but skips external-calendar folders when reusing
 (`ImportProvider`): a vault folder named like a synced calendar gets a sibling _regular_ folder
-with the same name (names carry no UNIQUE constraint) and the batch survives.
+with the same name (names carry no UNIQUE constraint) and the batch survives. A page from a Markdown
+file keeps that file's path, vault folder included, in `pages.import_path`, which syncs; importing the
+folder again skips a file whose page is here and not trashed, unless the preview's switch is off.
 ⁵⁸ Both summary counts enumerate a recurring page's rule over their window rather than reading
 `pages.scheduled_start`, so a series whose head lapsed days ago still counts on each day it
 yields. Skipped, completed, EXDATE'd and moved-away occurrences are excluded; a moved instance

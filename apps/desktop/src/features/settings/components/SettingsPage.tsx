@@ -1,4 +1,3 @@
-import { isOpen } from "@pikos/core";
 import { Loader2, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
@@ -164,13 +163,7 @@ export function SettingsPage() {
         ) : showingPreview ? (
           <ImportPreviewModal
             onCancel={cancelImport}
-            onConfirm={(skipCompleted) => {
-              const plan = skipCompleted
-                ? {
-                    ...importState.plan,
-                    pages: importState.plan.pages.filter(isOpen),
-                  }
-                : importState.plan;
+            onConfirm={(plan) => {
               returnFocusToStart();
               void executeImport(plan);
             }}

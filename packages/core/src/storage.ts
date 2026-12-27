@@ -11,6 +11,7 @@ import type {
   CompleteRecurringResult,
   FocusSession,
   Folder,
+  ImportedPage,
   MoveOutcome,
   NotificationHistoryEntry,
   Page,
@@ -69,6 +70,8 @@ export type NewPage = Omit<
   createdAt?: string;
   /** Optional override for updated_at (used during import to preserve original dates). */
   updatedAt?: string;
+  /** The file an import read the page from, so importing that file again can skip it. */
+  importPath?: string | null;
 };
 export type PageUpdate = Partial<
   Omit<
@@ -278,6 +281,8 @@ export interface StorageAdapter {
   listRecentPages(exclude: string | null, limit: number): Promise<PageSummary[]>;
   /** Tags on open pages, most used first. */
   listTags(): Promise<TagCount[]>;
+  /** The pages, not trashed, that an import made from a file, with the file each came from. */
+  listImportedPages(): Promise<ImportedPage[]>;
   /** The pages, not trashed, whose bodies link to `id`, by title. */
   listBacklinks(id: string): Promise<PageSummary[]>;
   /** Move `ids`, in that order, between two open neighbours in their folder's manual order.

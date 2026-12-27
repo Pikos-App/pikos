@@ -32,6 +32,7 @@ import type {
   CompleteRecurringResult,
   FocusSession,
   Folder,
+  ImportedPage,
   MoveOutcome,
   NotificationHistoryEntry,
   Page,
@@ -782,6 +783,10 @@ export class MockStorageAdapter implements StorageAdapter {
         .filter((p) => p.id !== id && (p.links ?? []).includes(id))
         .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }))
     );
+  }
+
+  listImportedPages(): Promise<ImportedPage[]> {
+    return Promise.resolve([]);
   }
 
   listTags(): Promise<TagCount[]> {

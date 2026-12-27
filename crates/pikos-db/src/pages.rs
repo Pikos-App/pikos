@@ -427,6 +427,9 @@ pub struct NewPage {
     pub last_opened_at: Option<String>,
     pub created_at: Option<String>,
     pub updated_at: Option<String>,
+    /// The file an import read the page from: see [`crate::reads::list_imported_pages`].
+    #[serde(default)]
+    pub import_path: Option<String>,
 }
 
 /// `serde_json::Value` fields can be explicitly set to null (vs. omitted = unchanged).
@@ -670,8 +673,8 @@ pub async fn create_page_impl(pool: &sqlx::SqlitePool, data: NewPage) -> AppResu
             "INSERT INTO pages (id, folder_id, title, subtitle, content_text, status,
              priority, tags, sort_order, scheduled_start, scheduled_end, completed_at,
              links, parent_id, last_opened_at, created_at, updated_at,
-             content_schema_version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             import_path, content_schema_version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(&id)
         .bind(&data.folder_id)
@@ -690,6 +693,7 @@ pub async fn create_page_impl(pool: &sqlx::SqlitePool, data: NewPage) -> AppResu
         .bind(&data.last_opened_at)
         .bind(created_at)
         .bind(updated_at)
+        .bind(&data.import_path)
         // Stamped explicitly so the version follows the writer that produced the content.
         .bind(crate::CONTENT_SCHEMA_VERSION)
         .execute(&mut *tx)

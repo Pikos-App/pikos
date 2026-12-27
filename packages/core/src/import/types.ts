@@ -1,6 +1,7 @@
 // Parsers produce an ImportPlan which the UI previews before committing to the DB.
 
 import type { PagePriority, PageStatus } from "../types";
+import type { TitledPage } from "./links";
 
 /** An image reference in a markdown body. */
 export interface ImageRef {
@@ -52,6 +53,12 @@ export interface ImportPage {
   sourceParentId: string | null;
   /** Image references found in the body (markdown imports only). */
   imageRefs: ImageRef[];
+  /** The page's file as `<vault folder>/<path in the vault>` (markdown imports only). The page
+   *  keeps it, so a later import knows the file. The vault's name keeps apart two vaults that each
+   *  have a `Daily.md`. */
+  importPath?: string;
+  /** The page an earlier import made from this file, if it's still in the workspace. */
+  existingId?: string;
 }
 
 export interface ImportFolder {
@@ -83,6 +90,8 @@ export interface ImportPlan {
   folders: ImportFolder[];
   warnings: ImportWarning[];
   meta: ImportMeta;
+  /** Pages already here whose files are skipped. */
+  existing?: TitledPage[];
   /** Vault root directory path (markdown imports only). Used to resolve image paths. */
   vaultRoot?: string;
 }

@@ -189,8 +189,11 @@ pub const ENTITIES: &[EntityMap] = &[
                 columns: &["deleted_at"],
             },
             Field {
+                // Where a page came from, set once when it's made. The path joined after sync
+                // shipped: a column added to a field reads as NULL from an older build's record,
+                // where a new field would have no clock and leave the record unreadable.
                 name: "created_at",
-                columns: &["created_at"],
+                columns: &["created_at", "import_path"],
             },
             Field {
                 name: "status",

@@ -1298,3 +1298,64 @@ async fn a_restore_wins_over_edits_still_on_their_way_and_keeps_pages_made_meanw
         assert_eq!(pen, 0, "nothing waits unseen");
     }
 }
+
+async fn import_paths(pool: &SqlitePool) -> Vec<String> {
+    let imported = reads::list_imported_pages(pool).await.unwrap();
+    imported.into_iter().map(|p| p.import_path).collect()
+}
+
+fn imported_page(title: &str) -> NewPage {
+    NewPage {
+        import_path: Some(format!("Vault/{title}.md")),
+        ..new_page(title)
+    }
+}
+
+#[tokio::test]
+async fn a_file_imported_on_one_device_is_known_on_the_other() {
+    let (mac, laptop) = (device().await, device().await);
+    create_page_impl(&mac, imported_page("Plan")).await.unwrap();
+    create_page_impl(&mac, new_page("Written here"))
+        .await
+        .unwrap();
+
+    send(&mac, &laptop).await;
+
+    assert_eq!(import_paths(&laptop).await, ["Vault/Plan.md"]);
+    assert_converged(&mac, &laptop).await;
+}
+
+/// A build from before pages kept their file leaves the column out of every page it sends.
+#[tokio::test]
+async fn a_page_from_an_older_build_applies_and_keeps_the_file_known_here() {
+    let (mac, older) = (device().await, device().await);
+    let page = create_page_impl(&mac, imported_page("Plan")).await.unwrap();
+    send(&mac, &older).await;
+    let retitled = PageUpdate {
+        title: Some("Plan B".into()),
+        ..Default::default()
+    };
+    update_page_impl(&older, page.id.clone(), retitled)
+        .await
+        .unwrap();
+
+    let names = pending(&older, 100).await.unwrap();
+    let records: Vec<(RecordName, FieldMap)> = build(&older, &names)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|mut built| {
+            built.fields.remove("created_at_1");
+            (built.name, built.fields)
+        })
+        .collect();
+    let fresh = device().await;
+    for (pool, known) in [(&mac, vec!["Vault/Plan.md"]), (&fresh, vec![])] {
+        let applied = apply(pool, &records).await.unwrap();
+
+        assert_eq!(applied.held, 0);
+        assert_eq!(import_paths(pool).await, known);
+        let title = text(pool, "SELECT title FROM pages").await;
+        assert_eq!(title.as_deref(), Some("Plan B"));
+    }
+}

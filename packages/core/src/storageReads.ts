@@ -26,6 +26,7 @@ export const STORAGE_READS: ReadonlySet<keyof StorageAdapter> = new Set<keyof St
   "listCompletedPages",
   "listCompletedWindow",
   "listFolders",
+  "listImportedPages",
   "listNotificationHistory",
   "listPageReminders",
   "listPages",
