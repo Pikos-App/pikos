@@ -170,6 +170,12 @@ struct EditorScreen: View {
                 onImageRequested: {
                     Task { @MainActor in isPickingPhoto = true }
                 },
+                onPhotoAdded: { url, data in
+                    Task { @MainActor in
+                        let path = PhotoInsert.store(data, into: assetsURL, pageId: pageId, store: store)
+                        controller.photoStored(url: url, assetPath: path)
+                    }
+                },
                 onReady: { duration in
                     Task { @MainActor in
                         coldLoadSeconds = duration
@@ -396,7 +402,7 @@ struct EditorSelection: Equatable {
 
     /// A heading matches only at its own level, so one level is ticked, not all three.
     func isInside(_ block: EditorController.Block) -> Bool {
-        guard nodeType == block.matchingNodeType else { return false }
+        guard nodeType == block.nodeType else { return false }
 
         if case .heading(let level) = block { return headingLevel == level }
         return true

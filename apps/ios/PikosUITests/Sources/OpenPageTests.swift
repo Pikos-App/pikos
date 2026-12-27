@@ -284,10 +284,8 @@ final class OpenPageTests: PikosUITestCase {
     // qa: IOS-65
     func testTheHeaderHidesInTheContentAndTheBarTitleBringsItBack() {
         launch(with: ["Trip notes today"])
-        assertRowExists("Trip notes")
-        app.staticTexts["Trip notes"].firstMatch.tap()
+        openPage("Trip notes")
         let title = textInput("Title")
-        XCTAssertTrue(title.exists(within: Self.timeout))
         let document = app.webViews.firstMatch
 
         tapIntoBody()

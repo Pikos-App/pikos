@@ -67,6 +67,11 @@ struct FormattingToolbar: View {
     /// would not fit at the accessibility text sizes either.
     private var moreMenu: some View {
         Menu {
+            // Side by side, since the menu is already as tall as the screen has room for.
+            ControlGroup {
+                Button(action: controller.outdent) { Label("Outdent", systemImage: "decrease.indent") }
+                Button(action: controller.indent) { Label("Indent", systemImage: "increase.indent") }
+            }
             Section("Text") {
                 markItem(.underline, label: "Underline", systemImage: "underline")
                 markItem(.strike, label: "Strikethrough", systemImage: "strikethrough")
@@ -191,22 +196,6 @@ struct FormattingToolbar: View {
         case .underline: return "Underline"
         case .strike: return "Strikethrough"
         case .code: return "Inline code"
-        }
-    }
-}
-
-extension EditorController.Block {
-    /// The node type the editor reports when the caret is inside this block.
-    ///
-    /// Mostly the same string sent to toggle it, with one exception: a list's
-    /// caret sits inside a `listItem` or `taskItem`, not the list itself, so
-    /// matching on the toggle name would leave list buttons never looking
-    /// active.
-    var matchingNodeType: String {
-        switch self {
-        case .bulletList, .orderedList: return "listItem"
-        case .taskList: return "taskItem"
-        default: return nodeType
         }
     }
 }

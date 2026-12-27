@@ -50,6 +50,16 @@ public final class EditorController {
         send(.toggleBlock(.init(headingLevel: block.headingLevel, nodeType: block.nodeType)))
     }
 
+    /// Move the selected lines one step in: a list item under the one above it.
+    public func indent() {
+        send(.indent(.init(outdent: false)))
+    }
+
+    /// Move the selected lines one step back out.
+    public func outdent() {
+        send(.indent(.init(outdent: true)))
+    }
+
     /// Link the selection, or the link under the caret, to an address; an empty one removes it.
     public func setLink(_ href: String) {
         send(.setLink(.init(href: href)))
@@ -83,6 +93,12 @@ public final class EditorController {
     /// Takes the stored asset path, not a URL, which would only work on the device that made it.
     public func insertImage(assetPath: String) {
         send(.insertImage(.init(assetPath: assetPath)))
+    }
+
+    /// Answer `EditorWebView.onPhotoAdded` with where the photo was stored, or nil to take it back
+    /// out of the page.
+    public func photoStored(url: String, assetPath: String?) {
+        send(.photoStored(.init(assetPath: assetPath ?? "", url: url)))
     }
 
     /// Offer the editor a newer body of the open page, which it shows in place or refuses, and

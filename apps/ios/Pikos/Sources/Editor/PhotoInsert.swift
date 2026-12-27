@@ -1,11 +1,13 @@
+import ImageIO
 import PhotosUI
 import PikosEditorBridge
 import PikosSupport
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 import os
 
-/// A picked photo, written into the workspace and put in the document.
+/// A photo picked or pasted, written into the workspace and put in the document.
 ///
 /// The document stores `assets/<file>`, the form the desktop stores, never an absolute path,
 /// which would be wrong after a restore to a new device. JPEG, PNG and GIF are stored as they
@@ -19,31 +21,44 @@ enum PhotoInsert {
         _ item: PhotosPickerItem, into assets: URL, pageId: String, controller: EditorController,
         store: WorkspaceStore
     ) async {
-        guard let data = await load(item, pageId: pageId, store: store) else { return }
+        guard let data = await load(item, pageId: pageId, store: store),
+            let path = Self.store(data, into: assets, pageId: pageId, store: store)
+        else { return }
+
+        controller.insertImage(assetPath: path)
+    }
+
+    /// Write a photo into the workspace and return the path the document stores, or nil once the
+    /// person has been told why not. The type is read from the bytes: the picker also lists the types
+    /// it could have converted to.
+    static func store(_ data: Data, into assets: URL, pageId: String, store: WorkspaceStore) -> String? {
+        let type = CGImageSourceCreateWithData(data as CFData, nil)
+            .flatMap(CGImageSourceGetType).flatMap { UTType($0 as String) }
+
+        let name: String
+        let bytes: Data
+        if let ext = AssetName.storableExtension(for: type.map { [$0] } ?? []) {
+            name = AssetName.fresh(extension: ext)
+            bytes = data
+        } else {
+            guard let jpeg = UIImage(data: data)?.jpegData(compressionQuality: 0.85) else {
+                log.error("a photo for \(pageId, privacy: .public) didn't decode: \(type?.identifier ?? "unknown type", privacy: .public)")
+                store.errorMessage = String(localized: "That image could not be read.")
+                return nil
+            }
+            name = AssetName.fresh(extension: "jpg")
+            bytes = jpeg
+        }
 
         do {
-            let name: String
-            let bytes: Data
-            if let ext = AssetName.storableExtension(for: item.supportedContentTypes) {
-                name = AssetName.fresh(extension: ext)
-                bytes = data
-            } else {
-                guard let image = UIImage(data: data),
-                    let jpeg = image.jpegData(compressionQuality: 0.85)
-                else {
-                    log.error("a picked photo for \(pageId, privacy: .public) didn't decode: \(item.supportedContentTypes.map(\.identifier), privacy: .public)")
-                    store.errorMessage = String(localized: "That image could not be read.")
-                    return
-                }
-                name = AssetName.fresh(extension: "jpg")
-                bytes = jpeg
-            }
             try bytes.write(to: assets.appendingPathComponent(name), options: .atomic)
-            controller.insertImage(assetPath: "assets/\(name)")
         } catch {
             log.error("adding a photo to \(pageId, privacy: .public) failed: \(FailureText.kind(error), privacy: .public)")
             store.failure = FailureNotice(doing: "add the photo", error: error)
+            return nil
         }
+
+        return "assets/\(name)"
     }
 
     /// A photo kept in iCloud is downloaded here, so a phone that's offline fails at this step. The

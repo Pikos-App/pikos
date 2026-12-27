@@ -50,6 +50,10 @@ public struct EditorWebView: UIViewRepresentable {
 
     public var onImageRequested: () -> Void
 
+    /// Fired when a photo is pasted or dropped into the page, for the host to store and answer with
+    /// `EditorController.photoStored`. Until then it lives only in the webview.
+    public var onPhotoAdded: (_ url: String, _ data: Data) -> Void
+
     /// Fired once the editor reports ready, with how long the cold load took.
     public var onReady: (_ loadDuration: TimeInterval) -> Void
 
@@ -80,6 +84,7 @@ public struct EditorWebView: UIViewRepresentable {
         onWordCount: @escaping (Int) -> Void = { _ in },
         onLinkTapped: @escaping (URL) -> Void = { _ in },
         onImageRequested: @escaping () -> Void = {},
+        onPhotoAdded: @escaping (String, Data) -> Void,
         onReady: @escaping (TimeInterval) -> Void = { _ in },
         onInputTiming: @escaping (Int, Double, Double) -> Void = { _, _, _ in },
         onReloadAnswered: @escaping (String, Bool) -> Void = { _, _ in }
@@ -98,6 +103,7 @@ public struct EditorWebView: UIViewRepresentable {
         self.onWordCount = onWordCount
         self.onLinkTapped = onLinkTapped
         self.onImageRequested = onImageRequested
+        self.onPhotoAdded = onPhotoAdded
         self.onReady = onReady
         self.onInputTiming = onInputTiming
         self.onReloadAnswered = onReloadAnswered
@@ -421,6 +427,9 @@ public struct EditorWebView: UIViewRepresentable {
 
             case .imageTapped(let payload):
                 openPhoto(payload)
+
+            case .photoAdded(let payload):
+                parent.onPhotoAdded(payload.url, Data(base64Encoded: payload.data) ?? Data())
 
             case .requestImagePicker:
                 parent.onImageRequested()

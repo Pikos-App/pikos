@@ -87,13 +87,15 @@ body {
 }
 
 #editor {
-  padding: 4px max(20px, env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom))
-    max(20px, env(safe-area-inset-left));
+  padding: 4px max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left));
 }
 
 .ProseMirror {
   outline: none;
-  min-height: 60vh; /* keeps the tap target large on a nearly-empty page */
+  /* The document fills the screen, so a tap anywhere under the last line writes there. The room at
+     its end lets the last line rise clear of the formatting bar. */
+  min-height: calc(100vh - 4px);
+  padding-bottom: 33vh;
   caret-color: var(--pikos-accent);
 }
 

@@ -40,6 +40,10 @@ export const HOST_TO_WEBVIEW = {
     doc: "Put the caret in the editor and raise the keyboard.",
     fields: {},
   },
+  indent: {
+    doc: "Move the lines selected one step in, or back out with `outdent`: a list item under the one above it, any other line by the indent Tab gives it on the desktop.",
+    fields: { outdent: "boolean" },
+  },
   insertImage: {
     doc: "Insert an image the host has already saved into the workspace. `assetPath` is the durable reference stored in the document; the webview resolves it for display.",
     fields: { assetPath: "string" },
@@ -47,6 +51,10 @@ export const HOST_TO_WEBVIEW = {
   load: {
     doc: "Replace the editor's contents with a page's document.",
     fields: { doc: "json", pageId: "string" },
+  },
+  photoStored: {
+    doc: "The answer to photoAdded: where the photo at `url` now lives in the workspace, for the document to point at. An empty `assetPath` means it couldn't be stored, and the photo comes out of the document.",
+    fields: { assetPath: "string", url: "string" },
   },
   reload: {
     doc: "Show a newer body of the open page in place, keeping the caret in the text it was in. `changesSeen` is how many docChanged the host has had since the page loaded. The editor refuses the body while it holds typing the host hasn't had, which the body would wipe from the screen, and answers with reloadResult either way.",
@@ -119,6 +127,10 @@ export const WEBVIEW_TO_HOST = {
     doc: "A link was tapped. The webview does not navigate — the host decides whether to open it.",
     fields: { url: "string" },
   },
+  photoAdded: {
+    doc: "A photo was pasted or dropped into the page. WebKit gives it a `url` that stops working when the page closes, so the host stores the bytes, base64 in `data`, and answers with photoStored.",
+    fields: { data: "string", url: "string" },
+  },
   ready: {
     doc: "The editor has mounted and can accept messages. Carries the protocol version the webview was built against so the host can refuse a mismatch loudly rather than misbehave quietly.",
     fields: { protocolVersion: "integer" },
@@ -132,7 +144,7 @@ export const WEBVIEW_TO_HOST = {
     fields: {},
   },
   selectionChanged: {
-    doc: "The selection moved. Drives the native formatting toolbar, so it fires on every selection change and must stay cheap. `headingLevel` is 0 outside a heading; `linkHref` is empty outside a link. `caret` is the moving end's position in the document, for restorePlace.",
+    doc: "The selection moved. Drives the native formatting toolbar, so it fires on every selection change and must stay cheap. `headingLevel` is 0 outside a heading; `linkHref` is empty outside a link. `nodeType` is the list or quote the caret is in, by the name toggleBlock takes, or the block itself for a heading, a code block and text in neither. `caret` is the moving end's position in the document, for restorePlace.",
     fields: {
       caret: "integer",
       headingLevel: "integer",

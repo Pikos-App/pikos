@@ -37,6 +37,17 @@ public enum EditorBridge {
         public init() {}
     }
 
+    /// Move the lines selected one step in, or back out with `outdent`: a list item
+    /// under the one above it, any other line by the indent Tab gives it on the
+    /// desktop.
+    public struct OutgoingIndentPayload: Codable, Equatable {
+        public let outdent: Bool
+
+        public init(outdent: Bool) {
+            self.outdent = outdent
+        }
+    }
+
     /// Insert an image the host has already saved into the workspace. `assetPath`
     /// is the durable reference stored in the document; the webview resolves it for
     /// display.
@@ -56,6 +67,19 @@ public enum EditorBridge {
         public init(doc: String, pageId: String) {
             self.doc = doc
             self.pageId = pageId
+        }
+    }
+
+    /// The answer to photoAdded: where the photo at `url` now lives in the
+    /// workspace, for the document to point at. An empty `assetPath` means it
+    /// couldn't be stored, and the photo comes out of the document.
+    public struct OutgoingPhotoStoredPayload: Codable, Equatable {
+        public let assetPath: String
+        public let url: String
+
+        public init(assetPath: String, url: String) {
+            self.assetPath = assetPath
+            self.url = url
         }
     }
 
@@ -179,8 +203,10 @@ public enum EditorBridge {
         case blur(OutgoingBlurPayload)
         case flush(OutgoingFlushPayload)
         case focus(OutgoingFocusPayload)
+        case indent(OutgoingIndentPayload)
         case insertImage(OutgoingInsertImagePayload)
         case load(OutgoingLoadPayload)
+        case photoStored(OutgoingPhotoStoredPayload)
         case reload(OutgoingReloadPayload)
         case restorePlace(OutgoingRestorePlacePayload)
         case setCursorBlinks(OutgoingSetCursorBlinksPayload)
@@ -196,8 +222,10 @@ public enum EditorBridge {
             case .blur: return "blur"
             case .flush: return "flush"
             case .focus: return "focus"
+            case .indent: return "indent"
             case .insertImage: return "insertImage"
             case .load: return "load"
+            case .photoStored: return "photoStored"
             case .reload: return "reload"
             case .restorePlace: return "restorePlace"
             case .setCursorBlinks: return "setCursorBlinks"
@@ -222,8 +250,10 @@ public enum EditorBridge {
             case .blur(let p): payloadData = try encoder.encode(p)
             case .flush(let p): payloadData = try encoder.encode(p)
             case .focus(let p): payloadData = try encoder.encode(p)
+            case .indent(let p): payloadData = try encoder.encode(p)
             case .insertImage(let p): payloadData = try encoder.encode(p)
             case .load(let p): payloadData = try encoder.encode(p)
+            case .photoStored(let p): payloadData = try encoder.encode(p)
             case .reload(let p): payloadData = try encoder.encode(p)
             case .restorePlace(let p): payloadData = try encoder.encode(p)
             case .setCursorBlinks(let p): payloadData = try encoder.encode(p)
@@ -326,6 +356,19 @@ public enum EditorBridge {
         }
     }
 
+    /// A photo was pasted or dropped into the page. WebKit gives it a `url` that
+    /// stops working when the page closes, so the host stores the bytes, base64 in
+    /// `data`, and answers with photoStored.
+    public struct IncomingPhotoAddedPayload: Codable, Equatable {
+        public let data: String
+        public let url: String
+
+        public init(data: String, url: String) {
+            self.data = data
+            self.url = url
+        }
+    }
+
     /// The editor has mounted and can accept messages. Carries the protocol version
     /// the webview was built against so the host can refuse a mismatch loudly
     /// rather than misbehave quietly.
@@ -357,7 +400,9 @@ public enum EditorBridge {
 
     /// The selection moved. Drives the native formatting toolbar, so it fires on
     /// every selection change and must stay cheap. `headingLevel` is 0 outside a
-    /// heading; `linkHref` is empty outside a link. `caret` is the moving end's
+    /// heading; `linkHref` is empty outside a link. `nodeType` is the list or quote
+    /// the caret is in, by the name toggleBlock takes, or the block itself for a
+    /// heading, a code block and text in neither. `caret` is the moving end's
     /// position in the document, for restorePlace.
     public struct IncomingSelectionChangedPayload: Codable, Equatable {
         public let caret: Int
@@ -395,6 +440,7 @@ public enum EditorBridge {
         case imageTapped(IncomingImageTappedPayload)
         case inputTiming(IncomingInputTimingPayload)
         case linkTapped(IncomingLinkTappedPayload)
+        case photoAdded(IncomingPhotoAddedPayload)
         case ready(IncomingReadyPayload)
         case reloadResult(IncomingReloadResultPayload)
         case requestImagePicker(IncomingRequestImagePickerPayload)
@@ -434,6 +480,8 @@ public enum EditorBridge {
                 self = .inputTiming(try container.decode(IncomingInputTimingPayload.self, forKey: .payload))
             case "linkTapped":
                 self = .linkTapped(try container.decode(IncomingLinkTappedPayload.self, forKey: .payload))
+            case "photoAdded":
+                self = .photoAdded(try container.decode(IncomingPhotoAddedPayload.self, forKey: .payload))
             case "ready":
                 self = .ready(try container.decode(IncomingReadyPayload.self, forKey: .payload))
             case "reloadResult":

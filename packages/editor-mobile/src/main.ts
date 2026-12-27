@@ -5,14 +5,16 @@
 // The webview never talks to the database. It reports what changed; Swift decides what to store.
 
 import { extractText, withLinkScheme } from "@pikos/core";
-import { createDocumentExtensions } from "@pikos/editor-schema";
+import { createDocumentExtensions, setIndentForSelection } from "@pikos/editor-schema";
 import { createDocument, Editor, type EditorOptions } from "@tiptap/core";
 
+import { goToBlankLineAt, showStoredPhoto } from "./addedPhotos";
 import { resolveAssetUrl } from "./assetUrl";
 import { debounce, hasHost, send } from "./bridge";
-import { photoAt, TappableImage } from "./image";
+import { photoAt, revealCaretOnceDrawn, TappableImage } from "./image";
 import { createInputTimings } from "./inputTimings";
 import { parseHostMessage, PROTOCOL_VERSION } from "./protocol";
+import { keepRoomBelowCaret, tickWithoutTyping, withoutLinkUnderlines } from "./touch";
 
 /**
  * How long to wait after typing stops before sending the document to the host. Every send
@@ -72,7 +74,11 @@ function mount(): Mounted {
   element.addEventListener("beforeinput", () => inputTimings.start());
 
   const editor = new Editor({
-    editorProps: { attributes: placeholderAttributes },
+    editorProps: {
+      attributes: placeholderAttributes,
+      handleScrollToSelection: keepRoomBelowCaret,
+      transformPastedHTML: withoutLinkUnderlines,
+    },
     element,
     extensions: [
       ...createDocumentExtensions({
@@ -112,6 +118,10 @@ function mount(): Mounted {
     if (!href) return;
     event.preventDefault();
     send("linkTapped", { url: href });
+  });
+
+  element.addEventListener("change", (event) => tickWithoutTyping(editor, event), {
+    capture: true,
   });
 
   // Without this the tap would also put the caret beside the photo and raise the keyboard.
@@ -173,8 +183,23 @@ function reportSelection(editor: Editor): void {
     isEmpty: empty,
     linkHref: typeof href === "string" ? href : "",
     marks: Object.keys(editor.schema.marks).filter((mark) => editor.isActive(mark)),
-    nodeType: block.type.name,
+    nodeType: enclosingBlock(editor.state.selection),
   });
+}
+
+const LISTS_AND_QUOTES = new Set(["blockquote", "bulletList", "orderedList", "taskList"]);
+
+/** The block the toolbar shows as on, as selectionChanged describes it. */
+function enclosingBlock({ $from }: Editor["state"]["selection"]): string {
+  const own = $from.parent.type.name;
+  if (own !== "paragraph") return own;
+
+  for (let depth = $from.depth - 1; depth > 0; depth -= 1) {
+    const { name } = $from.node(depth).type;
+    if (LISTS_AND_QUOTES.has(name)) return name;
+  }
+
+  return own;
 }
 
 /**
@@ -365,10 +390,17 @@ function handleHostMessage({ editor, flushChange, hasUnsentChange }: Mounted, ra
       return;
     case "insertImage": {
       const { assetPath } = parsed.payload as { assetPath: string };
-      editor.commands.insertContent({
-        attrs: { "data-asset-path": assetPath, src: assetPath },
-        type: "image",
-      });
+      insertPhoto(editor, assetPath);
+      return;
+    }
+    case "photoStored": {
+      const { assetPath, url } = parsed.payload as { assetPath: string; url: string };
+      showStoredPhoto(editor, url, assetPath);
+      return;
+    }
+    case "indent": {
+      const { outdent } = parsed.payload as { outdent: boolean };
+      indent(editor, outdent);
       return;
     }
     case "toggleMark": {
@@ -426,6 +458,55 @@ function setLink(editor: Editor, href: string): void {
     .insertContent({ marks: [{ attrs: { href }, type: "link" }], text: href, type: "text" })
     .unsetMark("link")
     .run();
+}
+
+/** Puts a photo at the caret, splitting the line it's in, and the caret in the line under it. */
+function insertPhoto(editor: Editor, assetPath: string): void {
+  const { schema, selection, tr } = editor.state;
+  const { $to, to } = selection;
+  const line = $to.parent;
+  const photo = schema.node("image", { "data-asset-path": assetPath, src: assetPath });
+  const isTopLevel = $to.depth === 1;
+  const isBlank = line.content.size === 0;
+  const isAtStart = $to.parentOffset === 0;
+  const isInText = line.isTextblock && $to.parentOffset < line.content.size;
+
+  let place = line.isTextblock ? $to.after() : to;
+  let end = place;
+  if (isTopLevel && isBlank) {
+    place = $to.before();
+  } else if (isTopLevel && isAtStart) {
+    place = $to.before();
+    end = place;
+  } else if (isInText) {
+    place = to + 1;
+    end = place;
+    tr.split(to);
+  }
+  editor.view.dispatch(tr.replaceWith(place, end, photo));
+
+  const under = place + photo.nodeSize;
+  if (isInText) editor.commands.setTextSelection(under + 1);
+  else goToBlankLineAt(editor, under);
+  editor.commands.scrollIntoView();
+
+  for (const drawn of editor.view.dom.querySelectorAll("img")) {
+    if (drawn.dataset["assetPath"] === assetPath) revealCaretOnceDrawn(editor, drawn);
+  }
+}
+
+function indent(editor: Editor, outdent: boolean): void {
+  // focus() first, for the reason toggleMark gives.
+  editor.commands.focus();
+  const item = ["listItem", "taskItem"].find((name) => editor.isActive(name));
+
+  if (!item) {
+    setIndentForSelection(editor.state, editor.view.dispatch, outdent ? -1 : 1);
+    return;
+  }
+
+  if (outdent) editor.commands.liftListItem(item);
+  else editor.commands.sinkListItem(item);
 }
 
 function toggleBlock(editor: Editor, nodeType: string, headingLevel: number): void {

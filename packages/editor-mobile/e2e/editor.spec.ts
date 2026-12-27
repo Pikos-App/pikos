@@ -1120,3 +1120,261 @@ test.describe("refusing bad messages", () => {
     await expect(page.locator(".ProseMirror")).toContainText("Original");
   });
 });
+
+function docOf(...content: object[]): string {
+  return JSON.stringify({ content, type: "doc" });
+}
+
+function line(text: string): object {
+  return { content: text ? [{ text, type: "text" }] : [], type: "paragraph" };
+}
+
+function tasks(...items: string[]): object {
+  const content = items.map((text) => ({
+    attrs: { checked: false },
+    content: [line(text)],
+    type: "taskItem",
+  }));
+
+  return { content, type: "taskList" };
+}
+
+/** The editor learns where a click or an arrow key put the caret a moment after it happens. */
+async function caretAt(page: Page, position: number): Promise<void> {
+  await expect
+    .poll(async () => (await messagesOfType(page, "selectionChanged")).at(-1)?.payload["caret"])
+    .toBe(position);
+}
+
+async function latestDoc(page: Page): Promise<string> {
+  await page.waitForTimeout(DEBOUNCE_SETTLE_MS);
+
+  return (await messagesOfType(page, "docChanged")).at(-1)?.payload["doc"] as string;
+}
+
+test.describe("writing", () => {
+  test("ticking a task while reading doesn't take the keyboard, and undo unticks it", async ({
+    page,
+  }) => {
+    await sendToEditor(page, "load", { doc: docOf(tasks("Milk", "Eggs")), pageId: "p1" });
+    await clearMessages(page);
+
+    await page.getByRole("checkbox").nth(1).click();
+
+    await expect(page.locator("li").nth(1)).toHaveAttribute("data-checked", "true");
+    expect(await latestDoc(page)).toContain('"checked":true');
+    expect(await messagesOfType(page, "focusChanged")).toHaveLength(0);
+    await page.locator("li p").first().click();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(page.getByRole("checkbox").nth(1)).not.toBeChecked();
+  });
+
+  test("ticking a nested task leaves the one above it alone", async ({ page }) => {
+    const parent = {
+      attrs: { checked: false },
+      content: [line("Shop"), tasks("Milk")],
+      type: "taskItem",
+    };
+    await sendToEditor(page, "load", {
+      doc: docOf({ content: [parent], type: "taskList" }),
+      pageId: "p1",
+    });
+
+    await page.getByRole("checkbox").nth(1).click();
+
+    await expect(page.getByRole("checkbox").nth(1)).toBeChecked();
+    await expect(page.getByRole("checkbox").nth(0)).not.toBeChecked();
+  });
+
+  for (const nodeType of ["bulletList", "orderedList", "taskList", "blockquote"]) {
+    test(`the toolbar hears that the caret is in a ${nodeType}`, async ({ page }) => {
+      await sendToEditor(page, "load", { doc: docWithText("Milk"), pageId: "p1" });
+      await page.locator(".ProseMirror p").click();
+
+      await sendToEditor(page, "toggleBlock", { headingLevel: 0, nodeType });
+
+      const latest = (await messagesOfType(page, "selectionChanged")).at(-1);
+      expect(latest?.payload["nodeType"]).toBe(nodeType);
+    });
+  }
+
+  test("indents a list item under the one above, and back out", async ({ page }) => {
+    await sendToEditor(page, "load", { doc: docOf(tasks("Milk", "Eggs")), pageId: "p1" });
+    await page.locator("li p").nth(1).click();
+
+    await sendToEditor(page, "indent", { outdent: false });
+    await expect(page.locator("li li p")).toHaveText("Eggs");
+
+    await sendToEditor(page, "indent", { outdent: true });
+    await expect(page.locator("li li")).toHaveCount(0);
+    await expect(page.locator("li")).toHaveCount(2);
+  });
+
+  test("indents a plain line as the desktop's Tab does", async ({ page }) => {
+    await sendToEditor(page, "load", { doc: docWithText("Milk"), pageId: "p1" });
+    await page.locator(".ProseMirror p").click();
+
+    await sendToEditor(page, "indent", { outdent: false });
+
+    expect(await latestDoc(page)).toContain('"indent":1');
+  });
+
+  test("keeps a third of the screen clear under the line being typed", async ({ page }) => {
+    await page.setViewportSize({ height: 378, width: 402 });
+    await sendToEditor(page, "load", { doc: docWithText("Start"), pageId: "p1" });
+    await page.locator(".ProseMirror p").click();
+
+    for (let count = 0; count < 20; count += 1) await page.keyboard.press("Enter");
+    await page.keyboard.type("The end");
+
+    const last = (await page.locator(".ProseMirror p").last().boundingBox())!;
+    expect(last.y + last.height).toBeLessThanOrEqual(378 * (2 / 3) + 8);
+    expect(last.y).toBeGreaterThan(0);
+  });
+
+  test("a tap far below a short page's text writes at its end", async ({ page }) => {
+    await sendToEditor(page, "load", { doc: docWithText("Start"), pageId: "p1" });
+    const { height, width } = page.viewportSize()!;
+
+    await page.mouse.click(width / 2, height - 10);
+    await page.keyboard.type(" here");
+
+    await expect(page.locator(".ProseMirror p")).toHaveText("Start here");
+    const canScroll = await page.evaluate(
+      () => document.documentElement.scrollHeight > window.innerHeight
+    );
+    expect(canScroll).toBe(false);
+  });
+
+  test("typing after an inserted photo goes on under it", async ({ page }) => {
+    await sendToEditor(page, "load", { doc: docOf(line("Before"), line("After")), pageId: "p1" });
+    await page.locator(".ProseMirror p").first().click();
+    await caretAt(page, 1 + "Before".length);
+
+    await sendToEditor(page, "insertImage", { assetPath: "assets/inserted.png" });
+    await page.keyboard.type("Caption");
+
+    await expect(page.locator(".ProseMirror img")).toHaveCount(1);
+    expect(await latestDoc(page)).toContain("Caption");
+    const order = await page
+      .locator(".ProseMirror")
+      .evaluate((body) => Array.from(body.children, (child) => child.textContent || child.tagName));
+    expect(order.slice(0, 4)).toEqual(["Before", "IMG", "Caption", "After"]);
+  });
+
+  test("a photo is the first thing on an empty page, with a line to type on under it", async ({
+    page,
+  }) => {
+    await sendToEditor(page, "load", { doc: docOf(line("")), pageId: "p1" });
+    await page.locator(".ProseMirror").click();
+
+    await sendToEditor(page, "insertImage", { assetPath: "assets/inserted.png" });
+    await page.keyboard.type("Caption");
+
+    const order = await page
+      .locator(".ProseMirror")
+      .evaluate((body) => Array.from(body.children, (child) => child.textContent || child.tagName));
+    expect(order.slice(0, 2)).toEqual(["IMG", "Caption"]);
+  });
+
+  test("a photo inserted inside a line splits it, and typing goes on in the second half", async ({
+    page,
+  }) => {
+    await sendToEditor(page, "load", { doc: docWithText("Before"), pageId: "p1" });
+    await page.locator(".ProseMirror p").click();
+    for (let count = 0; count < 3; count += 1) await page.keyboard.press("ArrowLeft");
+    await caretAt(page, 1 + "Bef".length);
+
+    await sendToEditor(page, "insertImage", { assetPath: "assets/inserted.png" });
+    await page.keyboard.type("X");
+
+    const order = await page
+      .locator(".ProseMirror")
+      .evaluate((body) => Array.from(body.children, (child) => child.textContent || child.tagName));
+    expect(order.slice(0, 3)).toEqual(["Bef", "IMG", "Xore"]);
+  });
+});
+
+test.describe("photos pasted or dropped into the page", () => {
+  /** Paste HTML whose one image has the kind of address WebKit gives a pasted photo. */
+  async function pastePhoto(page: Page): Promise<string> {
+    return page.locator(".ProseMirror").evaluate((body) => {
+      const url = URL.createObjectURL(new Blob(["photo bytes"], { type: "image/png" }));
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/html", `<p>Harbour</p><img src="${url}" alt="Harbour">`);
+      body.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, clipboardData }));
+      return url;
+    });
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await sendToEditor(page, "load", { doc: docWithText(""), pageId: "p1" });
+    await page.locator(".ProseMirror").click();
+  });
+
+  test("the host is given the photo, and the document points at the file it stored", async ({
+    page,
+  }) => {
+    const url = await pastePhoto(page);
+
+    await expect.poll(async () => (await messagesOfType(page, "photoAdded")).length).toBe(1);
+    const [added] = await messagesOfType(page, "photoAdded");
+    expect(added?.payload["url"]).toBe(url);
+    expect(atob(added?.payload["data"] as string)).toBe("photo bytes");
+
+    await sendToEditor(page, "photoStored", { assetPath: "assets/stored.png", url });
+
+    const doc = await latestDoc(page);
+    expect(doc).toContain('"src":"assets/stored.png"');
+    expect(doc).toContain('"data-asset-path":"assets/stored.png"');
+    expect(doc).not.toContain("blob:");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(page.locator(".ProseMirror img"), "one undo takes the paste back").toHaveCount(0);
+  });
+
+  test("typing after pasting a photo alone goes on under it", async ({ page }) => {
+    const url = await page.locator(".ProseMirror").evaluate((body) => {
+      const photo = URL.createObjectURL(new Blob(["photo bytes"], { type: "image/png" }));
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/html", `<img src="${photo}">`);
+      body.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, clipboardData }));
+      return photo;
+    });
+    await sendToEditor(page, "photoStored", { assetPath: "assets/stored.png", url });
+
+    await page.keyboard.type("Caption");
+
+    const doc = await latestDoc(page);
+    expect(doc).toContain("assets/stored.png");
+    expect(doc).toContain("Caption");
+  });
+
+  test("a photo the host couldn't store comes back out, and the words stay", async ({ page }) => {
+    const url = await pastePhoto(page);
+    await expect.poll(async () => (await messagesOfType(page, "photoAdded")).length).toBe(1);
+
+    await sendToEditor(page, "photoStored", { assetPath: "", url });
+
+    await expect(page.locator(".ProseMirror img")).toHaveCount(0);
+    await expect(page.locator(".ProseMirror")).toContainText("Harbour");
+  });
+});
+
+test("a pasted link isn't stored as underlined, and a writer's own underline is", async ({
+  page,
+}) => {
+  await sendToEditor(page, "load", { doc: docWithText(""), pageId: "p1" });
+  await page.locator(".ProseMirror").click();
+
+  await page.locator(".ProseMirror").evaluate((body) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData(
+      "text/html",
+      '<p><a href="https://example.com/"><span style="text-decoration: underline">site</span></a> <u>mine</u></p>'
+    );
+    body.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, clipboardData }));
+  });
+
+  await expect(page.locator(".ProseMirror a")).toHaveText("site");
+  await expect(page.locator(".ProseMirror u")).toHaveText("mine");
+});

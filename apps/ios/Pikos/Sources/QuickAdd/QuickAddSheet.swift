@@ -309,7 +309,13 @@ struct QuickAddSheet: View {
                 Task { @MainActor in documentHasCaret = focused }
             },
             onLinkTapped: { url in Task { @MainActor in openURL(url) } },
-            onImageRequested: { Task { @MainActor in isPickingPhoto = true } }
+            onImageRequested: { Task { @MainActor in isPickingPhoto = true } },
+            onPhotoAdded: { url, data in
+                Task { @MainActor in
+                    let path = PhotoInsert.store(data, into: assetsURL, pageId: Self.draftPageId, store: store)
+                    controller.photoStored(url: url, assetPath: path)
+                }
+            }
         )
     }
 
