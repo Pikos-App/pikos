@@ -53,6 +53,15 @@ pub async fn meta(pool: &SqlitePool) -> AppResult<ReplicaMeta> {
     })
 }
 
+/// When a page or folder trashed now was trashed: this device's time, or the replica clock's when
+/// that's later. Another device's trash sweep reads the stamp, and one from a clock set weeks back
+/// would have it destroy the page with none of its days in the trash.
+pub(crate) async fn trashed_at(pool: &SqlitePool) -> AppResult<String> {
+    let clock = meta(pool).await?.hlc;
+
+    Ok(crate::now_iso().max(apply::wall_time(clock)))
+}
+
 /// Starts capturing changes, once per device: mints the device id and stamps the base clock that
 /// every existing row holds until it changes, so starting writes nothing per row. Starting again
 /// changes nothing.

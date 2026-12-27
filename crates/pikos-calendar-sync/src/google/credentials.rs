@@ -14,6 +14,10 @@ use super::error::GoogleError;
 /// check and the request it authorizes.
 const EXPIRY_SKEW: Duration = Duration::seconds(60);
 
+/// How long Google's access tokens last. An expiry further off was worked out on a clock since set
+/// back, so the token may already be dead, and Google's 401 for it would read as access revoked.
+const LONGEST_LIFE: Duration = Duration::hours(1);
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GoogleCredentials {
     pub access_token: String,
@@ -68,7 +72,7 @@ impl GoogleCredentials {
     }
 
     /// True when the access token is past its expiry, within [`EXPIRY_SKEW`], or
-    /// carries no expiry at all.
+    /// carries no expiry that can be trusted.
     pub(crate) fn needs_refresh(&self) -> bool {
         self.needs_refresh_at(Utc::now())
     }
@@ -78,7 +82,10 @@ impl GoogleCredentials {
             return true;
         };
         match DateTime::parse_from_rfc3339(expires_at) {
-            Ok(expiry) => now + EXPIRY_SKEW >= expiry.with_timezone(&Utc),
+            Ok(expiry) => {
+                let left = expiry.with_timezone(&Utc) - now;
+                left <= EXPIRY_SKEW || left > LONGEST_LIFE
+            }
             // An unreadable expiry is a corrupt blob; refreshing costs one request
             // and heals it, where trusting it would use a token of unknown age.
             Err(_) => true,
@@ -135,6 +142,13 @@ mod tests {
 
     // The skew is the point of the check: a token expiring in 30s would otherwise
     // be handed to a request that outlives it.
+    // qa: IOS-233:5
+    #[test]
+    fn a_token_dated_by_a_clock_since_set_back_refreshes() {
+        let c = creds(Some("2026-09-21T10:00:00.000Z"), &[]);
+        assert!(c.needs_refresh_at(at("2026-07-21T09:30:00Z")));
+    }
+
     #[test]
     fn a_token_inside_the_skew_window_refreshes() {
         let c = creds(Some("2026-07-21T10:00:00.000Z"), &[]);

@@ -91,6 +91,20 @@ public struct ReminderPlan {
             trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false))
     }
 
+    /// The reminder shown again at once, for when Complete was tapped and the workspace couldn't be
+    /// opened, as on a phone not yet unlocked since it started. iOS takes a banner down when its
+    /// button is tapped, so without this the page would look ticked.
+    public static func notCompleted(_ request: UNNotificationRequest) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = request.content.title
+        content.body = String(localized: "Pikos couldn't complete this. Unlock your iPhone, then try again.")
+        content.sound = .default
+        content.threadIdentifier = request.content.threadIdentifier
+        content.categoryIdentifier = request.content.categoryIdentifier
+        content.userInfo = request.content.userInfo
+        return UNNotificationRequest(identifier: request.identifier, content: content, trigger: nil)
+    }
+
     private static func lastOne(alongside last: UNNotificationRequest) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Open Pikos to keep your reminders coming")

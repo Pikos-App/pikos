@@ -167,10 +167,11 @@ async fn a_spent_access_token_is_refreshed_and_the_new_one_returned() {
 #[tokio::test]
 async fn a_live_access_token_is_reused_without_calling_google() {
     let keychain = memory_keychain();
+    let in_half_an_hour = (chrono::Utc::now() + chrono::Duration::minutes(30)).to_rfc3339();
     store(
         &keychain,
         ACCOUNT,
-        &credentials("live-access", "rt", Some("2099-01-01T00:00:00.000Z")),
+        &credentials("live-access", "rt", Some(&in_half_an_hour)),
     )
     .unwrap();
     let http = Scripted::silent();

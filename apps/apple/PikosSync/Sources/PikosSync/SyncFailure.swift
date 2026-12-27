@@ -51,12 +51,31 @@ public enum SyncFailure {
         case .quotaExceeded:
             return .storageFull
         case .networkUnavailable, .networkFailure:
-            return .offline
+            return isClockWrong(error) ? .failed(wrongClock) : .offline
         case .requestRateLimited, .zoneBusy, .serviceUnavailable:
             return .retrying(after: retryAfter)
         default:
             return .failed(error.localizedDescription)
         }
+    }
+
+    static let wrongClock =
+        "this device's date and time look wrong, so it can't connect to iCloud. Set them in the Settings app. Your changes are saved on this device and sync after that."
+
+    /// Whether iCloud was reached and its certificate refused by date, which is a device whose clock
+    /// is far out. CloudKit reports that as a network failure, with the reason beneath it.
+    private static func isClockWrong(_ error: CKError) -> Bool {
+        var beneath: NSError? = error as NSError
+        while let current = beneath {
+            let isCertificateDate =
+                current.domain == NSURLErrorDomain
+                && [NSURLErrorServerCertificateHasBadDate, NSURLErrorServerCertificateNotYetValid]
+                    .contains(current.code)
+            if isCertificateDate { return true }
+
+            beneath = current.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return false
     }
 
     /// The code that decides the status: a partial failure's most common item code, leaving out

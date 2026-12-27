@@ -392,9 +392,9 @@ public actor SyncCoordinator {
     /// may have cleared. Does nothing when it isn't due. It waits for a fetch that applied in full,
     /// since a row deleted here long ago may have been added back on another device, and deleting
     /// its record then would delete live data. Paused, it waits too, so nothing is deleted from an
-    /// account the person hasn't chosen.
+    /// account the person hasn't chosen. A clock set back since the last one doesn't hold it off.
     public func upkeepIfDue(now: Date = Date()) async throws -> Upkeep {
-        let isDue = lastUpkeep.map { now.timeIntervalSince($0) >= Self.upkeepEvery } ?? true
+        let isDue = lastUpkeep.map { abs(now.timeIntervalSince($0)) >= Self.upkeepEvery } ?? true
         guard isDue, hasFetchedSinceUpkeep, savesState else { return Upkeep() }
 
         lastUpkeep = now

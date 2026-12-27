@@ -28,7 +28,8 @@ public struct LeftOff: Codable, Equatable, Sendable {
         self.leftAt = leftAt
     }
 
+    /// Counted either way round, so a clock set back since leaving doesn't make every launch recent.
     public func isRecent(now: Date = Date()) -> Bool {
-        now.timeIntervalSince(leftAt) < Self.window
+        abs(now.timeIntervalSince(leftAt)) < Self.window
     }
 }

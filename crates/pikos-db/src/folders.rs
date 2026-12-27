@@ -230,12 +230,13 @@ pub async fn delete_folder_impl(pool: &sqlx::SqlitePool, id: String) -> AppResul
     // second statement ran without the first.
     crate::tx::retry_on_busy(|| async {
         let now = now_iso();
+        let trashed_at = crate::replica::trashed_at(pool).await?;
         let mut tx = pool.begin().await?;
 
         sqlx::query(
             "UPDATE pages SET deleted_at = ?, updated_at = ? WHERE folder_id = ? AND deleted_at IS NULL",
         )
-        .bind(&now)
+        .bind(&trashed_at)
         .bind(&now)
         .bind(&id)
         .execute(&mut *tx)
@@ -258,12 +259,13 @@ pub async fn soft_delete_folder_impl(pool: &sqlx::SqlitePool, id: String) -> App
     }
     crate::tx::retry_on_busy(|| async {
         let now = now_iso();
+        let trashed_at = crate::replica::trashed_at(pool).await?;
         let mut tx = pool.begin().await?;
 
         sqlx::query(
             "UPDATE folders SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
         )
-        .bind(&now)
+        .bind(&trashed_at)
         .bind(&now)
         .bind(&id)
         .execute(&mut *tx)
@@ -272,7 +274,7 @@ pub async fn soft_delete_folder_impl(pool: &sqlx::SqlitePool, id: String) -> App
         sqlx::query(
             "UPDATE pages SET deleted_at = ?, updated_at = ? WHERE folder_id = ? AND deleted_at IS NULL",
         )
-        .bind(&now)
+        .bind(&trashed_at)
         .bind(&now)
         .bind(&id)
         .execute(&mut *tx)

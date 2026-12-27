@@ -509,6 +509,21 @@ final class SyncCoordinatorTests: XCTestCase {
         XCTAssertEqual(steps, ["expire", "retryHeld", "expire", "retryHeld"])
     }
 
+    // qa: IOS-233:5
+    func testUpkeepRunsAgainOnceAClockThatRanAheadIsSetBack() async throws {
+        let store = FakeStore()
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let now = Date(timeIntervalSince1970: 1_000_000_000)
+
+        try await coordinator.fetchFinished()
+        _ = try await coordinator.upkeepIfDue(now: now.addingTimeInterval(60 * 24 * 3_600))
+        try await coordinator.fetchFinished()
+        _ = try await coordinator.upkeepIfDue(now: now)
+
+        let steps = await store.upkeepSteps
+        XCTAssertEqual(steps, ["expire", "retryHeld", "expire", "retryHeld"])
+    }
+
     func testUpkeepWaitsForAFetchSoARowAddedBackOnAnotherDeviceIsNotDeleted() async throws {
         let store = FakeStore()
         await store.expireLater(RecordAddress(name: "page:old", storeName: "page:old"))

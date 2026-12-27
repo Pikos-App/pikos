@@ -189,7 +189,8 @@ public final class CalendarSyncStore {
     private var staleSync: Task<Void, Never>?
 
     /// How long before a foreground return or a pull on the list syncs. Longer than the
-    /// desktop's poll because each costs a network round trip on battery.
+    /// desktop's poll because each costs a network round trip on battery. Counted either way round, so
+    /// a clock set back doesn't hold the next sync off until it catches up.
     public static let staleAfter: TimeInterval = 15 * 60
 
     /// Sync if it has been a while, waiting for a pass already under way rather than starting
@@ -200,7 +201,7 @@ public final class CalendarSyncStore {
             return true
         }
 
-        if let last = lastAutomaticSyncAt, Date().timeIntervalSince(last) < Self.staleAfter {
+        if let last = lastAutomaticSyncAt, abs(Date().timeIntervalSince(last)) < Self.staleAfter {
             return false
         }
 

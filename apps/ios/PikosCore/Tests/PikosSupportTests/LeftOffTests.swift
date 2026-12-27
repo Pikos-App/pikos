@@ -34,4 +34,11 @@ final class LeftOffTests: XCTestCase {
         XCTAssertTrue(place.isRecent(now: leftAt.addingTimeInterval(fourHours - 1)))
         XCTAssertFalse(place.isRecent(now: leftAt.addingTimeInterval(fourHours)))
     }
+
+    // qa: IOS-233:5
+    func testAPlaceLeftUnderAClockSinceSetBackIsNotRecent() {
+        let place = LeftOff(pageId: "page-1", view: .today, pane: "list", span: nil, leftAt: leftAt)
+
+        XCTAssertFalse(place.isRecent(now: leftAt.addingTimeInterval(-30 * 24 * 60 * 60)))
+    }
 }

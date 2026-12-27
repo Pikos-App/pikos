@@ -1134,6 +1134,20 @@ async fn changed_ctag_enumerates_and_stores_the_new_ctag() {
 }
 
 #[tokio::test]
+async fn a_full_sync_dated_by_a_clock_since_set_back_does_not_hold_off_the_next() {
+    let pool = test_pool().await;
+    seed(&pool, None).await;
+    set_ctag_state(&pool, "ctag-1", -30 * 24).await;
+
+    let provider = Scripted::default()
+        .with_ctag(Some("ctag-1"))
+        .with_sync(Ok(full_enumerate(vec![], "2026-06-24")));
+    run(&pool, &provider).await;
+
+    assert_eq!(provider.sync_calls(), 1);
+}
+
+#[tokio::test]
 async fn periodic_backstop_enumerates_despite_a_matching_ctag() {
     let pool = test_pool().await;
     seed(&pool, None).await;

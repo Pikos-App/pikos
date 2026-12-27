@@ -92,11 +92,14 @@ struct PikosApp: App {
             },
             onComplete: { pageId in
                 await pages.ensureStarted()
+                guard pages.handle != nil else { return false }
+
                 await pages.setStatus(pageId: pageId, done: true)
                 // The banner can launch the app with no screen to do either: a second reminder for
                 // this page would still ring here, and all of them on the other devices.
                 await scheduler.sync()
                 await device.localChangesHappened()
+                return true
             })
         notificationDelegate = delegate
         UNUserNotificationCenter.current().delegate = delegate

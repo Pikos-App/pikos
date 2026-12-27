@@ -448,7 +448,7 @@ async fn settle_reminders(conn: &mut SqliteConnection, page: &str) -> AppResult<
 }
 
 /// A clock's wall time in the `updated_at` format.
-fn wall_time(clock: Hlc) -> String {
+pub(super) fn wall_time(clock: Hlc) -> String {
     chrono::DateTime::from_timestamp_millis(clock.wall_ms() as i64)
         .unwrap_or_default()
         .format("%Y-%m-%dT%H:%M:%S%.3fZ")

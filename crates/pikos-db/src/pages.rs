@@ -1209,12 +1209,13 @@ pub async fn hard_delete_page_impl(pool: &sqlx::SqlitePool, id: &str) -> AppResu
 pub async fn soft_delete_page_impl(pool: &sqlx::SqlitePool, id: &str) -> AppResult<()> {
     crate::tx::retry_on_busy(|| async {
         let now = now_iso();
+        let trashed_at = crate::replica::trashed_at(pool).await?;
         let mut tx = pool.begin().await?;
         // Guarded on `deleted_at IS NULL` so a second delete can't reset the auto-purge clock.
         sqlx::query(
             "UPDATE pages SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
         )
-        .bind(&now)
+        .bind(&trashed_at)
         .bind(&now)
         .bind(id)
         .execute(&mut *tx)

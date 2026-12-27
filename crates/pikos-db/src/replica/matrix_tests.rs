@@ -1432,6 +1432,40 @@ async fn the_trash_sweep_removes_a_page_everywhere() {
     assert!(get_page(&phone, &id).await.unwrap().is_none());
 }
 
+// qa: IOS-233:5
+#[tokio::test]
+async fn a_page_trashed_on_a_phone_whose_clock_is_weeks_behind_keeps_its_days_in_the_trash() {
+    static PHONE_CLOCK: AtomicU64 = AtomicU64::new(0);
+    let (mac, phone) = (device().await, device().await);
+    let page = created(&mac, new_page("Trip notes")).await;
+    let folder = folder(&mac, "Garden").await;
+    let filed = created(
+        &mac,
+        NewPage {
+            folder_id: Some(folder.clone()),
+            ..new_page("Order seeds")
+        },
+    )
+    .await;
+    converge(&mac, &phone).await;
+
+    let weeks_ago = chrono::Utc::now() - chrono::Duration::days(60);
+    PHONE_CLOCK.store(weeks_ago.timestamp_millis() as u64, Ordering::SeqCst);
+    let behind = crate::fresh::replay(1, &PHONE_CLOCK);
+    soft_delete_page_impl(&phone, &page).await.unwrap();
+    soft_delete_folder_impl(&phone, folder).await.unwrap();
+    drop(behind);
+    converge(&mac, &phone).await;
+    let swept = purge_trashed_pages_older_than(&mac, TRASH_RETENTION_DAYS)
+        .await
+        .unwrap();
+
+    assert_eq!(swept, 0);
+    for id in [&page, &filed] {
+        assert!(get_page(&mac, id).await.unwrap().is_some());
+    }
+}
+
 // qa: CLOUD-83, CLOUD-84
 #[tokio::test]
 async fn arriving_tags_are_counted_and_searchable_on_the_other_device() {

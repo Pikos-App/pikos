@@ -48,6 +48,20 @@ final class SyncFailureTests: XCTestCase {
             "iCloud can't be reached. Your changes are saved on this device and sync once you're back online.")
     }
 
+    // qa: IOS-233:5
+    func testACertificateRefusedByDateSaysTheClockIsWrongRatherThanOffline() {
+        for code in [NSURLErrorServerCertificateHasBadDate, NSURLErrorServerCertificateNotYetValid] {
+            let refused = NSError(domain: NSURLErrorDomain, code: code)
+            let error = CKError(.networkFailure, userInfo: [NSUnderlyingErrorKey: refused])
+
+            XCTAssertEqual(SyncFailure.status(for: error), .failed(SyncFailure.wrongClock))
+        }
+
+        let dropped = NSError(domain: NSURLErrorDomain, code: NSURLErrorNetworkConnectionLost)
+        XCTAssertEqual(
+            SyncFailure.status(for: CKError(.networkFailure, userInfo: [NSUnderlyingErrorKey: dropped])), .offline)
+    }
+
     func testABusyICloudSaysSyncTriesAgainAndWhen() {
         let limited = CKError(.requestRateLimited, userInfo: [CKErrorRetryAfterKey: 300.0])
 

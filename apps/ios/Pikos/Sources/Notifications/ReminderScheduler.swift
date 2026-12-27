@@ -275,6 +275,15 @@ public final class ReminderScheduler {
         center.removeDeliveredNotifications(withIdentifiers: stale.map(\.request.identifier))
     }
 
+    static func showAgain(_ request: UNNotificationRequest, in center: UNUserNotificationCenter) async {
+        log.error("no workspace to complete a page in, so its reminder is shown again")
+        do {
+            try await center.add(ReminderPlan.notCompleted(request))
+        } catch {
+            log.error("showing the reminder again failed: \(FailureText.kind(error), privacy: .public)")
+        }
+    }
+
     // MARK: - Background refresh
 
     /// Ask the OS to wake the app in a while so the plan is extended. Twelve hours is a request,
@@ -296,11 +305,12 @@ public final class ReminderScheduler {
 /// app. "Complete" writes without opening anything, which is why it is offered.
 final class ReminderNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     private let onOpen: @MainActor (String) -> Void
-    private let onComplete: @MainActor (String) async -> Void
+    /// False when there was no workspace to complete the page in.
+    private let onComplete: @MainActor (String) async -> Bool
 
     init(
         onOpen: @escaping @MainActor (String) -> Void,
-        onComplete: @escaping @MainActor (String) async -> Void
+        onComplete: @escaping @MainActor (String) async -> Bool
     ) {
         self.onOpen = onOpen
         self.onComplete = onComplete
@@ -323,7 +333,10 @@ final class ReminderNotificationDelegate: NSObject, UNUserNotificationCenterDele
         guard let pageId = info[ReminderPlan.UserInfoKey.pageId] as? String else { return }
         let action = response.actionIdentifier
         if action == ReminderScheduler.completeActionIdentifier {
-            await onComplete(pageId)
+            let hadWorkspace = await onComplete(pageId)
+            if !hadWorkspace {
+                await ReminderScheduler.showAgain(response.notification.request, in: center)
+            }
         } else if action == UNNotificationDefaultActionIdentifier {
             await onOpen(pageId)
         }

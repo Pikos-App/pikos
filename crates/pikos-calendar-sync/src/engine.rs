@@ -418,6 +418,9 @@ fn force_full_due(last_full_sync_at: Option<&str>) -> bool {
     let Some(ts) = last_full_sync_at.and_then(|s| DateTime::parse_from_rfc3339(s).ok()) else {
         return true;
     };
-    Utc::now().signed_duration_since(ts.with_timezone(&Utc))
+    // Either way round: a timestamp from a clock since set back would otherwise never come due.
+    Utc::now()
+        .signed_duration_since(ts.with_timezone(&Utc))
+        .abs()
         >= Duration::hours(FORCE_FULL_INTERVAL_HOURS)
 }
