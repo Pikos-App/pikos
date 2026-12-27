@@ -346,6 +346,7 @@ public final class WorkspaceStore {
             loadedRows = 0
             nextWindow = nil
             isNewList = true
+            lastTickOnToday = nil
             Waiting.started(.switchView)
             Task { await refresh() }
         }
@@ -545,9 +546,8 @@ public final class WorkspaceStore {
                 readCount = workspace.readCount()
             }
         #endif
-        // A re-read takes ticked rows out itself, so a held settle has nothing left to do.
-        pendingHold?.cancel()
-        pendingTicks.removeAll()
+        // A re-read takes ticked rows out itself, so a held one has nothing left to do.
+        heldTicks.removeAll()
         refreshes += 1
         let generation = refreshes
         do {
@@ -583,6 +583,13 @@ public final class WorkspaceStore {
             folder.color = CurrentPaletteColor.of(folder.color)
             return folder
         }
+        repeatLabels = try await workspace.repeatLabels()
+        await readCompleted()
+        isLoading = false
+        dataVersion += 1
+    }
+
+    private func readCompleted() async {
         // An opened section re-reads its rows; a closed one only its count, which the screen needs
         // to tell "nothing here yet" from a view whose pages are all finished.
         if hasLoadedCompleted {
@@ -590,20 +597,15 @@ public final class WorkspaceStore {
         } else {
             await countCompleted()
         }
-        repeatLabels = try await workspace.repeatLabels()
-        isLoading = false
-        dataVersion += 1
     }
 
-    /// Takes the ticked rows out of the list instead of reading every loaded window again. A tick
-    /// on a plain page removes only its own row, and the rows after it keep their order, so the
-    /// list is what a re-read would return. Rows go by the ticks' ids rather than by a done status,
-    /// which a read that started before a tick may have put back. A window emptied with more rows
-    /// after it is read again, since nothing on screen would bring the next one in.
-    private func settleTicks() async {
-        guard let workspace else { return }
-        let ticked = pendingTicks
-        pendingTicks.removeAll()
+    /// Takes a ticked row out of the list instead of reading every loaded window again. A tick on a
+    /// plain page removes only its own row, and the rows after it keep their order, so the list is
+    /// what a re-read would return. The row goes by the tick's id rather than by a done status, which
+    /// a read that started before the tick may have put back. A window emptied with more rows after
+    /// it is read again, since nothing on screen would bring the next one in.
+    private func takeOutTicked(_ pageId: String) async {
+        guard let workspace, heldTicks.contains(pageId) else { return }
         let removesRowsOnly = scope != .upcoming
         guard removesRowsOnly else {
             await refresh()
@@ -617,12 +619,20 @@ public final class WorkspaceStore {
                 readCount = workspace.readCount()
             }
         #endif
-        let windowedId = scope == .today ? "overdue" : "all"
-        var removedFromWindow = 0
+        // Before the row goes, or the last one leaves an empty Today that doesn't yet know a page was
+        // finished, and says so for a moment.
+        do {
+            try await refreshAroundTheList(workspace)
+        } catch {
+            fail("update the list", error)
+        }
+
+        let isStillHeld = heldTicks.remove(pageId) != nil
+        guard isStillHeld else { return }
+
+        let windowedId = windowedSection
         var settled = sections.map { section in
-            let open = section.pages.filter { !ticked.contains($0.id) }
-            if section.id == windowedId { removedFromWindow += section.pages.count - open.count }
-            return Section(id: section.id, title: section.title, pages: open)
+            Section(id: section.id, title: section.title, pages: section.pages.filter { $0.id != pageId })
         }
         if scope == .today {
             settled = settled.filter { !$0.pages.isEmpty }
@@ -634,15 +644,14 @@ public final class WorkspaceStore {
             await refresh()
             return
         }
+
+        let wasInWindow = sections.contains { section in
+            section.id == windowedId && section.pages.contains { $0.id == pageId }
+        }
+        if wasInWindow { loadedRows -= 1 }
         sections = settled
         noteRowChange()
-        loadedRows -= removedFromWindow
-
-        do {
-            try await refreshAroundTheList(workspace)
-        } catch {
-            fail("update the list", error)
-        }
+        FeedbackRecord.note("tick", in: .moved)
     }
 
     /// The rows for one view, already grouped the way it is drawn. The date views come back
@@ -1880,26 +1889,21 @@ public final class WorkspaceStore {
         // completed clone, so there is nothing honest to show before the write lands. Written into
         // `sections`, the stored state (`pages` is a projection). The row stays ticked until the
         // refresh moves it to Completed, so the tick can be seen.
-        if !isRecurring {
-            sections = sections.map { section in
-                guard section.pages.contains(where: { $0.id == pageId }) else { return section }
-                let updated = section.pages.map { page -> PageSummary in
-                    guard page.id == pageId else { return page }
-                    var copy = page
-                    copy.status = done ? "done" : "not_started"
-                    return copy
-                }
-                return Section(id: section.id, title: section.title, pages: updated)
-            }
-        }
+        if !isRecurring { showStatus(done ? "done" : "not_started", of: pageId) }
+        if !done { heldTicks.remove(pageId) }
 
         do {
             try await workspace.setPageStatus(pageId: pageId, done: done)
-            if done { landings += 1 }
+            if done {
+                landings += 1
+                noteTick()
+            }
             if done && !isRecurring {
-                pendingTicks.insert(pageId)
-                holdThenRefresh()
+                heldTicks.insert(pageId)
+                await holdTick()
+                await takeOutTicked(pageId)
             } else {
+                if done { await showDateDone(pageId: pageId) }
                 await refresh()
             }
             if done && isRecurring { await sayWhenItComesBack(pageId: pageId) }
@@ -1907,6 +1911,30 @@ public final class WorkspaceStore {
             fail(done ? "complete the page" : "reopen the page", error, id: pageId)
             await refresh()
         }
+    }
+
+    private func showStatus(_ status: String, of pageId: String) {
+        sections = sections.map { section in
+            guard section.pages.contains(where: { $0.id == pageId }) else { return section }
+            let updated = section.pages.map { page -> PageSummary in
+                guard page.id == pageId else { return page }
+                var copy = page
+                copy.status = status
+                return copy
+            }
+            return Section(id: section.id, title: section.title, pages: updated)
+        }
+    }
+
+    /// A repeating page's tick, shown on Today once its date is written, since that date leaves Today
+    /// as a plain page does. Elsewhere the row stays for its next date, and a tick would only undo itself.
+    private func showDateDone(pageId: String) async {
+        let isOnToday = scope == .today && pages.contains { $0.id == pageId }
+        guard isOnToday else { return }
+
+        showStatus("done", of: pageId)
+        await holdTick()
+        await readCompleted()
     }
 
     /// Tells VoiceOver where a ticked repeating page went, since its row stays and only its date
@@ -1928,24 +1956,30 @@ public final class WorkspaceStore {
         }
     }
 
-    /// Let a ticked row be seen before it goes. The write has landed; what waits is the re-read
-    /// that moves the row to Completed. A row that vanishes on tap gives the eye nothing to confirm
-    /// and no chance to undo a mis-tap, so a beat under a second holds it.
-    ///
-    /// One hold covers a run of ticks, so clearing five rows moves them together after the last;
-    /// any other write refreshes at once and cancels the hold.
-    private func holdThenRefresh() {
-        pendingHold?.cancel()
-        pendingHold = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(850))
-            guard !Task.isCancelled else { return }
-            await self?.settleTicks()
-        }
+    /// Shows a tick in its row until most of it is drawn, as the desktop does before a row leaves.
+    /// Every tick has a hold of its own, so in a run of them each row leaves as a lone one would.
+    private func holdTick() async {
+        try? await Task.sleep(for: .milliseconds(100))
     }
 
-    private var pendingHold: Task<Void, Never>?
-    /// Pages ticked during the current hold, taken out when it ends.
-    private var pendingTicks: Set<String> = []
+    /// Pages ticked and still shown in their rows. A re-read empties it.
+    private var heldTicks: Set<String> = []
+
+    private var lastTickOnToday: ContinuousClock.Instant?
+
+    private func noteTick() {
+        guard scope == .today else { return }
+
+        lastTickOnToday = .now
+    }
+
+    /// Whether a tick on Today is what emptied it, for an empty screen that is only now appearing.
+    /// The desktop's limit: a second later, whatever changed was something else.
+    var hasJustTickedToday: Bool {
+        guard let lastTickOnToday else { return false }
+
+        return lastTickOnToday.duration(to: .now) < .seconds(1)
+    }
 
     // MARK: - Several pages at once
 
@@ -2338,6 +2372,8 @@ public final class WorkspaceStore {
             _ = try await workspace.completeOccurrencesToToday(
                 pageId: page.id, maxSteps: UInt32(backlog.count))
             landings += 1
+            noteTick()
+            await showDateDone(pageId: page.id)
             await refresh()
             await sayWhenItComesBack(pageId: page.id)
         } catch {

@@ -8,6 +8,8 @@ struct CalendarGrid: View {
     let days: [String]
     let entries: [CalendarEntry]
     let now: String
+    /// Set for a moment by Today, a new one for each press.
+    let nowPing: UUID?
     /// Points per hour before Dynamic Type, from the calendar density setting.
     let hourHeightBase: CGFloat
     let folderColors: [String: Color]
@@ -230,6 +232,8 @@ struct CalendarGrid: View {
         }
         .clipShape(shape)
         .opacity(status.isClosed ? 0.5 : 1)
+        // Before the offset, or the ring is drawn around the first row's first day.
+        .modifier(MarkRing(mark: entry.flatMap { mark(on: $0) }))
         .offset(
             x: columnWidth * CGFloat(bar.startCol) + 1.5,
             y: CGFloat(bar.row) * metrics.allDayRowHeight)
@@ -237,7 +241,6 @@ struct CalendarGrid: View {
         .onTapGesture { if let entry { onOpen(entry.pageId) } }
         .contextMenu { if let entry { PageActionsMenu(page: PageFacts(entry), state: $actions) } }
         .modifier(LiftableBlock(page: entry.flatMap { canLift($0) ? PageFacts($0) : nil }))
-        .modifier(MarkRing(isMarked: entry.map(isMarked) ?? false))
         .modifier(SpokenAllDayBar(entry: entry, day: spokenDays(covered), actions: $actions))
     }
 
@@ -531,7 +534,7 @@ struct CalendarGrid: View {
                     .onTapGesture { onOpen(entry.pageId) }
                     .contextMenu { PageActionsMenu(page: PageFacts(entry), state: $actions) }
                     .modifier(LiftableBlock(page: canLift(entry) ? PageFacts(entry) : nil))
-                    .modifier(MarkRing(isMarked: isMarked(entry)))
+                    .modifier(MarkRing(mark: mark(on: entry)))
                     .modifier(
                         SpokenCalendarBlock(
                             entry: entry, day: spokenDays([day]),
@@ -647,7 +650,10 @@ struct CalendarGrid: View {
             .fill(.interactivePrimary)
             .frame(height: 1)
             .overlay(alignment: .leading) {
-                Circle().fill(.interactivePrimary).frame(width: 7, height: 7).offset(x: -3.5)
+                Circle().fill(.interactivePrimary)
+                    .overlay { if let nowPing, !reduceMotion { NowPing().id(nowPing) } }
+                    .frame(width: 7, height: 7)
+                    .offset(x: -3.5)
             }
             .offset(y: -0.5)
             .accessibilityHidden(true)
@@ -655,8 +661,8 @@ struct CalendarGrid: View {
 
     // MARK: - What can be done to one block
 
-    private func isMarked(_ entry: CalendarEntry) -> Bool {
-        route.markedBlock?.pageId == entry.key
+    private func mark(on entry: CalendarEntry) -> Route.MarkedBlock? {
+        route.markedBlock.flatMap { $0.pageId == entry.key ? $0 : nil }
     }
 
     private func toggleDone(_ entry: CalendarEntry) {
@@ -849,23 +855,78 @@ private struct PositionsAtHour: ViewModifier {
     }
 }
 
-/// The desktop's ring around a block just added: the interactive teal, outside the block's edge,
-/// for as long as the block is marked. Under Reduce Motion it comes and goes without fading.
+/// The desktop's ring around a block just added or jumped to: the interactive teal inside the block's
+/// edge, pulsed twice. Under Reduce Motion it holds, then fades.
 private struct MarkRing: ViewModifier {
-    let isMarked: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let mark: Route.MarkedBlock?
 
     func body(content: Content) -> some View {
-        content
-            .overlay {
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .stroke(.interactivePrimary.opacity(0.65), lineWidth: 3)
-                    .padding(-2.5)
-                    .opacity(isMarked ? 1 : 0)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+        content.overlay {
+            if let mark {
+                Ring().id(mark.id)
             }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: isMarked)
+        }
+    }
+
+    private struct Ring: View {
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @State private var hasAppeared = false
+
+        private static let length: TimeInterval = 0.9
+        private static let curve = UnitCurve.bezier(
+            startControlPoint: UnitPoint(x: PikosMotion.easeOut.x1, y: PikosMotion.easeOut.y1),
+            endControlPoint: UnitPoint(x: PikosMotion.easeOut.x2, y: PikosMotion.easeOut.y2))
+
+        private struct Pulse {
+            var opacity = 0.0
+            var scale = 1.06
+        }
+
+        var body: some View {
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .strokeBorder(.interactivePrimary.opacity(0.65), lineWidth: 2)
+                .keyframeAnimator(initialValue: Pulse(), trigger: hasAppeared) { ring, pulse in
+                    ring.opacity(pulse.opacity).scaleEffect(reduceMotion ? 1 : pulse.scale)
+                } keyframes: { _ in
+                    KeyframeTrack(\.opacity) {
+                        if reduceMotion {
+                            MoveKeyframe(1)
+                            LinearKeyframe(1, duration: Self.length * 0.6)
+                            LinearKeyframe(0, duration: Self.length * 0.4, timingCurve: Self.curve)
+                        } else {
+                            LinearKeyframe(1, duration: Self.length * 0.18, timingCurve: Self.curve)
+                            LinearKeyframe(0.35, duration: Self.length * 0.22, timingCurve: Self.curve)
+                            LinearKeyframe(1, duration: Self.length * 0.18, timingCurve: Self.curve)
+                            LinearKeyframe(0, duration: Self.length * 0.42, timingCurve: Self.curve)
+                        }
+                    }
+                    KeyframeTrack(\.scale) {
+                        LinearKeyframe(1, duration: Self.length * 0.18, timingCurve: Self.curve)
+                    }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .onAppear {
+                    hasAppeared = true
+                    FeedbackRecord.note("ring", in: .moved)
+                }
+        }
+    }
+}
+
+/// One ripple out of the now dot, for Today, so the eye finds now without hunting.
+private struct NowPing: View {
+    @State private var hasSpread = false
+
+    var body: some View {
+        Circle()
+            .fill(.interactivePrimary)
+            .scaleEffect(hasSpread ? 3 : 1)
+            .opacity(hasSpread ? 0 : 0.5)
+            .onAppear {
+                withAnimation(.desktop(0.9)) { hasSpread = true }
+                FeedbackRecord.note("now", in: .moved)
+            }
     }
 }
 

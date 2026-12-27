@@ -286,6 +286,44 @@ final class ListTests: PikosUITestCase {
         wait(until: { self.times("blocks") == before + 1 })
     }
 
+    // qa: IOS-247
+    func testTenQuickTicksEachLeaveAloneAndTheLastTurnsTheSunInOnce() {
+        let titles = [
+            "Apples", "Bread", "Cheese", "Dates", "Eggs", "Flour", "Grapes", "Honey", "Icing", "Jam",
+        ]
+        launch(with: titles.map { "\($0) today" }, animated: true)
+        assertRowExists("Apples")
+        wait(until: { self.pageColumn("title", titled: "Jam") != nil })
+
+        for _ in titles { app.collectionViews.buttons["Mark as done"].firstMatch.tap() }
+
+        XCTAssertTrue(app.staticTexts["All done for today"].exists(within: Self.timeout))
+        XCTAssertTrue(app.staticTexts["You finished 10 pages."].exists(within: Self.timeout))
+        XCTAssertEqual(times("tick"), 10, "each row leaves by itself")
+        wait(until: { self.times("sun") == 1 })
+
+        showView("Start here")
+        XCTAssertTrue(app.buttons["Connect your calendar"].exists(within: Self.timeout))
+        endInBackgroundAndRelaunch()
+        XCTAssertEqual(times("sun"), 1, "an empty view that is only opened is still")
+    }
+
+    // qa: IOS-248
+    func testTodayPingsTheNowDotAndAPageAddedOnTheCalendarIsRinged() {
+        launch(with: ["Buy milk today"], animated: true)
+        assertRowExists("Buy milk")
+        app.buttons["Calendar"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Next"].firstMatch.exists(within: Self.timeout))
+        XCTAssertEqual(times("now"), 0, "opening the calendar is still")
+
+        app.buttons["Next"].firstMatch.tap()
+        app.buttons["Today"].firstMatch.tap()
+        wait(until: { self.times("now") == 1 })
+
+        quickAdd("Dentist today")
+        wait(until: { self.times("ring") == 1 })
+    }
+
     private func times(_ moment: String) -> Int { movedFeedback().filter { $0 == moment }.count }
 
     // qa: IOS-09:2

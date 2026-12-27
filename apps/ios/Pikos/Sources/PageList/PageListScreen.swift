@@ -237,19 +237,7 @@ struct PageListScreen: View {
 
             // Headings are rows, not sticky `Section` headers: the desktop's don't stick, and a plain
             // List's header carries top padding nothing can remove.
-            let readsMoreAt = store.readMoreAt
-            ForEach(visibleSections) { section in
-                if let title = section.title {
-                    sectionHeader(title, section: section)
-                }
-                ForEach(section.pages, id: \.id) { page in
-                    row(page, isNextDue: page.id == nextDueId)
-                        .onAppear {
-                            if page.id == readsMoreAt { Task { await store.loadMoreRows() } }
-                        }
-                }
-                .onMove(perform: canReorder ? { from, to in move(in: section, from: from, to: to) } : nil)
-            }
+            openRows(nextDueId: nextDueId)
 
             completedSection
 
@@ -280,6 +268,34 @@ struct PageListScreen: View {
             await store.refresh()
         }
         await fetch.value
+    }
+
+    @ViewBuilder
+    private func openRows(nextDueId: String?) -> some View {
+        if store.scope.isDateGrouped {
+            ForEach(dateRows) { dateRow in
+                switch dateRow {
+                case .header(let title, let section):
+                    sectionHeader(title, section: section)
+                case .page(let page):
+                    openRow(page, nextDueId: nextDueId)
+                }
+            }
+        } else {
+            ForEach(store.pages, id: \.id) { page in
+                openRow(page, nextDueId: nextDueId)
+            }
+            .onMove(perform: canReorder ? { from, to in move(from: from, to: to) } : nil)
+        }
+    }
+
+    private func openRow(_ page: PageSummary, nextDueId: String?) -> some View {
+        let readsMoreAt = store.readMoreAt
+
+        return row(page, isNextDue: page.id == nextDueId)
+            .onAppear {
+                if page.id == readsMoreAt { Task { await store.loadMoreRows() } }
+            }
     }
 
     private func row(_ page: PageSummary, isNextDue: Bool = false) -> some View {
@@ -336,6 +352,7 @@ struct PageListScreen: View {
                 Text(verbatim: "· \(section.pages.count)")
                     .font(.footnote)
                     .monospacedDigit()
+                    .modifier(RollingCount(value: section.pages.count))
                     .foregroundStyle(.textTertiary)
             }
             .accessibilityElement(children: .ignore)
@@ -390,6 +407,7 @@ struct PageListScreen: View {
                     Text("\(store.completedDone)")
                         .font(.pkUISm)
                         .monospacedDigit()
+                        .modifier(RollingCount(value: Int(store.completedDone)))
                         .foregroundStyle(.textTertiary)
                 }
                 Spacer()
@@ -485,6 +503,28 @@ struct PageListScreen: View {
         orderedSections.filter { !$0.pages.isEmpty }
     }
 
+    /// Today's or Upcoming's sections as one run of rows, so a page that changes section glides to its
+    /// new place. With a run per section it would leave one and turn up in the other. The Inbox and
+    /// folders keep a run of pages alone: List builds every row of a run whose rows can differ in
+    /// kind, and those lists grow without limit.
+    private enum DateRow: Identifiable {
+        case header(String, WorkspaceStore.Section)
+        case page(PageSummary)
+
+        var id: String {
+            switch self {
+            case .header(_, let section): return "section:" + section.id
+            case .page(let page): return page.id
+            }
+        }
+    }
+
+    private var dateRows: [DateRow] {
+        visibleSections.flatMap { section in
+            (section.title.map { [DateRow.header($0, section)] } ?? []) + section.pages.map(DateRow.page)
+        }
+    }
+
     private var orderedSections: [WorkspaceStore.Section] { store.sections }
 
     /// Only a manual order can be arranged by hand, as on the desktop, and a date view is always in
@@ -497,9 +537,9 @@ struct PageListScreen: View {
         }
     }
 
-    private func move(in section: WorkspaceStore.Section, from source: IndexSet, to destination: Int) {
-        guard let moved = source.first.map({ section.pages[$0].id }) else { return }
-        var arranged = section.pages
+    private func move(from source: IndexSet, to destination: Int) {
+        var arranged = store.pages
+        guard let moved = source.first.map({ arranged[$0].id }) else { return }
         arranged.move(fromOffsets: source, toOffset: destination)
         guard let landed = arranged.firstIndex(where: { $0.id == moved }) else { return }
         let after = landed > 0 ? arranged[landed - 1].id : nil
@@ -918,7 +958,9 @@ private struct FinishedDayMessage: View {
     @State private var tomorrow: String?
 
     var body: some View {
-        EmptyState(String(localized: "All done for today"), systemImage: "sun.max") {
+        EmptyState(
+            String(localized: "All done for today"), systemImage: "sun.max", turnsIn: store.hasJustTickedToday
+        ) {
             Text(FinishedDay.finished(finished))
             if let tomorrow {
                 Text(tomorrow)

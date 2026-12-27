@@ -18,6 +18,7 @@ struct CalendarScreen: View {
     @State private var actions = PageActionState()
     @State private var isJumping = false
     @State private var steppedForward = true
+    @State private var nowPing: UUID?
     /// True while Day was reached by tapping a day in Month, so the header offers the way back.
     @State private var cameFromMonth = false
     /// What the week strip's dots are drawn from: the week around the day on screen, fetched only
@@ -124,6 +125,13 @@ struct CalendarScreen: View {
 
             route.markedBlock = nil
         }
+        // Taken away once it has played, or turning back to this week would play it again.
+        .task(id: nowPing) {
+            guard let ping = nowPing else { return }
+
+            try? await Task.sleep(for: .seconds(1))
+            if nowPing == ping { nowPing = nil }
+        }
         // Keyed on the range and the workspace version: the range cancels the query for the week
         // being left rather than racing it, and the version refreshes a page completed in the
         // editor, since the calendar's data is not `store.pages`.
@@ -228,6 +236,7 @@ struct CalendarScreen: View {
                     days: dayStrings,
                     entries: entries,
                     now: now,
+                    nowPing: nowPing,
                     hourHeightBase: settings.calendarDensity.hourHeight,
                     folderColors: folderColors,
                     actions: $actions,
@@ -263,6 +272,7 @@ struct CalendarScreen: View {
         steppedForward = Date() > anchor
         anchor = Date()
         route.calendarTopHour = nil
+        nowPing = UUID()
         announceRange()
     }
 

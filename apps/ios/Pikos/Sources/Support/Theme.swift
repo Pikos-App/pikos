@@ -74,9 +74,11 @@ extension Animation {
     static let pkQuick = Animation.snappy(duration: 0.2)
 
     /// A moment the desktop animates too, on its curve and at its length.
+    static let desktopQuick = desktop(PikosMotion.quick)
     static let desktopBase = desktop(PikosMotion.base)
+    static let desktopSlow = desktop(PikosMotion.slow)
 
-    private static func desktop(_ duration: Double) -> Animation {
+    static func desktop(_ duration: Double) -> Animation {
         let curve = PikosMotion.easeOut
         return .timingCurve(curve.x1, curve.y1, curve.x2, curve.y2, duration: duration)
     }
@@ -165,6 +167,20 @@ struct FolderDot: View {
     }
 }
 
+/// A count that rolls to its new number, down for one fewer and up for one more. One that has just
+/// appeared is still, and with Reduce Motion the number swaps.
+struct RollingCount: ViewModifier {
+    let value: Int
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .contentTransition(reduceMotion ? .identity : .numericText(value: Double(value)))
+            .animation(reduceMotion ? nil : .desktopBase, value: value)
+    }
+}
+
 /// The square checkbox the desktop draws, with its stroke carrying priority while open, a tick once
 /// done and a dash once skipped. It grows as the `beside` style does.
 struct TaskCheckboxMark: View {
@@ -194,11 +210,11 @@ struct TaskCheckboxMark: View {
                         // access-ok: white is on the tick's grey fill, as the desktop draws it.
                         .foregroundStyle(status == .skipped ? Color.textTertiary : .white)
                         .transition(
-                            reduceMotion ? .opacity : .scale(scale: 0.4).combined(with: .opacity))
+                            reduceMotion ? .opacity : .scale(scale: 0.5).combined(with: .opacity))
                 }
             }
             .frame(width: size, height: size)
-            .animation(.pkQuick, value: status)
+            .animation(.desktopQuick, value: status)
     }
 
     private var outline: Color {

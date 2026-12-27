@@ -276,6 +276,7 @@ struct ScopeSwitcher: View {
             Text(countText(count))
                 .font(.pkUISm)
                 .monospacedDigit()
+                .modifier(RollingCount(value: count))
                 .foregroundStyle(.textTertiary)
         }
     }
