@@ -128,6 +128,8 @@ struct DayPeek: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // Without a shape of its own the button reports the whole tray's bounds, hours and all.
+        .contentShape(.accessibility, Rectangle())
         .background(
             GeometryReader { proxy in
                 Color.clear.preference(key: PeekHeaderHeight.self, value: proxy.size.height)

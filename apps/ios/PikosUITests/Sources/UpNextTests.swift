@@ -38,11 +38,12 @@ final class UpNextTests: PikosUITestCase {
         // The day is pinned to the bottom, so a lift moves its header up by the three added hours and the row.
         let addedHours: CGFloat = 3 * 40
         let allDayRow: CGFloat = 36
-        let rowY = peek.frame.maxY - addedHours - allDayRow / 2
+        let header = peek.settledFrame()
+        let rowY = header.maxY - addedHours - allDayRow / 2
         TouchPath(stops: [
             .init(point: CGPoint(x: title.frame.midX, y: title.frame.midY), hold: 1.2),
             besideTheMenu(of: title),
-            .init(point: CGPoint(x: peek.frame.midX, y: rowY), hold: 0.8),
+            .init(point: CGPoint(x: header.midX, y: rowY), hold: 0.8),
         ]).perform()
 
         XCTAssertTrue(
