@@ -66,9 +66,7 @@ struct NotSyncingBannerView: View {
         if let line = deviceSync.notSyncingBanner.shown {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Label("Pikos isn't syncing with iCloud. \(line.text)", systemImage: "exclamationmark.triangle")
-                        .font(.pkBodySm)
-                        .foregroundStyle(.textPrimary)
+                    NoticeLabel(text: String(localized: "Pikos isn't syncing with iCloud. \(line.text)"))
                     if let label = line.action.label {
                         Button(label) {
                             Task { await deviceSync.perform(line.action) }
@@ -87,7 +85,7 @@ struct NotSyncingBannerView: View {
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 10)
-            .background(Color.statusDueSoon.opacity(0.14))
+            .noticeGround()
         }
     }
 }

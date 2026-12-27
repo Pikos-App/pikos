@@ -112,7 +112,7 @@ struct YourDataSettings: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Replaces everything on this phone with the backup. What's here now is backed up first, so you can come straight back.")
                     if let waiting = waitingText(then: String(localized: "restore")) {
-                        Text(waiting).foregroundStyle(.statusDueSoon)
+                        WaitingNotice(text: waiting)
                     }
                 }
             }
@@ -285,7 +285,7 @@ struct YourDataSettings: View {
                     "Deletes every page, image, folder, tag, setting and calendar connection on this device for good. Backups you saved to Files stay, so back up first if you want a copy."
                 )
                 if let waiting = waitingText(then: String(localized: "delete")) {
-                    Text(waiting).foregroundStyle(.statusDueSoon)
+                    WaitingNotice(text: waiting)
                 }
             }
         }
@@ -365,5 +365,18 @@ struct YourDataSettings: View {
             store.failure = FailureNotice(doing: "remove your pages from the home screen's search", error: error)
         }
         closeSettings()
+    }
+}
+
+/// Why a restore or a delete is off, under the button it holds back.
+private struct WaitingNotice: View {
+    let text: String
+
+    var body: some View {
+        NoticeLabel(text: text)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .noticeGround(in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }

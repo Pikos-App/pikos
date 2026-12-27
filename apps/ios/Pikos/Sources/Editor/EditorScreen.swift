@@ -115,15 +115,12 @@ struct EditorScreen: View {
 
             if !canSave {
                 // A surface that silently discards typing is worse than one that says why it cannot save.
-                Label(
-                    "This page was edited in a newer version of Pikos. Update to edit it.",
-                    systemImage: "exclamationmark.triangle")
-                    .font(.pkBodySm)
-                    .foregroundStyle(.textPrimary)
+                NoticeLabel(
+                    text: String(localized: "This page was edited in a newer version of Pikos. Update to edit it."))
                     .padding(.horizontal, 20)
                     .padding(.vertical, 10)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.statusDueSoon.opacity(0.14))
+                    .noticeGround()
             }
 
             if !isHeaderHidden {

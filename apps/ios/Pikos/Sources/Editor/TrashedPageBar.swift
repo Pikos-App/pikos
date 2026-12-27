@@ -29,15 +29,13 @@ struct TrashedPageBar: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.statusDueSoon.opacity(0.14))
+        .noticeGround()
         .restoreToCalendarQuestion($restoringToCalendar) { _ in restore() }
         .onAppear { AccessibilityNotification.Announcement(Self.message).post() }
     }
 
     private var label: some View {
-        Label(Self.message, systemImage: "trash")
-            .font(.pkBodySm)
-            .foregroundStyle(.textPrimary)
+        NoticeLabel(text: Self.message, systemImage: "trash")
     }
 
     private var buttons: some View {
