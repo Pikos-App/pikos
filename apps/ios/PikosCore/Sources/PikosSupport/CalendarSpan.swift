@@ -64,13 +64,13 @@ public enum CalendarSpan: String, CaseIterable, Identifiable, Hashable, Sendable
         return showsToday ? today : anchor
     }
 
-    /// Move the anchor one span forwards or backwards.
+    /// Move the anchor one span forwards or backwards. One day moves a week and keeps the weekday:
+    /// the week strip above it already goes to any day of the week on screen.
     public func step(_ anchor: Date, by spans: Int, calendar: Calendar = .current) -> Date {
         let (component, size): (Calendar.Component, Int) =
             switch self {
-            case .day: (.day, 1)
             case .threeDays: (.day, 3)
-            case .week: (.day, 7)
+            case .day, .week: (.day, 7)
             case .month: (.month, 1)
             }
         return calendar.date(byAdding: component, value: spans * size, to: anchor) ?? anchor

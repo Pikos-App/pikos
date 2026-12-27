@@ -251,14 +251,9 @@ final class CalendarTests: PikosUITestCase {
     }
 
     // qa: IOS-76
-    func testPagingTheCalendarKeepsTheHoursOnScreen() {
+    func testTheArrowsAndASwipeMoveAWeekAndKeepTheHoursOnScreen() {
         let far = FarHour()
-        // The week strip shows the week of the day on screen, so the second page is on the
-        // neighbour that shares today's week: tomorrow, or yesterday when today ends the week.
-        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
-        let forward = Calendar.current.isDate(tomorrow, equalTo: Date(), toGranularity: .weekOfYear)
-        launch(with: ["Swim today at \(far.clock)", "Run \(forward ? "tomorrow" : "yesterday") at \(far.clock)"], animated: true)
-        let step = app.buttons[forward ? "Next" : "Previous"].firstMatch
+        launch(with: ["Swim today at \(far.clock)", "Run in 7 days at \(far.clock)"], animated: true)
         app.buttons["Calendar"].firstMatch.tap()
 
         let grid = app.scrollViews.firstMatch
@@ -269,19 +264,21 @@ final class CalendarTests: PikosUITestCase {
         for _ in 0..<6 where !swim.isHittable { far.scroll(grid) }
         XCTAssertTrue(swim.isHittable, "scrolled to the far hour")
 
-        step.tap()
+        app.buttons["Next"].firstMatch.tap()
         let run = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Run'")).firstMatch
-        XCTAssertTrue(run.exists(within: Self.timeout), "the neighbouring day is on screen")
+        XCTAssertTrue(run.exists(within: Self.timeout), "the same weekday a week on")
         XCTAssertTrue(run.isHittable, "still at the far hour")
 
-        if forward { grid.swipeRight() } else { grid.swipeLeft() }
-        XCTAssertTrue(swim.exists(within: Self.timeout), "a swipe goes back to today")
+        grid.swipeRight()
+        XCTAssertTrue(swim.exists(within: Self.timeout), "a swipe goes back the week")
         XCTAssertTrue(swim.isHittable, "still at the far hour after a swipe")
 
-        step.tap()
-        XCTAssertTrue(run.exists(within: Self.timeout))
-        app.otherElements["Week"].buttons.matching(NSPredicate(format: "label CONTAINS ', today'")).firstMatch.tap()
-        XCTAssertTrue(swim.exists(within: Self.timeout), "the week strip goes back to today")
+        let strip = app.otherElements["Week"].buttons
+        let isToday = NSPredicate(format: "label CONTAINS ', today'")
+        strip.matching(NSCompoundPredicate(notPredicateWithSubpredicate: isToday)).firstMatch.tap()
+        XCTAssertTrue(swim.isGone(within: Self.timeout), "the week strip goes to another day")
+        strip.matching(isToday).firstMatch.tap()
+        XCTAssertTrue(swim.exists(within: Self.timeout), "and back to today")
         XCTAssertTrue(swim.isHittable, "still at the far hour after picking a day")
     }
 

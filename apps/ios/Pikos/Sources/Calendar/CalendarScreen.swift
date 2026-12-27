@@ -78,8 +78,8 @@ struct CalendarScreen: View {
         .animation(reduceMotion ? .easeInOut(duration: 0.15) : .pkQuick, value: dayStrings.first)
         // The swipe below is a gesture VoiceOver does not pass through; these put the same two
         // moves on the rotor.
-        .accessibilityAction(named: "Next \(effectiveSpan.label.lowercased())") { step(by: 1) }
-        .accessibilityAction(named: "Previous \(effectiveSpan.label.lowercased())") { step(by: -1) }
+        .accessibilityAction(named: "Next \(stepName)") { step(by: 1) }
+        .accessibilityAction(named: "Previous \(stepName)") { step(by: -1) }
         // Contained, or a swipe that starts on a block stops at the grid's own scroll view.
         .accessibilityElement(children: .contain)
         .accessibilityScrollAction { edge in
@@ -241,6 +241,11 @@ struct CalendarScreen: View {
     }
 
     // MARK: - Navigation between ranges
+
+    private var stepName: String {
+        let stepped = effectiveSpan == .day ? CalendarSpan.week : effectiveSpan
+        return stepped.label.lowercased()
+    }
 
     private func step(by spans: Int) {
         steppedForward = spans > 0
