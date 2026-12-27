@@ -14,7 +14,7 @@ final class SpokenCalendarTests: PikosUITestCase {
 
         let column = app.otherElements[Date().formatted(.dateTime.weekday(.wide).month(.wide).day())].firstMatch
         XCTAssertTrue(column.exists(within: Self.timeout), "today's column is a group of its own")
-        let block = column.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Dentist, \(weekday), 10:00"))
+        let block = column.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Dentist, \(weekday), 10–11am"))
         XCTAssertTrue(block.firstMatch.exists(within: Self.timeout), "and holds the block, which says its day")
         XCTAssertTrue(app.buttons["Pay rent, \(weekday), all day"].firstMatch.exists(within: Self.timeout))
 

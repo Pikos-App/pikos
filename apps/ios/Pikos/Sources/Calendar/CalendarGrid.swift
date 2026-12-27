@@ -572,7 +572,7 @@ struct CalendarGrid: View {
                 .foregroundStyle(.textPrimary)
                 .lineLimit(1)
             Spacer(minLength: 4)
-            Text(DayPeek.timeLabel(minute))
+            Text(CalendarPalette.timeLabel(start: dropped.start, end: nil) ?? "")
                 .foregroundStyle(.textAction)
                 .monospacedDigit()
         }

@@ -298,7 +298,7 @@ struct DayPeek: View {
                     .foregroundStyle(.textPrimary)
                     .lineLimit(1)
                 Spacer(minLength: 4)
-                Text(Self.timeLabel(minute))
+                Text(CalendarPalette.timeLabel(start: dropped.start, end: nil) ?? "")
                     .font(.system(.caption, weight: .semibold))
                     .foregroundStyle(.textAction)
                     .monospacedDigit()

@@ -143,7 +143,7 @@ struct PageTimeSheet: View {
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isTimed ? [] : .isSelected)
             }
-            if isUnderstood, let time = CalendarPalette.timeLabel(start: start, end: end) {
+            if isUnderstood, let time = ClockTime.chip(start: start, end: end) {
                 Label(time, systemImage: "checkmark")
                     .font(.pkUISm)
                     .foregroundStyle(.textAction)

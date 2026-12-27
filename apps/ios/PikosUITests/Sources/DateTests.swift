@@ -33,13 +33,13 @@ final class DateTests: PikosUITestCase {
         let hour = app.buttons["Lasts 1h"].firstMatch
         XCTAssertTrue(hour.exists(within: 5), "a timed page is offered the Mac's lengths")
         let onItsDay = app.descendants(matching: .any)["Page on its day"].firstMatch
-        XCTAssertEqual(onItsDay.value as? String, "3:00pm")
+        XCTAssertEqual(onItsDay.value as? String, "3pm")
 
         hour.tap()
-        XCTAssertEqual(onItsDay.value as? String, "3:00pm – 4:00pm", "a length sets an end")
+        XCTAssertEqual(onItsDay.value as? String, "3–4pm", "a length sets an end")
 
         hour.tap()
-        XCTAssertEqual(onItsDay.value as? String, "3:00pm", "the same length again takes it away")
+        XCTAssertEqual(onItsDay.value as? String, "3pm", "the same length again takes it away")
     }
 
     // qa: IOS-147
@@ -51,7 +51,7 @@ final class DateTests: PikosUITestCase {
         line.tap()
         line.typeText("9:05 for 45m\n")
 
-        let time = app.buttons["Time: 9:05am – 9:50am"].firstMatch
+        let time = app.buttons["Time: 9:05–9:50am"].firstMatch
         XCTAssertTrue(time.exists(within: 5), "an exact time and length, with no dragging")
         XCTAssertEqual(scheduledStart(titled: "Pay the rent"), "\(storedDay(0))T09:05:00")
 
@@ -78,21 +78,21 @@ final class DateTests: PikosUITestCase {
             .init(point: held, hold: 0.6),
             .init(point: CGPoint(x: held.x, y: held.y + hour), hold: 0.3),
         ]).perform()
-        XCTAssertEqual(onItsDay.value as? String, "4:00pm", "held and carried an hour down")
+        XCTAssertEqual(onItsDay.value as? String, "4pm", "held and carried an hour down")
 
         let threeOClock = CGPoint(x: block.midX, y: block.minY + 2)
         TouchPath(stops: [.init(point: threeOClock, hold: 0.05)]).perform()
-        XCTAssertEqual(onItsDay.value as? String, "3:00pm", "a tap on an hour puts it there")
+        XCTAssertEqual(onItsDay.value as? String, "3pm", "a tap on an hour puts it there")
 
         let fiveOClock = CGPoint(x: block.midX, y: block.minY + 2 + hour * 2)
         TouchPath(stops: [
             .init(point: fiveOClock, hold: 0.6),
             .init(point: CGPoint(x: fiveOClock.x, y: fiveOClock.y + hour * 0.875), hold: 0.3),
         ]).perform()
-        XCTAssertEqual(onItsDay.value as? String, "5:00pm – 6:00pm", "empty grid held and drawn out sets a length")
+        XCTAssertEqual(onItsDay.value as? String, "5–6pm", "empty grid held and drawn out sets a length")
 
         app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Time: 5:00pm – 6:00pm"].exists(within: 5), "and it saves on closing")
+        XCTAssertTrue(app.buttons["Time: 5–6pm"].exists(within: 5), "and it saves on closing")
     }
 
     // qa: IOS-149

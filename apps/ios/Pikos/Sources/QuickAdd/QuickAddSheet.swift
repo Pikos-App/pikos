@@ -587,7 +587,7 @@ struct QuickAddSheet: View {
     }
 
     private func timeChip(_ schedule: PageSchedule) -> some View {
-        let time = CalendarPalette.timeLabel(start: schedule.start, end: schedule.end)
+        let time = ClockTime.chip(start: schedule.start, end: schedule.end)
 
         return Button {
             open(.time)

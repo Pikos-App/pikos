@@ -84,7 +84,7 @@ final class QuickAddTests: PikosUITestCase {
         let onItsDay = app.descendants(matching: .any)["Page on its day"].firstMatch
         XCTAssertEqual(onItsDay.label, "Water", "with the page being written on it")
         app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Time: 3:00pm – 3:45pm"].exists(within: 5))
+        XCTAssertTrue(app.buttons["Time: 3–3:45pm"].exists(within: 5))
 
         XCTAssertTrue(app.keyboards.firstMatch.exists(within: 5), "the keyboard comes back")
         app.typeText(" plants")

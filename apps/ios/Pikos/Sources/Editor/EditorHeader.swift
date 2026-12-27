@@ -234,7 +234,7 @@ struct EditorHeader: View {
 
     @ViewBuilder
     private func timeChip(_ start: String) -> some View {
-        let time = CalendarPalette.timeLabel(start: start, end: page.scheduledEnd)
+        let time = ClockTime.chip(start: start, end: page.scheduledEnd)
         let label = HStack(spacing: 5) {
             Image(systemName: "clock")
             Text(time ?? String(localized: "Add time")).lineLimit(1)
