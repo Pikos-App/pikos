@@ -64,4 +64,29 @@ final class MonthLayoutTests: XCTestCase {
         XCTAssertEqual(placed["2026-09-14"]?.count, 1)
         XCTAssertNil(placed["2026-09-15"])
     }
+
+    /// Clocks in Beirut skip midnight on March 29, 2026, the Sunday April's grid starts on.
+    func testAMonthWhoseGridStartsOnADayWithNoMidnightKeepsItsLastDay() {
+        var calendar = calendar(firstWeekday: 1)
+        calendar.timeZone = TimeZone(identifier: "Asia/Beirut")!
+
+        let grid = keys(MonthLayout.days(around: day(2026, 4, 14, in: calendar), calendar: calendar), calendar)
+
+        XCTAssertEqual(grid.count, 35)
+        XCTAssertEqual(grid.first, "2026-03-29")
+        XCTAssertEqual(grid.last, "2026-05-02")
+    }
+
+    func testASaturdayFirstWeekStartsAndEndsWhereItShould() {
+        let calendar = calendar(firstWeekday: Preferences.WeekStart.saturday.rawValue)
+        let anchor = day(2026, 9, 14, in: calendar)
+
+        let month = keys(MonthLayout.days(around: anchor, calendar: calendar), calendar)
+        XCTAssertEqual(month.first, "2026-08-29")
+        XCTAssertEqual(month.last, "2026-10-02")
+
+        let week = keys(CalendarSpan.week.days(anchoredOn: anchor, calendar: calendar), calendar)
+        XCTAssertEqual(week.first, "2026-09-12")
+        XCTAssertEqual(week.last, "2026-09-18")
+    }
 }

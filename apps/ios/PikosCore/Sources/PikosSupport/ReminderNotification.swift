@@ -55,19 +55,13 @@ public enum ReminderNotification {
             let fire = StorageTimestamp.wallClock(fireAt, in: calendar)
         else { return scheduledStart }
 
-        let isAllDay = !scheduledStart.contains("T")
         let locale = calendar.locale ?? .autoupdatingCurrent
         let style = Date.FormatStyle(
             locale: locale,
             calendar: gregorian,
             timeZone: calendar.timeZone)
-        let time = ClockTime.string(start, calendar: gregorian, locale: locale)
-
-        let daysAway = gregorian.dateComponents(
-            [.day], from: gregorian.startOfDay(for: fire), to: gregorian.startOfDay(for: start)
-        ).day ?? 0
         let day: String
-        switch daysAway {
+        switch DayLabel.days(from: fire, to: start, in: calendar) {
         case 0: day = "Today"
         case 1: day = "Tomorrow"
         case 2...6:
@@ -79,6 +73,8 @@ public enum ReminderNotification {
                 ? start.formatted(style.weekday(.abbreviated).day().month(.abbreviated))
                 : start.formatted(style.day().month(.abbreviated).year())
         }
-        return isAllDay ? "\(day), all day" : "\(day) at \(time)"
+        guard let time = ClockTime.string(of: scheduledStart, locale: locale) else { return "\(day), all day" }
+
+        return "\(day) at \(time)"
     }
 }

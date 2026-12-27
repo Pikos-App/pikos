@@ -1577,3 +1577,19 @@ async fn a_step_name_keeps_a_database_errors_kind_and_code() {
         "{named}"
     );
 }
+
+#[test]
+fn a_zone_that_changes_while_the_app_runs_is_noticed_within_a_second() {
+    use chrono_tz::{America::New_York, Asia::Tokyo};
+    use std::time::{Duration, Instant};
+
+    let cache = ZoneCache::new();
+    let takeoff = Instant::now();
+    assert_eq!(cache.get(takeoff, || New_York), New_York);
+
+    let within_the_second = takeoff + Duration::from_millis(999);
+    assert_eq!(cache.get(within_the_second, || Tokyo), New_York);
+
+    let landing = takeoff + Duration::from_secs(1);
+    assert_eq!(cache.get(landing, || Tokyo), Tokyo);
+}

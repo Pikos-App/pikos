@@ -28,6 +28,7 @@
             }
 
             let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
             formatter.dateFormat = "HH:mm:ss"
             var kept: [String] = []
             for case let entry as OSLogEntryLog in entries {

@@ -104,7 +104,7 @@ struct CalendarGrid: View {
             ForEach(Array(days.enumerated()), id: \.element) { index, day in
                 HStack(spacing: 4) {
                     Text(Self.weekdayLabel(day))
-                    Text(Self.dayNumber(day)).monospacedDigit()
+                    Text(DayLabel.number(day)).monospacedDigit()
                 }
                 .sectionLabelStyle(isToday(day) ? .textAction : .textTertiary)
                 .fontWeight(isToday(day) ? .semibold : .medium)
@@ -295,7 +295,7 @@ struct CalendarGrid: View {
     private var hourGutter: some View {
         ZStack(alignment: .topTrailing) {
             ForEach(labelledHours, id: \.self) { hour in
-                Text(Self.hourLabel(hour))
+                Text(ClockTime.hourLabel(hour))
                     .font(.pkUISm)
                     .monospacedDigit()
                     .foregroundStyle(.textTertiary)
@@ -354,8 +354,8 @@ struct CalendarGrid: View {
         let height = band == .top ? metrics.topBandHeight : metrics.bottomBandHeight
         let range =
             band == .top
-            ? "\(Self.hourLabel(0)) – \(Self.hourLabel(collapse.topHour))"
-            : "\(Self.hourLabel(collapse.bottomHour)) – \(Self.hourLabel(0))"
+            ? "\(ClockTime.hourLabel(0)) – \(ClockTime.hourLabel(collapse.topHour))"
+            : "\(ClockTime.hourLabel(collapse.bottomHour)) – \(ClockTime.hourLabel(0))"
         return Button {
             setFolded(band, false)
         } label: {
@@ -702,11 +702,6 @@ struct CalendarGrid: View {
         CalendarGeometry.day(of: now) == day
     }
 
-    private static func dayNumber(_ day: String) -> String {
-        let number = day.suffix(2)
-        return number.first == "0" ? String(number.dropFirst()) : String(number)
-    }
-
     private static func weekdayLabel(_ day: String) -> String {
         guard let date = date(from: day) else { return "" }
         return date.formatted(.dateTime.weekday(.abbreviated))
@@ -719,16 +714,6 @@ struct CalendarGrid: View {
     private static func accessibleDayLabel(_ day: String) -> String {
         guard let date = date(from: day) else { return day }
         return date.formatted(.gregorianDay.weekday(.wide).month(.wide).day())
-    }
-
-    /// Stepped from a real midnight: a bare hour component has no date to be an hour of.
-    private static func hourLabel(_ hour: Int) -> String {
-        let calendar = Calendar.current
-        let midnight = calendar.startOfDay(for: .now)
-        guard let date = calendar.date(byAdding: .hour, value: hour, to: midnight) else {
-            return ""
-        }
-        return date.formatted(.dateTime.hour())
     }
 
     private static func date(from day: String) -> Date? {

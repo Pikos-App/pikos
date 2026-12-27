@@ -183,16 +183,22 @@ final class Route {
     /// The last moment the app looked at the clock, for the screens that name days against it. Held
     /// here so they redraw when the day turns: a row whose page hasn't changed isn't drawn again.
     private(set) var today = Date()
+    /// The zone `today` was seen in.
+    private var zone = TimeZone.current
 
     /// Catch up with the clock, taking the calendar along if it was left on the day that ended.
     func followDay(in layout: ShellLayout, calendar: Calendar) {
         let now = Date()
-        let turn = DayTurn(from: today, to: now, calendar: calendar)
+        let turn = DayTurn(from: today, in: zone, to: now, calendar: calendar)
         today = now
+        zone = calendar.timeZone
+        guard let turn else { return }
 
-        let days = CalendarSpan.shown(calendarSpan, in: layout).ownDays(anchoredOn: calendarAnchor, calendar: calendar)
-        let movesCalendar = turn?.movesCalendar(showing: days) ?? false
-        guard movesCalendar else { return }
+        let movesCalendar = turn.movesCalendar(on: calendarAnchor, showing: .shown(calendarSpan, in: layout))
+        guard movesCalendar else {
+            calendarAnchor = turn.carried(calendarAnchor)
+            return
+        }
 
         calendarAnchor = now
         calendarTopHour = nil

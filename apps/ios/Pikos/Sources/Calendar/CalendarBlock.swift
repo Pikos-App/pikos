@@ -97,13 +97,6 @@ enum CalendarPalette {
 
     @MainActor
     static func timeLabel(start: String, end: String?) -> String? {
-        guard let startDate = StorageTimestamp.wallClock(start), start.contains("T") else {
-            return nil
-        }
-        let startText = ClockTime.string(startDate)
-        guard let end, let endDate = StorageTimestamp.wallClock(end), endDate > startDate else {
-            return startText
-        }
-        return "\(startText) – \(ClockTime.string(endDate))"
+        ClockTime.range(start: start, end: end)
     }
 }

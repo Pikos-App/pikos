@@ -382,3 +382,35 @@ async fn planning_again_later_keeps_the_keys_and_reaches_further() {
     assert_eq!(later.len(), 14);
     assert_eq!(first[5..], later[..9]);
 }
+
+/// Clocks in New York go back on November 1, 2026 and forward on March 14, 2027.
+#[tokio::test]
+async fn a_repeats_reminder_keeps_its_time_on_each_side_of_both_clock_changes() {
+    let pool = test_pool().await;
+    insert_page(&pool, "standup", "not_started").await;
+    sqlx::query(
+        "INSERT INTO page_recurrence_rules (id, page_id, rrule, scheduled_start, timezone, created_at)
+         VALUES ('r', 'standup', 'FREQ=DAILY', '2026-05-19T09:30:00', 'America/New_York', '2026-05-01T00:00:00')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let planned = horizon(&pool, "America/New_York".parse().unwrap(), 366).await;
+
+    for day in [
+        "2026-10-31",
+        "2026-11-01",
+        "2026-11-02",
+        "2027-03-13",
+        "2027-03-14",
+        "2027-03-15",
+    ] {
+        let fires: Vec<_> = planned
+            .iter()
+            .filter(|r| r.scheduled_start.starts_with(day))
+            .map(|r| r.fire_at.as_str())
+            .collect();
+        assert_eq!(fires, [format!("{day}T09:20:00")], "{day}");
+    }
+}

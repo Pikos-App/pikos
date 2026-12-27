@@ -114,6 +114,7 @@ final class PreferencesTests: XCTestCase {
     func testWeekStartUsesFoundationsNumbering() {
         XCTAssertEqual(Preferences.WeekStart.sunday.rawValue, 1)
         XCTAssertEqual(Preferences.WeekStart.monday.rawValue, 2)
+        XCTAssertEqual(Preferences.WeekStart.saturday.rawValue, 7)
 
         var calendar = Calendar(identifier: .gregorian)
         calendar.firstWeekday = Preferences.WeekStart.monday.rawValue

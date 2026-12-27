@@ -135,7 +135,7 @@ private struct CalendarHours: View {
     private func hourRow(_ hour: Int, height: CGFloat) -> some View {
         HStack(alignment: .top, spacing: showsLabels ? 4 : 0) {
             if showsLabels {
-                Text(hourLabel(hour))
+                Text(ClockTime.hourLabel(hour))
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(WidgetInk.secondary)
                     .lineLimit(1)
@@ -149,7 +149,7 @@ private struct CalendarHours: View {
                     Link(destination: add) {
                         Color.clear.contentShape(Rectangle())
                     }
-                    .accessibilityLabel("New page at \(hourLabel(hour))")
+                    .accessibilityLabel("New page at \(ClockTime.hourLabel(hour))")
                 }
             }
         }
@@ -203,11 +203,6 @@ private struct CalendarHours: View {
             Circle().fill(Brand.accent).frame(width: 6, height: 6)
             Rectangle().fill(Brand.accent).frame(height: 1)
         }
-    }
-
-    private func hourLabel(_ hour: Int) -> String {
-        let date = Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: entry.date) ?? entry.date
-        return date.formatted(.dateTime.hour())
     }
 }
 
@@ -272,11 +267,7 @@ struct CalendarBlockMark: View {
     }
 
     static func timeLabel(start: String, end: String?) -> String? {
-        guard start.contains("T"), let startDate = StorageTimestamp.wallClock(start) else { return nil }
-        guard let end, let endDate = StorageTimestamp.wallClock(end), endDate > startDate else {
-            return ClockTime.string(startDate)
-        }
-        return "\(ClockTime.string(startDate)) – \(ClockTime.string(endDate))"
+        ClockTime.range(start: start, end: end)
     }
 }
 

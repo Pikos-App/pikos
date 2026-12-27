@@ -44,6 +44,7 @@ public enum SyncReport {
         }
 
         let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "HH:mm:ss"
         var lines: [String] = []
         for case let entry as OSLogEntryLog in entries where entry.subsystem == "app.pikos" {

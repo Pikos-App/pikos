@@ -45,10 +45,9 @@ public enum DayLabel {
         let isWord = day == "Today" || day == "Tomorrow"
         let spokenDay = isWord ? day.lowercased() : day
 
-        let isTimed = start.contains("T")
-        guard isTimed, let instant = StorageTimestamp.wallClock(start, in: calendar) else { return spokenDay }
+        guard let time = ClockTime.string(of: start, locale: locale) else { return spokenDay }
 
-        return "\(spokenDay), \(ClockTime.string(instant, calendar: calendar, locale: locale))"
+        return "\(spokenDay), \(time)"
     }
 
     /// A bare day for listing several at once, in the reader's locale order.
@@ -58,6 +57,26 @@ public enum DayLabel {
     public static func short(_ date: String, calendar: Calendar = .current) -> String {
         guard let day = self.date(from: date, in: calendar) else { return date }
         return day.formatted(.gregorianDay(in: calendar).weekday(.abbreviated).day().month(.abbreviated))
+    }
+
+    /// The number a calendar cell shows for a day, in the reader's digits.
+    public static func number(_ day: String, locale: Locale = .current) -> String {
+        Int(day.suffix(2)).map { ClockTime.digits($0, locale: locale) } ?? String(day.suffix(2))
+    }
+
+    /// How many days after `from`'s day `to`'s day is.
+    ///
+    /// Counted between noons: where a clock change skips midnight, that day starts at 01:00 and
+    /// midnight to midnight comes out a day short.
+    static func days(from: Date, to: Date, in calendar: Calendar) -> Int {
+        let arithmetic = gregorian(like: calendar)
+        func noon(_ date: Date) -> Date {
+            var parts = arithmetic.dateComponents([.year, .month, .day], from: date)
+            parts.hour = 12
+            return arithmetic.date(from: parts) ?? date
+        }
+
+        return arithmetic.dateComponents([.day], from: noon(from), to: noon(to)).day ?? 0
     }
 
     /// Today, as the `YYYY-MM-DD` key the shared Rust compares against.

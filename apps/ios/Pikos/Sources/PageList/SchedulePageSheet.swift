@@ -296,7 +296,7 @@ struct SchedulePageSheet: View {
     /// "Tomorrow" or "Fri, Sep 18, 3:00 PM", for the notice.
     static func spoken(_ iso: String) -> String {
         let day = DayLabel.relative(String(iso.prefix(10)), today: DayLabel.today())
-        guard iso.contains("T"), let date = StorageTimestamp.wallClock(iso) else { return day }
-        return "\(day), \(ClockTime.string(date))"
+        guard let time = ClockTime.string(of: iso) else { return day }
+        return "\(day), \(time)"
     }
 }

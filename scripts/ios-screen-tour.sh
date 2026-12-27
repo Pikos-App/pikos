@@ -10,6 +10,9 @@
 # accessibility-extra-large, and PIKOS_TOUR_CONTRAST=enabled turns on Increase Contrast; all three are put
 # back when the run ends. Reduce Transparency has no simctl switch, so it is not covered.
 #
+# TEST_RUNNER_PIKOS_TOUR_REGION is islamic, buddhist or hebrew, each a phone with another calendar, digits,
+# clock, week start and time zone.
+#
 # A release is read at three text sizes: the default, accessibility-extra-extra-extra-large and extra-small.
 # Give each its own output-dir, since a run clears the one it writes to.
 set -euo pipefail

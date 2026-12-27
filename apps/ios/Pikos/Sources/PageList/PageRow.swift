@@ -211,10 +211,8 @@ struct PageRow: View {
 
 /// A page's date the way the desktop's row prints it, coloured by its `RowDateTone`.
 ///
-/// The stored value is a local wall clock with no zone, parsed with a fixed format and rendered in
-/// the reader's own. "Today" and "Tomorrow" are words, and a time today is only its time.
+/// "Today" and "Tomorrow" are words, and a time today is only its time.
 struct ScheduleLabel: View {
-    let iso: String
     let tone: RowDateTone
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -222,24 +220,12 @@ struct ScheduleLabel: View {
     /// Any time in the day "Today" names.
     private let today: Date
 
-    /// Parsed once per row: a `DateFormatter` costs about a hundred microseconds, per frame of a scroll.
-    private let parsed: Date?
-    private let isAllDay: Bool
-    private let rangeEnd: Date?
+    private let date: RowDate
 
-    @MainActor
     init(iso: String, end: String?, tone: RowDateTone, today: Date) {
-        self.iso = iso
+        date = RowDate(start: iso, end: end)
         self.tone = tone
         self.today = today
-        let allDay = !iso.contains("T")
-        isAllDay = allDay
-        parsed = (allDay ? Self.dayFormatter : Self.instantFormatter).date(from: iso)
-        if allDay, let end, !end.contains("T"), end > iso {
-            rangeEnd = Self.dayFormatter.date(from: end)
-        } else {
-            rangeEnd = nil
-        }
     }
 
     var body: some View {
@@ -262,17 +248,6 @@ struct ScheduleLabel: View {
         tone == .overdue ? String(localized: "Overdue, \(formatted)") : formatted
     }
 
-    // Main-actor isolated, which is what makes a shared `DateFormatter` safe in a `static let`.
-    @MainActor private static let dayFormatter = fixedFormat("yyyy-MM-dd")
-    @MainActor private static let instantFormatter = fixedFormat("yyyy-MM-dd'T'HH:mm:ss")
-
-    private static func fixedFormat(_ format: String) -> DateFormatter {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = format
-        return formatter
-    }
-
     private var color: Color {
         switch tone {
         case .overdue: return .statusOverdue
@@ -281,30 +256,5 @@ struct ScheduleLabel: View {
         }
     }
 
-    private var formatted: String {
-        guard let parsed else { return iso }
-        if let rangeEnd {
-            return parsed.formatted(.gregorianDay.month(.abbreviated).day()) + " – "
-                + rangeEnd.formatted(.gregorianDay.month(.abbreviated).day())
-        }
-        let calendar = Calendar.current.withGregorianMonths
-        let time = ClockTime.string(parsed)
-        let daysAway = calendar.dateComponents(
-            [.day], from: calendar.startOfDay(for: today), to: calendar.startOfDay(for: parsed)
-        ).day
-
-        switch daysAway {
-        case 0: return isAllDay ? String(localized: "Today") : time
-        case 1: return isAllDay ? String(localized: "Tomorrow") : String(localized: "Tomorrow \(time)")
-        case -1: return isAllDay ? String(localized: "Yesterday") : String(localized: "Yesterday \(time)")
-        default: break
-        }
-
-        let sameYear = calendar.isDate(parsed, equalTo: today, toGranularity: .year)
-        let day =
-            sameYear
-            ? parsed.formatted(.gregorianDay.month(.abbreviated).day())
-            : parsed.formatted(.gregorianDay.day().month(.abbreviated).year())
-        return isAllDay ? day : "\(day), \(time)"
-    }
+    private var formatted: String { date.text(today: today) }
 }

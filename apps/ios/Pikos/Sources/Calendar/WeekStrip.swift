@@ -45,7 +45,7 @@ struct WeekStrip: View {
             VStack(spacing: 3) {
                 Text(Self.weekdayLetter(day))
                     .sectionLabelStyle(isToday ? .textAction : .textTertiary)
-                Text(Self.dayNumber(day))
+                Text(DayLabel.number(day))
                     .font(.system(.subheadline, weight: isSelected || isToday ? .semibold : .regular))
                     .monospacedDigit()
                     .foregroundStyle(
@@ -72,11 +72,6 @@ struct WeekStrip: View {
         .animation(reduceMotion ? nil : .pkQuick, value: selected)
         .accessibilityLabel(Self.accessibleLabel(day, count: colors.count, isToday: isToday))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private static func dayNumber(_ day: String) -> String {
-        let number = day.suffix(2)
-        return number.first == "0" ? String(number.dropFirst()) : String(number)
     }
 
     /// One letter, because seven abbreviations do not fit side by side at the larger text sizes and

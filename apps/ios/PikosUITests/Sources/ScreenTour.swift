@@ -9,7 +9,44 @@ import XCTest
 /// but does not pass either. Each surface also gets the system accessibility audit, its findings in an
 /// `accessibility` attachment, and one `KnownAuditIssue` doesn't list fails the run the same way.
 final class ScreenTour: PikosUITestCase {
-    override class var launchEnvironment: [String: String] { ["PIKOS_DEMO": "1"] }
+    override class var launchEnvironment: [String: String] {
+        var environment = ["PIKOS_DEMO": "1"]
+        if let region { environment["TZ"] = region.zone }
+        return environment
+    }
+
+    /// Set with `TEST_RUNNER_PIKOS_TOUR_REGION=hebrew`; the simulator's own region otherwise.
+    private static let region = ProcessInfo.processInfo.environment["PIKOS_TOUR_REGION"].map { name in
+        guard let region = Region(rawValue: name) else { fatalError("no tour region named \(name)") }
+        return region
+    }
+
+    /// A phone set up far from the en_US Gregorian one the tour usually sees.
+    private enum Region: String {
+        /// Arabic digits and weeks from Saturday.
+        case islamic
+        /// Years in the 2500s, a 24-hour clock, weeks from Monday and a zone 45 minutes off the hour.
+        case buddhist
+        /// Months that aren't Gregorian ones, and a zone whose clocks change by half an hour.
+        case hebrew
+
+        var zone: String {
+            switch self {
+            case .islamic: "Asia/Riyadh"
+            case .buddhist: "Asia/Kathmandu"
+            case .hebrew: "Australia/Lord_Howe"
+            }
+        }
+
+        var arguments: [String] {
+            switch self {
+            case .islamic: ["-AppleLocale", "en_SA@calendar=islamic-umalqura;fw=sat;numbers=arab"]
+            case .buddhist:
+                ["-AppleLocale", "en_TH@calendar=buddhist;fw=mon", "-AppleICUForce24HourTime", "YES"]
+            case .hebrew: ["-AppleLocale", "en_IL@calendar=hebrew"]
+            }
+        }
+    }
 
     override class var alwaysAnimated: Bool { true }
 
@@ -25,6 +62,7 @@ final class ScreenTour: PikosUITestCase {
     override func setUp() async throws {
         try await super.setUp()
         continueAfterFailure = true
+        launch(arguments: Self.region?.arguments ?? [])
         _ = app.buttons["Switch view"].firstMatch.exists(within: Self.timeout)
         settle(3)
     }
@@ -67,7 +105,7 @@ final class ScreenTour: PikosUITestCase {
         shot(section, 3, "Inbox")
         relaunch(["PIKOS_DEMO_SCOPE": "Projects"])
         shot(section, 4, "A folder")
-        if tap(scrolledTo(button("Completed (1)")), "completed toggle") {
+        if tap(scrolledTo(buttonStarting("Completed (")), "completed toggle") {
             app.collectionViews.firstMatch.swipeUp()
             shot(section, 5, "A folder with its completed pages open")
         }
@@ -93,7 +131,7 @@ final class ScreenTour: PikosUITestCase {
         if selectTwo(), tap(app.buttons["Move to folder"].firstMatch, "selection move") {
             shot(section, 11, "Select mode: Move")
         }
-        if selectTwo(), tap(app.buttons["Delete 2 pages"].firstMatch, "selection delete") {
+        if selectTwo(), tap(deleteSelected, "selection delete") {
             shot(section, 12, "Select mode: Delete, with Undo and no confirmation")
         }
 
@@ -683,7 +721,7 @@ final class ScreenTour: PikosUITestCase {
         app.terminate()
         for key in Self.demoKeys { app.launchEnvironment[key] = nil }
         for (key, value) in environment { app.launchEnvironment[key] = value }
-        app.launchArguments = arguments
+        app.launchArguments = arguments + (Self.region?.arguments ?? [])
         app.launch()
         _ = app.wait(for: .runningForeground, timeout: Self.timeout)
         settle(3.5)
@@ -740,6 +778,11 @@ final class ScreenTour: PikosUITestCase {
 
     private func buttonStarting(_ prefix: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+    }
+
+    /// "Delete 2 pages", whichever digits the 2 is in.
+    private var deleteSelected: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Delete ' AND label ENDSWITH ' pages'")).firstMatch
     }
 
     private func cell(_ title: String) -> XCUIElement? {

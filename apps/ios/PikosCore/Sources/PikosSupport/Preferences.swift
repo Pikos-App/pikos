@@ -79,11 +79,13 @@ public struct Preferences: @unchecked Sendable {
     public enum WeekStart: Int, CaseIterable, Sendable {
         case sunday = 1
         case monday = 2
+        case saturday = 7
 
         public var label: String {
             switch self {
             case .sunday: return "Sunday"
             case .monday: return "Monday"
+            case .saturday: return "Saturday"
             }
         }
     }

@@ -412,13 +412,24 @@ struct RootView: View {
                     break
                 }
             }
-            // Midnight with the app open, or a new time zone.
+            // Midnight with the app open, or a clock change.
             .onReceive(
                 NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
             ) { _ in
                 route.followDay(in: layout, calendar: settings.calendar)
                 guard !store.isLoading else { return }
                 Task { await store.refresh() }
+            }
+            .onReceive(
+                NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange).receive(on: RunLoop.main)
+            ) { _ in
+                route.followDay(in: layout, calendar: settings.calendar)
+                guard !store.isLoading else { return }
+                Task {
+                    // The shared Rust looks at the zone at most once a second.
+                    try? await Task.sleep(for: .milliseconds(1100))
+                    await store.refresh()
+                }
             }
             // Every write can move, add or remove a reminder and change what a widget shows, so both
             // follow the version rather than guessing which writes matter. Debounced by cancellation:

@@ -1482,9 +1482,7 @@ public final class WorkspaceStore {
             landings += 1
             await refresh()
             let name = title.isEmpty ? String(localized: "Untitled") : title
-            let when = StorageTimestamp.wallClock(start).map {
-                ClockTime.string($0)
-            } ?? start
+            let when = ClockTime.string(of: start) ?? start
             notice = Notice(
                 day.map { String(localized: "“\(name)” moved to \($0)") }
                     ?? String(localized: "“\(name)” at \(when)"),
@@ -2252,7 +2250,7 @@ public final class WorkspaceStore {
             landings += 1
             await refresh()
             let name = page.title.isEmpty ? String(localized: "Untitled") : page.title
-            let when = day ?? StorageTimestamp.wallClock(start).map { ClockTime.string($0) } ?? start
+            let when = day ?? ClockTime.string(of: start) ?? start
             notice = Notice(String(localized: "This date of “\(name)” moved to \(when)"))
         } catch {
             fail("move one date of the page", error, id: page.id)

@@ -165,10 +165,8 @@ fn local_now() -> chrono::NaiveDateTime {
         .naive_local()
 }
 
-/// The device's IANA zone, resolved once per process: the lookup reads OS config, and one
-/// caller runs inside the detach transaction, where a per-value lookup would widen the write
-/// lock. An OS zone chrono-tz can't parse falls back to UTC, since an unparseable stamp is
-/// unusable by every layer that reads it.
+/// The device's IANA zone. An OS zone chrono-tz can't parse falls back to UTC, since an
+/// unparseable stamp is unusable by every layer that reads it.
 ///
 /// This crate's tests pin UTC. `cfg(test)` doesn't reach a dependent crate's tests, which see
 /// the real zone and must derive expectations from this function.
@@ -179,14 +177,46 @@ pub fn device_zone() -> chrono_tz::Tz {
     }
     #[cfg(not(test))]
     {
-        use std::sync::OnceLock;
-        static ZONE: OnceLock<chrono_tz::Tz> = OnceLock::new();
-        *ZONE.get_or_init(|| {
+        static ZONE: ZoneCache = ZoneCache::new();
+        ZONE.get(std::time::Instant::now(), || {
             iana_time_zone::get_timezone()
                 .ok()
                 .and_then(|name| name.parse().ok())
                 .unwrap_or(chrono_tz::Tz::UTC)
         })
+    }
+}
+
+/// A zone looked up again once it's a second old. The app outlives a flight, so it can't be kept
+/// for good, and the lookup reads OS config, so it can't be made for every row of a list.
+struct ZoneCache(std::sync::Mutex<Option<(std::time::Instant, chrono_tz::Tz)>>);
+
+impl ZoneCache {
+    const FRESH_FOR: std::time::Duration = std::time::Duration::from_secs(1);
+
+    const fn new() -> Self {
+        Self(std::sync::Mutex::new(None))
+    }
+
+    fn get(
+        &self,
+        now: std::time::Instant,
+        look_up: impl FnOnce() -> chrono_tz::Tz,
+    ) -> chrono_tz::Tz {
+        let mut held = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((read_at, zone)) = *held {
+            let is_fresh = now.saturating_duration_since(read_at) < Self::FRESH_FOR;
+            if is_fresh {
+                return zone;
+            }
+        }
+
+        let zone = look_up();
+        *held = Some((now, zone));
+        zone
     }
 }
 

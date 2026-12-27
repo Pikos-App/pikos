@@ -209,7 +209,7 @@ struct DayPeek: View {
                     .frame(height: 1 / displayScale)
                     .padding(.leading, Self.gutter)
                     .offset(y: y)
-                Text(Self.hourLabel(firstHour + index))
+                Text(ClockTime.hourLabel(firstHour + index))
                     .font(.pkUISm)
                     .foregroundStyle(.textTertiary)
                     .monospacedDigit()
@@ -348,20 +348,8 @@ struct DayPeek: View {
         return min(max(0, hour), 24 - hours)
     }
 
-    static func hourLabel(_ hour: Int) -> String {
-        let midnight = Calendar.current.startOfDay(for: .now)
-        guard let date = Calendar.current.date(byAdding: .hour, value: hour, to: midnight) else {
-            return ""
-        }
-        return date.formatted(.dateTime.hour())
-    }
-
     static func timeLabel(_ minute: Int) -> String {
-        let midnight = Calendar.current.startOfDay(for: .now)
-        guard let date = Calendar.current.date(byAdding: .minute, value: minute, to: midnight) else {
-            return ""
-        }
-        return ClockTime.string(date)
+        ClockTime.string(hour: minute / 60 % 24, minute: minute % 60)
     }
 }
 
@@ -436,8 +424,8 @@ private struct Timeline {
                 calendar.isDateInTomorrow(date)
                 ? String(localized: "tomorrow")
                 : date.formatted(.dateTime.weekday(.abbreviated))
-            if CalendarGeometry.isAllDay(entry.scheduledStart) { return "\(title), \(dayText)" }
-            return "\(title), \(dayText) \(ClockTime.string(date))"
+            guard let time = ClockTime.string(of: entry.scheduledStart) else { return "\(title), \(dayText)" }
+            return "\(title), \(dayText) \(time)"
         }
     }
 }

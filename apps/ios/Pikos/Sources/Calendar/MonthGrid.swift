@@ -75,7 +75,7 @@ struct MonthGrid: View {
             onOpenDay(day)
         } label: {
             VStack(spacing: 4) {
-                Text(Self.dayNumber(day))
+                Text(DayLabel.number(day))
                     .font(.system(.subheadline, weight: isSelected || isToday ? .semibold : .regular))
                     .monospacedDigit()
                     .foregroundStyle(isSelected ? Color.textInverse : unselectedInk)
@@ -109,11 +109,6 @@ struct MonthGrid: View {
         .buttonStyle(PressableRowStyle())
         .accessibilityLabel(Self.accessibleLabel(day, count: entries.count, isToday: isToday))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private static func dayNumber(_ day: String) -> String {
-        let number = day.suffix(2)
-        return number.first == "0" ? String(number.dropFirst()) : String(number)
     }
 
     private static func accessibleLabel(_ day: String, count: Int, isToday: Bool) -> String {

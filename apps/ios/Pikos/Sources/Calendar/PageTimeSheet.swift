@@ -238,7 +238,7 @@ struct PageTimeSheet: View {
     private var hourGutter: some View {
         ZStack(alignment: .topTrailing) {
             ForEach(1..<24, id: \.self) { hour in
-                Text(DayPeek.hourLabel(hour))
+                Text(ClockTime.hourLabel(hour))
                     .font(.pkUISm)
                     .monospacedDigit()
                     .foregroundStyle(.textTertiary)

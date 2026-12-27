@@ -253,7 +253,6 @@ func dueLabel(_ page: PageSummary, today: String) -> String? {
         return nil
     }
     let dayLabel = DayLabel.relative(day, today: today)
-    guard let time = timeOfDay(page) else { return dayLabel }
-    let clock = ClockTime.string(time)
+    guard let clock = ClockTime.string(of: start) else { return dayLabel }
     return day == today ? clock : "\(dayLabel) \(clock)"
 }

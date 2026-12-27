@@ -10,7 +10,7 @@ public enum MonthLayout {
             let lastDay = calendar.date(byAdding: .day, value: -1, to: month.end),
             let lastWeek = calendar.dateInterval(of: .weekOfYear, for: lastDay)
         else { return [] }
-        let count = calendar.dateComponents([.day], from: firstWeek.start, to: lastWeek.end).day ?? 0
+        let count = DayLabel.days(from: firstWeek.start, to: lastWeek.end, in: calendar)
         return (0..<count).compactMap { calendar.date(byAdding: .day, value: $0, to: firstWeek.start) }
     }
 

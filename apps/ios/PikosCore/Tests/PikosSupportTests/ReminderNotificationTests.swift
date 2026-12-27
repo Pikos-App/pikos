@@ -80,4 +80,31 @@ final class ReminderNotificationTests: XCTestCase {
                 scheduledStart: "2026-05-28", fireAt: "2026-05-27T09:00:00", calendar: calendar()),
             "Tomorrow, all day")
     }
+
+    /// Clocks in New York change on March 8 and November 1, 2026.
+    func testAReminderRingsAtItsTimeOnEachSideOfAClockChange() throws {
+        let newYork = TimeZone(identifier: "America/New_York")!
+        let offsets = [
+            "2026-03-07": -5, "2026-03-08": -4, "2026-03-09": -4,
+            "2026-10-31": -4, "2026-11-01": -5, "2026-11-02": -5,
+        ]
+
+        for (day, hoursFromUTC) in offsets {
+            let components = try XCTUnwrap(
+                ReminderNotification.fireComponents("\(day)T09:00:00", pinnedTo: newYork))
+            let nineInUTC = try XCTUnwrap(StorageTimestamp.utc("\(day)T09:00:00Z"))
+            XCTAssertEqual(components.date, nineInUTC.addingTimeInterval(Double(-hoursFromUTC) * 3600), day)
+        }
+    }
+
+    /// Clocks in Beirut skip midnight on March 29, 2026.
+    func testTomorrowIsTomorrowFromADayWithNoMidnight() {
+        var beirut = calendar()
+        beirut.timeZone = TimeZone(identifier: "Asia/Beirut")!
+
+        XCTAssertEqual(
+            ReminderNotification.body(
+                scheduledStart: "2026-03-30T09:00:00", fireAt: "2026-03-29T21:00:00", calendar: beirut),
+            "Tomorrow at 09:00")
+    }
 }

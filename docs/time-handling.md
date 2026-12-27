@@ -124,7 +124,8 @@ can't mean "absolute". A page with a `page_sync` row renders zoned and a native 
   rule. It is not normalized to UTC: a recurring rule frozen to one UTC offset drifts an hour
   across DST, so the zone id is kept rather than an offset.
 - **Rendering resolves `(source wall-clock, IANA id)` to an absolute instant, then formats it
-  in the viewer's current device zone.** Travel re-renders. All-day synced events stay
+  in the viewer's current device zone.** Travel re-renders: the zone is looked up again once a
+  second at most, so an app left open through a flight follows it. All-day synced events stay
   date-only and never shift, because a date isn't a zone.
 - **The source-zone badge is a label on the already-shifted time**, shown when source and
   viewer zones differ, so the user sees why 3pm became 6pm.
