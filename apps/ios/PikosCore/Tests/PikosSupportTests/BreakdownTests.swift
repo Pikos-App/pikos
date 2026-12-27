@@ -100,10 +100,11 @@ final class BreakdownTests: XCTestCase {
 
     func testTheEmailHoldsTheWholeReport() throws {
         let report = BugReport(runningOn: "Pikos & more + 1", breakdowns: [crash(day: 0)])
-        let query = try XCTUnwrap(report.emailURL.query(percentEncoded: true))
+        // URL's own query is nil for a mailto address on macOS 15.
+        let email = try XCTUnwrap(URLComponents(url: report.emailURL, resolvingAgainstBaseURL: false))
+        let query = try XCTUnwrap(email.percentEncodedQuery)
 
         XCTAssertFalse(query.contains("+"), "mail apps can read a plus as a space")
-        let body = try XCTUnwrap(URLComponents(url: report.emailURL, resolvingAgainstBaseURL: false)?.queryItems?.last)
-        XCTAssertEqual(body.value, report.text)
+        XCTAssertEqual(email.queryItems?.last?.value, report.text)
     }
 }
