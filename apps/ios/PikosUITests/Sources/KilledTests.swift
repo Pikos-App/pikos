@@ -134,6 +134,25 @@ final class KilledTests: PikosUITestCase {
         XCTAssertTrue(app.webViews.firstMatch.images.firstMatch.exists(within: Self.timeout), "and shows the one it has")
     }
 
+    func testARestoreCutOffByAKillLeavesOneWorkspaceOrTheOtherWithItsPhotos() throws {
+        launch(with: ["Trip notes today"])
+        let backups = try appDocuments().appendingPathComponent("Backups", isDirectory: true)
+        try? FileManager.default.removeItem(at: backups)
+        addAPhoto(to: "Trip notes")
+        wait(until: { !self.photosNamed(inPage: "Trip notes").isEmpty })
+        killAndRelaunch()
+        backUpToFiles()
+        quickAdd("Made after the backup")
+        XCTAssertNotNil(pageId(titled: "Made after the backup"), "the page is in the workspace")
+
+        restoreTheBackup()
+        killAndRelaunch()
+
+        openPage("Trip notes")
+        XCTAssertTrue(app.webViews.firstMatch.images.firstMatch.exists(within: Self.timeout), "the page shows its photo")
+        XCTAssertTrue(photosNamed(inPage: "Trip notes").isSubset(of: photosOnDisk()), "the page names no missing photo")
+    }
+
     func testAFocusSessionCutOffByAKillStopsCountingOnceTheAppOpensAgain() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let counting = springboard.descendants(matching: .any)
@@ -168,7 +187,8 @@ final class KilledTests: PikosUITestCase {
         tapIntoBody()
         app.buttons["Insert photo"].firstMatch.tap()
         let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
-        XCTAssertTrue(photo.exists(within: Self.timeout), "the picker has a photo")
+        // A simulator Xcode has just copied indexes its photos before the picker shows any.
+        XCTAssertTrue(photo.exists(within: 60), "the picker has a photo")
         photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 

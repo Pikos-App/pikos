@@ -108,6 +108,22 @@ final class WorkspaceFilesTests: XCTestCase {
             FileManager.default.fileExists(atPath: assets.appendingPathComponent("newer.jpg").path))
     }
 
+    func testAnImageThatCannotBeCopiedBackLeavesTheOneThere() throws {
+        let backup = root.appendingPathComponent("backup-assets", isDirectory: true)
+        let assets = root.appendingPathComponent("assets", isDirectory: true)
+        for directory in [backup, assets] {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        let unreadable = backup.appendingPathComponent("shared.jpg")
+        try Data(count: 3).write(to: unreadable)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: unreadable.path)
+        try Data(count: 1).write(to: assets.appendingPathComponent("shared.jpg"))
+
+        XCTAssertThrowsError(try WorkspaceFiles.restoreAssets(from: backup, into: assets))
+
+        XCTAssertEqual(try Data(contentsOf: assets.appendingPathComponent("shared.jpg")).count, 1)
+    }
+
     private func backupFolder(_ name: String, in directory: URL, created: TimeInterval) throws -> URL {
         let folder = directory.appendingPathComponent(name, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

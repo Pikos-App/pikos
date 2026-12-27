@@ -157,5 +157,8 @@ mod folder_matching_conformance_tests;
 mod schedule_snap_conformance_tests;
 
 #[cfg(test)]
+mod killed_tests;
+
+#[cfg(test)]
 #[path = "views_differential_tests.rs"]
 mod views_differential_tests;

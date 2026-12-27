@@ -1,11 +1,17 @@
 //! Reading the backups directory, and putting one back.
 //!
 //! `open_pool` and an import snapshot before they run, so a good copy usually exists. Restoring
-//! never writes over the live file in place: it snapshots what is there first, so a mistaken
-//! restore is undoable, and the app relaunches rather than hot-swapping the file under an open
-//! pool.
+//! snapshots what is there first, so a mistaken restore is undoable, and the app relaunches rather
+//! than carrying on over a workspace whose every row changed under it.
+//!
+//! The restored workspace is built whole in a folder of its own, device sync carried over included,
+//! and replaces the live one in a single transaction. Pikos killed at any moment of a restore opens
+//! to the old workspace or the new one, never a mix.
 
+use std::ffi::CStr;
 use std::path::{Path, PathBuf};
+
+use libsqlite3_sys as ffi;
 
 use serde::Serialize;
 
@@ -224,33 +230,93 @@ async fn sync_before_restore(workspace_path: &str) -> AppResult<Option<crate::re
     carried
 }
 
+/// Makes the workspace hold exactly what the database at `source` does, in one transaction through
+/// SQLite's backup API. Copying or renaming a file over it isn't whole: the old write-ahead log can
+/// outlive the swap and be replayed into the new file, and another process with the workspace open,
+/// the MCP server say, would go on writing to a file that is gone.
+async fn replace_contents(workspace_path: &str, source: &Path) -> AppResult<()> {
+    let open = |options: sqlx::sqlite::SqliteConnectOptions| {
+        sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect_with(options.busy_timeout(std::time::Duration::from_secs(5)))
+    };
+    let from = open(
+        sqlx::sqlite::SqliteConnectOptions::new()
+            .filename(source)
+            .create_if_missing(false),
+    )
+    .await?;
+    let into = open(
+        sqlx::sqlite::SqliteConnectOptions::new()
+            .filename(workspace_path)
+            .create_if_missing(true)
+            .journal_mode(sqlx::sqlite::SqliteJournalMode::Wal)
+            .synchronous(sqlx::sqlite::SqliteSynchronous::Full),
+    )
+    .await?;
+
+    let copied = copy_database(&from, &into).await;
+    from.close().await;
+    into.close().await;
+    copied
+}
+
+async fn copy_database(from: &sqlx::SqlitePool, into: &sqlx::SqlitePool) -> AppResult<()> {
+    let mut from = from.acquire().await?;
+    let mut into = into.acquire().await?;
+    let mut from = from.lock_handle().await?;
+    let mut into = into.lock_handle().await?;
+    let source = from.as_raw_handle().as_ptr();
+    let target = into.as_raw_handle().as_ptr();
+
+    // SAFETY: both are open connections, held locked for the whole block, and "main" is a static C
+    // string. `backup` is used only when it isn't null and never after `finish`, which frees it. The
+    // message belongs to `target` and is copied out before anything else runs on it.
+    let failure = unsafe {
+        let backup = ffi::sqlite3_backup_init(target, c"main".as_ptr(), source, c"main".as_ptr());
+        let finished = if backup.is_null() {
+            ffi::sqlite3_errcode(target)
+        } else {
+            const EVERY_PAGE: std::ffi::c_int = -1;
+            let stepped = ffi::sqlite3_backup_step(backup, EVERY_PAGE);
+            let ended = ffi::sqlite3_backup_finish(backup);
+            // A step that was only busy or locked isn't reported by `finish`.
+            match stepped {
+                ffi::SQLITE_DONE => ended,
+                stepped => stepped,
+            }
+        };
+        (finished != ffi::SQLITE_OK).then(|| {
+            let why = CStr::from_ptr(ffi::sqlite3_errstr(finished)).to_string_lossy();
+            format!("(code: {finished}) {why}")
+        })
+    };
+
+    match failure {
+        None => Ok(()),
+        Some(why) => Err(AppError::Internal(why)),
+    }
+}
+
 /// Puts `file_name` back as the workspace, after snapshotting what is there. Returns that
 /// snapshot so the UI can name it.
 ///
-/// The caller must have closed its pool: the WAL and shared-memory files belong to the old
-/// database, and left beside the new one they produce a workspace that is neither file, so
-/// they are removed here.
+/// The caller must have closed its pool: everything it has read is about to be replaced.
 pub async fn restore_backup(workspace_path: &str, file_name: &str) -> AppResult<String> {
     restore_backup_reporting(workspace_path, file_name)
         .await
         .map_err(|failed| failed.error)
 }
 
-/// A restore that stopped, and how far it got.
+/// A restore that stopped. The workspace is exactly as the caller closed it, so it can be opened
+/// again.
 #[derive(Debug)]
 pub struct RestoreFailed {
     /// What the restore was doing, a fixed phrase that is safe to log.
     pub step: &'static str,
-    /// Whether the workspace file had been written to. Until then it is exactly as the caller
-    /// closed it, so it can be opened again.
-    pub workspace_replaced: bool,
     /// The cause, its message naming the step.
     pub error: AppError,
 }
-
-/// [`RestoreFailed::workspace_replaced`] for a step before the copy, and from it on.
-const UNTOUCHED: bool = false;
-const REPLACED: bool = true;
 
 impl RestoreFailed {
     /// The error for a caller left with no workspace open, which only a relaunch fixes.
@@ -261,40 +327,38 @@ impl RestoreFailed {
         )
     }
 
-    fn at(step: &'static str, workspace_replaced: bool) -> impl FnOnce(AppError) -> Self {
+    fn at(step: &'static str) -> impl FnOnce(AppError) -> Self {
         move |error| RestoreFailed {
             step,
-            workspace_replaced,
             error: at_step(error, step),
         }
     }
 
-    fn io_at<'p>(
-        step: &'static str,
-        workspace_replaced: bool,
-        path: &'p Path,
-    ) -> impl FnOnce(std::io::Error) -> Self + 'p {
+    fn io_at<'p>(step: &'static str, path: &'p Path) -> impl FnOnce(std::io::Error) -> Self + 'p {
         move |e| RestoreFailed {
             step,
-            workspace_replaced,
             error: AppError::io_at(step, path, e),
         }
     }
 }
 
-/// [`restore_backup`], saying on failure which step stopped it and whether the workspace was
-/// still untouched, for a caller that closed its pool and has to decide what to open next.
+/// [`restore_backup`], saying on failure which step stopped it, for a caller that closed its pool
+/// and has to open the workspace again.
 pub async fn restore_backup_reporting(
     workspace_path: &str,
     file_name: &str,
 ) -> Result<String, RestoreFailed> {
-    let source = resolve(workspace_path, file_name)
-        .map_err(RestoreFailed::at(CHECKING_THE_BACKUP, UNTOUCHED))?;
+    let source =
+        resolve(workspace_path, file_name).map_err(RestoreFailed::at(CHECKING_THE_BACKUP))?;
 
     restore_file_reporting(workspace_path, &source).await
 }
 
 const CHECKING_THE_BACKUP: &str = "checking the backup";
+
+/// Where a restore builds its files, inside the backups folder so that deleting all data takes a
+/// killed restore's leftovers too. Listing backups passes over it.
+const BUILD_FOLDER: &str = "restoring";
 
 /// [`restore_backup_reporting`] for a backup the app wrote somewhere of its own, as the phone keeps
 /// its backups as folders in Files rather than beside the workspace. The path comes from the app,
@@ -305,60 +369,65 @@ pub async fn restore_file_reporting(
 ) -> Result<String, RestoreFailed> {
     verify(source)
         .await
-        .map_err(RestoreFailed::at(CHECKING_THE_BACKUP, UNTOUCHED))?;
+        .map_err(RestoreFailed::at(CHECKING_THE_BACKUP))?;
 
-    let dir = backups_dir(workspace_path);
-    std::fs::create_dir_all(&dir).map_err(RestoreFailed::io_at(
-        "creating the backups folder",
-        UNTOUCHED,
-        &dir,
-    ))?;
+    let build_dir = backups_dir(workspace_path).join(BUILD_FOLDER);
+    let making_the_folder = "creating the folder a restore is built in";
+    if build_dir.exists() {
+        std::fs::remove_dir_all(&build_dir)
+            .map_err(RestoreFailed::io_at(making_the_folder, &build_dir))?;
+    }
+    std::fs::create_dir_all(&build_dir)
+        .map_err(RestoreFailed::io_at(making_the_folder, &build_dir))?;
+
+    let restored = build_and_replace(workspace_path, source, &build_dir).await;
+
+    if let Err(e) = std::fs::remove_dir_all(&build_dir) {
+        log::warn!("restore: removing the folder it was built in failed: {e}");
+    }
+    restored
+}
+
+async fn build_and_replace(
+    workspace_path: &str,
+    source: &Path,
+    build_dir: &Path,
+) -> Result<String, RestoreFailed> {
     let ts = chrono::Utc::now().format("%Y%m%dT%H%M%S%3fZ");
-    let displaced = dir.join(format!("pre-restore-{ts}.sqlite"));
-
+    let displaced = backups_dir(workspace_path).join(format!("pre-restore-{ts}.sqlite"));
     let mut carried = None;
     if Path::new(workspace_path).exists() {
-        snapshot_workspace(workspace_path, &displaced)
+        let keeping = "keeping a copy of the current workspace";
+        // Named as a backup only once whole, or a kill would leave half of one on offer.
+        let partial = build_dir.join("displaced.sqlite");
+        snapshot_workspace(workspace_path, &partial)
             .await
-            .map_err(RestoreFailed::at(
-                "keeping a copy of the current workspace",
-                UNTOUCHED,
-            ))?;
+            .map_err(RestoreFailed::at(keeping))?;
+        std::fs::rename(&partial, &displaced).map_err(RestoreFailed::io_at(keeping, &displaced))?;
         carried = sync_before_restore(workspace_path)
             .await
-            .map_err(RestoreFailed::at("reading device sync's state", UNTOUCHED))?;
+            .map_err(RestoreFailed::at("reading device sync's state"))?;
     }
 
-    // A copy that fails can leave the file half written, so from here on it is not the one the
-    // caller closed.
-    let workspace = Path::new(workspace_path);
-    std::fs::copy(source, workspace).map_err(RestoreFailed::io_at(
-        "copying the backup over the workspace",
-        REPLACED,
-        workspace,
-    ))?;
-    for suffix in ["-wal", "-shm"] {
-        let stale = PathBuf::from(format!("{workspace_path}{suffix}"));
-        if stale.exists() {
-            std::fs::remove_file(&stale).map_err(RestoreFailed::io_at(
-                "removing the old database's log file",
-                REPLACED,
-                &stale,
-            ))?;
-        }
-    }
-    renew_epoch(workspace_path)
+    let built = build_dir.join("workspace.sqlite");
+    let built_path = built.to_string_lossy();
+    std::fs::copy(source, &built).map_err(RestoreFailed::io_at("copying the backup", &built))?;
+    renew_epoch(&built_path)
         .await
-        .map_err(RestoreFailed::at("renewing the change counter", REPLACED))?;
+        .map_err(RestoreFailed::at("renewing the change counter"))?;
     if let Some(carried) = carried {
         let carrying = "carrying device sync over to the restored workspace";
-        let pool = crate::pool::open_pool_for_maintenance(workspace_path)
+        let pool = crate::pool::open_pool_for_maintenance(&built_path)
             .await
-            .map_err(RestoreFailed::at(carrying, REPLACED))?;
+            .map_err(RestoreFailed::at(carrying))?;
         let result = crate::replica::after_restore(&pool, carried).await;
-        pool.close().await;
-        result.map_err(RestoreFailed::at(carrying, REPLACED))?;
+        crate::pool::close_pool(&pool).await;
+        result.map_err(RestoreFailed::at(carrying))?;
     }
+
+    replace_contents(workspace_path, &built)
+        .await
+        .map_err(RestoreFailed::at("replacing the workspace"))?;
 
     Ok(displaced.to_string_lossy().to_string())
 }
@@ -536,13 +605,12 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_restore_that_stops_before_the_copy_reports_the_workspace_untouched() {
+    async fn a_restore_with_nowhere_to_build_leaves_the_workspace_alone() {
         use std::os::unix::fs::PermissionsExt;
         let (dir, path) = workspace().await;
         let backup_name = "pre-import-2026-01-02T00-00-00.sqlite";
         snapshot(&path, backup_name).await;
         let before = folder_count(&path).await;
-        // The displaced copy can't be written, so the restore stops before touching the file.
         let backups = backups_dir(&path);
         std::fs::set_permissions(&backups, std::fs::Permissions::from_mode(0o555)).unwrap();
 
@@ -551,8 +619,7 @@ mod tests {
             .unwrap_err();
         std::fs::set_permissions(&backups, std::fs::Permissions::from_mode(0o755)).unwrap();
 
-        assert_eq!(failed.step, "keeping a copy of the current workspace");
-        assert!(!failed.workspace_replaced);
+        assert_eq!(failed.step, "creating the folder a restore is built in");
         assert!(
             failed.error.to_string().contains(failed.step),
             "{}",
@@ -563,26 +630,56 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_restore_that_stops_after_the_copy_reports_the_workspace_replaced() {
+    async fn a_restore_that_cannot_replace_the_workspace_leaves_it_whole() {
         let (dir, path) = workspace().await;
         let backup_name = "pre-import-2026-01-02T00-00-00.sqlite";
         snapshot(&path, backup_name).await;
-        std::fs::remove_file(&path).unwrap();
-        // A folder where the old log file would be, which removing a file can't take away.
-        std::fs::create_dir_all(format!("{path}-wal/held")).unwrap();
+        let pool = crate::pool::open_pool(&path).await.unwrap();
+        crate::insert_test_folder(&pool, "f2", "Later")
+            .await
+            .unwrap();
+        // Another process partway through a write of its own.
+        let mut writing = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+        sqlx::query("UPDATE folders SET name = 'Renamed' WHERE id = 'f2'")
+            .execute(&mut *writing)
+            .await
+            .unwrap();
 
         let failed = restore_backup_reporting(&path, backup_name)
             .await
             .unwrap_err();
+        writing.commit().await.unwrap();
+        crate::pool::close_pool(&pool).await;
 
-        assert_eq!(failed.step, "removing the old database's log file");
-        assert!(failed.workspace_replaced);
-        assert_eq!(failed.error.kind(), "Io");
-        assert!(
-            failed.error.to_string().contains("workspace.sqlite-wal"),
-            "{}",
-            failed.error
-        );
+        assert_eq!(failed.step, "replacing the workspace");
+        assert_eq!(folder_count(&path).await, 2);
+        assert!(!backups_dir(&path).join(BUILD_FOLDER).exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The MCP server keeps the workspace open while the app restores over it.
+    #[tokio::test]
+    async fn a_connection_open_elsewhere_carries_on_in_the_restored_workspace() {
+        let (dir, path) = workspace().await;
+        let backup_name = "pre-import-2026-01-02T00-00-00.sqlite";
+        snapshot(&path, backup_name).await;
+        let elsewhere = crate::pool::open_pool(&path).await.unwrap();
+        crate::insert_test_folder(&elsewhere, "f2", "Later")
+            .await
+            .unwrap();
+
+        restore_backup(&path, backup_name).await.unwrap();
+
+        let seen: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM folders")
+            .fetch_one(&elsewhere)
+            .await
+            .unwrap();
+        assert_eq!(seen, 1);
+        crate::insert_test_folder(&elsewhere, "f3", "Written after")
+            .await
+            .unwrap();
+        crate::pool::close_pool(&elsewhere).await;
+        assert_eq!(folder_count(&path).await, 2);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

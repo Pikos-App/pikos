@@ -274,9 +274,8 @@ pub(crate) async fn restore_backup_impl(state: &DbState, file_name: &str) -> App
     Ok(())
 }
 
-/// A restore that stopped after the pool closed. If it never wrote to the workspace, the workspace
-/// opens again and the app carries on; otherwise the file may be half written, nothing is
-/// opened, and the error asks for a relaunch, which opens whatever the file now holds.
+/// A restore that stopped after the pool closed. It leaves the workspace as it was, so the workspace
+/// opens again and the app carries on; if it won't open, the error asks for a relaunch.
 ///
 /// The reopened pool goes back into the state, which is where every command and the sync loop
 /// get theirs. iCloud sync and the outside-change watcher were handed the closed pool at launch
@@ -287,14 +286,10 @@ async fn after_failed_restore(
     failed: pikos_db::backups::RestoreFailed,
 ) -> AppError {
     log::error!(
-        "restore_backup stopped while {}: {} workspace_replaced={}",
+        "restore_backup stopped while {}: {}",
         failed.step,
-        failed.error.log_summary(),
-        failed.workspace_replaced
+        failed.error.log_summary()
     );
-    if failed.workspace_replaced {
-        return failed.needing_relaunch();
-    }
 
     match crate::db::open_pool(&canonical.to_string_lossy()).await {
         Ok(pool) => {

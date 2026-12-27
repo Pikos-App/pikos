@@ -1314,44 +1314,15 @@ async fn connected_with_a_backup() -> (std::path::PathBuf, DbState, &'static str
     (dir, state, backup)
 }
 
-/// A restore that stops before writing the workspace leaves it open, so the app carries on
-/// rather than failing every command until a relaunch.
+/// A restore that stops leaves the workspace open, so the app carries on rather than failing every
+/// command until a relaunch.
 #[tokio::test]
-async fn a_restore_that_stops_before_the_workspace_is_written_reopens_it() {
-    use std::os::unix::fs::PermissionsExt;
+async fn a_restore_that_stops_reopens_the_workspace_it_left_alone() {
     let (dir, state, backup) = connected_with_a_backup().await;
-    let backups = dir.join("backups");
-    // The copy of what the restore displaces can't be written, which stops it before the swap.
-    std::fs::set_permissions(&backups, std::fs::Permissions::from_mode(0o555)).unwrap();
-
-    let result = restore_backup_impl(&state, backup).await;
-    std::fs::set_permissions(&backups, std::fs::Permissions::from_mode(0o755)).unwrap();
-
-    let err = result.unwrap_err();
-    assert!(
-        err.to_string()
-            .contains("keeping a copy of the current workspace"),
-        "{err}"
-    );
-    let pool = state
-        .get_pool()
+    insert_test_folder(&state.get_pool().await.unwrap(), "f2", "Later")
         .await
-        .expect("the workspace the restore left alone is open again");
-    assert_eq!(count(&pool, "folders").await, 1);
-    assert_eq!(
-        state.current_path().await.as_deref(),
-        Some(dir.join("workspace.sqlite").as_path())
-    );
-    pikos_db::close_pool(&pool).await;
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-/// Past the swap the file may be half written, so nothing is opened and the error says to
-/// relaunch.
-#[tokio::test]
-async fn a_restore_that_stops_after_the_workspace_is_written_asks_for_a_relaunch() {
-    let (dir, state, backup) = connected_with_a_backup().await;
-    // The backup copies over and opens, then refuses the new epoch the restore gives it.
+        .unwrap();
+    // The backup copies and opens, then refuses the new epoch the restore gives it.
     let copy = open_existing(&dir.join("backups").join(backup).to_string_lossy()).await;
     sqlx::query(
         "CREATE TRIGGER held BEFORE UPDATE ON change_counter BEGIN SELECT RAISE(ABORT, 'held'); END",
@@ -1363,10 +1334,37 @@ async fn a_restore_that_stops_after_the_workspace_is_written_asks_for_a_relaunch
 
     let err = restore_backup_impl(&state, backup).await.unwrap_err();
 
+    assert!(
+        err.to_string().contains("renewing the change counter"),
+        "{err}"
+    );
+    let pool = state
+        .get_pool()
+        .await
+        .expect("the workspace the restore left alone is open again");
+    assert_eq!(count(&pool, "folders").await, 2);
+    assert_eq!(
+        state.current_path().await.as_deref(),
+        Some(dir.join("workspace.sqlite").as_path())
+    );
+    pikos_db::close_pool(&pool).await;
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Nothing to open again means only a relaunch helps, and the error says so.
+#[tokio::test]
+async fn a_restore_that_stops_with_no_workspace_to_reopen_asks_for_a_relaunch() {
+    let (dir, state, backup) = connected_with_a_backup().await;
+    let path = dir.join("workspace.sqlite");
+    pikos_db::close_pool(&state.get_pool().await.unwrap()).await;
+    std::fs::write(&path, b"this is not a database").unwrap();
+
+    let err = restore_backup_impl(&state, backup).await.unwrap_err();
+
     assert!(err.to_string().contains("relaunch Pikos"), "{err}");
     assert!(
         state.get_pool().await.is_err(),
-        "a half-restored file was opened"
+        "a damaged file was put back as the open workspace"
     );
     let _ = std::fs::remove_dir_all(&dir);
 }

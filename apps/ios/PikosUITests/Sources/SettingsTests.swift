@@ -178,30 +178,11 @@ final class SettingsTests: PikosUITestCase {
     func testRestoringABackupPutsItsPagesBackAndKeepsWhatWasThereAsABackup() throws {
         let backups = try appDocuments().appendingPathComponent("Backups", isDirectory: true)
         try? FileManager.default.removeItem(at: backups)
-        openYourData()
-        let backUp = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back up to Files'")).firstMatch
-        XCTAssertTrue(backUp.exists(within: Self.timeout), "Your data is open")
-        backUp.tap()
-        let saysWhen = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "label CONTAINS 'Last backup Today at'"), object: backUp)
-        XCTAssertEqual(XCTWaiter().wait(for: [saysWhen], timeout: Self.timeout), .completed, "the backup is made")
-        app.navigationBars.buttons.firstMatch.tap()
-        app.buttons["Done"].firstMatch.tap()
+        backUpToFiles()
         quickAdd("Made after the backup")
         XCTAssertNotNil(pageId(titled: "Made after the backup"), "the page is in the workspace")
 
-        openYourData()
-        let backup = app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pikos '")).firstMatch
-        XCTAssertTrue(backup.exists(within: Self.timeout), "the backup is offered")
-        for _ in 0..<6 where !backup.isHittable { app.collectionViews.firstMatch.swipeUp() }
-        backup.tap()
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.exists(within: Self.timeout), "the restore asks first")
-        let confirm = alert.buttons["Restore"]
-        XCTAssertFalse(confirm.isEnabled, "nothing typed, nothing replaced")
-        alert.textFields.firstMatch.tap()
-        alert.textFields.firstMatch.typeText("restore")
-        confirm.tap()
+        restoreTheBackup()
 
         XCTAssertTrue(
             app.buttons["Switch view"].firstMatch.exists(within: Self.timeout),
@@ -211,6 +192,29 @@ final class SettingsTests: PikosUITestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: Self.timeout), .completed, "the backup replaced the workspace")
         let folders = try FileManager.default.contentsOfDirectory(atPath: backups.path)
         XCTAssertEqual(folders.count, 2, "what was there before the restore is a backup of its own: \(folders)")
+    }
+
+    func testARestoreThatCannotCopyItsPhotosLeavesTheWorkspaceAsItWas() throws {
+        launch(with: ["Trip notes today"])
+        let backups = try appDocuments().appendingPathComponent("Backups", isDirectory: true)
+        try? FileManager.default.removeItem(at: backups)
+        backUpToFiles()
+        quickAdd("Made after the backup")
+        let backup = try XCTUnwrap(FileManager.default.contentsOfDirectory(at: backups, includingPropertiesForKeys: nil).first)
+        let assets = backup.appendingPathComponent("assets", isDirectory: true)
+        try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+        let unreadable = assets.appendingPathComponent("\(UUID().uuidString.lowercased()).png")
+        try Data(count: 1).write(to: unreadable)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: unreadable.path)
+        // Left there, it stops Xcode copying the simulator for a run on two.
+        addTeardownBlock { try FileManager.default.removeItem(at: unreadable) }
+
+        restoreTheBackup()
+
+        XCTAssertTrue(app.alerts.buttons["OK"].exists(within: Self.timeout), "the failure is said")
+        app.alerts.buttons["OK"].tap()
+        XCTAssertNotNil(pageId(titled: "Made after the backup"), "nothing was replaced")
+        assertRowExists("Trip notes")
     }
 
     // qa: IOS-99
@@ -238,13 +242,6 @@ final class SettingsTests: PikosUITestCase {
     }
 
     /// From the menu drawer, where Settings lives.
-    private func openSettings() {
-        let menu = app.buttons["Switch view"].firstMatch
-        XCTAssertTrue(menu.exists(within: Self.timeout), "the list is up")
-        menu.tap()
-        app.buttons["Settings"].firstMatch.tap()
-    }
-
     private func openCalendarAccounts() {
         openSettings()
         let calendars = app.collectionViews.buttons
@@ -252,13 +249,6 @@ final class SettingsTests: PikosUITestCase {
         XCTAssertTrue(app.collectionViews.firstMatch.exists(within: Self.timeout), "Settings is open")
         for _ in 0..<6 where !calendars.isHittable { app.collectionViews.firstMatch.swipeUp() }
         calendars.tap()
-    }
-
-    private func openYourData() {
-        openSettings()
-        let yourData = app.collectionViews.buttons["Your data"].firstMatch
-        XCTAssertTrue(yourData.exists(within: Self.timeout), "Settings lists Your data")
-        yourData.tap()
     }
 
     /// Takes a connection and never answers it.
@@ -278,16 +268,5 @@ final class SettingsTests: PikosUITestCase {
         day.dateFormat = "'Pikos 'yyyy-MM-dd"
 
         return day.string(from: Date())
-    }
-
-    /// The app's own Documents, where backups go rather than the workspace directory a test hands
-    /// the app.
-    private func appDocuments() throws -> URL {
-        try appContainer().appendingPathComponent("Documents", isDirectory: true)
-    }
-
-    private func appContainer() throws -> URL {
-        let bundleId = try XCTUnwrap(app.value(forKey: "bundleID") as? String, "XCTest no longer names the app")
-        return try container("Data/Application", identifier: bundleId)
     }
 }

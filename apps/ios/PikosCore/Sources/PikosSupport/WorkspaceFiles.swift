@@ -86,16 +86,28 @@ public enum WorkspaceFiles {
 
     /// Copies a backup's images into the workspace's, replacing any of the same name. Images the
     /// backup lacks stay: a restored page can only point at what the backup holds, and a file
-    /// left over costs space, where one deleted wrongly breaks a page for good.
+    /// left over costs space, where one deleted wrongly breaks a page for good. Each is copied under
+    /// a temporary name first, so one of the same name is there throughout, even if Pikos is killed.
     public static func restoreAssets(from backup: URL, into assets: URL) throws {
         let files = try FileManager.default.contentsOfDirectory(
             at: backup, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
         for file in files {
             let destination = assets.appendingPathComponent(file.lastPathComponent)
-            if FileManager.default.fileExists(atPath: destination.path) {
-                try FileManager.default.removeItem(at: destination)
+            let partial = destination.deletingPathExtension().appendingPathExtension("part")
+            if FileManager.default.fileExists(atPath: partial.path) {
+                try FileManager.default.removeItem(at: partial)
             }
-            try FileManager.default.copyItem(at: file, to: destination)
+            try FileManager.default.copyItem(at: file, to: partial)
+
+            // `moveItem` refuses to replace a file, and `rename` does it in one step.
+            guard rename(partial.path, destination.path) == 0 else {
+                throw CocoaError(
+                    .fileWriteUnknown,
+                    userInfo: [
+                        NSFilePathErrorKey: destination.path,
+                        NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(errno)),
+                    ])
+            }
         }
     }
 

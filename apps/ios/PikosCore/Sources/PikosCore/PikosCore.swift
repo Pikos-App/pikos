@@ -1601,7 +1601,7 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      * there is snapshotted first, and with device sync started every restored row goes out as a
      * new write and what the backup lacks is deleted on every device.
      *
-     * This handle is closed when it returns, whether the restore worked or not, since the file
+     * This handle is closed when it returns, whether the restore worked or not, since every row
      * under it may have changed: open the workspace again before anything else.
      */
     func restoreBackup(backup: String) async throws 
@@ -3752,7 +3752,7 @@ open func repeatLabels()async throws  -> [String: String]  {
      * there is snapshotted first, and with device sync started every restored row goes out as a
      * new write and what the backup lacks is deleted on every device.
      *
-     * This handle is closed when it returns, whether the restore worked or not, since the file
+     * This handle is closed when it returns, whether the restore worked or not, since every row
      * under it may have changed: open the workspace again before anything else.
      */
 open func restoreBackup(backup: String)async throws   {
@@ -12412,7 +12412,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_repeat_labels() != 19053) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pikos_ffi_checksum_method_workspace_restore_backup() != 41114) {
+    if (uniffi_pikos_ffi_checksum_method_workspace_restore_backup() != 34835) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_restore_folder() != 50398) {

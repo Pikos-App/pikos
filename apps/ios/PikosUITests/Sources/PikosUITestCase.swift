@@ -19,7 +19,7 @@ class PikosUITestCase: XCTestCase {
 
     private var preparedApp: XCUIApplication!
     private var hasLaunched = false
-    private var workspaceDirectory: URL!
+    private(set) var workspaceDirectory: URL!
 
     /// Long enough for a first launch that runs migrations on a cold simulator,
     /// short enough that a hang fails the job rather than occupying it.
@@ -286,8 +286,11 @@ class PikosUITestCase: XCTestCase {
 
     func pageColumn(_ column: String, where key: String, is value: String) -> String? {
         var db: OpaquePointer?
-        let path = workspaceDirectory.appendingPathComponent("pikos.sqlite").path
-        guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { return nil }
+        let file = workspaceDirectory.appendingPathComponent("pikos.sqlite")
+        // A closed workspace has no log, and SQLite won't open one read-only unless told nobody is writing.
+        let isClosed = !FileManager.default.fileExists(atPath: file.path + "-wal")
+        let uri = file.absoluteString + (isClosed ? "?immutable=1" : "")
+        guard sqlite3_open_v2(uri, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) == SQLITE_OK else { return nil }
         defer { sqlite3_close(db) }
 
         var statement: OpaquePointer?
@@ -450,6 +453,60 @@ class PikosUITestCase: XCTestCase {
 
     func folderName(titled title: String) -> String? {
         pageColumn("(SELECT name FROM folders f WHERE f.id = pages.folder_id)", titled: title)
+    }
+
+    func openSettings() {
+        let menu = app.buttons["Switch view"].firstMatch
+        XCTAssertTrue(menu.exists(within: Self.timeout), "the list is up")
+        menu.tap()
+        app.buttons["Settings"].firstMatch.tap()
+    }
+
+    func openYourData() {
+        openSettings()
+        let yourData = app.collectionViews.buttons["Your data"].firstMatch
+        XCTAssertTrue(yourData.exists(within: Self.timeout), "Settings lists Your data")
+        yourData.tap()
+    }
+
+    /// Back the workspace up from Settings, and close Settings again.
+    func backUpToFiles() {
+        openYourData()
+        let backUp = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back up to Files'")).firstMatch
+        XCTAssertTrue(backUp.exists(within: Self.timeout), "Your data is open")
+        backUp.tap()
+        let saysWhen = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label CONTAINS 'Last backup Today at'"), object: backUp)
+        XCTAssertEqual(XCTWaiter().wait(for: [saysWhen], timeout: Self.timeout), .completed, "the backup is made")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Done"].firstMatch.tap()
+    }
+
+    /// Restore the newest backup from Settings, as far as confirming it.
+    func restoreTheBackup() {
+        openYourData()
+        let backup = app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pikos '")).firstMatch
+        XCTAssertTrue(backup.exists(within: Self.timeout), "the backup is offered")
+        for _ in 0..<6 where !backup.isHittable { app.collectionViews.firstMatch.swipeUp() }
+        backup.tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.exists(within: Self.timeout), "the restore asks first")
+        let confirm = alert.buttons["Restore"]
+        XCTAssertFalse(confirm.isEnabled, "nothing typed, nothing replaced")
+        alert.textFields.firstMatch.tap()
+        alert.textFields.firstMatch.typeText("restore")
+        confirm.tap()
+    }
+
+    /// The app's own Documents, where backups go rather than the workspace directory a test hands
+    /// the app.
+    func appDocuments() throws -> URL {
+        try appContainer().appendingPathComponent("Documents", isDirectory: true)
+    }
+
+    func appContainer() throws -> URL {
+        let bundleId = try XCTUnwrap(app.value(forKey: "bundleID") as? String, "XCTest no longer names the app")
+        return try container("Data/Application", identifier: bundleId)
     }
 
     func select(_ titles: [String]) {

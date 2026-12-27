@@ -1220,10 +1220,12 @@ public final class WorkspaceStore {
 
     private func putBack(_ backup: WorkspaceFiles.Backup, closing: Workspace) async {
         do {
-            try await closing.restoreBackup(backup: backup.database.path)
+            // Images first: killed between the two, Pikos opens to the old pages and some spare
+            // images, not to the backup's pages with theirs missing.
             if let assets = backup.assets {
                 try WorkspaceFiles.restoreAssets(from: assets, into: WorkspaceLocation.assetsURL())
             }
+            try await closing.restoreBackup(backup: backup.database.path)
         } catch {
             fail("restore the backup", error)
         }
