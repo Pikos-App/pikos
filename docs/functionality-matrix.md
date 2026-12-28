@@ -692,8 +692,13 @@ trash (done included) and drop a live mirror the user never actioned, on the sam
 predicate teardown uses (`sync::PAGE_OWNED_SQL`); an off-by-default "include synced calendar
 events" toggle, shown only once a calendar folder exists, brings them back. Owned and detached
 pages export either way, with no origin marker; a recurring series is one row, so it exports as
-its head. Markdown copies each image into `assets/` and points the page's link there, writes
-an Inbox page at the top level, and keeps every line of a quote and two lists that touch
+its head with its repeat rule. Its skipped, moved and completed dates stay behind, though each
+completed one exports as the done page it became. Both carry the subtitle, status, priority, tags,
+start and end, repeat rule, reminders and done time, and import reads each back; the CSV holds a
+page's text without its formatting. A page set to no reminders, or to the day before, exports none
+and imports with the default reminder, as neither has a form both importers read. Markdown copies
+each image into `assets/` and points the page's link there, writes an Inbox page at the top level,
+and keeps every line of a quote and two lists that touch
 apart. The SQLite backup is `VACUUM INTO`: a full file copy including trash and the sync
 bookkeeping tables (`page_sync`, cursors; credentials stay in the OS keychain — on Linux the
 desktop's Secret Service, which a session without GNOME Keyring, KWallet or KeePassXC does not

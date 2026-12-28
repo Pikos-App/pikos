@@ -782,7 +782,7 @@ const MARKDOWN_VAULT: &str = concat!(
 );
 
 // qa: EXP-03:2
-// qa: EXP-05:2
+// qa: EXP-05:5
 // qa: PRIV-04:4
 #[tokio::test]
 async fn a_markdown_export_writes_the_tree_and_carries_every_image_from_a_moved_workspace() {

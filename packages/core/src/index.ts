@@ -173,7 +173,6 @@ export {
   applyMappings,
   detectUniqueValues,
   parseCSV,
-  parseDurationToMinutes,
   prepareCSVRows,
   suggestColumnMappings,
   suggestValueMappings,

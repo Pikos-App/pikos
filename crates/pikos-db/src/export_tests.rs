@@ -86,6 +86,15 @@ async fn set_completed(pool: &SqlitePool, id: &str, completed_at: &str) {
         .unwrap();
 }
 
+async fn set_subtitle(pool: &SqlitePool, id: &str, subtitle: &str) {
+    sqlx::query("UPDATE pages SET subtitle = ? WHERE id = ?")
+        .bind(subtitle)
+        .bind(id)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
 /// Writes the denorm alongside the row, as `refresh_schedule_denorm` does.
 async fn insert_schedule(pool: &SqlitePool, id: &str, page_id: &str, start: &str) {
     sqlx::query(
@@ -171,11 +180,11 @@ async fn export_csv_header_and_row_basics() {
 
     assert_eq!(
         lines[0],
-        "Title,Content,Folder,Status,Priority,Tags,Start Date,End Date,Repeat,Reminder,Created At,Updated At,Completed At"
+        "Title,Subtitle,Content,Folder,Status,Priority,Tags,Start Date,End Date,Repeat,Reminder,Created At,Updated At,Completed At"
     );
     assert_eq!(lines.len(), 2);
     let row = lines[1];
-    assert!(row.starts_with("My Task,body text,Work,not_started,0,"));
+    assert!(row.starts_with("My Task,,body text,Work,not_started,0,"));
     // Tags joined with ", " contain a comma, forcing quoting.
     assert!(row.contains("\"x, y\""));
 }
@@ -304,7 +313,7 @@ async fn export_csv_leaves_repeat_and_reminder_empty_for_a_plain_page() {
     assert_eq!(csv_cell(&csv, "Repeat"), "");
     assert_eq!(csv_cell(&csv, "Reminder"), "");
     // The two empty cells keep a plain page's row lined up with the header.
-    assert_eq!(csv.lines().nth(1).unwrap().split(',').count(), 13);
+    assert_eq!(csv.lines().nth(1).unwrap().split(',').count(), 14);
 }
 
 // The cross-language fixture; `roundtrip.dom.test.ts` imports the same file.
@@ -320,6 +329,7 @@ async fn export_csv_writes_the_file_the_importer_round_trips() {
     insert_rule_with_rrule(&pool, "r1", "p1", "FREQ=WEEKLY;BYDAY=MO,WE;INTERVAL=2").await;
     insert_reminder(&pool, "rem-start", "p1", 0).await;
     insert_reminder(&pool, "rem-before", "p1", 15).await;
+    set_subtitle(&pool, "p1", "Room 4, by the lift").await;
     insert_rich_page(&pool, "p2", "Plain note", "{}", "", 0, "[]").await;
     sqlx::query(
         "UPDATE pages SET folder_id = 'f1', created_at = '2026-05-20T08:00:00',
@@ -334,23 +344,80 @@ async fn export_csv_writes_the_file_the_importer_round_trips() {
     assert_eq!(csv, CSV_EXPORT);
 }
 
+// The export this test writes, committed; `roundtrip.dom.test.ts` imports it back.
+const MARKDOWN_TASKS_VAULT: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/markdown-vault-tasks"
+);
+
+// qa: EXP-05:5
+#[tokio::test]
+async fn a_markdown_export_writes_a_pages_subtitle_repeat_reminders_and_done_time() {
+    let pool = test_pool().await;
+    insert_rich_page(&pool, "p1", "Standup", "{}", "", 0, "[]").await;
+    insert_schedule(&pool, "s1", "p1", "2026-06-01T09:00:00").await;
+    insert_rule_with_rrule(&pool, "r1", "p1", "FREQ=WEEKLY;BYDAY=MO,WE;INTERVAL=2").await;
+    insert_reminder(&pool, "rem-before", "p1", 15).await;
+    insert_reminder(&pool, "rem-start", "p1", 0).await;
+    set_subtitle(&pool, "p1", "Room \"4\" \\ by the lift\nbring notes").await;
+    insert_rich_page(&pool, "p2", "Report", "{}", "", 0, "[]").await;
+    set_subtitle(&pool, "p2", "For the board").await;
+    set_completed(&pool, "p2", "2026-06-02T17:45:00").await;
+    sqlx::query(
+        "UPDATE pages SET created_at = '2026-05-20T08:00:00', updated_at = '2026-05-21T08:00:00'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let fixture = |name: &str| {
+        std::fs::read_to_string(std::path::Path::new(MARKDOWN_TASKS_VAULT).join(name)).unwrap()
+    };
+
+    let plan = plan_markdown_export(&pool, false).await.unwrap();
+
+    assert_eq!(plan.len(), 2);
+    for page in &plan {
+        assert_eq!(page.contents, fixture(&page.path), "{}", page.path);
+    }
+    for id in ["p1", "p2"] {
+        let alone = plan_markdown_page(&pool, id).await.unwrap().unwrap();
+        assert_eq!(alone.contents, fixture(&alone.path), "{id} alone");
+    }
+}
+
+fn plain_frontmatter(title: &str) -> Frontmatter<'_> {
+    Frontmatter {
+        title,
+        subtitle: None,
+        status: "not_started",
+        priority: 0,
+        tags: "[]",
+        scheduled_start: None,
+        scheduled_end: None,
+        repeat: None,
+        reminder: None,
+        completed_at: None,
+        created_at: "2026-01-01",
+        updated_at: "2026-01-02",
+    }
+}
+
 #[test]
 fn frontmatter_omits_defaults() {
-    let fm = build_frontmatter(
-        "Title",
-        "not_started",
-        0,
-        "[]",
-        None,
-        None,
-        "2026-01-01",
-        "2026-01-02",
-    );
+    let fm = build_frontmatter(&plain_frontmatter("Title"));
     assert!(fm.starts_with("---\ntitle: \"Title\"\n"));
     assert!(!fm.contains("status:")); // not_started omitted
     assert!(!fm.contains("priority:")); // 0 omitted
     assert!(!fm.contains("tags:")); // empty omitted
-    assert!(!fm.contains("scheduled_start:"));
+    for absent in [
+        "scheduled_start:",
+        "subtitle:",
+        "repeat:",
+        "reminder:",
+        "completed:",
+    ] {
+        assert!(!fm.contains(absent), "{absent}");
+    }
     assert!(fm.contains("created: \"2026-01-01\"\n"));
     assert!(fm.contains("updated: \"2026-01-02\"\n"));
     assert!(fm.ends_with("---\n\n"));
@@ -358,16 +425,14 @@ fn frontmatter_omits_defaults() {
 
 #[test]
 fn frontmatter_includes_non_default_fields() {
-    let fm = build_frontmatter(
-        "T",
-        "done",
-        3,
-        "[\"home\",\"errand\"]",
-        Some("2026-05-22T09:00:00"),
-        Some("2026-05-22T10:00:00"),
-        "c",
-        "u",
-    );
+    let fm = build_frontmatter(&Frontmatter {
+        status: "done",
+        priority: 3,
+        tags: "[\"home\",\"errand\"]",
+        scheduled_start: Some("2026-05-22T09:00:00"),
+        scheduled_end: Some("2026-05-22T10:00:00"),
+        ..plain_frontmatter("T")
+    });
     assert!(fm.contains("status: done\n"));
     assert!(fm.contains("priority: 3\n"));
     assert!(fm.contains("tags:\n  - \"home\"\n  - \"errand\"\n"));
@@ -377,16 +442,10 @@ fn frontmatter_includes_non_default_fields() {
 
 #[test]
 fn frontmatter_escapes_quotes_in_title_and_tags() {
-    let fm = build_frontmatter(
-        "a\"b",
-        "not_started",
-        0,
-        "[\"x\\\"y\"]",
-        None,
-        None,
-        "c",
-        "u",
-    );
+    let fm = build_frontmatter(&Frontmatter {
+        tags: "[\"x\\\"y\"]",
+        ..plain_frontmatter("a\"b")
+    });
     assert!(fm.contains("title: \"a\\\"b\"\n"));
     assert!(fm.contains("  - \"x\\\"y\"\n"));
 }
@@ -412,7 +471,10 @@ fn markdown_body_converts_prosemirror_to_markdown() {
 #[test]
 fn exported_markdown_file_is_frontmatter_then_body() {
     let content = r#"{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"note"}]}]}"#;
-    let fm = build_frontmatter("My Page", "done", 2, "[]", None, None, "c", "u");
+    let fm = build_frontmatter(&Frontmatter {
+        status: "done",
+        ..plain_frontmatter("My Page")
+    });
     let full = format!("{fm}{}", markdown_body(content, &HashMap::new()));
 
     assert!(full.starts_with("---\ntitle: \"My Page\"\n"));

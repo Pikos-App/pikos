@@ -100,6 +100,7 @@ export function ImportProvider({ children }: { children: ReactNode }) {
         importPath: p.importPath,
         priority: p.priority,
         status: p.status,
+        subtitle: p.subtitle,
         tags: p.tags,
         title: p.title,
         ...(p.completedAt ? { completedAt: asInstant(p.completedAt) } : {}),

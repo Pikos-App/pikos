@@ -9,6 +9,7 @@ export interface ImportBatchItem {
   /** Chosen before any page is written, so a body can link to a page written after it. */
   id: string;
   title: string;
+  subtitle: string | null;
   content: string;
   folderKey: string | null;
   /** The file the page came from, which it keeps. */

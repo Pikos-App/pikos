@@ -4,11 +4,11 @@ import {
   applyMappings,
   detectUniqueValues,
   parseCSV,
-  parseDurationToMinutes,
   prepareCSVRows,
   suggestColumnMappings,
   suggestValueMappings,
 } from "./csv";
+import { parseDurationToMinutes } from "./repeatAndReminders";
 import type { CSVMappingConfig } from "./types";
 
 describe("parseCSV", () => {

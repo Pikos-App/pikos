@@ -4977,7 +4977,7 @@ async fn the_csv_export_carries_the_pages_and_the_importers_header() {
     let mut lines = csv.lines();
     assert_eq!(
         lines.next(),
-        Some("Title,Content,Folder,Status,Priority,Tags,Start Date,End Date,Repeat,Reminder,Created At,Updated At,Completed At"),
+        Some("Title,Subtitle,Content,Folder,Status,Priority,Tags,Start Date,End Date,Repeat,Reminder,Created At,Updated At,Completed At"),
         "the header is a contract with the importer"
     );
     let row = lines.next().expect("one page, one row");

@@ -25,6 +25,7 @@ export interface ImageRef {
 export interface ImportPage {
   /** Original filename or CSV title. */
   title: string;
+  subtitle: string | null;
   /** Markdown body (pre-Tiptap conversion) or plain text content. */
   body: string;
   /** Folder key — matches an ImportFolder.key in the same plan. Null = inbox. */
@@ -43,9 +44,9 @@ export interface ImportPage {
   updatedAt: string | null;
   /** Raw wikilink targets (e.g. "My Page") — resolved to IDs post-import. */
   wikilinks: string[];
-  /** Per-page reminder lead times in minutes (from TickTick Reminder column). */
+  /** Per-page reminder lead times in minutes (a Reminder column, or a Pikos export's `reminder`). */
   reminderMinutes: number[];
-  /** iCal RRULE string (no "RRULE:" prefix). Set only when the source row has a parseable rule and an anchor date. */
+  /** iCal RRULE string (no "RRULE:" prefix). Set only when the source has a parseable rule and an anchor date. */
   rrule: string | null;
   /** Original ID from the source system (e.g. TickTick taskId). Used for parent resolution. */
   sourceId: string | null;
@@ -99,6 +100,7 @@ export interface ImportPlan {
 /** Which Pikos field a CSV column maps to. */
 export type PikosFieldKey =
   | "title"
+  | "subtitle"
   | "body"
   | "folder"
   | "status"

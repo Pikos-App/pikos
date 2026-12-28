@@ -12,6 +12,7 @@ import { ImportStepHeader } from "./ImportStepHeader";
 
 const PIKOS_FIELDS: { key: PikosFieldKey; label: string }[] = [
   { key: "title", label: "Title" },
+  { key: "subtitle", label: "Subtitle" },
   { key: "body", label: "Body / content" },
   { key: "folder", label: "Folder" },
   { key: "status", label: "Status" },

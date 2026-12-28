@@ -132,7 +132,7 @@ const RICH_CSV = `Title,Content,Folder,Status,Priority,Tags,Start Date,End Date,
 `;
 
 describe("Markdown export re-import", () => {
-  // qa: EXP-05:2
+  // qa: EXP-05:5
   it("brings back a real export's pages, folders and every image", async () => {
     const vault = join(FIXTURES, "markdown-vault");
 
@@ -170,6 +170,23 @@ describe("Markdown export re-import", () => {
     expect(second.scheduledStart).toBeNull();
     expect(slashed.title).toBe('C:\\Users\\"notes"');
     expect(slashed.tags).toEqual(["back\\slash"]);
+  });
+
+  // qa: EXP-05:5
+  it("brings back a page's subtitle, repeat, reminders and done time", () => {
+    const plan = parseMarkdownVault(readVault(join(FIXTURES, "markdown-vault-tasks")));
+
+    const standup = plan.pages.find((p) => p.title === "Standup")!;
+    const report = plan.pages.find((p) => p.title === "Report")!;
+    expect(standup.subtitle).toBe('Room "4" \\ by the lift\nbring notes');
+    expect(standup.scheduledStart).toBe("2026-06-01T09:00:00");
+    expect(standup.rrule).toBe("FREQ=WEEKLY;BYDAY=MO,WE;INTERVAL=2");
+    expect(standup.reminderMinutes).toEqual([0, 15]);
+    expect(standup.completedAt).toBeNull();
+    expect(report.subtitle).toBe("For the board");
+    expect(report.status).toBe("done");
+    expect(report.completedAt).toBe("2026-06-02T17:45:00");
+    expect(plan.warnings).toEqual([]);
   });
 });
 
@@ -391,9 +408,11 @@ describe("CSV round-trip", () => {
     expect(standup.rrule).toBe("FREQ=WEEKLY;BYDAY=MO,WE;INTERVAL=2");
     expect(standup.scheduledStart).toBe("2026-06-01T09:00:00");
     expect(standup.reminderMinutes).toEqual([0, 15]);
+    expect(standup.subtitle).toBe("Room 4, by the lift");
     expect(standup.priority).toBe(3);
     expect(standup.tags).toEqual(["team"]);
     const plain = plan.pages.find((p) => p.title === "Plain note")!;
+    expect(plain.subtitle).toBeNull();
     expect(plain.rrule).toBeNull();
     expect(plain.reminderMinutes).toEqual([]);
     expect(plan.warnings).toEqual([]);

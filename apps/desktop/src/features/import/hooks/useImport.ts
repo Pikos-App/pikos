@@ -563,6 +563,7 @@ export function useImport() {
           sourceId: p.sourceId,
           sourceParentId: p.sourceParentId,
           status: p.status,
+          subtitle: p.subtitle,
           tags: p.tags,
           title,
           updatedAt: p.updatedAt,

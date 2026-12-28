@@ -3,7 +3,9 @@ import { format, isValid, parse, parseISO } from "date-fns";
 import { NLP_PRIORITY_MAP } from "../constants/priorities";
 import type { PagePriority, PageStatus } from "../types";
 import { formatLocalISO, parseLocalISO } from "../utils/dates";
+import { isOpen } from "../utils/page";
 import { counted } from "./counted";
+import { parseReminders, readRepeat } from "./repeatAndReminders";
 import { isSkippedWord } from "./skippedWord";
 import type {
   ImageRef,
@@ -57,8 +59,8 @@ function parseDate(raw: string): string | null {
 const ISO_TIME_RE =
   /^(\d{4}-\d{2}-\d{2})[T ](\d{1,2}):(\d{2})(:\d{2})?(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/;
 
-/** A page's start or end in a form a page can hold: a zoned time becomes this device's wall clock,
- *  and a day whose time can't be read keeps the day alone. */
+/** A page's start, end or done time in a form a page can hold: a zoned time becomes this device's
+ *  wall clock, and a day whose time can't be read keeps the day alone. */
 function parseSchedule(raw: string): string | null {
   const parsed = parseDate(raw);
   if (!parsed) return null;
@@ -75,22 +77,31 @@ function parseSchedule(raw: string): string | null {
 interface Frontmatter {
   /** Null when the file has none, as an Obsidian note doesn't; a Pikos export always writes one. */
   title: string | null;
+  subtitle: string | null;
   tags: string[];
   status: PageStatus;
   priority: PagePriority;
   scheduled: string | null;
   scheduledEnd: string | null;
+  /** As written; whether the page can repeat depends on its other fields. */
+  repeat: string;
+  reminderMinutes: number[];
+  completed: string | null;
   created: string | null;
   modified: string | null;
 }
 
-/** A YAML scalar's text. Inside double quotes only the two escapes a Pikos export writes, `\\`
- * and `\"`, are undone; inside single quotes `''` is a quote. */
+/** A YAML scalar's text. Inside double quotes only the escapes a Pikos export writes, `\\`,
+ * `\"` and `\n`, are undone; inside single quotes `''` is a quote. */
 function yamlScalar(raw: string): string {
   const s = raw.trim();
   const isQuoted = (quote: string) => s.length >= 2 && s.startsWith(quote) && s.endsWith(quote);
 
-  if (isQuoted('"')) return s.slice(1, -1).replace(/\\(["\\])/g, "$1");
+  if (isQuoted('"')) {
+    return s
+      .slice(1, -1)
+      .replace(/\\(["\\n])/g, (_match, escaped: string) => (escaped === "n" ? "\n" : escaped));
+  }
   if (isQuoted("'")) return s.slice(1, -1).replace(/''/g, "'");
 
   return s;
@@ -102,12 +113,16 @@ const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
 export function parseFrontmatter(raw: string): { frontmatter: Frontmatter; body: string } {
   const match = FRONTMATTER_RE.exec(raw);
   const fm: Frontmatter = {
+    completed: null,
     created: null,
     modified: null,
     priority: 0,
+    reminderMinutes: [],
+    repeat: "",
     scheduled: null,
     scheduledEnd: null,
     status: "not_started",
+    subtitle: null,
     tags: [],
     title: null,
   };
@@ -135,6 +150,10 @@ export function parseFrontmatter(raw: string): { frontmatter: Frontmatter; body:
         // A bare `title:` is a property left blank; an untitled Pikos page writes `title: ""`.
         const isBlank = rawValue === "";
         fm.title = isBlank ? null : value;
+        break;
+      }
+      case "subtitle": {
+        fm.subtitle = value || null;
         break;
       }
       case "tags": {
@@ -194,6 +213,18 @@ export function parseFrontmatter(raw: string): { frontmatter: Frontmatter; body:
       }
       case "scheduled_end": {
         fm.scheduledEnd = parseSchedule(value);
+        break;
+      }
+      case "repeat": {
+        fm.repeat = value;
+        break;
+      }
+      case "reminder": {
+        fm.reminderMinutes = parseReminders(value);
+        break;
+      }
+      case "completed": {
+        fm.completed = parseSchedule(value);
         break;
       }
       case "created":
@@ -409,6 +440,18 @@ export function parseMarkdownVault(files: VaultFile[], vaultRoot = ""): ImportPl
       });
     }
 
+    const { problem, rrule } = readRepeat(frontmatter.repeat, {
+      scheduledStart: frontmatter.scheduled,
+      status: frontmatter.status,
+    });
+    if (problem) {
+      warnings.push({
+        message: `Has ${problem}`,
+        source: file.path,
+        type: "unsupported_content",
+      });
+    }
+
     const wikilinks = extractWikilinks(body);
 
     const imageRefs = extractImageRefs(body, parts.slice(0, -1).join("/"));
@@ -417,20 +460,21 @@ export function parseMarkdownVault(files: VaultFile[], vaultRoot = ""): ImportPl
 
     pages.push({
       body: transformedBody,
-      completedAt: null,
+      completedAt: isOpen(frontmatter) ? null : frontmatter.completed,
       createdAt: frontmatter.created,
       folderKey,
       imageRefs,
       // One form for an accented name, which a Mac and a synced folder can spell differently.
       importPath: `${vaultName}/${file.path}`.normalize("NFC"),
       priority: frontmatter.priority,
-      reminderMinutes: [],
-      rrule: null,
+      reminderMinutes: frontmatter.reminderMinutes,
+      rrule,
       scheduledEnd: frontmatter.scheduledEnd,
       scheduledStart: frontmatter.scheduled,
       sourceId: null,
       sourceParentId: null,
       status: frontmatter.status,
+      subtitle: frontmatter.subtitle,
       tags: frontmatter.tags,
       title,
       updatedAt: frontmatter.modified,

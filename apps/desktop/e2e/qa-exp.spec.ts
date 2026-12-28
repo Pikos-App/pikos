@@ -164,6 +164,101 @@ appTest(
   }
 );
 
+interface TaskPage {
+  completedAt: string | null;
+  id: string;
+  scheduledStart: string | null;
+  status: string;
+  subtitle: string | null;
+  title: string;
+}
+
+/** Every page with what its export has to carry, by title, leaving out its id. */
+async function taskPages(app: Page) {
+  const pages = await bridgeCall<TaskPage[]>(app, "list_pages");
+  const described = await Promise.all(
+    pages.map(async ({ completedAt, id, scheduledStart, status, subtitle, title }) => {
+      const rule = await bridgeCall<{ rrule: string } | null>(app, "get_recurrence_rule", {
+        pageId: id,
+      });
+      const reminders = await bridgeCall<{ minutesBefore: number }[]>(app, "list_page_reminders", {
+        pageId: id,
+      });
+      return {
+        completedAt,
+        reminders: reminders.map((r) => r.minutesBefore).sort((a, b) => a - b),
+        rrule: rule?.rrule ?? null,
+        scheduledStart,
+        status,
+        subtitle,
+        title,
+      };
+    })
+  );
+
+  return described.sort((a, b) => a.title.localeCompare(b.title));
+}
+
+appTest(
+  "a Markdown export imported into an empty workspace keeps subtitles, repeats, reminders and done times",
+  { tag: ["@EXP-05:5"] },
+  async ({ app, storage }) => {
+    appTest.skip(storage !== "bridge", "EXP-05 exports and imports through the real writer");
+    const scheduledStart = "2030-06-03T09:00:00";
+    const timezone = "America/New_York";
+    const page = { content: "", folderId: null, priority: 0, tags: [] };
+    const standup = await bridgeCall<TaskPage>(app, "create_page", {
+      data: { ...page, status: "not_started", subtitle: 'Room "4"', title: "Standup" },
+    });
+    await bridgeCall(app, "create_page_schedule", {
+      data: { pageId: standup.id, scheduledStart, timezone },
+    });
+    await bridgeCall(app, "create_recurrence_rule", {
+      data: { pageId: standup.id, rrule: "FREQ=WEEKLY;BYDAY=MO", scheduledStart, timezone },
+    });
+    for (const minutesBefore of [0, 15]) {
+      await bridgeCall(app, "create_page_reminder", {
+        data: { minutesBefore, pageId: standup.id },
+      });
+    }
+    await bridgeCall(app, "create_page", {
+      data: {
+        ...page,
+        completedAt: "2026-06-02T17:45:00",
+        status: "done",
+        subtitle: "For the board",
+        title: "Report",
+      },
+    });
+    const before = await taskPages(app);
+    expect(before.map((p) => p.title)).toEqual(["Report", "Standup"]);
+
+    const { path } = await bridgeCall<{ path: string }>(app, "export_markdown", {
+      includeSynced: false,
+    });
+    const files = readdirSync(path)
+      .filter((name) => name.endsWith(".md"))
+      .map((name) => ({ content: readFileSync(join(path, name), "utf8"), path: name }));
+    await bridgeCall(app, "reset_db");
+    await app.goto("/");
+    expect(await taskPages(app)).toEqual([]);
+
+    await app.evaluate(
+      (vault) => {
+        (window as unknown as Record<string, unknown>)["__PIKOS_TEST_VAULT__"] = vault;
+      },
+      { files, path: "/tmp/pikos-e2e-export" }
+    );
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Your data" }).click();
+    await app.getByRole("button", { name: /Select folder/ }).click();
+    await app.getByRole("button", { name: /^Import 2 pages/ }).click();
+    await expect(app.getByText(/^Imported 2 pages into/)).toBeVisible();
+
+    expect(await taskPages(app)).toEqual(before);
+  }
+);
+
 /** Overwrite part of the workspace file, as the manual row's `dd` does. */
 function damage(file: string) {
   execFileSync("dd", [

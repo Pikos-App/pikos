@@ -9,8 +9,8 @@ import {
   parseLocalISO,
 } from "../utils/dates";
 import { isDone, isOpen } from "../utils/page";
-import { parseRrule } from "../utils/recurrence";
 import { counted } from "./counted";
+import { parseReminders, readRepeat } from "./repeatAndReminders";
 import { isSkippedWord } from "./skippedWord";
 import type {
   ColumnMapping,
@@ -151,27 +151,6 @@ function stripTickTickPreamble(text: string): string {
   return text;
 }
 
-/**
- * Parse an ISO 8601 duration offset to minutes before (>= 0), or null if unparseable.
- * TickTick writes reminders as `PT0S` (on time) or negative offsets like `-PT5M`, `-P1D`.
- */
-export function parseDurationToMinutes(duration: string): number | null {
-  const trimmed = duration.trim();
-  if (!trimmed) return null;
-
-  const normalized = trimmed.startsWith("-") ? trimmed.slice(1) : trimmed;
-
-  const match = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(normalized);
-  if (!match) return null;
-
-  const days = Number(match[1] ?? 0);
-  const hours = Number(match[2] ?? 0);
-  const minutes = Number(match[3] ?? 0);
-  const seconds = Number(match[4] ?? 0);
-
-  return days * 1440 + hours * 60 + minutes + Math.round(seconds / 60);
-}
-
 /** Columns `preprocessTodoistRows` adds, named so the header heuristics map them to the
  *  source ID and parent. */
 const TODOIST_ID_HEADERS = ["taskId", "parentId"];
@@ -279,6 +258,7 @@ const HEADER_HEURISTICS: Record<string, PikosFieldKey> = {
   "start date": "scheduledStart",
   state: "status",
   status: "status",
+  subtitle: "subtitle",
   tags: "tags",
   task: "title",
   taskid: "sourceId",
@@ -616,40 +596,16 @@ export function applyMappings(
     const sourceId = get(row, "sourceId") || null;
     const sourceParentId = get(row, "sourceParentId") || null;
 
-    // Several reminders may be comma- or semicolon-separated.
-    const rawReminder = get(row, "reminder");
-    const reminderMinutes: number[] = [];
-    if (rawReminder) {
-      for (const part of rawReminder.split(/[,;]/)) {
-        const mins = parseDurationToMinutes(part);
-        if (mins !== null) reminderMinutes.push(mins);
-      }
-    }
-
     const isClosed = !isOpen({ status });
     const effectiveCompletedAt = isClosed ? (completedAt ?? new Date().toISOString()) : completedAt;
 
-    // A closed row is a past occurrence: drop its rule silently so it stays a one-off
-    // record. The active template imports as its own row with the same rule.
-    let rrule: string | null = null;
-    const rawRepeat = get(row, "repeat");
-    if (rawRepeat && !isClosed) {
-      const cleaned = rawRepeat.replace(/^RRULE:/i, "").trim();
-      if (!scheduledStart) {
-        warnings.push({
-          message: `Row ${i + 2} has a repeat rule but no start or due date: rule dropped`,
-          source: `row ${i + 2}`,
-          type: "unsupported_content",
-        });
-      } else if (!parseRrule(cleaned)) {
-        warnings.push({
-          message: `Row ${i + 2} has a repeat rule Pikos can’t read (${cleaned}): rule dropped`,
-          source: `row ${i + 2}`,
-          type: "unsupported_content",
-        });
-      } else {
-        rrule = cleaned;
-      }
+    const { problem, rrule } = readRepeat(get(row, "repeat"), { scheduledStart, status });
+    if (problem) {
+      warnings.push({
+        message: `Row ${i + 2} has ${problem}`,
+        source: `row ${i + 2}`,
+        type: "unsupported_content",
+      });
     }
 
     pages.push({
@@ -659,13 +615,14 @@ export function applyMappings(
       folderKey,
       imageRefs: [],
       priority,
-      reminderMinutes,
+      reminderMinutes: parseReminders(get(row, "reminder")),
       rrule,
       scheduledEnd,
       scheduledStart,
       sourceId,
       sourceParentId,
       status,
+      subtitle: get(row, "subtitle") || null,
       tags,
       title,
       updatedAt: updatedAt ?? effectiveCompletedAt ?? createdAt,

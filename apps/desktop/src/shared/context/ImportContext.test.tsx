@@ -39,6 +39,7 @@ function item(overrides: Partial<ImportBatchItem> = {}): ImportBatchItem {
     sourceId: null,
     sourceParentId: null,
     status: "not_started",
+    subtitle: null,
     tags: [],
     title: "Imported",
     updatedAt: null,

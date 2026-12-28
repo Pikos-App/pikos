@@ -933,6 +933,44 @@ describe("parseFrontmatter status/priority casing", () => {
 
 // Bodies with `---` and CRLF inputs round-trip; frontmatter with no closing fence must not crash.
 
+describe("parseMarkdownVault repeat, reminders and done time", () => {
+  function onlyPage(frontmatter: string) {
+    const plan = parseMarkdownVault([
+      { content: `---\n${frontmatter}\n---\nBody`, path: "Note.md" },
+    ]);
+    return { page: plan.pages[0]!, warnings: plan.warnings.map((w) => w.message) };
+  }
+
+  it("drops a rule on a page with no date, and says so", () => {
+    const { page, warnings } = onlyPage('repeat: "FREQ=DAILY"');
+
+    expect(page.rrule).toBeNull();
+    expect(warnings).toEqual(["Has a repeat rule but no start or due date: rule dropped"]);
+  });
+
+  it("drops a rule it can't read, and says so", () => {
+    const { page, warnings } = onlyPage("due: 2026-06-01\nrepeat: every week");
+
+    expect(page.rrule).toBeNull();
+    expect(warnings).toEqual(["Has a repeat rule Pikos can’t read (every week): rule dropped"]);
+  });
+
+  it("keeps a done page a one-off, as a past occurrence", () => {
+    const { page, warnings } = onlyPage("due: 2026-06-01\nrepeat: FREQ=DAILY\nstatus: done");
+
+    expect(page.rrule).toBeNull();
+    expect(warnings).toEqual([]);
+  });
+
+  it("gives an open page no done time", () => {
+    expect(onlyPage("completed: 2026-06-01").page.completedAt).toBeNull();
+  });
+
+  it("ignores a reminder that isn't a lead time", () => {
+    expect(onlyPage("reminder: tomorrow").page.reminderMinutes).toEqual([]);
+  });
+});
+
 describe("parseFrontmatter robustness", () => {
   it("handles CRLF line endings", () => {
     const raw = "---\r\nstatus: done\r\npriority: 2\r\n---\r\nBody";

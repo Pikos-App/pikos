@@ -245,6 +245,9 @@ pub async fn plan_markdown_export(
         titles.insert(id, title);
     }
 
+    let rrules = repeat_rules(pool, None).await?;
+    let reminders = reminder_cells(pool, None).await?;
+
     let mut claimed = HashSet::new();
     let mut plan = Vec::with_capacity(rows.len());
     for (position, row) in rows.iter().enumerate() {
@@ -257,7 +260,14 @@ pub async fn plan_markdown_export(
                 .map(|n| sanitize_filename(n))
                 .unwrap_or_else(|| "Uncategorized".to_string())
         });
-        let mut page = markdown_page(row, &id, directory, &titles)?;
+        let mut page = markdown_page(
+            row,
+            &id,
+            directory,
+            &titles,
+            rrules.get(&id).map(String::as_str),
+            reminders.get(&id).map(String::as_str),
+        )?;
         page.path = unclaimed_path(&page.path, &mut claimed);
         plan.push(page);
     }
@@ -309,14 +319,24 @@ pub async fn plan_markdown_page(
         Err(_) => HashMap::new(),
     };
 
-    Ok(Some(markdown_page(&row, page_id, None, &titles)?))
+    let rrules = repeat_rules(pool, Some(page_id)).await?;
+    let reminders = reminder_cells(pool, Some(page_id)).await?;
+
+    Ok(Some(markdown_page(
+        &row,
+        page_id,
+        None,
+        &titles,
+        rrules.get(page_id).map(String::as_str),
+        reminders.get(page_id).map(String::as_str),
+    )?))
 }
 
 fn markdown_columns() -> String {
     let body = crate::page_chunks::body_sql("p.id");
     format!(
-        "id, folder_id, title, {body} AS body, status, priority, tags, \
-         scheduled_start, scheduled_end, created_at, updated_at"
+        "id, folder_id, title, subtitle, {body} AS body, status, priority, tags, \
+         scheduled_start, scheduled_end, completed_at, created_at, updated_at"
     )
 }
 
@@ -325,14 +345,18 @@ fn markdown_page(
     id: &str,
     directory: Option<String>,
     titles: &HashMap<String, String>,
+    repeat: Option<&str>,
+    reminder: Option<&str>,
 ) -> AppResult<MarkdownPage> {
     let title: String = column(row, id, "title")?;
+    let subtitle = nullable(row, id, "subtitle")?;
     let content: String = column(row, id, "body")?;
     let status: String = column(row, id, "status")?;
     let priority: i64 = column(row, id, "priority")?;
     let tags: String = column(row, id, "tags")?;
     let scheduled_start = nullable(row, id, "scheduled_start")?;
     let scheduled_end = nullable(row, id, "scheduled_end")?;
+    let completed_at = nullable(row, id, "completed_at")?;
     let created_at: String = column(row, id, "created_at")?;
     let updated_at: String = column(row, id, "updated_at")?;
 
@@ -357,16 +381,20 @@ fn markdown_page(
         sanitize_filename(&title)
     };
 
-    let frontmatter = build_frontmatter(
-        &title,
-        &status,
+    let frontmatter = build_frontmatter(&Frontmatter {
+        title: &title,
+        subtitle: subtitle.as_deref(),
+        status: &status,
         priority,
-        &tags,
-        scheduled_start.as_deref(),
-        scheduled_end.as_deref(),
-        &created_at,
-        &updated_at,
-    );
+        tags: &tags,
+        scheduled_start: scheduled_start.as_deref(),
+        scheduled_end: scheduled_end.as_deref(),
+        repeat,
+        reminder,
+        completed_at: completed_at.as_deref(),
+        created_at: &created_at,
+        updated_at: &updated_at,
+    });
 
     Ok(MarkdownPage {
         id: id.to_string(),
@@ -558,30 +586,41 @@ pub fn sanitize_filename(name: &str) -> String {
         .to_string()
 }
 
-/// Build a Markdown page's YAML frontmatter block. Default status
-/// (`not_started`) and zero priority are omitted; tags come from a JSON array
-/// string; `"` is escaped in quoted values. Always ends with the `---\n\n`
+/// What [`build_frontmatter`] writes about a page.
+pub struct Frontmatter<'a> {
+    pub title: &'a str,
+    pub subtitle: Option<&'a str>,
+    pub status: &'a str,
+    pub priority: i64,
+    /// A JSON array, as stored.
+    pub tags: &'a str,
+    pub scheduled_start: Option<&'a str>,
+    pub scheduled_end: Option<&'a str>,
+    /// The repeat rule, bare.
+    pub repeat: Option<&'a str>,
+    /// As [`reminder_cells`] spells them.
+    pub reminder: Option<&'a str>,
+    pub completed_at: Option<&'a str>,
+    pub created_at: &'a str,
+    pub updated_at: &'a str,
+}
+
+/// Build a Markdown page's YAML frontmatter block. Default status (`not_started`), zero
+/// priority and anything the page hasn't got are omitted. Always ends with the `---\n\n`
 /// separator so the caller can concatenate the body directly.
-#[allow(clippy::too_many_arguments)]
-pub fn build_frontmatter(
-    title: &str,
-    status: &str,
-    priority: i64,
-    tags: &str,
-    scheduled_start: Option<&str>,
-    scheduled_end: Option<&str>,
-    created_at: &str,
-    updated_at: &str,
-) -> String {
+pub fn build_frontmatter(page: &Frontmatter) -> String {
     let mut frontmatter = String::from("---\n");
-    frontmatter.push_str(&format!("title: {}\n", yaml_quoted(title)));
-    if status != "not_started" {
-        frontmatter.push_str(&format!("status: {}\n", status));
+    frontmatter.push_str(&format!("title: {}\n", yaml_quoted(page.title)));
+    if let Some(subtitle) = page.subtitle {
+        frontmatter.push_str(&format!("subtitle: {}\n", yaml_quoted(subtitle)));
     }
-    if priority != 0 {
-        frontmatter.push_str(&format!("priority: {}\n", priority));
+    if page.status != "not_started" {
+        frontmatter.push_str(&format!("status: {}\n", page.status));
     }
-    if let Ok(tag_list) = serde_json::from_str::<Vec<String>>(tags) {
+    if page.priority != 0 {
+        frontmatter.push_str(&format!("priority: {}\n", page.priority));
+    }
+    if let Ok(tag_list) = serde_json::from_str::<Vec<String>>(page.tags) {
         if !tag_list.is_empty() {
             frontmatter.push_str("tags:\n");
             for tag in &tag_list {
@@ -589,22 +628,36 @@ pub fn build_frontmatter(
             }
         }
     }
-    if let Some(start) = scheduled_start {
+    if let Some(start) = page.scheduled_start {
         frontmatter.push_str(&format!("scheduled_start: \"{}\"\n", start));
     }
-    if let Some(end) = scheduled_end {
+    if let Some(end) = page.scheduled_end {
         frontmatter.push_str(&format!("scheduled_end: \"{}\"\n", end));
     }
-    frontmatter.push_str(&format!("created: \"{}\"\n", created_at));
-    frontmatter.push_str(&format!("updated: \"{}\"\n", updated_at));
+    if let Some(repeat) = page.repeat {
+        frontmatter.push_str(&format!("repeat: {}\n", yaml_quoted(repeat)));
+    }
+    if let Some(reminder) = page.reminder {
+        frontmatter.push_str(&format!("reminder: \"{}\"\n", reminder));
+    }
+    if let Some(completed) = page.completed_at {
+        frontmatter.push_str(&format!("completed: \"{}\"\n", completed));
+    }
+    frontmatter.push_str(&format!("created: \"{}\"\n", page.created_at));
+    frontmatter.push_str(&format!("updated: \"{}\"\n", page.updated_at));
     frontmatter.push_str("---\n\n");
     frontmatter
 }
 
 /// `s` as a double-quoted YAML scalar, where a backslash starts an escape and so has to be
-/// escaped itself, before the quotes are.
+/// escaped itself, before the rest are. A subtitle can hold a line break, which the importer
+/// reads one line at a time.
 fn yaml_quoted(s: &str) -> String {
-    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+    let escaped = s
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n");
+    format!("\"{escaped}\"")
 }
 
 /// Convert a page's stored ProseMirror JSON `content` to a Markdown body, naming each linked
@@ -635,6 +688,54 @@ fn reminder_duration(minutes_before: i64) -> String {
     }
 }
 
+/// Each page's repeat rule, or `only_page`'s alone. Stored bare, as the importer wants it.
+async fn repeat_rules(
+    pool: &sqlx::SqlitePool,
+    only_page: Option<&str>,
+) -> AppResult<HashMap<String, String>> {
+    let rules = sqlx::query_as::<_, (String, String)>(
+        "SELECT page_id, rrule FROM page_recurrence_rules WHERE ?1 IS NULL OR page_id = ?1",
+    )
+    .bind(only_page)
+    .fetch_all(pool)
+    .await
+    .at_step("reading the repeat rules")?;
+
+    Ok(rules.into_iter().collect())
+}
+
+/// Each page's reminders, or `only_page`'s alone, soonest first and joined by `;`: the importer
+/// splits on `,` too, but that would put a CSV cell in quotes.
+///
+/// The negative sentinels, no reminders and the day before, have no ISO-8601 duration, so a page
+/// with one exports none and imports with the global default, the nearest match.
+async fn reminder_cells(
+    pool: &sqlx::SqlitePool,
+    only_page: Option<&str>,
+) -> AppResult<HashMap<String, String>> {
+    let reminders = sqlx::query_as::<_, (String, i64)>(
+        "SELECT page_id, minutes_before FROM page_reminders \
+         WHERE minutes_before >= 0 AND (?1 IS NULL OR page_id = ?1) ORDER BY minutes_before ASC",
+    )
+    .bind(only_page)
+    .fetch_all(pool)
+    .await
+    .at_step("reading the reminders")?;
+
+    let mut durations: HashMap<String, Vec<String>> = HashMap::new();
+    for (page_id, minutes_before) in reminders {
+        durations
+            .entry(page_id)
+            .or_default()
+            .push(reminder_duration(minutes_before));
+    }
+
+    Ok(durations
+        .into_iter()
+        .map(|(page_id, each)| (page_id, each.join(";")))
+        .collect())
+}
+
 fn csv_field(s: &str) -> String {
     if s.contains(',') || s.contains('\n') || s.contains('"') {
         format!("\"{}\"", s.replace('"', "\"\""))
@@ -656,32 +757,12 @@ pub async fn build_export_csv(pool: &sqlx::SqlitePool, include_synced: bool) -> 
             .into_iter()
             .collect();
 
-    // Read once and keyed by page rather than joined: one rule per page, any number of reminders.
-    let rrules: HashMap<String, String> =
-        sqlx::query_as::<_, (String, String)>("SELECT page_id, rrule FROM page_recurrence_rules")
-            .fetch_all(pool)
-            .await
-            .at_step("reading the repeat rules")?
-            .into_iter()
-            .collect();
-
-    // The `-1` sentinel means "no reminders", which no ISO-8601 duration can say. The empty
-    // cell reads on import as the global default, the nearest match.
-    let mut reminders: HashMap<String, Vec<i64>> = HashMap::new();
-    for (page_id, minutes_before) in sqlx::query_as::<_, (String, i64)>(
-        "SELECT page_id, minutes_before FROM page_reminders \
-         WHERE minutes_before >= 0 ORDER BY minutes_before ASC",
-    )
-    .fetch_all(pool)
-    .await
-    .at_step("reading the reminders")?
-    {
-        reminders.entry(page_id).or_default().push(minutes_before);
-    }
+    let rrules = repeat_rules(pool, None).await?;
+    let reminders = reminder_cells(pool, None).await?;
 
     let pages = fetch_export_pages(
         pool,
-        "id, folder_id, title, content_text, status, priority, tags, \
+        "id, folder_id, title, subtitle, content_text, status, priority, tags, \
          scheduled_start, scheduled_end, created_at, updated_at, completed_at",
         include_synced,
     )
@@ -689,11 +770,12 @@ pub async fn build_export_csv(pool: &sqlx::SqlitePool, include_synced: bool) -> 
     .at_step("reading the pages")?;
 
     let mut out = String::new();
-    out.push_str("Title,Content,Folder,Status,Priority,Tags,Start Date,End Date,Repeat,Reminder,Created At,Updated At,Completed At\n");
+    out.push_str("Title,Subtitle,Content,Folder,Status,Priority,Tags,Start Date,End Date,Repeat,Reminder,Created At,Updated At,Completed At\n");
 
     for (position, row) in pages.iter().enumerate() {
         let id = page_id(row, position)?;
         let title: String = column(row, &id, "title")?;
+        let subtitle = nullable(row, &id, "subtitle")?;
         let content_text: String = column(row, &id, "content_text")?;
         let status: String = column(row, &id, "status")?;
         let priority: i64 = column(row, &id, "priority")?;
@@ -715,21 +797,12 @@ pub async fn build_export_csv(pool: &sqlx::SqlitePool, include_synced: bool) -> 
             .map(|list| list.join(", "))
             .unwrap_or_default();
 
-        // Stored bare, as the importer wants it, so it goes out verbatim.
-        let repeat = rrules.get(&id).cloned().unwrap_or_default();
-        // `;` not `,`: the importer splits on either, and it keeps the cell out of the quoting path.
-        let reminder = reminders
-            .get(&id)
-            .map(|mins| {
-                mins.iter()
-                    .map(|m| reminder_duration(*m))
-                    .collect::<Vec<_>>()
-                    .join(";")
-            })
-            .unwrap_or_default();
+        let repeat = rrules.get(&id).map_or("", String::as_str);
+        let reminder = reminders.get(&id).map_or("", String::as_str);
 
         let fields = [
             csv_field(&title),
+            csv_field(subtitle.as_deref().unwrap_or("")),
             csv_field(&content_text),
             csv_field(&folder_name),
             csv_field(&status),
@@ -737,8 +810,8 @@ pub async fn build_export_csv(pool: &sqlx::SqlitePool, include_synced: bool) -> 
             csv_field(&tag_str),
             csv_field(scheduled_start.as_deref().unwrap_or("")),
             csv_field(scheduled_end.as_deref().unwrap_or("")),
-            csv_field(&repeat),
-            csv_field(&reminder),
+            csv_field(repeat),
+            csv_field(reminder),
             csv_field(&created_at),
             csv_field(&updated_at),
             csv_field(completed_at.as_deref().unwrap_or("")),
