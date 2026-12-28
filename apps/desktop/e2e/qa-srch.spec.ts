@@ -375,6 +375,12 @@ appTest(
         await run("Hide calendar");
         await expect(editor).toBeVisible();
       },
+      Skip: async () => {
+        await run("Skip");
+        await expect(app.getByRole("button", { exact: true, name: "Reopen" })).toBeVisible();
+        await run("Complete or reopen");
+        await expect(app.getByRole("button", { exact: true, name: "Complete" })).toBeVisible();
+      },
       "Taller calendar hours": async () => {
         const { after, before } = await calendarHoursAfter("Taller calendar hours");
         expect(after).toBeGreaterThan(before);
