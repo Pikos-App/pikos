@@ -198,7 +198,7 @@ describe("the native menu", () => {
     const { unmount } = renderHook(() => useMenuEvents());
     const pageItems = /const PAGE_ITEMS[^=]*= \[([\s\S]*?)\];/.exec(MENU_RS)?.[1] ?? "";
     const ids = [...pageItems.matchAll(/\("([a-z_]+)"/g)].map(([, id = ""]) => id);
-    expect(ids).toHaveLength(5);
+    expect(ids).toHaveLength(6);
 
     for (const id of [...ids, "new_folder"]) {
       expect(isScreenMenuId(id), `${id} is a screen's item`).toBe(true);
