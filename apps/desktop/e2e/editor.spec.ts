@@ -147,7 +147,10 @@ for (const colorScheme of ["light", "dark"] as const) {
   appTest(
     `the cursor beside a divider is the text cursor's colour in ${colorScheme}`,
     async ({ app }) => {
-      await app.emulateMedia({ colorScheme });
+      // Set rather than emulated: on Linux, where CI runs, Pikos doesn't follow the system's theme.
+      await app.evaluate((name) => localStorage.setItem("pikos-theme", name), colorScheme);
+      await app.reload();
+      await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
       await expect(app.locator("html.dark")).toHaveCount(colorScheme === "dark" ? 1 : 0);
       await quickAdd(app, "divider cursor test");
       const editor = await openEditorForPage(app, "divider cursor test");
