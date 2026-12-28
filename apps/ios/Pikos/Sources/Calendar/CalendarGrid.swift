@@ -885,7 +885,7 @@ private struct MarkRing: ViewModifier {
         var body: some View {
             RoundedRectangle(cornerRadius: 4, style: .continuous)
                 .strokeBorder(.interactivePrimary.opacity(0.65), lineWidth: 2)
-                .keyframeAnimator(initialValue: Pulse(), trigger: hasAppeared) { ring, pulse in
+                .keyframeAnimator(initialValue: Pulse(), trigger: hasAppeared) { [reduceMotion] ring, pulse in
                     ring.opacity(pulse.opacity).scaleEffect(reduceMotion ? 1 : pulse.scale)
                 } keyframes: { _ in
                     KeyframeTrack(\.opacity) {
