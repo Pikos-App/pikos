@@ -11,7 +11,7 @@ private let log = Logger(subsystem: "app.pikos", category: "editor")
 /// A photo from the page in iOS's own viewer, which grows out of the photo's place in the document and
 /// goes back there. The viewer brings the zoom, the swipe down to close, and share and save.
 @MainActor
-final class PhotoViewer: NSObject, QLPreviewControllerDataSource, QLPreviewControllerDelegate {
+final class PhotoViewer: NSObject, QLPreviewControllerDataSource, @preconcurrency QLPreviewControllerDelegate {
     /// The viewer animates from a view, and a photo in the document isn't one, so a copy of it lies over
     /// its place while the viewer is open.
     private let standIn: UIImageView
