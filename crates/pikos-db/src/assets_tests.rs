@@ -3,6 +3,9 @@ use std::path::{Path, PathBuf};
 
 use super::{asset_paths_in, pikos_file_name, referenced_asset_paths, resolve_asset_path};
 use crate::backups::{backups_dir, snapshot_workspace};
+use crate::replica::apply::apply;
+use crate::replica::build::{build, pending};
+use crate::replica::two_devices::device;
 use crate::*;
 
 fn page_with_images(title: &str, srcs: &[&str]) -> NewPage {
@@ -54,7 +57,7 @@ async fn images_on_live_and_trashed_pages_are_referenced_and_a_deleted_pages_are
     assert_eq!(found, set(&["assets/live.png", "assets/trashed.png"]));
 }
 
-// qa: EDIT-24:3
+// qa: EDIT-24:5
 #[tokio::test]
 async fn an_image_only_a_backup_still_refers_to_is_referenced() {
     let dir = std::env::temp_dir().join(format!("pkos_assets_{}", uuid::Uuid::new_v4()));
@@ -78,6 +81,32 @@ async fn an_image_only_a_backup_still_refers_to_is_referenced() {
     assert_eq!(found, set(&["assets/old.png"]));
     pool.close().await;
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+// qa: EDIT-24:5
+#[tokio::test]
+async fn an_image_only_a_page_sync_is_holding_shows_is_referenced() {
+    let phone = device().await;
+    let mac = device().await;
+    create_page_impl(&phone, page_with_images("Lisbon", &["assets/harbour.png"]))
+        .await
+        .unwrap();
+    let mut names = pending(&phone, 1_000).await.unwrap();
+    names.retain(|name| name.entity == pikos_replica::Entity::Body);
+    let bodies: Vec<_> = build(&phone, &names)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|b| (b.name, b.fields))
+        .collect();
+    let held = apply(&mac, &bodies).await.unwrap().held;
+    assert_eq!(held, 1);
+
+    let found = referenced_asset_paths(&mac, "/nowhere/workspace.sqlite")
+        .await
+        .unwrap();
+
+    assert_eq!(found, set(&["assets/harbour.png"]));
 }
 
 #[test]

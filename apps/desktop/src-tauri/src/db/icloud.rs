@@ -431,6 +431,7 @@ async fn dispatch(op: &str, input: &[u8]) -> Result<serde_json::Value, Failed> {
             pikos_db::replica::fetch_finished(pool)
                 .await
                 .map_err(failed)?;
+            super::assets::FETCH_CAUGHT_UP.notify_one();
             Ok(serde_json::Value::Null)
         }
         Request::HeldFor {} => {

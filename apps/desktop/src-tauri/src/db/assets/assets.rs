@@ -10,6 +10,7 @@ use std::time::{Duration, SystemTime};
 
 use sqlx::SqlitePool;
 use tauri::Manager;
+use tokio::sync::Notify;
 
 use crate::error::{AppError, AppResult};
 
@@ -140,6 +141,9 @@ async fn save_bytes_into_dir(assets_dir: &Path, data: Vec<u8>, ext: &str) -> App
 /// leaves an image no page names yet.
 const UNREFERENCED_GRACE: Duration = Duration::from_secs(24 * 60 * 60);
 
+/// Told by iCloud sync each time a fetch has finished and everything it brought is applied.
+pub(crate) static FETCH_CAUGHT_UP: Notify = Notify::const_new();
+
 /// Collects in the background for the workspace just opened, if it is the one beside the app's
 /// assets folder. Any other file, such as a bench or e2e scratch workspace, shares the folder
 /// without sharing its pages, so collecting from it would remove the real workspace's images.
@@ -161,7 +165,9 @@ pub(crate) fn collect_after_launch(
 
     tauri::async_runtime::spawn(async move {
         let assets_dir = app_data.join(ASSET_DIR);
-        match collect_unreferenced(&pool, &workspace_path, &assets_dir, SystemTime::now()).await {
+        let collected =
+            collect_once_caught_up(&pool, &workspace_path, &assets_dir, &FETCH_CAUGHT_UP).await;
+        match collected {
             Ok(0) => {}
             Ok(removed) => log::info!("assets: removed {removed} image(s) no page refers to"),
             Err(e) => log::warn!(
@@ -172,13 +178,29 @@ pub(crate) fn collect_after_launch(
     });
 }
 
-/// Removes the images in `assets_dir` that no page, trashed page or backup of the workspace
-/// refers to, and returns how many went. Only files named as [`save_asset`] names them are
-/// touched, and none written within [`UNREFERENCED_GRACE`].
+/// [`collect_unreferenced`], after the launch's first full fetch if the workspace syncs. Another
+/// device's edit can bring back an image no page here shows, and iCloud never sends an image to a
+/// device twice, so one removed before that edit arrives shows broken for good. Paused sync waits
+/// too, since turning it back on brings the same edits.
+async fn collect_once_caught_up(
+    pool: &SqlitePool,
+    workspace_path: &str,
+    assets_dir: &Path,
+    caught_up: &Notify,
+) -> AppResult<usize> {
+    let syncs = pikos_db::replica::meta(pool).await?.started;
+    if syncs {
+        caught_up.notified().await;
+    }
+
+    collect_unreferenced(pool, workspace_path, assets_dir, SystemTime::now()).await
+}
+
+/// Removes the images in `assets_dir` that no page, trashed page, page held by sync or backup of
+/// the workspace refers to, and returns how many went. Only files named as [`save_asset`] names
+/// them are touched, and none written within [`UNREFERENCED_GRACE`].
 ///
-/// The one place an image is deleted. Once iCloud sync exists it may run only after synced
-/// content has converged, since a page held on another device can still refer to an image no page
-/// here does, and it never deletes the cloud copy.
+/// The one place an image is deleted. It never deletes the cloud copy.
 pub(crate) async fn collect_unreferenced(
     pool: &SqlitePool,
     workspace_path: &str,

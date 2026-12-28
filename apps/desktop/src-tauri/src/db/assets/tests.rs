@@ -182,7 +182,7 @@ async fn page_showing(pool: &SqlitePool, title: &str, src: &str) -> String {
 
 const LONG_AGO: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
-// qa: EDIT-24:3
+// qa: EDIT-24:5
 #[tokio::test]
 async fn an_image_no_page_refers_to_is_removed_and_one_a_page_or_the_trash_refers_to_is_kept() {
     let dir = unique_tmp_dir();
@@ -218,7 +218,7 @@ async fn an_image_no_page_refers_to_is_removed_and_one_a_page_or_the_trash_refer
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-// qa: EDIT-24:3
+// qa: EDIT-24:5
 #[tokio::test]
 async fn a_new_image_and_a_file_pikos_did_not_name_are_kept_though_no_page_refers_to_them() {
     let dir = unique_tmp_dir();
@@ -236,5 +236,91 @@ async fn a_new_image_and_a_file_pikos_did_not_name_are_kept_though_no_page_refer
     assert_eq!(removed, 0);
     assert!(assets_dir.join(&just_pasted).exists());
     assert!(assets_dir.join("notes.txt").exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+async fn deliver(from: &SqlitePool, to: &SqlitePool) {
+    use pikos_db::replica::{apply, build};
+
+    let names = build::pending(from, 1_000).await.unwrap();
+    let built = build::build(from, &names).await.unwrap();
+    let records: Vec<_> = built
+        .iter()
+        .map(|b| (b.name.clone(), b.fields.clone()))
+        .collect();
+    apply::apply(to, &records).await.unwrap();
+    let sent: Vec<_> = built.iter().map(|b| (b.name.clone(), b.clock)).collect();
+    build::sent(from, &sent).await.unwrap();
+}
+
+async fn set_content(pool: &SqlitePool, page: &str, content: String) {
+    let updates = pikos_db::PageUpdate {
+        content: Some(content),
+        ..Default::default()
+    };
+    pikos_db::update_page_impl(pool, page.into(), updates)
+        .await
+        .unwrap();
+}
+
+// qa: EDIT-24:5
+#[tokio::test]
+async fn an_image_another_devices_unfetched_edit_still_shows_survives_the_launch_cleanup() {
+    let dir = unique_tmp_dir();
+    let assets_dir = dir.join("assets");
+    std::fs::create_dir_all(&assets_dir).unwrap();
+    let workspace = dir.join("workspace.sqlite").to_string_lossy().to_string();
+    let mac = pikos_db::test_pool().await;
+    let phone = pikos_db::test_pool().await;
+    pikos_db::replica::start(&mac).await.unwrap();
+    pikos_db::replica::start(&phone).await.unwrap();
+    let image = image_file(&assets_dir, LONG_AGO);
+    let orphan = image_file(&assets_dir, LONG_AGO);
+    let src = format!("assets/{image}");
+    let page = page_showing(&mac, "Lisbon", &src).await;
+    deliver(&mac, &phone).await;
+    set_content(&mac, &page, r#"{"type":"doc","content":[]}"#.into()).await;
+    let edited_on_phone = serde_json::json!({
+        "type": "doc",
+        "content": [
+            { "type": "image", "attrs": { "src": src } },
+            { "type": "paragraph", "content": [{ "type": "text", "text": "The harbour" }] }
+        ]
+    });
+    set_content(&phone, &page, edited_on_phone.to_string()).await;
+    let caught_up = Notify::new();
+
+    let mut cleanup = Box::pin(collect_once_caught_up(
+        &mac,
+        &workspace,
+        &assets_dir,
+        &caught_up,
+    ));
+    let before_fetch = tokio::time::timeout(Duration::from_millis(200), &mut cleanup).await;
+    assert!(before_fetch.is_err(), "collected before the first fetch");
+    deliver(&phone, &mac).await;
+    caught_up.notify_one();
+    let removed = cleanup.await.unwrap();
+
+    assert_eq!(removed, 1);
+    assert!(assets_dir.join(&image).exists());
+    assert!(!assets_dir.join(&orphan).exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn a_workspace_that_never_synced_is_cleaned_up_without_waiting() {
+    let dir = unique_tmp_dir();
+    let assets_dir = dir.join("assets");
+    std::fs::create_dir_all(&assets_dir).unwrap();
+    let workspace = dir.join("workspace.sqlite").to_string_lossy().to_string();
+    let pool = pikos_db::test_pool().await;
+    image_file(&assets_dir, LONG_AGO);
+
+    let removed = collect_once_caught_up(&pool, &workspace, &assets_dir, &Notify::new())
+        .await
+        .unwrap();
+
+    assert_eq!(removed, 1);
     let _ = std::fs::remove_dir_all(&dir);
 }

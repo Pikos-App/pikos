@@ -86,8 +86,28 @@ pub async fn asset_paths_in(pool: &SqlitePool) -> AppResult<HashSet<String>> {
     };
     let bodies: Vec<String> = sqlx::query_scalar(sql).fetch_all(pool).await?;
 
+    Ok(asset_paths_of(&bodies))
+}
+
+/// The stored path of every image shown by a page body sync is holding back, which no page here
+/// has yet. Every text field is read, not only a body's, since a held record can be of a newer
+/// Pikos's shape.
+async fn held_asset_paths(pool: &SqlitePool) -> AppResult<HashSet<String>> {
+    let texts: Vec<String> = sqlx::query_scalar(
+        "SELECT json_extract(field.value, '$.t')
+         FROM replica_pen, json_each(replica_pen.record) AS field
+         WHERE field.type = 'object'
+           AND instr(json_extract(field.value, '$.t'), '\"image\"') > 0",
+    )
+    .fetch_all(pool)
+    .await?;
+
+    Ok(asset_paths_of(&texts))
+}
+
+fn asset_paths_of(bodies: &[String]) -> HashSet<String> {
     let mut paths = Vec::new();
-    for body in &bodies {
+    for body in bodies {
         match serde_json::from_str::<serde_json::Value>(body) {
             Ok(serde_json::Value::Array(blocks)) => {
                 for block in &blocks {
@@ -99,17 +119,19 @@ pub async fn asset_paths_in(pool: &SqlitePool) -> AppResult<HashSet<String>> {
         }
     }
 
-    Ok(paths.into_iter().collect())
+    paths.into_iter().collect()
 }
 
-/// [`asset_paths_in`] for the open workspace and every backup beside it. A backup can be restored
-/// from Settings, and a restore that brought back pages whose images were removed meanwhile would
-/// show them broken. A backup that won't open is skipped rather than failing the whole read.
+/// [`asset_paths_in`] for the open workspace, the pages sync is holding for it, and every backup
+/// beside it. A backup can be restored from Settings, and a restore that brought back pages whose
+/// images were removed meanwhile would show them broken. A backup that won't open is skipped rather
+/// than failing the whole read.
 pub async fn referenced_asset_paths(
     pool: &SqlitePool,
     workspace_path: &str,
 ) -> AppResult<HashSet<String>> {
     let mut paths = asset_paths_in(pool).await?;
+    paths.extend(held_asset_paths(pool).await?);
 
     let dir = backups_dir(workspace_path);
     for backup in list_backups(workspace_path)? {
