@@ -9,10 +9,10 @@ import {
   toggledStatus,
 } from "@pikos/core";
 import { CalendarOff, CalendarX, Check, Minus, Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 import { PageMetadataChips } from "@/shared/components/PageMetadataChips";
+import { QuickAddInput } from "@/shared/components/QuickAddInput";
 import { SyncedEventDetails } from "@/shared/components/SyncedEventDetails";
 import { SyncedLockHint } from "@/shared/components/SyncedLockHint";
 import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
@@ -23,8 +23,8 @@ import { usePageDateChange } from "@/shared/hooks/usePageDateChange";
 import { useRecurringStatusToggle } from "@/shared/hooks/useRecurringStatusToggle";
 import { useKeyboardScope } from "@/shared/keyboard/useKeyboard";
 
+import { useBlockTitle } from "../hooks/useBlockTitle";
 import { useRecurringActions } from "../hooks/useRecurringActions";
-import { blockTitleEdit } from "../utils/blockTitleEdit";
 import { occurrenceDeleteLabel } from "../utils/occurrenceDeleteLabel";
 import {
   BLOCK_ACTION_ICON_SIZE,
@@ -35,6 +35,9 @@ import {
   BlockPopoverFooter,
   BlockPopoverLayout,
 } from "./BlockPopoverParts";
+/** The popover's ground is the chip grey itself, so a tag's or a folder's pill takes a darker one. */
+const TYPED_TITLE_CLASS = cn(BLOCK_POPOVER_TITLE_CLASS, "[--surface-chip:var(--surface-active)]");
+
 interface PageBlockPopoverProps {
   page: PageSummary;
   onClose?: () => void;
@@ -60,21 +63,7 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
 
   useKeyboardScope("modal");
 
-  const [titleValue, setTitleValue] = useState(page.title);
-  const [openingTitle] = useState(page.title);
-  // Enter commits and closes, and the blur that follows reads either the typed text
-  // or the title it became; neither may commit again and create a second repeat.
-  const committedTitle = useRef<{ title: string; typed: string } | null>(null);
-
-  // Sync every keystroke to the store (debounced) so close paths that skip our blur handler (outside
-  // click, Escape, parent unmount) still see the latest title when checking whether it's untitled.
-  function handleTitleChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const next = e.target.value;
-    setTitleValue(next);
-    if (next !== page.title) {
-      updatePage(page.id, { title: next });
-    }
-  }
+  const title = useBlockTitle(page, handleRecurrenceChange);
 
   const isClosed = !isOpen(page);
 
@@ -82,34 +71,10 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
     togglePageStatus(page, toggledStatus(page));
   }
 
-  function commitTitle(typed: string, emptyTitle: string) {
-    const last = committedTitle.current;
-    const isCommitted = typed === last?.typed || typed === last?.title;
-    if (isCommitted) return;
-
-    const isRenamed = typed !== "" && typed !== openingTitle;
-    if (!isRenamed) {
-      const title = typed || emptyTitle;
-      if (title !== page.title) updatePage(page.id, { title });
-      return;
-    }
-
-    const { patch, rrule } = blockTitleEdit(typed, openingTitle || emptyTitle, page, folders);
-    const title = patch.title ?? typed;
-    committedTitle.current = { title, typed };
-    setTitleValue(title);
-    updatePage(page.id, patch);
-    if (rrule) void handleRecurrenceChange(rrule);
-  }
-
-  function handleTitleBlur(e: React.FocusEvent<HTMLInputElement>) {
-    commitTitle(e.currentTarget.value.trim(), page.title);
-  }
-
   function handleTitleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === "Enter") {
       e.preventDefault();
-      commitTitle(e.currentTarget.value.trim(), "Untitled");
+      title.commitNamed();
       onClose?.();
     }
   }
@@ -164,6 +129,7 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
   const now = useNow();
   const lockedSchedule = locked ? syncedScheduleLabel(page, now) : null;
   const folder = folders.find((f) => f.id === page.folderId);
+  const typedFolderId = title.patch.folderId === undefined ? page.folderId : title.patch.folderId;
   const calendarName = folder?.name ?? "Calendar";
   // A moved occurrence is shaped from its series page, but deleting it dismisses one date.
   const isOccurrence = "originalDate" in page;
@@ -197,23 +163,25 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
         // one page whose title can't be.
         <div className="flex items-center gap-2 pr-[calc(6px*var(--ui-text-scale,1))]">
           <span className={cn(BLOCK_POPOVER_TITLE_CLASS, "min-w-0 flex-1 truncate")}>
-            {titleValue || <span className="text-text-tertiary">Untitled</span>}
+            {page.title || <span className="text-text-tertiary">Untitled</span>}
           </span>
           <SyncedLockHint />
         </div>
       ) : (
-        <input
+        <QuickAddInput
           autoFocus
-          className={BLOCK_POPOVER_TITLE_CLASS}
-          onBlur={handleTitleBlur}
-          onChange={handleTitleChange}
+          folderColor={title.folderColor}
+          onBlur={title.commit}
+          onChange={title.onChange}
           onFocus={(e) => {
             const el = e.currentTarget;
             requestAnimationFrame(() => el.setSelectionRange(el.value.length, el.value.length));
           }}
           onKeyDown={handleTitleKeyDown}
           placeholder="Untitled"
-          value={titleValue}
+          textClassName={TYPED_TITLE_CLASS}
+          tokens={title.tokens}
+          value={title.value}
         />
       )}
 
@@ -270,7 +238,7 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
                     props: {
                       anchorDate: page.scheduledStart ?? null,
                       onChange: (rrule) => void handleRecurrenceChange(rrule),
-                      rrule: recurrenceRule?.rrule ?? null,
+                      rrule: title.rrule ?? recurrenceRule?.rrule ?? null,
                     },
                   },
             ],
@@ -297,7 +265,7 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
                   }
                 : {
                     kind: "folder",
-                    props: { folders, onChange: handleFolderChange, value: page.folderId },
+                    props: { folders, onChange: handleFolderChange, value: typedFolderId },
                   },
             ],
             key: "Folder",
@@ -307,7 +275,10 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
             chips: [
               {
                 kind: "priority",
-                props: { onSelect: handlePriorityChange, priority: page.priority },
+                props: {
+                  onSelect: handlePriorityChange,
+                  priority: title.patch.priority ?? page.priority,
+                },
               },
             ],
             key: "Priority",

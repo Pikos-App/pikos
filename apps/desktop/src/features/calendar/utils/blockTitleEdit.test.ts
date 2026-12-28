@@ -1,7 +1,7 @@
 import type { Folder, PageSummary } from "@pikos/core";
 import { describe, expect, it } from "vitest";
 
-import { blockTitleEdit } from "./blockTitleEdit";
+import { blockTitleEdit, previewTitleEdit } from "./blockTitleEdit";
 
 function makeFolder(id: string, name: string, isExternalCalendar = false): Folder {
   return {
@@ -71,5 +71,29 @@ describe("blockTitleEdit", () => {
 
   it("keeps the opening title when every typed word was a token", () => {
     expect(blockTitleEdit("#work", "Standup", page, folders).patch.title).toBe("Standup");
+  });
+});
+
+describe("previewTitleEdit", () => {
+  const preview = (line: string, typingAt: number | null) =>
+    previewTitleEdit(line, typingAt, "", page, folders);
+
+  it("keeps the word being typed in the title, unread", () => {
+    expect(preview("standup ~wo", 11).patch).toEqual({ title: "standup ~wo" });
+    expect(preview("standup !high ~work", 19).patch).toEqual({
+      priority: 2,
+      title: "standup ~work",
+    });
+  });
+
+  it("reads that word once it's finished", () => {
+    expect(preview("standup ~work", null).patch).toEqual({ folderId: "f-work", title: "standup" });
+  });
+
+  it("keeps a word being typed in the middle of the line", () => {
+    expect(preview("stand #wo up every weekday", 9)).toEqual({
+      patch: { title: "stand #wo up" },
+      rrule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
+    });
   });
 });

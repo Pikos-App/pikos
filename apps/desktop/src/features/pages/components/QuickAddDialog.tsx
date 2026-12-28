@@ -38,6 +38,7 @@ import { KeyboardShortcut } from "@/shared/components/KeyboardShortcut";
 import { Keycap } from "@/shared/components/Keycap";
 import { PageMetadataChips } from "@/shared/components/PageMetadataChips";
 import { propertyChipClass } from "@/shared/components/propertyChip";
+import { QuickAddInput } from "@/shared/components/QuickAddInput";
 import { MOD_KEY_SPOKEN } from "@/shared/constants/platform";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
@@ -54,7 +55,6 @@ import { useQuickAddPlaceholder } from "../hooks/useQuickAddPlaceholder";
 import { type Added, useShowWhereAdded } from "../hooks/useShowWhereAdded";
 import type { QuickAddDraft } from "./quickAddDraft";
 import { forgetQuickAddDraft, keepQuickAddDraft, recentQuickAddDraft } from "./quickAddDraft";
-import { QuickAddInput } from "./QuickAddInput";
 
 const log = createLogger("QuickAddDialog");
 
@@ -585,6 +585,7 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose, ref }: QuickAddDia
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
             ref={inputRef}
+            textClassName="text-2xl"
             tokens={highlightTokens}
             value={inputValue}
           />

@@ -2,6 +2,7 @@ import { CLICK_DELAY } from "@pikos/core";
 import { useEffect, useRef, useState } from "react";
 
 import { useUI } from "@/shared/context/UIContext";
+import { handOverPendingEdits } from "@/shared/pendingWrites";
 
 export interface UseCalendarBlockPopoverOptions {
   /** Opens the popover on mount, or when this later flips to true. */
@@ -61,6 +62,11 @@ export function useCalendarBlockPopover(
   }, []);
 
   function setPopoverOpen(open: boolean) {
+    // A close by Escape or a drag sends the title field no blur, and whoever hears of the close
+    // reads the page's title at once.
+    const isClosing = popoverOpen && !open;
+    if (isClosing) handOverPendingEdits();
+
     setOpen(open);
 
     const isConsumed = !open && opts.autoOpenPopover;

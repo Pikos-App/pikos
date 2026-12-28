@@ -13,6 +13,7 @@ function renderLine(line: string, folderColor: string | null) {
     <QuickAddInput
       folderColor={folderColor}
       onChange={() => {}}
+      textClassName="text-2xl"
       tokens={quickAddHighlightTokens(line, title)}
       value={line}
     />

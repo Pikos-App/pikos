@@ -3,17 +3,20 @@ import { useRef, useState } from "react";
 import type React from "react";
 
 import { cn } from "@/lib/utils";
-import { QuickAddSentence } from "@/shared/components/QuickAddSentence";
+
+import { QuickAddSentence } from "./QuickAddSentence";
 
 interface QuickAddInputProps extends React.ComponentProps<"input"> {
   /** The colour of the folder the text names, which its pill takes; grey when it names none. */
   folderColor: string | null;
+  /** The line's type and padding, which the words drawn behind the input share. */
+  textClassName: string;
   tokens: QuickAddHighlightToken[];
   value: string;
 }
 
 /**
- * The quick-add field, with the words the parser read drawn as pills where they were typed.
+ * A field read as Quick Add reads a line, with the words the parser read drawn as pills where they were typed.
  *
  * An `<input>` can't colour part of its value, so a backdrop draws the same text in spans and the
  * input's own text is transparent over it, keeping its caret and selection. Font, padding and
@@ -27,6 +30,7 @@ export function QuickAddInput({
   onCompositionEnd,
   onCompositionStart,
   onScroll,
+  textClassName,
   tokens,
   value,
   ...inputProps
@@ -40,20 +44,25 @@ export function QuickAddInput({
       {showsBackdrop && (
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 flex items-center overflow-hidden text-2xl whitespace-pre text-foreground"
-          ref={(node) => {
-            backdropRef.current = node;
-            const input = node?.nextElementSibling;
-            if (node && input instanceof HTMLInputElement) node.scrollLeft = input.scrollLeft;
-          }}
+          className={cn("pointer-events-none absolute inset-0 text-foreground", textClassName)}
         >
-          <QuickAddSentence folderColor={folderColor} tokens={tokens} value={value} />
+          <div
+            className="flex h-full items-center overflow-hidden whitespace-pre"
+            ref={(node) => {
+              backdropRef.current = node;
+              const input = node?.parentElement?.nextElementSibling;
+              if (node && input instanceof HTMLInputElement) node.scrollLeft = input.scrollLeft;
+            }}
+          >
+            <QuickAddSentence folderColor={folderColor} tokens={tokens} value={value} />
+          </div>
         </div>
       )}
       <input
         {...inputProps}
         className={cn(
-          "relative w-full bg-transparent text-2xl text-foreground caret-foreground outline-none",
+          "relative w-full bg-transparent text-foreground caret-foreground outline-none",
+          textClassName,
           showsBackdrop && "text-transparent",
           className
         )}

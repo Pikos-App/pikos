@@ -45,3 +45,28 @@ export function blockTitleEdit(
 
   return { patch, rrule: result.type === "recurring" ? result.rrule : null };
 }
+
+/** Stands in for the word being typed: a private-use character, which no rule of the parser reads. */
+const UNFINISHED_WORD = "\uE000";
+
+/**
+ * `blockTitleEdit` for a line still being typed. The word at `typingAt` stays in the title as it is,
+ * so a half-typed "~wo" doesn't pass through every folder it matches on the way to "~work".
+ */
+export function previewTitleEdit(
+  line: string,
+  typingAt: number | null,
+  openingTitle: string,
+  page: PageSummary,
+  folders: Folder[]
+): BlockTitleEdit {
+  if (typingAt === null) return blockTitleEdit(line, openingTitle, page, folders);
+
+  const before = line.slice(0, typingAt).replace(/\S+$/, "");
+  const after = line.slice(typingAt).replace(/^\S+/, "");
+  const word = line.slice(before.length, line.length - after.length);
+  const edit = blockTitleEdit(before + UNFINISHED_WORD + after, openingTitle, page, folders);
+  const title = edit.patch.title?.replace(UNFINISHED_WORD, () => word) ?? "";
+
+  return { ...edit, patch: { ...edit.patch, title } };
+}

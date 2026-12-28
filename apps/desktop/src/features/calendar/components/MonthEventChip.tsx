@@ -5,13 +5,12 @@ import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { SyncSourceIcon } from "@/shared/components/SyncSourceIcon";
 import { RepeatMark, TaskCheckbox } from "@/shared/components/TaskCheckbox";
-import { usePages } from "@/shared/context/PagesContext";
 
 import { useBlockHighlight } from "../hooks/useBlockHighlight";
 import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
 import { useRecurringActions } from "../hooks/useRecurringActions";
+import { useShownBlock } from "../hooks/useShownBlock";
 import { beginDragThreshold } from "../utils/beginDragThreshold";
-import { repeatsPhrase } from "../utils/blockLabel";
 import {
   BLOCK_TIME_TEXT_CLASS,
   CHIP_BASE_CLASSES,
@@ -61,7 +60,7 @@ export function MonthEventChip({
   const { continuesAfter, continuesBefore, isAllDay, page, startDate } = event;
   const { deleteBlock, isVirtual, showsCheckbox, skipBlock, toggleStatus } =
     useRecurringActions(page);
-  const { recurrenceRules } = usePages();
+  const shown = useShownBlock(page, folderColor);
   const { highlightRef, isHighlighted } = useBlockHighlight([page]);
 
   const {
@@ -115,8 +114,8 @@ export function MonthEventChip({
     !isAllDay && !continuesBefore
       ? formatClockTime(startDate.getHours(), startDate.getMinutes())
       : null;
-  const title = page.title || "Untitled";
-  const repeats = repeatsPhrase(page, recurrenceRules);
+  const title = shown.page.title || "Untitled";
+  const repeats = shown.repeats;
   const spokenTitle = timeLabel ? `${title} ${timeLabel}` : title;
   const label = repeats ? `${spokenTitle}, ${repeats}` : spokenTitle;
 
@@ -139,13 +138,13 @@ export function MonthEventChip({
           onMouseDown={(e) => e.stopPropagation()}
           onPointerDown={handlePointerDown}
           ref={highlightRef}
-          style={{ ...chipFolderStyle(folderColor), width }}
+          style={{ ...chipFolderStyle(shown.folderColor), width }}
         >
           {!startShownAbove &&
             (showsCheckbox ? (
               <TaskCheckbox
                 as="span"
-                borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
+                borderColor={shown.folderColor ?? DEFAULT_EVENT_COLOR}
                 onChange={handleCheckboxClick}
                 onSkip={handleCheckboxSkip}
                 size="xs"
@@ -154,7 +153,10 @@ export function MonthEventChip({
             ) : (
               <RepeatMark className={BLOCK_TIME_TEXT_CLASS} size="xs" />
             ))}
-          <span className="min-w-0 truncate text-left">{page.title || "Untitled"}</span>
+          <span className="min-w-0 truncate text-left">{shown.page.title || "Untitled"}</span>
+          {shown.isRepeatTyped && (
+            <RepeatMark className={cn("ml-auto", BLOCK_TIME_TEXT_CLASS)} size="xs" />
+          )}
           <SyncSourceIcon className="ml-auto h-3 w-3 shrink-0" syncState={page.syncState} />
         </button>
       </PopoverTrigger>

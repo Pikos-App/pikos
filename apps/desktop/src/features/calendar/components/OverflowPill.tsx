@@ -10,13 +10,13 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils";
 import { SyncSourceIcon } from "@/shared/components/SyncSourceIcon";
 import { RepeatMark, TaskCheckbox } from "@/shared/components/TaskCheckbox";
-import { usePages } from "@/shared/context/PagesContext";
 
 import { useBlockHighlight } from "../hooks/useBlockHighlight";
 import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
 import { useRecurringActions } from "../hooks/useRecurringActions";
+import { useShownBlock } from "../hooks/useShownBlock";
 import { blockKeys } from "../utils/blockKeys";
-import { repeatsPhrase, timedBlockLabel } from "../utils/blockLabel";
+import { timedBlockLabel } from "../utils/blockLabel";
 import { chipFolderStyle, CLOSED_BLOCK_CLASS } from "../utils/calendarColors";
 import { BlockDeleteShortcut } from "./BlockDeleteShortcut";
 import { BlockPopoverContent } from "./BlockPopoverContent";
@@ -115,9 +115,9 @@ function OverflowRow({ block, folderColor, onOpen }: OverflowRowProps) {
   "use no memo";
 
   const { endDate, page, startDate } = block;
-  const { recurrenceRules } = usePages();
   const { deleteBlock, isVirtual, showsCheckbox, skipBlock, toggleStatus } =
     useRecurringActions(page);
+  const shown = useShownBlock(page, folderColor);
   const {
     handleClick,
     handlePopoverOpenChange,
@@ -127,7 +127,7 @@ function OverflowRow({ block, folderColor, onOpen }: OverflowRowProps) {
   } = useCalendarBlockPopover({ onDoubleClick: () => onOpen(page.id) });
   const isClosed = !isOpen(page);
   const time = formatTimeRange(startDate, endDate);
-  const label = timedBlockLabel(page, startDate, time, repeatsPhrase(page, recurrenceRules));
+  const label = timedBlockLabel(shown.page, startDate, time, shown.repeats);
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLButtonElement>) {
     const isDelete = e.key === "Backspace" && (e.metaKey || e.ctrlKey);
@@ -191,7 +191,7 @@ function OverflowRow({ block, folderColor, onOpen }: OverflowRowProps) {
               {showsCheckbox ? (
                 <TaskCheckbox
                   as="span"
-                  borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
+                  borderColor={shown.folderColor ?? DEFAULT_EVENT_COLOR}
                   onChange={handleCheckboxClick}
                   onSkip={handleCheckboxSkip}
                   size="sm"
@@ -203,12 +203,12 @@ function OverflowRow({ block, folderColor, onOpen }: OverflowRowProps) {
               <span
                 aria-hidden
                 className="w-[3px] shrink-0 self-stretch rounded-full bg-(--event-color)"
-                style={chipFolderStyle(folderColor)}
+                style={chipFolderStyle(shown.folderColor)}
               />
               <span className="type-body-sm min-w-0 flex-1 truncate font-medium! text-foreground">
-                {page.title || "Untitled"}
+                {shown.page.title || "Untitled"}
               </span>
-              {page.isRecurring && showsCheckbox && (
+              {(page.isRecurring || shown.isRepeatTyped) && showsCheckbox && (
                 <Repeat2 aria-hidden className="size-3 shrink-0 text-subtle" strokeWidth={2} />
               )}
               <SyncSourceIcon className="h-3 w-3 shrink-0" syncState={page.syncState} />

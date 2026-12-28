@@ -16,7 +16,11 @@ export function repeatsPhrase(page: PageSummary, rules: PageRecurrenceRule[]): s
   const rule = rules.find((r) => (ruleId ? r.id === ruleId : r.pageId === page.id));
   if (!rule) return "repeats";
 
-  const cadence = rruleToShortLabel(rule.rrule);
+  return cadencePhrase(rule.rrule);
+}
+
+export function cadencePhrase(rrule: string): string {
+  const cadence = rruleToShortLabel(rrule);
   return `repeats ${cadence.charAt(0).toLowerCase()}${cadence.slice(1)}`;
 }
 

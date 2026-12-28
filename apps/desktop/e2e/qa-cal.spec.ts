@@ -846,6 +846,73 @@ appTest(
   }
 );
 
+/** Puts a new page on Wednesday at the hour, its title field open. */
+async function newPageOnWednesday(app: Page, hour: number) {
+  const wednesday = calendarOf(app).getByLabel(/^All-day events, Wednesday /);
+  await centreInView(gutterLabel(app, hour));
+  await app.mouse.click(await centerX(wednesday), (await hourLineY(app, hour)) + INTO_THE_HOUR);
+  const titleInput = app.getByPlaceholder("Untitled");
+  await expect(titleInput).toBeFocused();
+  return titleInput;
+}
+
+appTest(
+  "a block previews what its typed title was read as, and stays put until it's committed",
+  { tag: ["@CAL-44:2"] },
+  async ({ app }) => {
+    await createFolder(app, "Team");
+    await openCalendarMode(app);
+    const title = await newPageOnWednesday(app, 14);
+    const popover = app.getByRole("dialog");
+    const blocks = calendarOf(app).getByRole("button", { name: /^Standup 3pm, 2/ });
+
+    await title.pressSequentially("Standup 3pm ~Team !high every friday");
+    await expect(popover.getByRole("button", { name: /^Repeat: .*Friday/i })).toBeVisible();
+    await expect(popover.getByRole("button", { name: "Folder: Team" })).toBeVisible();
+    await expect(popover.getByRole("button", { name: "Priority: High" })).toBeVisible();
+    await expect(title).toHaveValue("Standup 3pm ~Team !high every friday");
+    for (const word of ["~Team", "!high", "every friday"]) {
+      await expect(popover.locator("[data-token]", { hasText: word })).toBeVisible();
+    }
+
+    await expect(blocks).toHaveCount(1);
+    await expect(blocks).toHaveAccessibleName(/Wednesday.*repeats/);
+    await expect(blocks.getByLabel("Repeat")).toBeVisible();
+
+    await app.keyboard.press("Enter");
+    await expect(blocks).toHaveAccessibleName(/Friday.*repeats/);
+  }
+);
+
+appTest(
+  "every way of closing a block's popover saves the title as it was read",
+  { tag: ["@CAL-44:2"] },
+  async ({ app }) => {
+    await openCalendarMode(app);
+    const closes: [string, number, () => Promise<void>][] = [
+      ["Escape", 10, () => app.keyboard.press("Escape")],
+      ["Outside", 12, () => app.mouse.click(5, 5)],
+      ["Switching", 14, () => app.getByRole("button", { name: "Next week" }).click()],
+      ["Opening", 16, () => app.getByRole("button", { name: "Open page" }).click()],
+    ];
+
+    for (const [name, hour, close] of closes) {
+      await appTest.step(name, async () => {
+        const title = await newPageOnWednesday(app, hour);
+        await title.pressSequentially(`${name} it #work`);
+        await close();
+        await expect(title).toHaveCount(0);
+
+        await flushWrites(app);
+        const pages = await bridgeCall<{ tags: string[]; title: string }[]>(app, "list_pages", {});
+        expect(pages).toContainEqual(
+          expect.objectContaining({ tags: ["work"], title: `${name} it` })
+        );
+      });
+    }
+  }
+);
+
 appTest(
   "the current-time line sits at the time on the grid, and is current back from the editor",
   { tag: ["@CAL-14:3", "@CAL-31"] },

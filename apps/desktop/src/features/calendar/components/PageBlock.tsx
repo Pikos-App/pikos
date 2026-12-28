@@ -15,13 +15,13 @@ import { cn } from "@/lib/utils";
 import { SyncSourceIcon } from "@/shared/components/SyncSourceIcon";
 import { RepeatMark, TaskCheckbox } from "@/shared/components/TaskCheckbox";
 import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
-import { usePages } from "@/shared/context/PagesContext";
 
 import { useBlockHighlight } from "../hooks/useBlockHighlight";
 import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
 import { useRecurringActions } from "../hooks/useRecurringActions";
+import { useShownBlock } from "../hooks/useShownBlock";
 import { beginDragThreshold } from "../utils/beginDragThreshold";
-import { repeatsPhrase, timedBlockLabel } from "../utils/blockLabel";
+import { timedBlockLabel } from "../utils/blockLabel";
 import {
   BAR_EDGE_CLASSES,
   BLOCK_INK_CLASS,
@@ -115,7 +115,7 @@ export function PageBlock({
   const { metrics } = useCalendarSettings();
   const { deleteBlock, isVirtual, showsCheckbox, skipBlock, toggleStatus } =
     useRecurringActions(page);
-  const { recurrenceRules } = usePages();
+  const shown = useShownBlock(page, folderColor);
   // The second half of an event past midnight starts at the top of its day, away from the title.
   const { highlightRef, isHighlighted } = useBlockHighlight([page], {
     reveals: !isContinuationBefore,
@@ -160,9 +160,9 @@ export function PageBlock({
   // A quarter hour at the two shortest densities is shorter than its text, which was sliced top and
   // bottom, so the text shrinks to the block.
   const lineFontSize = (px: number) => Math.min(px * metrics.zoom, displayHeight * LINE_TEXT_FILL);
-  const title = page.title || "Untitled";
+  const title = shown.page.title || "Untitled";
   const isClosed = !isOpen(page);
-  const label = timedBlockLabel(page, startDate, timeLabel, repeatsPhrase(page, recurrenceRules));
+  const label = timedBlockLabel(shown.page, startDate, timeLabel, shown.repeats);
   // Multi-day events read as one bar: only the first day shows the title and checkbox.
   const showLabel = !isContinuationBefore;
   const showTitle = showLabel && hasRoomForTitle;
@@ -268,7 +268,7 @@ export function PageBlock({
   }
 
   const sharedStyle = {
-    ...chipFolderStyle(folderColor),
+    ...chipFolderStyle(shown.folderColor),
     // Full computed height: adjacent blocks touch, and the bg-derived outline (app.css
     // `[data-cal-page-id]`) of A.bottom and B.top coincide as one 1px seam. Cascaded blocks use the
     // same outline.
@@ -289,7 +289,7 @@ export function PageBlock({
   const checkbox = showsCheckbox ? (
     <TaskCheckbox
       as="span"
-      borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
+      borderColor={shown.folderColor ?? DEFAULT_EVENT_COLOR}
       className={iconOffset}
       maxPx={checkboxMaxPx}
       onChange={handleCheckboxClick}
@@ -398,6 +398,13 @@ export function PageBlock({
                   )}
                 </span>
               )}
+              {showTitle && shown.isRepeatTyped && (
+                <RepeatMark
+                  className={cn(BLOCK_TIME_TEXT_CLASS, isTopAlignedLine && "mt-1")}
+                  maxPx={checkboxMaxPx}
+                  size="xs"
+                />
+              )}
               {showTitle && (
                 <SyncSourceIcon
                   className={cn("ml-auto h-3 w-3", isTopAlignedLine && "mt-1")}
@@ -447,6 +454,12 @@ export function PageBlock({
                             {title}
                           </p>
                         ))}
+                      {hasRoomForTitle && shown.isRepeatTyped && (
+                        <RepeatMark
+                          className={cn("mt-0.5 ml-auto", BLOCK_TIME_TEXT_CLASS)}
+                          size="xs"
+                        />
+                      )}
                       {/* Stays in flow so a long title reserves space and never runs under it. mt-1 plus the
                         row's py-0.5 is 6px, matching the px-1.5 right inset. */}
                       {hasRoomForTitle && (

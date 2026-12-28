@@ -7,13 +7,13 @@ import { cn } from "@/lib/utils";
 import { SyncSourceIcon } from "@/shared/components/SyncSourceIcon";
 import { RepeatMark, TaskCheckbox } from "@/shared/components/TaskCheckbox";
 import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
-import { usePages } from "@/shared/context/PagesContext";
 
 import { useBlockHighlight } from "../hooks/useBlockHighlight";
 import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
 import { useRecurringActions } from "../hooks/useRecurringActions";
+import { useShownBlock } from "../hooks/useShownBlock";
 import { beginDragThreshold } from "../utils/beginDragThreshold";
-import { allDayBarLabel, repeatsPhrase } from "../utils/blockLabel";
+import { allDayBarLabel } from "../utils/blockLabel";
 import {
   BLOCK_TIME_TEXT_CLASS,
   CHIP_BASE_CLASSES,
@@ -72,7 +72,7 @@ export function AllDayBar({
   const { continuesLeft, continuesRight, page } = bar;
   const { deleteBlock, isVirtual, showsCheckbox, skipBlock, toggleStatus } =
     useRecurringActions(page);
-  const { recurrenceRules } = usePages();
+  const shown = useShownBlock(page, folderColor);
   const { metrics } = useCalendarSettings();
   const { highlightRef, isHighlighted } = useBlockHighlight([page]);
   // The bar's height is the strip's row geometry, so its contents cannot exceed it
@@ -163,7 +163,7 @@ export function AllDayBar({
 
   const isClosed = !isOpen(page);
   const isBeingDragged = draggingPageId === page.id;
-  const chipStyle = chipFolderStyle(folderColor);
+  const chipStyle = chipFolderStyle(shown.folderColor);
   // Edge handles only appear on a real (non-continuation) boundary, so a
   // multi-week event that crosses into this view has no left handle here —
   // extending across weeks goes through the popover's date picker.
@@ -175,7 +175,7 @@ export function AllDayBar({
       <CalendarBlockMenu onOpen={handleMenuOpen} onRename={() => setPopoverOpen(true)} page={page}>
         <PopoverTrigger asChild>
           <button
-            aria-label={allDayBarLabel(page, repeatsPhrase(page, recurrenceRules))}
+            aria-label={allDayBarLabel(shown.page, shown.repeats)}
             className={cn(
               "pointer-events-auto absolute flex cursor-default! items-center gap-1",
               CHIP_BASE_CLASSES,
@@ -193,7 +193,7 @@ export function AllDayBar({
             {showsCheckbox ? (
               <TaskCheckbox
                 as="span"
-                borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
+                borderColor={shown.folderColor ?? DEFAULT_EVENT_COLOR}
                 maxPx={barContentMaxPx}
                 onChange={handleCheckboxClick}
                 onSkip={handleCheckboxSkip}
@@ -203,7 +203,14 @@ export function AllDayBar({
             ) : (
               <RepeatMark className={BLOCK_TIME_TEXT_CLASS} maxPx={barContentMaxPx} size="sm" />
             )}
-            <span className="min-w-0 truncate text-left">{page.title || "Untitled"}</span>
+            <span className="min-w-0 truncate text-left">{shown.page.title || "Untitled"}</span>
+            {shown.isRepeatTyped && (
+              <RepeatMark
+                className={cn("ml-auto", BLOCK_TIME_TEXT_CLASS)}
+                maxPx={barContentMaxPx}
+                size="xs"
+              />
+            )}
             <SyncSourceIcon className="ml-auto h-3 w-3" syncState={page.syncState} />
             {showLeftEdgeHandle && (
               <span

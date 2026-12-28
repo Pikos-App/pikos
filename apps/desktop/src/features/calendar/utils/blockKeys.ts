@@ -18,19 +18,22 @@ export function occurrenceKeys(pages: PageSummary[]): Map<string, string> {
   return keys;
 }
 
+/** A virtual or a moved synced occurrence shares its series' id, so it is told apart by its date. */
+export function blockKey(page: PageSummary): string {
+  const occDate = (page as { originalDate?: string }).originalDate;
+
+  return occDate ? `${page.id}:${occDate}` : page.id;
+}
+
 /**
- * A React key for each of a day's blocks. A virtual or a moved synced occurrence shares its series'
- * id, so it is told apart by its date; a done copy takes its occurrence's key unless a block
- * already holds it, and then keeps its own id.
+ * A React key for each of a day's blocks: its `blockKey`, but a done copy takes its occurrence's
+ * key unless a block already holds it, and then keeps its own id.
  */
 export function blockKeys(
   blocks: readonly Pick<CalendarBlock, "page">[],
   occurrences: Map<string, string>
 ): string[] {
-  const own = blocks.map(({ page }) => {
-    const occDate = (page as { originalDate?: string }).originalDate;
-    return occDate ? `${page.id}:${occDate}` : page.id;
-  });
+  const own = blocks.map(({ page }) => blockKey(page));
   const taken = new Set(own);
   return blocks.map(({ page }, i) => {
     const occurrence = occurrences.get(page.id);

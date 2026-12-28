@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppSettingsProvider } from "@/shared/context/AppSettingsContext";
+import { handOverPendingEdits } from "@/shared/pendingWrites";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
 import { PageBlockPopover } from "./PageBlockPopover";
@@ -317,6 +318,47 @@ describe("PageBlockPopover — a typed title reads as Quick Add does", () => {
         scheduledStart: "2099-01-05T09:00:00",
       })
     );
+  });
+
+  it("saves nothing until the title is committed", () => {
+    renderPopover(makePage({ title: "" }));
+    const title = screen.getByPlaceholderText("Untitled");
+    fireEvent.change(title, { target: { value: "standup !high " } });
+    expect(mocks.updatePage).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Priority: High" })).toBeInTheDocument();
+  });
+
+  it("saves the read title once when the popover goes away without a blur", () => {
+    const { unmount } = renderPopover(makePage({ title: "" }));
+    fireEvent.change(screen.getByPlaceholderText("Untitled"), {
+      target: { value: "standup every weekday #work" },
+    });
+    handOverPendingEdits();
+    unmount();
+
+    expect(mocks.updatePage).toHaveBeenCalledOnce();
+    expect(mocks.updatePage).toHaveBeenCalledWith("p1", { tags: ["work"], title: "standup" });
+    expect(mocks.createRecurrence).toHaveBeenCalledOnce();
+  });
+
+  it("saves a title changed again after leaving the field", () => {
+    renderPopover(makePage({}));
+    const title = screen.getByPlaceholderText("Untitled");
+    for (const value of ["Retro", "Standup"]) {
+      fireEvent.change(title, { target: { value } });
+      fireEvent.blur(title);
+      expect(mocks.updatePage).toHaveBeenLastCalledWith("p1", { title: value });
+    }
+  });
+
+  it("saves an emptied title as Untitled on Enter, and as no title on leaving the field", () => {
+    renderPopover(makePage({}));
+    const title = screen.getByPlaceholderText("Untitled");
+    fireEvent.change(title, { target: { value: "" } });
+    fireEvent.blur(title);
+    expect(mocks.updatePage).toHaveBeenLastCalledWith("p1", { title: "" });
+    fireEvent.keyDown(title, { key: "Enter" });
+    expect(mocks.updatePage).toHaveBeenLastCalledWith("p1", { title: "Untitled" });
   });
 
   it("leaves an unchanged title alone", () => {
