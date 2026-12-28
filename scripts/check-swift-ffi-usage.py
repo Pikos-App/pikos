@@ -82,16 +82,20 @@ def check_enum_cases(sources: list[pathlib.Path], cases: dict[str, set[str]]) ->
     this has no type information. So a spelling is accepted when *some* enum
     declares it, and flagged only when one differs from a declared case by case
     alone — which is precisely the mistake being hunted and almost never a
-    legitimate `.padding` or `.leading`.
+    legitimate `.padding` or `.leading`. A case one of the app's own enums
+    declares is legitimate, like `PageStatus.open` beside `WorkspaceError.Open`.
     """
     declared = {case for names in cases.values() for case in names}
+    app_declared = {
+        case for path in sources for case in re.findall(r"^\s*case (\w+)", path.read_text(), re.M)
+    }
     folded = {case.lower(): case for case in declared}
 
     problems: list[str] = []
     for path in sources:
         for match in re.finditer(r"case\s+\.(\w+)\b", path.read_text()):
             used = match.group(1)
-            if used in declared:
+            if used in declared or used in app_declared:
                 continue
             correct = folded.get(used.lower())
             if correct is not None:
