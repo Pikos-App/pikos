@@ -143,6 +143,35 @@ appTest("slash command inserts horizontal rule", async ({ app }) => {
   await expect(editor.locator("hr")).toBeVisible();
 });
 
+for (const colorScheme of ["light", "dark"] as const) {
+  appTest(
+    `the cursor beside a divider is the text cursor's colour in ${colorScheme}`,
+    async ({ app }) => {
+      await app.emulateMedia({ colorScheme });
+      await expect(app.locator("html.dark")).toHaveCount(colorScheme === "dark" ? 1 : 0);
+      await quickAdd(app, "divider cursor test");
+      const editor = await openEditorForPage(app, "divider cursor test");
+
+      await app.keyboard.type("/divider");
+      await app.keyboard.press("Enter");
+      await expect(editor.locator("hr")).toBeVisible();
+      await app.keyboard.press("ArrowUp");
+      await app.keyboard.press("ArrowLeft");
+
+      const cursor = editor.locator(".ProseMirror-gapcursor");
+      await expect(cursor).toHaveCSS("display", "block");
+
+      const textCursorColour = await editor.evaluate(
+        (element) => getComputedStyle(element).caretColor
+      );
+      const dividerCursorColour = await cursor.evaluate(
+        (element) => getComputedStyle(element, "::after").borderTopColor
+      );
+      expect(dividerCursorColour).toBe(textCursorColour);
+    }
+  );
+}
+
 appTest("slash command inserts table", async ({ app }) => {
   await quickAdd(app, "slash table test");
   const editor = await openEditorForPage(app, "slash table test");

@@ -408,6 +408,11 @@
   margin: 1.5em 0;
 }
 
+/* Tiptap adds its own black rule after this sheet, so this one has to be more specific. */
+.editor-content .ProseMirror-gapcursor::after {
+  border-top-color: var(--interactive-primary);
+}
+
 /* ─── Links ────────────────────────────────────────────────────────────────── */
 
 .editor-content .editor-link {
