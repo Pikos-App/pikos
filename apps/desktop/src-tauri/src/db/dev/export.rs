@@ -11,7 +11,7 @@ use tauri::Manager;
 
 use crate::db::DbState;
 use crate::error::{AppError, AppResult};
-use pikos_db::export::collect_asset_paths;
+use pikos_db::export::{collect_asset_paths, ExportedFile};
 pub(crate) use pikos_db::export::{write_markdown_export, write_page_markdown};
 
 /// Build the full export object: every table as an array of dynamic-column
@@ -128,13 +128,14 @@ pub(crate) fn home_dir() -> AppResult<String> {
 }
 
 /// Export all pages as Markdown files to ~/Downloads/pikos-markdown-<timestamp>/.
-/// Folders become subdirectories and images are copied into `assets/`. Returns the directory.
+/// Folders become subdirectories and images are copied into `assets/`. Returns the directory
+/// and what the export is missing.
 #[tauri::command]
 pub async fn export_markdown<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     state: tauri::State<'_, DbState>,
     include_synced: bool,
-) -> AppResult<String> {
+) -> AppResult<ExportedFile> {
     let pool = state.get_pool().await?;
     let assets_dir = app
         .path()
@@ -146,24 +147,31 @@ pub async fn export_markdown<R: tauri::Runtime>(
     let timestamp = chrono::Utc::now().format("%Y-%m-%dT%H-%M-%S");
     let base_dir = format!("{home}/Downloads/pikos-markdown-{timestamp}");
 
-    let (pages, assets) =
+    let export =
         write_markdown_export(&pool, Path::new(&base_dir), &assets_dir, include_synced).await?;
 
     log::info!(
-        "export_markdown pages={pages} assets={assets} dest={}",
+        "export_markdown pages={} assets={} images_left_out={} pages_unreadable={} dest={}",
+        export.pages,
+        export.images,
+        export.shortfall.images.len(),
+        export.shortfall.pages.len(),
         base_dir.replacen(&home, "~", 1)
     );
-    Ok(base_dir)
+    Ok(ExportedFile {
+        path: base_dir,
+        shortfall: export.shortfall.sentence(),
+    })
 }
 
 /// Export one page as Markdown to ~/Downloads, for sharing it on its own.
-/// Returns the `.md` file's path.
+/// Returns the `.md` file's path and what it is missing.
 #[tauri::command]
 pub async fn export_page_markdown<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     state: tauri::State<'_, DbState>,
     page_id: String,
-) -> AppResult<String> {
+) -> AppResult<ExportedFile> {
     let pool = state.get_pool().await?;
     let assets_dir = app
         .path()
@@ -172,7 +180,7 @@ pub async fn export_page_markdown<R: tauri::Runtime>(
         .join(crate::db::assets::ASSET_DIR);
     let home = home_dir()?;
 
-    let dest = write_page_markdown(
+    let (dest, shortfall) = write_page_markdown(
         &pool,
         &page_id,
         &Path::new(&home).join("Downloads"),
@@ -182,7 +190,10 @@ pub async fn export_page_markdown<R: tauri::Runtime>(
 
     let dest = dest.to_string_lossy().to_string();
     log::info!("export_page_markdown dest={}", dest.replacen(&home, "~", 1));
-    Ok(dest)
+    Ok(ExportedFile {
+        path: dest,
+        shortfall: shortfall.sentence(),
+    })
 }
 
 /// Export all pages as a CSV file to ~/Downloads/.

@@ -6,9 +6,10 @@
 //! [`plan_markdown_export`]). [`write_markdown_export`] is that writing for a caller with the
 //! workspace's images on disk beside it, which every caller is.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
+use serde::Serialize;
 use sqlx::Row;
 
 use crate::error::{AppError, AppResult};
@@ -119,6 +120,97 @@ pub struct MarkdownPage {
     pub contents: String,
     /// The stored asset paths this page's body refers to, in document order.
     pub assets: Vec<String>,
+    /// Set when the stored body couldn't be parsed, holding the page's title: `contents` then has
+    /// the frontmatter and none of the page's words.
+    pub unreadable: Option<String>,
+}
+
+/// What a Markdown export couldn't write in full. Empty for a full export.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct ExportShortfall {
+    /// The stored path of each image a page shows that isn't in the export.
+    pub images: BTreeSet<String>,
+    /// The titles of the pages written without their words.
+    pub pages: Vec<String>,
+}
+
+/// How many page titles [`ExportShortfall::sentence`] names before it counts the rest.
+const NAMED_PAGES: usize = 5;
+
+impl ExportShortfall {
+    pub fn is_empty(&self) -> bool {
+        self.images.is_empty() && self.pages.is_empty()
+    }
+
+    /// What was left out, as the Mac, the phone and the CLI all say it. None for a full export.
+    pub fn sentence(&self) -> Option<String> {
+        let images = match self.images.len() {
+            0 => None,
+            1 => Some(
+                "1 image isn’t in the export, because it isn’t on this device or couldn’t be copied."
+                    .to_string(),
+            ),
+            n => Some(format!(
+                "{n} images aren’t in the export, because they aren’t on this device or couldn’t be copied."
+            )),
+        };
+        let pages = match self.pages.len() {
+            0 => None,
+            1 => Some(format!(
+                "The text of {} couldn’t be read, so its file has only the title and details.",
+                self.named_pages()
+            )),
+            _ => Some(format!(
+                "The text of {} couldn’t be read, so their files have only the title and details.",
+                self.named_pages()
+            )),
+        };
+
+        let parts: Vec<String> = images.into_iter().chain(pages).collect();
+        (!parts.is_empty()).then(|| parts.join(" "))
+    }
+
+    fn named_pages(&self) -> String {
+        let mut names: Vec<String> = self
+            .pages
+            .iter()
+            .take(NAMED_PAGES)
+            .map(|title| match title.as_str() {
+                "" => "“Untitled”".to_string(),
+                title => format!("“{title}”"),
+            })
+            .collect();
+        match self.pages.len().saturating_sub(NAMED_PAGES) {
+            0 => {}
+            1 => names.push("1 more page".to_string()),
+            more => names.push(format!("{more} more pages")),
+        }
+
+        let last = names.pop().unwrap_or_default();
+        if names.is_empty() {
+            last
+        } else {
+            format!("{} and {last}", names.join(", "))
+        }
+    }
+}
+
+/// What [`write_markdown_export`] wrote, and what it couldn't.
+#[derive(Debug)]
+pub struct MarkdownExport {
+    pub pages: usize,
+    pub images: usize,
+    pub shortfall: ExportShortfall,
+}
+
+/// An export the desktop wrote, as its window reads it.
+#[derive(Debug, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, optional_fields = nullable)]
+pub struct ExportedFile {
+    pub path: String,
+    /// What it is missing, in words. None for a full export.
+    pub shortfall: Option<String>,
 }
 
 /// Every page a Markdown export writes, in export order.
@@ -245,13 +337,17 @@ fn markdown_page(
     let updated_at: String = column(row, id, "updated_at")?;
 
     let mut assets = Vec::new();
+    let mut unreadable = None;
     if !content.is_empty() && content != "{}" {
         match serde_json::from_str::<serde_json::Value>(&content) {
             Ok(doc) => collect_asset_paths(&doc, &mut assets),
-            Err(e) => log::warn!(
-                "export_markdown_body_unparseable page={id} {}: the page exports with its frontmatter only",
-                AppError::from(e).log_summary()
-            ),
+            Err(e) => {
+                log::warn!(
+                    "export_markdown_body_unparseable page={id} {}: the page exports with its frontmatter only",
+                    AppError::from(e).log_summary()
+                );
+                unreadable = Some(title.clone());
+            }
         }
     }
 
@@ -281,6 +377,7 @@ fn markdown_page(
         in_folder: directory.is_some(),
         contents: format!("{frontmatter}{}", markdown_body(&content, titles)),
         assets,
+        unreadable,
     })
 }
 
@@ -305,20 +402,21 @@ pub fn render_markdown_page(page: &MarkdownPage, copied: &HashMap<String, String
 }
 
 /// The Markdown export written into `base_dir`, with images copied from `assets_dir`.
-/// Returns how many pages and image files it wrote.
 pub async fn write_markdown_export(
     pool: &sqlx::SqlitePool,
     base_dir: &Path,
     assets_dir: &Path,
     include_synced: bool,
-) -> AppResult<(usize, usize)> {
+) -> AppResult<MarkdownExport> {
     let plan = plan_markdown_export(pool, include_synced).await?;
     std::fs::create_dir_all(base_dir)
         .map_err(|e| AppError::io_at("creating the export folder", base_dir, e))?;
 
     let mut copied = HashMap::new();
+    let mut shortfall = ExportShortfall::default();
     for page in &plan {
-        copy_page_assets(page, assets_dir, base_dir, &mut copied)?;
+        copy_page_assets(page, assets_dir, base_dir, &mut copied, &mut shortfall)?;
+        shortfall.pages.extend(page.unreadable.clone());
 
         // The file and its folder are named after the page and its folder, so the error names the
         // export folder and the page's id instead.
@@ -333,7 +431,11 @@ pub async fn write_markdown_export(
             .map_err(|e| AppError::io_at(&format!("writing page {} into", page.id), base_dir, e))?;
     }
 
-    Ok((plan.len(), copied.len()))
+    Ok(MarkdownExport {
+        pages: plan.len(),
+        images: copied.len(),
+        shortfall,
+    })
 }
 
 /// One page written into `dir`.
@@ -342,13 +444,13 @@ pub async fn write_markdown_export(
 /// with images needs them beside it, so it becomes a `<title>/` directory holding
 /// the `.md` and an `assets/` folder, the workspace export's layout. Neither
 /// replaces an earlier export of the same page: the name takes the first free
-/// numeral, as Finder does. Returns the `.md`.
+/// numeral, as Finder does. Returns the `.md` and what it is missing.
 pub async fn write_page_markdown(
     pool: &sqlx::SqlitePool,
     page_id: &str,
     dir: &Path,
     assets_dir: &Path,
-) -> AppResult<PathBuf> {
+) -> AppResult<(PathBuf, ExportShortfall)> {
     let page = plan_markdown_page(pool, page_id)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("page {page_id}")))?;
@@ -374,11 +476,13 @@ pub async fn write_page_markdown(
         )
     })?;
     let mut copied = HashMap::new();
-    copy_page_assets(&page, assets_dir, &base_dir, &mut copied)?;
+    let mut shortfall = ExportShortfall::default();
+    copy_page_assets(&page, assets_dir, &base_dir, &mut copied, &mut shortfall)?;
+    shortfall.pages.extend(page.unreadable.clone());
     std::fs::write(&file, render_markdown_page(&page, &copied))
         .map_err(|e| AppError::io_at(&format!("writing page {page_id} into"), dir, e))?;
 
-    Ok(file)
+    Ok((file, shortfall))
 }
 
 /// `dir/<stem><ext>`, or `dir/<stem> 2<ext>` and up when that is taken.
@@ -395,12 +499,13 @@ fn unused_path(dir: &Path, stem: &str, ext: &str) -> PathBuf {
 }
 
 /// Copies a page's images into `base_dir/assets/`, recording each that arrived in `copied` as
-/// stored path to path relative to `base_dir`.
-pub fn copy_page_assets(
+/// stored path to path relative to `base_dir`, and each that didn't in `shortfall`.
+fn copy_page_assets(
     page: &MarkdownPage,
     assets_dir: &Path,
     base_dir: &Path,
     copied: &mut HashMap<String, String>,
+    shortfall: &mut ExportShortfall,
 ) -> AppResult<()> {
     for stored in &page.assets {
         if copied.contains_key(stored) {
@@ -415,6 +520,7 @@ pub fn copy_page_assets(
                 "export_markdown_image_missing page={} image={image}: the page keeps its reference",
                 page.id
             );
+            shortfall.images.insert(stored.clone());
             continue;
         }
 
@@ -432,6 +538,7 @@ pub fn copy_page_assets(
                 page.id,
                 e.kind()
             );
+            shortfall.images.insert(stored.clone());
             continue;
         }
         copied.insert(stored.clone(), format!("assets/{filename}"));

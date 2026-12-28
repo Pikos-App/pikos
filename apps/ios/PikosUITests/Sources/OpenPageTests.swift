@@ -115,6 +115,30 @@ final class OpenPageTests: PikosUITestCase {
         XCTAssertTrue(named.firstMatch.exists(within: 5), "holding the page under its title")
     }
 
+    // qa: IOS-249:2
+    func testSharingAPageWithoutAPhotoItShowsSaysSoOnceTheShareSheetCloses() {
+        launch(with: ["Harbour walk today"])
+        assertRowExists("Harbour walk")
+        app.terminate()
+        showMissingPhoto(inPage: "Harbour walk")
+        app.launch()
+        assertRowExists("Harbour walk")
+        app.collectionViews.staticTexts["Harbour walk"].firstMatch.tap()
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
+
+        app.buttons["Page options"].firstMatch.tap()
+        let share = app.buttons["Share…"].firstMatch
+        XCTAssertTrue(share.exists(within: 5), "the page menu offers Share")
+        share.tap()
+        closeShareSheet()
+
+        let alert = app.alerts["Some of this page was left out"].firstMatch
+        XCTAssertTrue(alert.exists(within: Self.timeout), "the person is told once the sheet is gone")
+        XCTAssertTrue(
+            alert.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "1 image isn’t in the export"))
+                .firstMatch.exists)
+    }
+
     // qa: IOS-11
     /// The one flow that crosses into the webview, so it proves the editor bundle shipped.
     func testOpeningAPageShowsTheEditor() {

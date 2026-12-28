@@ -233,6 +233,15 @@ pub enum SnapshotKind {
 }
 
 /// A copy of the workspace Pikos made itself, before something rewrote it.
+/// One page written as Markdown.
+#[derive(Debug, uniffi::Record)]
+pub struct ExportedPage {
+    /// The `.md`'s path.
+    pub file: String,
+    /// What the file is missing, in words, or nil for a full export.
+    pub shortfall: Option<String>,
+}
+
 #[derive(Debug, uniffi::Record)]
 pub struct Snapshot {
     pub path: String,
@@ -3107,14 +3116,15 @@ impl Workspace {
 
     /// The workspace as a tree of Markdown files written into `destination`, with
     /// the images its pages show copied from `assets_dir` into `assets/` beside
-    /// them, as the desktop exports.
+    /// them, as the desktop exports. Returns what the export is missing, in words, or nil for a
+    /// full one.
     pub async fn export_markdown(
         &self,
         destination: String,
         assets_dir: String,
         include_synced: bool,
-    ) -> Result<(), WorkspaceError> {
-        pikos_db::export::write_markdown_export(
+    ) -> Result<Option<String>, WorkspaceError> {
+        let export = pikos_db::export::write_markdown_export(
             &self.pool,
             Path::new(&destination),
             Path::new(&assets_dir),
@@ -3122,19 +3132,19 @@ impl Workspace {
         )
         .await?;
 
-        Ok(())
+        Ok(export.shortfall.sentence())
     }
 
     /// One page as Markdown written into `destination`, the file the desktop's "Export as
-    /// Markdown" writes. Returns the `.md`'s path: in `destination` itself, or in a folder of its
+    /// Markdown" writes. The file is in `destination` itself, or in a folder of its
     /// own there with the page's images beside it.
     pub async fn export_page_markdown(
         &self,
         page_id: String,
         destination: String,
         assets_dir: String,
-    ) -> Result<String, WorkspaceError> {
-        let file = pikos_db::export::write_page_markdown(
+    ) -> Result<ExportedPage, WorkspaceError> {
+        let (file, shortfall) = pikos_db::export::write_page_markdown(
             &self.pool,
             &page_id,
             Path::new(&destination),
@@ -3142,7 +3152,10 @@ impl Workspace {
         )
         .await?;
 
-        Ok(file.to_string_lossy().into_owned())
+        Ok(ExportedPage {
+            file: file.to_string_lossy().into_owned(),
+            shortfall: shortfall.sentence(),
+        })
     }
 
     /// Copy the whole database to `destination`.

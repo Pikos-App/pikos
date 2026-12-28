@@ -9,6 +9,7 @@ import type {
   CompletedWindow,
   CompleteRecurringInput,
   CompleteRecurringResult,
+  ExportedFile,
   FocusSession,
   Folder,
   ImportedPage,
@@ -429,10 +430,14 @@ export interface StorageAdapter {
   /** Snapshot taken before an import so the user can roll back. Best-effort at
    *  the call site — an import must not fail because the backup did. */
   backupBeforeImport(): Promise<void>;
-  /** Render the workspace into `format`; resolves to where it landed. */
-  exportWorkspace(format: WorkspaceExportFormat, options: WorkspaceExportOptions): Promise<string>;
+  /** Render the workspace into `format`; resolves to where it landed. Only Markdown can have a
+   *  shortfall. */
+  exportWorkspace(
+    format: WorkspaceExportFormat,
+    options: WorkspaceExportOptions
+  ): Promise<ExportedFile>;
   /** Write one page as Markdown, for sharing on its own; resolves to its `.md` file. */
-  exportPageMarkdown(id: string): Promise<string>;
+  exportPageMarkdown(id: string): Promise<ExportedFile>;
   /** Aggregate counts for the Data settings panel. `weekStartsOn` buckets the activity chart,
    *  because the counting happens where the rows are and the preference lives with the user. */
   getUsageStats(weekStartsOn: 0 | 1): Promise<WorkspaceUsageStats>;

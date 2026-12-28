@@ -1285,16 +1285,17 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
     /**
      * The workspace as a tree of Markdown files written into `destination`, with
      * the images its pages show copied from `assets_dir` into `assets/` beside
-     * them, as the desktop exports.
+     * them, as the desktop exports. Returns what the export is missing, in words, or nil for a
+     * full one.
      */
-    func exportMarkdown(destination: String, assetsDir: String, includeSynced: Bool) async throws 
+    func exportMarkdown(destination: String, assetsDir: String, includeSynced: Bool) async throws  -> String?
     
     /**
      * One page as Markdown written into `destination`, the file the desktop's "Export as
-     * Markdown" writes. Returns the `.md`'s path: in `destination` itself, or in a folder of its
+     * Markdown" writes. The file is in `destination` itself, or in a folder of its
      * own there with the page's images beside it.
      */
-    func exportPageMarkdown(pageId: String, destination: String, assetsDir: String) async throws  -> String
+    func exportPageMarkdown(pageId: String, destination: String, assetsDir: String) async throws  -> ExportedPage
     
     /**
      * `M:SS`, or `H:MM:SS` past an hour — the ticking label beside a running
@@ -3015,9 +3016,10 @@ open func exportIcs(includeSynced: Bool)async throws  -> String  {
     /**
      * The workspace as a tree of Markdown files written into `destination`, with
      * the images its pages show copied from `assets_dir` into `assets/` beside
-     * them, as the desktop exports.
+     * them, as the desktop exports. Returns what the export is missing, in words, or nil for a
+     * full one.
      */
-open func exportMarkdown(destination: String, assetsDir: String, includeSynced: Bool)async throws   {
+open func exportMarkdown(destination: String, assetsDir: String, includeSynced: Bool)async throws  -> String?  {
     return
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
@@ -3025,20 +3027,20 @@ open func exportMarkdown(destination: String, assetsDir: String, includeSynced: 
                         self.uniffiCloneHandle(),FfiConverterString.lower(destination),FfiConverterString.lower(assetsDir),FfiConverterBool.lower(includeSynced)
                 )
             },
-            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
-            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
-            freeFunc: ffi_pikos_ffi_rust_future_free_void,
-            liftFunc: { $0 },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterOptionString.lift,
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
     
     /**
      * One page as Markdown written into `destination`, the file the desktop's "Export as
-     * Markdown" writes. Returns the `.md`'s path: in `destination` itself, or in a folder of its
+     * Markdown" writes. The file is in `destination` itself, or in a folder of its
      * own there with the page's images beside it.
      */
-open func exportPageMarkdown(pageId: String, destination: String, assetsDir: String)async throws  -> String  {
+open func exportPageMarkdown(pageId: String, destination: String, assetsDir: String)async throws  -> ExportedPage  {
     return
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
@@ -3049,7 +3051,7 @@ open func exportPageMarkdown(pageId: String, destination: String, assetsDir: Str
             pollFunc: ffi_pikos_ffi_rust_future_poll_rust_buffer,
             completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
             freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
-            liftFunc: FfiConverterString.lift,
+            liftFunc: FfiConverterTypeExportedPage_lift,
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -5102,6 +5104,76 @@ public func FfiConverterTypeDroppedSchedule_lift(_ buf: RustBuffer) throws -> Dr
 #endif
 public func FfiConverterTypeDroppedSchedule_lower(_ value: DroppedSchedule) -> RustBuffer {
     return FfiConverterTypeDroppedSchedule.lower(value)
+}
+
+
+/**
+ * A copy of the workspace Pikos made itself, before something rewrote it.
+ * One page written as Markdown.
+ */
+public struct ExportedPage: Equatable, Hashable {
+    /**
+     * The `.md`'s path.
+     */
+    public var file: String
+    /**
+     * What the file is missing, in words, or nil for a full export.
+     */
+    public var shortfall: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * The `.md`'s path.
+         */file: String, 
+        /**
+         * What the file is missing, in words, or nil for a full export.
+         */shortfall: String?) {
+        self.file = file
+        self.shortfall = shortfall
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ExportedPage: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeExportedPage: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ExportedPage {
+        return
+            try ExportedPage(
+                file: FfiConverterString.read(from: &buf), 
+                shortfall: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ExportedPage, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.file, into: &buf)
+        FfiConverterOptionString.write(value.shortfall, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeExportedPage_lift(_ buf: RustBuffer) throws -> ExportedPage {
+    return try FfiConverterTypeExportedPage.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeExportedPage_lower(_ value: ExportedPage) -> RustBuffer {
+    return FfiConverterTypeExportedPage.lower(value)
 }
 
 
@@ -7697,9 +7769,6 @@ public func FfiConverterTypeSentRecord_lower(_ value: SentRecord) -> RustBuffer 
 }
 
 
-/**
- * A copy of the workspace Pikos made itself, before something rewrote it.
- */
 public struct Snapshot: Equatable, Hashable {
     public var path: String
     public var kind: SnapshotKind
@@ -12726,10 +12795,10 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_export_ics() != 1251) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pikos_ffi_checksum_method_workspace_export_markdown() != 42407) {
+    if (uniffi_pikos_ffi_checksum_method_workspace_export_markdown() != 4967) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pikos_ffi_checksum_method_workspace_export_page_markdown() != 26289) {
+    if (uniffi_pikos_ffi_checksum_method_workspace_export_page_markdown() != 4566) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_focus_elapsed_label() != 53112) {

@@ -124,6 +124,46 @@ appTest(
   }
 );
 
+appTest(
+  "a Markdown export without an image its page shows says so, from the workspace and from the page alone",
+  { tag: ["@EXP-18:3"] },
+  async ({ app, storage }) => {
+    appTest.skip(storage !== "bridge", "EXP-18 exports through the real writer");
+    await quickAdd(app, "Harbour walk");
+    await flushWrites(app);
+    const pages = await bridgeCall<{ id: string; title: string }[]>(app, "list_pages");
+    const image = "assets/0b0e6d0c-3f8e-4a59-9a43-1d6c2b7e8f10.png";
+    await bridgeCall(app, "update_page", {
+      id: pages.find((page) => page.title === "Harbour walk")!.id,
+      updates: {
+        content: JSON.stringify({
+          content: [{ attrs: { src: image }, type: "image" }],
+          type: "doc",
+        }),
+      },
+    });
+
+    await appTest.step("EXP-18 the page alone", async () => {
+      await row(app, "Harbour walk").click({ button: "right" });
+      await app.getByRole("menuitem", { name: "Export as Markdown" }).click();
+      await expect(
+        app.getByText(/^Exported to Downloads\. 1 image isn’t in the export/)
+      ).toBeVisible();
+      expect(existsSync(join(await downloadsOf(app), "Harbour walk.md"))).toBe(true);
+    });
+
+    await appTest.step("EXP-18 the whole workspace", async () => {
+      await app.getByRole("button", { exact: true, name: "Settings" }).click();
+      await app.getByRole("button", { exact: true, name: "Your data" }).click();
+      await app.getByRole("button", { exact: true, name: "Export Markdown" }).click();
+      await expect(
+        app.getByText(/^Saved to Downloads\. 1 image isn’t in the export/)
+      ).toBeVisible();
+      await expect(app.getByRole("button", { name: "Show in Finder" })).toBeVisible();
+    });
+  }
+);
+
 /** Overwrite part of the workspace file, as the manual row's `dd` does. */
 function damage(file: string) {
   execFileSync("dd", [

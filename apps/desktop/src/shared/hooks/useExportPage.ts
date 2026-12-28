@@ -1,4 +1,4 @@
-import type { PageSummary } from "@pikos/core";
+import type { ExportedFile, PageSummary } from "@pikos/core";
 import { storageErrorUserMessage, toStorageError } from "@pikos/core";
 
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
@@ -17,18 +17,20 @@ export function useExportPage() {
   async function exportPage(page: Pick<PageSummary, "id">): Promise<void> {
     if (!storage) return;
 
-    let path: string;
+    let exported: ExportedFile;
     try {
-      path = await storage.exportPageMarkdown(page.id);
+      exported = await storage.exportPageMarkdown(page.id);
     } catch (e: unknown) {
       log.error(`exporting page ${page.id} failed`, e);
       showNotice(storageErrorUserMessage(toStorageError(e), "exporting the page"), 6000);
       return;
     }
 
-    showNotice("Exported to Downloads");
+    if (exported.shortfall) showNotice(`Exported to Downloads. ${exported.shortfall}`, 12000);
+    else showNotice("Exported to Downloads");
+
     try {
-      await getPlatform().revealInDir(path);
+      await getPlatform().revealInDir(exported.path);
     } catch (e: unknown) {
       // The opener's error quotes the exported file's path, which is the page's title: kind only.
       log.warn("revealInDir failed after a page export", toStorageError(e));

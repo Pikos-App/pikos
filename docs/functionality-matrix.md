@@ -610,7 +610,7 @@ whose whole job is to show what exists.
 | F81  | Today / Inbox views                                          | ✅                                                      | ✅ ⁵³                         | ✅                     | ✅ `today` / `list` ⁵⁴                    | ✅ both, plus Upcoming            | ✅                                               |
 | F82  | Page linking (`[[`) + backlinks                              | ✅ ⁵⁵                                                   | ✅ marks owned ⁵ ⁵⁵           | ✅ ⁵⁵                  | ⚠️ `[[Title]]` in and out; no backlinks   | ○ shown and kept, not followed    | ✅ travels with the body                         |
 | F83  | Markdown / CSV / SQLite export                               | ✅ ⁵⁶                                                   | ✅ ⁵⁶                         | ✅ ⁵⁶                  | ✅ `export`, same builders ⁵⁶             | ✅ share sheet ⁵⁶                 | — a file on this device                          |
-| F84  | Export one page as Markdown                                  | ✅ ⁵⁶                                                   | ✅ ⁵⁶                         | ✅ ⁵⁶                  | —                                         | ○                                 | — a file on this device                          |
+| F84  | Export one page as Markdown                                  | ✅ ⁵⁶                                                   | ✅ ⁵⁶                         | ✅ ⁵⁶                  | —                                         | ✅ share sheet ⁵⁶                 | — a file on this device                          |
 | F85  | Import (Markdown / CSV)                                      | ⚠️ ⁵⁷                                                   | — ¹                           | —                      | —                                         | ○                                 | ✅ imported pages travel                         |
 | F86  | Daily summary notification                                   | ✅ ⁵⁸                                                   | ✅ same                       | ✅ same                | —                                         | ○ the Today widget instead        | — each device its own                            |
 | F87  | Quiet hours suppress a reminder                              | ✅ dropped, not deferred ⁵⁸                             | ✅ same                       | ✅ same                | —                                         | — a Focus mode is the control     | — a setting per device                           |
@@ -705,7 +705,13 @@ revealed in Finder. A page with no images is a lone `<title>.md`; one with image
 `<title>/` directory holding the file and its `assets/`. Neither replaces an earlier export of
 the same page: the name takes the first free numeral. It carries no folder, and it exports
 whatever its origin, a live mirror included, because naming one page is the explicit action
-the workspace export's toggle stands in for. The phone has no single-page export.
+the workspace export's toggle stands in for. The phone shares the same file from a page's menu,
+zipped when it has images.
+
+A Markdown export that can't include an image (not on this device, or it won't copy) or can't read
+a page's text still finishes, and says how many images and which pages beside the result: in the
+Settings row, the one-page notice, an alert after the phone's share sheet, and stderr or
+`incomplete` in `--json` for the CLI.
 
 Every builder lives in `pikos_db::export` (the `.ics` in `pikos_db::export_ics`), shared with
 iOS, which writes each one into a temporary directory and hands it to the system share sheet,

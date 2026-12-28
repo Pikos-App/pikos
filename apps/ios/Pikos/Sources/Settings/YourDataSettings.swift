@@ -42,6 +42,7 @@ struct YourDataSettings: View {
             deleteSection
         }
         .task { exports.refreshDataFacts() }
+        .onDisappear { exports.shortfall = nil }
         .task { await deviceSync.refreshLine() }
         .sheet(item: exportReady, onDismiss: exports.removeExport) { ready in
             ShareSheet(url: ready.url) { exports.ready = nil }
@@ -202,6 +203,9 @@ struct YourDataSettings: View {
                                     ? String(localized: "Still writing your pages to a file…") : nil)
                                 .font(.caption)
                                 .foregroundStyle(.textSecondary)
+                            if format == .markdown, let shortfall = exports.shortfall {
+                                NoticeLabel(text: shortfall).padding(.top, 4)
+                            }
                         }
                         Spacer()
                         if exports.isExporting == format {

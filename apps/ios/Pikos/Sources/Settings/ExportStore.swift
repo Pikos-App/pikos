@@ -47,6 +47,9 @@ public final class ExportStore {
     public private(set) var isExporting: Format?
     public var errorMessage: String?
 
+    /// What the last Markdown export is missing, in words.
+    public var shortfall: String?
+
     /// The file waiting to be shared, if any.
     public var ready: Ready?
 
@@ -165,6 +168,7 @@ public final class ExportStore {
         guard let workspace = workspace(), isExporting == nil else { return }
         isExporting = format
         defer { isExporting = nil }
+        shortfall = nil
         // One left by an export the app was closed on.
         removeExport()
 
@@ -189,9 +193,15 @@ public final class ExportStore {
     private static let exportsFolder = FileManager.default.temporaryDirectory
         .appendingPathComponent("pikos-export", isDirectory: true)
 
+    struct PageFile {
+        let url: URL
+        /// What the file is missing, in words.
+        let shortfall: String?
+    }
+
     /// One page as a file to share: its `.md`, or a zip of the `.md` and its images when it has any.
     /// Nil before the workspace opens.
-    func pageFile(id: String) async throws -> URL? {
+    func pageFile(id: String) async throws -> PageFile? {
         guard let workspace = workspace() else { return nil }
         removeSharedPage()
 
@@ -202,11 +212,11 @@ public final class ExportStore {
         do {
             let written = try await workspace.exportPageMarkdown(
                 pageId: id, destination: root.path, assetsDir: WorkspaceLocation.assetsURL().path)
-            let file = URL(fileURLWithPath: written)
+            let file = URL(fileURLWithPath: written.file)
             let folder = file.deletingLastPathComponent()
             let hasImages = folder.path != root.path
 
-            return hasImages ? try await Self.zip(folder) : file
+            return PageFile(url: hasImages ? try await Self.zip(folder) : file, shortfall: written.shortfall)
         } catch {
             Self.log.error(
                 "sharing page \(id, privacy: .public) failed: \(FailureText.kind(error), privacy: .public): \(FailureText.detail(error), privacy: .private)"
@@ -264,11 +274,13 @@ public final class ExportStore {
 
         case .markdown:
             let directory = root.appendingPathComponent("pikos-markdown-\(stamp)", isDirectory: true)
-            try await workspace.exportMarkdown(
+            let missing = try await workspace.exportMarkdown(
                 destination: directory.path,
                 assetsDir: WorkspaceLocation.assetsURL().path,
                 includeSynced: includeSynced)
-            return try await Self.zip(directory)
+            let archive = try await Self.zip(directory)
+            shortfall = missing
+            return archive
         }
     }
 

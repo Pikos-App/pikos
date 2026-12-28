@@ -5094,12 +5094,33 @@ async fn one_page_exports_as_its_own_file_or_a_folder_when_it_has_images() {
         .await
         .unwrap();
 
-    assert_eq!(alone, format!("{}/Standup notes.md", out.root()));
-    assert_eq!(in_folder, format!("{}/Paris/Paris.md", out.root()));
-    assert!(std::fs::read_to_string(&in_folder)
+    assert_eq!(alone.file, format!("{}/Standup notes.md", out.root()));
+    assert_eq!(in_folder.file, format!("{}/Paris/Paris.md", out.root()));
+    assert!(std::fs::read_to_string(&in_folder.file)
         .unwrap()
         .contains("](assets/photo.png)"));
     assert!(out.path.join("export/Paris/assets/photo.png").is_file());
+}
+
+#[tokio::test]
+async fn a_markdown_export_without_a_photo_its_page_shows_says_so() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let out = TempExport::new();
+    let page = page_with_a_photo(&ws, None).await;
+
+    let whole = ws
+        .export_markdown(out.root(), out.assets(), false)
+        .await
+        .unwrap();
+    let alone = ws
+        .export_page_markdown(page, out.root(), out.assets())
+        .await
+        .unwrap();
+
+    let said = whole.expect("the missing photo is said");
+    assert!(said.starts_with("1 image isn’t in the export"), "{said}");
+    assert_eq!(alone.shortfall, Some(said));
 }
 
 /// A scratch directory holding an export's destination (`export/`) and a workspace's images

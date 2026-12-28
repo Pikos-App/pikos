@@ -163,6 +163,9 @@ struct PageActionState {
     /// A page written out and waiting for the share sheet.
     var sharing: SharedPage?
 
+    /// What the shared page's file is missing, said once the share sheet has gone.
+    var shareShortfall: String?
+
     struct SharedPage: Identifiable {
         let url: URL
         var id: URL { url }
@@ -396,9 +399,10 @@ extension ExportStore {
     /// Write a page out and hand it to the screen's share sheet.
     func share(_ page: PageFacts, from state: Binding<PageActionState>, reportingTo store: WorkspaceStore) async {
         do {
-            guard let url = try await pageFile(id: page.id) else { return }
+            guard let file = try await pageFile(id: page.id) else { return }
 
-            state.wrappedValue.sharing = PageActionState.SharedPage(url: url)
+            state.wrappedValue.shareShortfall = file.shortfall
+            state.wrappedValue.sharing = PageActionState.SharedPage(url: file.url)
         } catch {
             store.failure = FailureNotice(doing: "share the page", error: error)
         }
@@ -611,7 +615,7 @@ private struct PageActionSheets: ViewModifier {
                 case .folder(let page): FolderPickerSheet(page: page)
                 }
             }
-            .sheet(item: $state.sharing, onDismiss: exports.removeSharedPage) { shared in
+            .sheet(item: $state.sharing, onDismiss: finishSharing) { shared in
                 ShareSheet(url: shared.url) { state.sharing = nil }
             }
             .confirmationDialog(
@@ -653,6 +657,14 @@ private struct PageActionSheets: ViewModifier {
                 Button("Rename") { commitRename() }
                     .keyboardShortcut(.defaultAction)
             }
+    }
+
+    private func finishSharing() {
+        exports.removeSharedPage()
+        guard let shortfall = state.shareShortfall else { return }
+
+        state.shareShortfall = nil
+        store.failure = FailureNotice(title: String(localized: "Some of this page was left out"), message: shortfall)
     }
 
     private var deletionTitle: String {

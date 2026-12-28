@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use pikos_db::error::AppResult;
+use pikos_db::export::ExportShortfall;
 use pikos_db::AppError;
 use serde_json::json;
 use sqlx::SqlitePool;
@@ -53,14 +54,24 @@ pub async fn export(
         }
     }
 
-    write(pool, db_path, format, out, include_synced)
+    let shortfall = write(pool, db_path, format, out, include_synced)
         .await
         .map_err(|e| export_failed(out, e))?;
 
     if json {
-        print_json(&json!({ "path": out }));
+        let mut result = json!({ "path": out });
+        if !shortfall.is_empty() {
+            result["incomplete"] = json!({
+                "missingImages": shortfall.images,
+                "pagesWithoutText": shortfall.pages,
+            });
+        }
+        print_json(&result);
     } else {
         println!("{}", out.display());
+        if let Some(sentence) = shortfall.sentence() {
+            eprintln!("{sentence}");
+        }
     }
 
     Ok(())
@@ -85,12 +96,15 @@ async fn write(
     format: Format,
     out: &Path,
     include_synced: bool,
-) -> AppResult<()> {
+) -> AppResult<ExportShortfall> {
     match format {
         Format::Markdown => {
             let workspace_dir = Path::new(db_path).parent().unwrap_or(Path::new("."));
             let assets_dir = workspace_dir.join(pikos_db::assets::ASSET_DIR);
-            pikos_db::export::write_markdown_export(pool, out, &assets_dir, include_synced).await?;
+            let export =
+                pikos_db::export::write_markdown_export(pool, out, &assets_dir, include_synced)
+                    .await?;
+            return Ok(export.shortfall);
         }
         Format::Csv => {
             let csv = pikos_db::export::build_export_csv(pool, include_synced).await?;
@@ -105,5 +119,5 @@ async fn write(
         }
     }
 
-    Ok(())
+    Ok(ExportShortfall::default())
 }

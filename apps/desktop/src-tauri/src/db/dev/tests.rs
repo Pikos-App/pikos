@@ -826,11 +826,11 @@ async fn a_markdown_export_writes_the_tree_and_carries_every_image_from_a_moved_
     .unwrap();
     let out = root.join("export");
 
-    let (pages, images) = write_markdown_export(&pool, &out, &assets_dir, false)
+    let export = write_markdown_export(&pool, &out, &assets_dir, false)
         .await
         .unwrap();
 
-    assert_eq!((pages, images), (2, 3));
+    assert_eq!((export.pages, export.images), (2, 3));
     for name in [NEW_IMAGE, OLD_IMAGE, IMPORTED_IMAGE] {
         assert_eq!(
             std::fs::read(out.join("assets").join(name)).unwrap(),
@@ -991,11 +991,11 @@ async fn a_markdown_export_writes_titles_file_names_cant_hold_and_a_timed_block_
     .unwrap();
     let out = root.join("export");
 
-    let (pages, _) = write_markdown_export(&pool, &out, &assets_dir, false)
+    let export = write_markdown_export(&pool, &out, &assets_dir, false)
         .await
         .unwrap();
 
-    assert_eq!(pages, 3);
+    assert_eq!(export.pages, 3);
     let vault = std::path::Path::new(MARKDOWN_TITLES_VAULT);
     for name in ["Budget_ Q3_.md", "Budget_ Q3_ 2.md", "C__Users__notes_.md"] {
         assert_eq!(
@@ -1029,10 +1029,10 @@ async fn a_page_without_images_exports_as_one_md_file_that_never_replaces_an_ear
     .unwrap();
     let assets_dir = root.join("assets");
 
-    let first = write_page_markdown(&pool, "p1", &downloads, &assets_dir)
+    let (first, _) = write_page_markdown(&pool, "p1", &downloads, &assets_dir)
         .await
         .unwrap();
-    let second = write_page_markdown(&pool, "p1", &downloads, &assets_dir)
+    let (second, _) = write_page_markdown(&pool, "p1", &downloads, &assets_dir)
         .await
         .unwrap();
 
@@ -1069,7 +1069,7 @@ async fn a_page_with_images_exports_as_a_directory_holding_them_beside_its_md() 
     )
     .await;
 
-    let file = write_page_markdown(&pool, "p1", &downloads, &assets_dir)
+    let (file, _) = write_page_markdown(&pool, "p1", &downloads, &assets_dir)
         .await
         .unwrap();
 

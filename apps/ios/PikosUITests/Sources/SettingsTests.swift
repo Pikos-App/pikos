@@ -126,6 +126,24 @@ final class SettingsTests: PikosUITestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [removed], timeout: 10), .completed, "nothing of the export stays behind")
     }
 
+    // qa: IOS-249:2
+    func testAMarkdownExportWithoutAPhotoItsPageShowsSaysSoInSettings() {
+        launch(with: ["Harbour walk today"])
+        assertRowExists("Harbour walk")
+        app.terminate()
+        showMissingPhoto(inPage: "Harbour walk")
+        app.launch()
+        openYourData()
+        let markdown = app.collectionViews.buttons
+            .matching(NSPredicate(format: "label BEGINSWITH 'Markdown'")).firstMatch
+        scroll(to: markdown)
+
+        markdown.tap()
+        closeShareSheet()
+
+        wait(until: { markdown.isHittable && markdown.label.contains("1 image isn’t in the export") })
+    }
+
     // qa: IOS-194
     func testConnectingToACalendarServerThatIsSlowToAnswerSaysItIsStillGoing() throws {
         let server = try silentServer()

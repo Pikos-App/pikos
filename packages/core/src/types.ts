@@ -18,6 +18,7 @@ export type { ChangeState } from "./generated/ChangeState";
 export type { CompletedCursor } from "./generated/CompletedCursor";
 export type { CompletedWindow } from "./generated/CompletedWindow";
 export type { DateBounds } from "./generated/DateBounds";
+export type { ExportedFile } from "./generated/ExportedFile";
 export type { FocusSession } from "./generated/FocusSession";
 export type { Folder } from "./generated/Folder";
 export type { ImportedPage } from "./generated/ImportedPage";

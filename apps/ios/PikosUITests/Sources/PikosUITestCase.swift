@@ -352,6 +352,18 @@ class PikosUITestCase: XCTestCase {
         XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK, String(cString: sqlite3_errmsg(db)))
     }
 
+    /// A photo in the page's body whose file never reached this device.
+    func showMissingPhoto(inPage title: String) {
+        let path = "assets/\(UUID().uuidString.lowercased()).png"
+        alterWorkspace(
+            """
+            INSERT INTO page_chunks (page_id, chunk_id, ord, body)
+            SELECT id, 'photo', 1024,
+                '[{"type":"image","attrs":{"src":"\(path)","data-asset-path":"\(path)"}},{"type":"paragraph"}]'
+            FROM pages WHERE title = '\(title)'
+            """)
+    }
+
     /// Copy the workspace into the folder Pikos keeps its own copies in, while the app isn't running.
     func copyWorkspace(to name: String) {
         let folder = workspaceDirectory.appendingPathComponent("backups", isDirectory: true)
@@ -486,6 +498,14 @@ class PikosUITestCase: XCTestCase {
         let yourData = app.collectionViews.buttons["Your data"].firstMatch
         XCTAssertTrue(yourData.exists(within: Self.timeout), "Settings lists Your data")
         yourData.tap()
+    }
+
+    /// The sheet's contents load from another process, so its Close button comes after the sheet does.
+    func closeShareSheet() {
+        XCTAssertTrue(app.otherElements["ActivityListView"].firstMatch.exists(within: Self.timeout), "the share sheet opens")
+        let close = app.buttons["Close"].firstMatch
+        XCTAssertTrue(close.exists(within: Self.timeout), "and can be closed")
+        close.tap()
     }
 
     /// Back the workspace up from Settings, and close Settings again.

@@ -30,6 +30,7 @@ import type {
   CompletedWindow,
   CompleteRecurringInput,
   CompleteRecurringResult,
+  ExportedFile,
   FocusSession,
   Folder,
   ImportedPage,
@@ -1957,13 +1958,16 @@ export class MockStorageAdapter implements StorageAdapter {
     return Promise.resolve();
   }
 
-  exportWorkspace(format: WorkspaceExportFormat, options: WorkspaceExportOptions): Promise<string> {
+  exportWorkspace(
+    format: WorkspaceExportFormat,
+    options: WorkspaceExportOptions
+  ): Promise<ExportedFile> {
     this.lastExport = { format, options };
-    return Promise.resolve(`/mock/pikos-export.${format}`);
+    return Promise.resolve({ path: `/mock/pikos-export.${format}` });
   }
 
-  exportPageMarkdown(id: string): Promise<string> {
-    return Promise.resolve(`/mock/${id}.md`);
+  exportPageMarkdown(id: string): Promise<ExportedFile> {
+    return Promise.resolve({ path: `/mock/${id}.md` });
   }
 
   /** Counted from the in-memory maps so the panel shows the seeded workspace

@@ -10,6 +10,7 @@ import type {
   CompletedWindow,
   CompleteRecurringInput,
   CompleteRecurringResult,
+  ExportedFile,
   FocusSession,
   Folder,
   ImportedPage,
@@ -645,22 +646,22 @@ export class TauriSQLiteAdapter implements StorageAdapter {
   /** Each command spelled at its own call rather than dispatched through a
    *  lookup table: the classification test scans this source for `invoke<…>("…")`
    *  and a name assembled at runtime is a name it can't see. */
-  exportWorkspace(
+  async exportWorkspace(
     format: WorkspaceExportFormat,
     { includeSynced }: WorkspaceExportOptions
-  ): Promise<string> {
+  ): Promise<ExportedFile> {
     switch (format) {
       case "csv":
-        return invoke<string>("export_csv", { includeSynced });
+        return { path: await invoke<string>("export_csv", { includeSynced }) };
       case "ics":
-        return invoke<string>("export_ics", { includeSynced });
+        return { path: await invoke<string>("export_ics", { includeSynced }) };
       case "markdown":
-        return invoke<string>("export_markdown", { includeSynced });
+        return invoke<ExportedFile>("export_markdown", { includeSynced });
     }
   }
 
-  exportPageMarkdown(id: string): Promise<string> {
-    return invoke<string>("export_page_markdown", { pageId: id });
+  exportPageMarkdown(id: string): Promise<ExportedFile> {
+    return invoke<ExportedFile>("export_page_markdown", { pageId: id });
   }
 
   getUsageStats(weekStartsOn: 0 | 1): Promise<WorkspaceUsageStats> {

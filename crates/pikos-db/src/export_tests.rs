@@ -555,9 +555,10 @@ async fn pages_sharing_a_title_each_get_their_own_file() {
     tick_head(&pool, "weekly").await;
     let out = std::env::temp_dir().join(format!("pkos_md_clash_{}", uuid::Uuid::new_v4()));
 
-    let (pages, _) = write_markdown_export(&pool, &out, &out.join("no-assets"), false)
+    let pages = write_markdown_export(&pool, &out, &out.join("no-assets"), false)
         .await
-        .unwrap();
+        .unwrap()
+        .pages;
 
     let written: Vec<String> = walk_files(&out)
         .iter()
@@ -705,4 +706,148 @@ async fn an_export_folder_that_cannot_be_made_names_the_step_and_the_folder() {
     assert!(message.contains("creating the export folder"), "{message}");
     assert!(message.contains("not-a-folder"), "{message}");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+const MISSING_IMAGE: &str = "assets/0b0e6d0c-3f8e-4a59-9a43-1d6c2b7e8f10.png";
+const COPIED_IMAGE: &str = "assets/5d1c9f7e-2a64-4c0b-8f0e-7b3a9d2e6c41.png";
+const UNCOPYABLE_IMAGE: &str = "assets/9e2f4b8a-6c1d-4d37-a5b0-3f7c8e1d2a96.png";
+
+fn images_doc(paths: &[&str]) -> String {
+    let images: Vec<_> = paths
+        .iter()
+        .map(|path| serde_json::json!({ "type": "image", "attrs": { "src": path } }))
+        .collect();
+    serde_json::json!({ "type": "doc", "content": images }).to_string()
+}
+
+async fn insert_unparseable_page(pool: &SqlitePool, id: &str, title: &str) {
+    insert_test_page(pool, TestPage::new(id, title))
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM page_chunks WHERE page_id = ?")
+        .bind(id)
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO page_chunks (page_id, chunk_id, ord, body) VALUES (?, 'c', 1, '[{broken]')",
+    )
+    .bind(id)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+/// A scratch folder whose `assets/` holds one image that copies and one that can't, since a
+/// folder has taken its name.
+fn workspace_folder() -> std::path::PathBuf {
+    let root = std::env::temp_dir().join(format!("pkos_md_short_{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(root.join(UNCOPYABLE_IMAGE)).unwrap();
+    std::fs::write(root.join(COPIED_IMAGE), b"png bytes").unwrap();
+    root
+}
+
+// qa: EXP-18:3
+#[tokio::test]
+async fn a_markdown_export_names_what_it_could_not_write_in_full() {
+    let pool = test_pool().await;
+    let root = workspace_folder();
+    let shown = images_doc(&[COPIED_IMAGE, MISSING_IMAGE, UNCOPYABLE_IMAGE]);
+    insert_rich_page(&pool, "p1", "Paris", &shown, "", 0, "[]").await;
+    insert_rich_page(&pool, "p2", "Rome", &shown, "", 0, "[]").await;
+    insert_unparseable_page(&pool, "p3", "Packing").await;
+
+    let export = write_markdown_export(&pool, &root.join("out"), &root.join("assets"), false)
+        .await
+        .unwrap();
+
+    assert_eq!((export.pages, export.images), (3, 1));
+    assert_eq!(
+        export.shortfall.images.iter().collect::<Vec<_>>(),
+        [MISSING_IMAGE, UNCOPYABLE_IMAGE],
+        "an image two pages show is left out once"
+    );
+    assert_eq!(export.shortfall.pages, ["Packing"]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[tokio::test]
+async fn a_full_markdown_export_has_no_shortfall() {
+    let pool = test_pool().await;
+    let root = workspace_folder();
+    insert_rich_page(
+        &pool,
+        "p1",
+        "Paris",
+        &images_doc(&[COPIED_IMAGE]),
+        "",
+        0,
+        "[]",
+    )
+    .await;
+    insert_test_page(&pool, TestPage::new("p2", "No words yet"))
+        .await
+        .unwrap();
+
+    let export = write_markdown_export(&pool, &root.join("out"), &root.join("assets"), false)
+        .await
+        .unwrap();
+
+    assert!(export.shortfall.is_empty(), "{:?}", export.shortfall);
+    assert_eq!(export.shortfall.sentence(), None);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[tokio::test]
+async fn one_page_exported_alone_names_what_it_is_missing() {
+    let pool = test_pool().await;
+    let root = workspace_folder();
+    let shown = images_doc(&[MISSING_IMAGE, UNCOPYABLE_IMAGE]);
+    insert_rich_page(&pool, "p1", "Paris", &shown, "", 0, "[]").await;
+    insert_unparseable_page(&pool, "p2", "Packing").await;
+
+    let (_, paris) = write_page_markdown(&pool, "p1", &root.join("out"), &root.join("assets"))
+        .await
+        .unwrap();
+    let (_, packing) = write_page_markdown(&pool, "p2", &root.join("out"), &root.join("assets"))
+        .await
+        .unwrap();
+
+    assert_eq!((paris.images.len(), paris.pages.len()), (2, 0));
+    assert_eq!(packing.pages, ["Packing"]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+fn shortfall(images: usize, pages: &[&str]) -> ExportShortfall {
+    ExportShortfall {
+        images: (0..images).map(|n| format!("assets/{n}.png")).collect(),
+        pages: pages.iter().map(|title| title.to_string()).collect(),
+    }
+}
+
+#[test]
+fn the_shortfall_reads_as_a_sentence_for_one_and_for_many() {
+    for (left_out, expected) in [
+        (
+            shortfall(1, &[]),
+            "1 image isn’t in the export, because it isn’t on this device or couldn’t be copied.",
+        ),
+        (
+            shortfall(2, &["Paris"]),
+            "2 images aren’t in the export, because they aren’t on this device or couldn’t be copied. \
+             The text of “Paris” couldn’t be read, so its file has only the title and details.",
+        ),
+        (
+            shortfall(0, &["Paris", "", "Rome"]),
+            "The text of “Paris”, “Untitled” and “Rome” couldn’t be read, so their files have only \
+             the title and details.",
+        ),
+        (
+            shortfall(0, &["1", "2", "3", "4", "5", "6"]),
+            "The text of “1”, “2”, “3”, “4”, “5” and 1 more page couldn’t be read, so their files \
+             have only the title and details.",
+        ),
+    ] {
+        assert_eq!(left_out.sentence().as_deref(), Some(expected));
+    }
 }

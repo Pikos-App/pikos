@@ -1,4 +1,4 @@
-import type { WorkspaceExportFormat } from "@pikos/core";
+import type { ExportedFile, WorkspaceExportFormat } from "@pikos/core";
 import { storageErrorUserMessage, toStorageError } from "@pikos/core";
 import { Download, Loader2, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -47,7 +47,7 @@ const ICLOUD_COPY_STAYS =
 type ExportState =
   | { status: "idle" }
   | { status: "saving" }
-  | { status: "done"; path: string }
+  | { status: "done"; exported: ExportedFile }
   | { status: "error"; message: string };
 
 function ExportRow({
@@ -77,6 +77,8 @@ function ExportRow({
               ? "Still saving to Downloads. A large workspace takes a while."
               : "Saving to Downloads…"}
           </span>
+        ) : done && state.exported.shortfall ? (
+          <span role="status">Saved to Downloads. {state.exported.shortfall}</span>
         ) : done ? (
           <span className="block truncate">Saved to Downloads</span>
         ) : state.status === "error" ? (
@@ -88,7 +90,7 @@ function ExportRow({
       label={label}
     >
       {done && (
-        <Button onClick={() => void getPlatform().revealInDir(state.path)} variant="ghost">
+        <Button onClick={() => void getPlatform().revealInDir(state.exported.path)} variant="ghost">
           Show in Finder
         </Button>
       )}
@@ -181,11 +183,11 @@ function DataSettingsPanel({
   async function runExport(
     setState: (next: ExportState) => void,
     verb: string,
-    produce: () => Promise<string>
+    produce: () => Promise<ExportedFile>
   ) {
     setState({ status: "saving" });
     try {
-      setState({ path: await produce(), status: "done" });
+      setState({ exported: await produce(), status: "done" });
     } catch (e: unknown) {
       log.error(`${verb} failed`, e);
       setState({ message: storageErrorUserMessage(toStorageError(e), verb), status: "error" });
@@ -254,9 +256,9 @@ function DataSettingsPanel({
             disabled={!workspace}
             label="SQLite backup"
             onExport={() =>
-              void runExport(setSqliteExport, "exporting your SQLite backup", () => {
+              void runExport(setSqliteExport, "exporting your SQLite backup", async () => {
                 if (!storage) throw new Error("Workspace not ready");
-                return storage.backupDatabase();
+                return { path: await storage.backupDatabase() };
               })
             }
             state={sqliteExport}

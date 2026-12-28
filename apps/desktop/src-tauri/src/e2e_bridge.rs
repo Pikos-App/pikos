@@ -298,7 +298,12 @@ impl Bridge {
                     &self.dir.join(&db).join(db::assets::ASSET_DIR),
                 )
                 .await;
-                return reply(written.map(|path| path.to_string_lossy().into_owned()));
+                return reply(
+                    written.map(|(path, shortfall)| pikos_db::export::ExportedFile {
+                        path: path.to_string_lossy().into_owned(),
+                        shortfall: shortfall.sentence(),
+                    }),
+                );
             }
             "export_markdown" => {
                 let include_synced: bool = arg(&mut args, "include_synced")?;
@@ -313,7 +318,10 @@ impl Bridge {
                     include_synced,
                 )
                 .await;
-                return reply(written.map(|_| base_dir.to_string_lossy().into_owned()));
+                return reply(written.map(|export| pikos_db::export::ExportedFile {
+                    path: base_dir.to_string_lossy().into_owned(),
+                    shortfall: export.shortfall.sentence(),
+                }));
             }
             "get_usage_stats" => {
                 let week_start = arg(&mut args, "week_start")?;

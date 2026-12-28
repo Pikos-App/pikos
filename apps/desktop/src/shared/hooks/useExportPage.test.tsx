@@ -2,6 +2,7 @@ import { NoopPlatformAdapter } from "@pikos/core";
 import { act, cleanup, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
 import { setPlatform } from "@/shared/platform";
 import { renderHookWithProviders } from "@/test/renderWithProviders";
@@ -16,6 +17,7 @@ afterEach(() => {
 async function renderReady() {
   const hook = renderHookWithProviders(() => ({
     exporter: useExportPage(),
+    undo: useUndoDelete(),
     workspace: useWorkspace(),
   }));
   await waitFor(() => expect(hook.result.current.workspace.storage).not.toBeNull());
@@ -30,6 +32,23 @@ describe("useExportPage", () => {
 
     await act(() => hook.result.current.exporter.exportPage({ id: "page-1" }));
 
+    expect(platform.calls).toContainEqual({ args: ["/mock/page-1.md"], method: "revealInDir" });
+  });
+
+  it("says what the page's file is missing, and still shows it in Finder", async () => {
+    const platform = new NoopPlatformAdapter();
+    setPlatform(platform);
+    const hook = await renderReady();
+    vi.spyOn(hook.result.current.workspace.storage!, "exportPageMarkdown").mockResolvedValueOnce({
+      path: "/mock/page-1.md",
+      shortfall: "1 image isn’t in the export.",
+    });
+
+    await act(() => hook.result.current.exporter.exportPage({ id: "page-1" }));
+
+    expect(hook.result.current.undo.toastItems.map((toast) => toast.label)).toEqual([
+      "Exported to Downloads. 1 image isn’t in the export.",
+    ]);
     expect(platform.calls).toContainEqual({ args: ["/mock/page-1.md"], method: "revealInDir" });
   });
 

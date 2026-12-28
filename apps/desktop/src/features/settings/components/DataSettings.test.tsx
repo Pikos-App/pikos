@@ -311,6 +311,23 @@ describe("DataSettings export rows", () => {
     }
   });
 
+  // qa: EXP-18:3
+  it("a Markdown export that left something out says what beside its Show in Finder", async () => {
+    exportWorkspace.mockResolvedValueOnce({
+      path: "/mock/pikos-markdown",
+      shortfall: "1 image isn’t in the export.",
+    });
+    renderDataSettings();
+    const button = await screen.findByRole("button", { name: "Export Markdown" });
+    fireEvent.click(button);
+
+    const row = button.parentElement!.parentElement!;
+    expect(await within(row).findByRole("status")).toHaveTextContent(
+      "Saved to Downloads. 1 image isn’t in the export."
+    );
+    expect(within(row).getByRole("button", { name: "Show in Finder" })).toBeInTheDocument();
+  });
+
   // qa: EXP-17
   it("an export says it's saving, then that it's still saving after a few seconds", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });

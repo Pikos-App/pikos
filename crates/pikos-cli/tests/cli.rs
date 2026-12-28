@@ -2510,11 +2510,50 @@ async fn export_markdown_writes_each_page_with_its_images() {
         "{}",
         String::from_utf8_lossy(&run.stderr)
     );
-    assert_eq!(json(&run)["path"], out.to_str().unwrap());
+    assert_eq!(json(&run), serde_json::json!({ "path": out }));
     let page = std::fs::read_to_string(out.join("Trip notes.md")).unwrap();
     assert!(page.contains("title: \"Trip notes\""), "{page}");
     assert!(page.contains(&format!("]({image})")), "{page}");
     assert_eq!(std::fs::read(out.join(image)).unwrap(), b"png bytes");
+}
+
+#[tokio::test]
+async fn export_markdown_without_an_image_its_page_shows_says_so() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let image = "assets/0b0e6d0c-3f8e-4a59-9a43-1d6c2b7e8f10.png";
+    let body = serde_json::json!({
+        "type": "doc",
+        "content": [{ "type": "image", "attrs": { "src": image } }],
+    });
+    seed(
+        dbs,
+        vec![NewPage {
+            content: body.to_string(),
+            ..base_page("Trip notes")
+        }],
+    )
+    .await;
+
+    let as_json = export(dbs, "markdown", &export_out(dbs, "first"));
+    let second = export_out(dbs, "second");
+    let as_text = cli(
+        dbs,
+        &["export", "markdown", "--out", second.to_str().unwrap()],
+    );
+
+    assert_eq!(
+        json(&as_json)["incomplete"],
+        serde_json::json!({ "missingImages": [image], "pagesWithoutText": [] })
+    );
+    assert!(as_text.status.success());
+    let said = String::from_utf8_lossy(&as_text.stderr);
+    assert!(said.contains("1 image isn’t in the export"), "{said}");
+    assert_eq!(
+        String::from_utf8_lossy(&as_text.stdout).trim(),
+        second.to_str().unwrap(),
+        "a script still reads the path alone"
+    );
 }
 
 #[tokio::test]
