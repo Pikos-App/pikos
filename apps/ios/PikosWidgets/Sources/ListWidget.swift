@@ -295,9 +295,9 @@ private struct HomeScreenView: View {
                     }
                 }
             }
-
-            Spacer(minLength: 0)
         }
+        // Not a Spacer, whose spacing costs the small and medium sizes their fourth row.
+        .frame(maxHeight: .infinity, alignment: .top)
         .widgetURL(entry.list.source?.link)
     }
 }
