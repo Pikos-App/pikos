@@ -238,6 +238,8 @@ final class ScreenTour: PikosUITestCase {
         if tap(button("New page"), "new page from a folder") {
             shot(section, 7, "Quick add opened from a folder")
         }
+        relaunch(arguments: ["-PikosDetailGallery", "YES"])
+        shot(section, 8, "Every detail's chip")
     }
 
     // MARK: - Calendar

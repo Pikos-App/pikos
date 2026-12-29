@@ -17,8 +17,9 @@ final class QuickAddTests: PikosUITestCase {
             XCTAssertTrue(chip.exists(within: 5), "\(chip.label) shows")
         }
         for (chip, next) in zip(chips, chips.dropFirst()) {
-            let isOnALaterLine = next.frame.minY >= chip.frame.maxY
-            XCTAssertTrue(isOnALaterLine || next.frame.minX >= chip.frame.maxX, "in the Mac's order")
+            // By their middles, since neighbours' touch areas overlap.
+            let isOnALaterLine = next.frame.midY > chip.frame.maxY
+            XCTAssertTrue(isOnALaterLine || next.frame.midX > chip.frame.maxX, "in the Mac's order")
         }
         XCTAssertFalse(app.buttons["Add time"].exists, "a page with no date has no time to set")
 

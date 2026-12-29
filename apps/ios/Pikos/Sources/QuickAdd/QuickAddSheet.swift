@@ -566,7 +566,7 @@ struct QuickAddSheet: View {
 
     /// Wrapped, since a sideways scroll nobody can see the end of hides the last chips.
     private var wrappedChips: some View {
-        FlowLayout(spacing: 8, lineSpacing: 8) { chips }
+        FlowLayout(spacing: DetailChip.gap, lineSpacing: DetailChip.gap) { chips }
             .padding(.horizontal, 20)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -591,8 +591,11 @@ struct QuickAddSheet: View {
         if !store.fileableFolders.isEmpty {
             folderMenu
         }
-        whenMenu
-        if let schedule { timeChip(schedule) }
+        DateAndTimeChip(isSet: schedule != nil) {
+            whenMenu
+        } time: {
+            if let schedule { timeChip(schedule) }
+        }
         repeatChip
         priorityMenu
         tagsMenu
@@ -600,7 +603,9 @@ struct QuickAddSheet: View {
 
     /// Priority is the one thing about a task usually decided after the words are typed.
     private var priorityMenu: some View {
-        Menu {
+        let detail = PageDetail.priority(priorityLevel)
+
+        return Menu {
             Picker(
                 "Priority",
                 selection: Binding(
@@ -614,24 +619,20 @@ struct QuickAddSheet: View {
             }
             .pickerStyle(.inline)
         } label: {
-            ControlChip(
-                title: priorityLabel, mark: priorityLevel?.mark ?? "—",
-                tint: priority == nil ? nil : priorityLevel?.textColor)
+            DetailChip(detail).touchLabel
         }
-        .accessibilityLabel("Priority: \(priorityLabel)")
+        .detailControl(detail)
     }
 
     private var priorityLevel: PagePriority? {
         priority.flatMap { value in PagePriority.allCases.first { $0.value == value } }
     }
 
-    private var priorityLabel: String {
-        priorityLevel?.name ?? String(localized: "No priority")
-    }
-
     /// The label is the current answer, so the closed row reads as a summary.
     private var whenMenu: some View {
-        Menu {
+        let detail = PageDetail.date(schedule.map(dayWords), tone: dateTone)
+
+        return Menu {
             WhenMenuItems(
                 onChoose: { choice in
                     let day = choice.day()
@@ -641,16 +642,20 @@ struct QuickAddSheet: View {
                 onClear: schedule == nil ? nil : { pick(nil) },
                 clearNote: rrule == nil ? nil : String(localized: "Also stops the repeat"))
         } label: {
-            ControlChip(
-                title: whenLabel, systemImage: "calendar",
-                tint: schedule == nil ? nil : .textAction)
+            DetailChip(detail).touchLabel
         }
-        .accessibilityLabel("When: \(whenLabel)")
+        .detailControl(detail)
     }
 
-    private var whenLabel: String {
-        guard let schedule else { return String(localized: "No date") }
+    /// As the open page's date will be coloured once this is added.
+    private var dateTone: RowDateTone {
+        guard let schedule else { return .quiet }
 
+        return .chip(
+            start: schedule.start, end: schedule.end, isClosed: false, now: WallClockDay.instant(from: Date()))
+    }
+
+    private func dayWords(_ schedule: PageSchedule) -> String {
         let coversDays = schedule.end.map { $0.prefix(10) > schedule.day } ?? false
         guard coversDays else { return DayLabel.relative(schedule.day, today: DayLabel.today()) }
 
@@ -660,30 +665,27 @@ struct QuickAddSheet: View {
     }
 
     private func timeChip(_ schedule: PageSchedule) -> some View {
-        let time = ClockTime.chip(start: schedule.start, end: schedule.end)
+        let detail = PageDetail.time(ClockTime.chip(start: schedule.start, end: schedule.end), tone: dateTone)
 
         return Button {
             open(.time)
         } label: {
-            ControlChip(
-                title: time ?? String(localized: "Add time"), systemImage: "clock",
-                tint: time == nil ? nil : .textAction)
+            DetailChip(detail).touchLabel
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(time.map { String(localized: "Time: \($0)") } ?? String(localized: "Add time"))
+        .detailControl(detail)
     }
 
-    /// Icon alone until it repeats, as the desktop's chip.
     private var repeatChip: some View {
-        Button {
+        let detail = PageDetail.repeats(repeatLabel)
+
+        return Button {
             open(.repeats)
         } label: {
-            ControlChip(
-                title: repeatLabel?.short, systemImage: "repeat",
-                tint: repeatLabel == nil ? nil : .textAction)
+            DetailChip(detail).touchLabel
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Repeat: \(repeatLabel?.full ?? String(localized: "Does not repeat"))")
+        .detailControl(detail)
     }
 
     /// What the page will repeat as, nil when it won't.
@@ -697,7 +699,9 @@ struct QuickAddSheet: View {
 
     /// A tag can't be typed in a menu, so a new one is typed in the line, which the hint says.
     private var tagsMenu: some View {
-        Menu {
+        let detail = PageDetail.tags(tags)
+
+        return Menu {
             if tagChoices.isEmpty {
                 Text("Type #tag in the line to add one")
             }
@@ -713,11 +717,9 @@ struct QuickAddSheet: View {
                 }
             }
         } label: {
-            ControlChip(
-                title: tagsLabel, systemImage: "number",
-                tint: tags.isEmpty ? nil : .textAction)
+            DetailChip(detail).touchLabel
         }
-        .accessibilityLabel("Tags: \(tagsLabel)")
+        .detailControl(detail)
     }
 
     /// The tags the page will be saved with.
@@ -726,10 +728,6 @@ struct QuickAddSheet: View {
     }
 
     private var tagChoices: [String] { Self.unique(tags + knownTags) }
-
-    private var tagsLabel: String {
-        tags.isEmpty ? String(localized: "No tags") : tags.map { "#\($0)" }.joined(separator: " ")
-    }
 
     private func toggle(tag: String) {
         if tags.contains(tag) {
@@ -747,21 +745,17 @@ struct QuickAddSheet: View {
     }
 
     private var folderMenu: some View {
-        Menu {
+        let folder = store.fileableFolders.first { $0.id == folderId }
+        let detail = folder.map { PageDetail.folder(name: $0.name, color: Color(hex: $0.color)) } ?? .inbox
+
+        return Menu {
             Picker("Folder", selection: $folderId) {
                 FolderChoices(folders: store.fileableFolders)
             }
         } label: {
-            ControlChip(
-                title: folderLabel,
-                systemImage: folderId == nil ? "tray" : "folder",
-                dot: store.fileableFolders.first { $0.id == folderId }.flatMap { Color(hex: $0.color) })
+            DetailChip(detail).touchLabel
         }
-        .accessibilityLabel("Folder: \(folderLabel)")
-    }
-
-    private var folderLabel: String {
-        store.fileableFolders.first { $0.id == folderId }?.name ?? String(localized: "Inbox")
+        .detailControl(detail)
     }
 
     /// The title as it will actually be saved: always the parsed title once there is a parse, even
@@ -1051,15 +1045,15 @@ private struct ExtrasRow: View {
     let unmatchedFolder: String?
 
     var body: some View {
-        FlowLayout(spacing: 6, lineSpacing: 6) {
+        FlowLayout(spacing: DetailChip.gap, lineSpacing: DetailChip.gap) {
             if let unmatchedFolder {
-                Chip(text: String(localized: "No folder called \(unmatchedFolder)"), icon: "folder", tint: .textSecondary)
+                DetailChip(.readBack(.unmatchedFolder(unmatchedFolder)))
             }
             if let reminder = parsed.reminderLabel {
-                Chip(text: reminder, icon: "bell", tint: .textSecondary)
+                DetailChip(.readBack(.reminder(reminder)))
             }
             if parsed.content != nil {
-                Chip(text: String(localized: "Note"), icon: "text.alignleft", tint: .textSecondary)
+                DetailChip(.readBack(.note))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1086,56 +1080,5 @@ private struct ExtrasRow: View {
         case .medium: return "Medium"
         case .low: return "Low"
         }
-    }
-}
-
-/// A parsed fact, in the desktop's chip.
-private struct Chip: View {
-    let text: String
-    let icon: String?
-    let tint: Color
-
-    var body: some View {
-        HStack(spacing: 4) {
-            if let icon {
-                Image(systemName: icon).symbolSize(10, weight: .semibold, beside: .caption)
-            }
-            Text(text).lineLimit(1)
-        }
-        .font(.pkUISm)
-        .foregroundStyle(tint)
-        .padding(.horizontal, 7)
-        .padding(.vertical, 4)
-        .background(.surfaceInset, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-    }
-}
-
-/// An override control under the divider: outlined until it holds an answer.
-private struct ControlChip: View {
-    let title: String?
-    var systemImage: String? = nil
-    var mark: String? = nil
-    var tint: Color? = nil
-    var dot: Color? = nil
-
-    var body: some View {
-        HStack(spacing: 6) {
-            if let dot {
-                FolderDot(dot, size: 7, beside: .subheadline)
-            } else if let mark {
-                Text(mark).fontWeight(.heavy)
-            } else if let systemImage {
-                Image(systemName: systemImage).symbolSize(13, weight: .medium, beside: .subheadline)
-            }
-            if let title {
-                Text(title).lineLimit(1)
-            }
-        }
-        .font(.pkUI)
-        .foregroundStyle(tint ?? .textSecondary)
-        .padding(.horizontal, 12)
-        .frame(minHeight: 34)
-        .background(Capsule().fill(tint == nil && dot == nil ? Color.clear : Color.surfaceHover))
-        .overlay(Capsule().strokeBorder(.borderSecondary, lineWidth: 1))
     }
 }

@@ -38,6 +38,7 @@ public enum PikosToken {
     public static let statusOpen = TokenColor(light: 0x3B82F6FF, dark: 0x60A5FAFF)
     public static let statusDone = TokenColor(light: 0x10B981FF, dark: 0x34D399FF)
     public static let priorityUrgent = TokenColor(light: 0x7C3AEDFF, dark: 0xA78BFAFF)
+    public static let surfaceChip = TokenColor(light: 0xF3F2EFFF, dark: 0xFFFFFF12)
     public static let textNow = TokenColor(light: 0x0F7259FF, dark: 0x2DD4A8FF)
     public static let iconToday = TokenColor(light: 0xA8741AFF, dark: 0xD99A2BFF)
     public static let iconUpcoming = TokenColor(light: 0xC06A58FF, dark: 0xD18270FF)

@@ -151,6 +151,8 @@ struct PikosApp: App {
             #if DEBUG
                 if let board = WidgetGallery.requestedBoard {
                     WidgetGallery(board: board)
+                } else if DetailGallery.isRequested {
+                    DetailGallery()
                 } else {
                     // SwiftUI's own animations don't read UIKit's switch.
                     shell.transaction { transaction in

@@ -7,6 +7,7 @@ extension ShapeStyle where Self == Color {
     static var surfaceTertiary: Color { Color(PikosToken.surfaceTertiary) }
     static var surfaceElevated: Color { Color(PikosToken.surfaceElevated) }
     static var surfaceInset: Color { Color(PikosToken.surfaceInset) }
+    static var surfaceChip: Color { Color(PikosToken.surfaceChip) }
     static var surfaceHover: Color { Color(PikosToken.surfaceHover) }
     static var surfaceActive: Color { Color(PikosToken.surfaceActive) }
     static var surfaceSelected: Color { Color(PikosToken.surfaceSelected) }
@@ -61,6 +62,7 @@ extension Font {
     static let pkBodySm = Font.system(.subheadline)
     static let pkUI = Font.system(.subheadline, weight: .medium)
     static let pkUISm = Font.system(.caption, weight: .medium)
+    static let pkChip = Font.system(.footnote)
     static let pkSectionLabel = Font.system(.footnote, weight: .semibold)
     static let pkMono = Font.system(.footnote, design: .monospaced)
 

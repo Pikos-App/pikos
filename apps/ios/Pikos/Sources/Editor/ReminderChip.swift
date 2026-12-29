@@ -20,15 +20,9 @@ struct ReminderChip: View {
         Menu {
             ReminderMenuItems(pageId: pageId, isAllDay: isAllDay, reminders: $reminders)
         } label: {
-            HStack(spacing: 4) {
-                Image(systemName: symbol)
-                Text(summary).lineLimit(silence == nil ? 1 : nil)
-            }
-            .foregroundStyle(.textTertiary)
-            .touchTargetLabel()
+            DetailChip(detail).touchLabel
         }
-        .touchTargetControl()
-        .accessibilityLabel("Reminders: \(summary)")
+        .detailControl(detail)
     }
 
     private var effective: [Int64] {
@@ -40,9 +34,17 @@ struct ReminderChip: View {
         effective.isEmpty ? nil : ReminderSilence(settings: settings, scheduler: scheduler)
     }
 
-    private var symbol: String {
-        if reminders.isNever || silence != nil { return "bell.slash" }
-        return reminders.hasOwn ? "bell.fill" : "bell"
+    private var detail: PageDetail { .reminder(state, spoken: summary) }
+
+    private var state: PageDetail.Reminder {
+        if reminders.isNever { return .never }
+        if effective.isEmpty { return .none }
+
+        switch silence {
+        case .remindersOff: return .silenced(String(localized: "Reminders off"))
+        case .notificationsOff: return .silenced(String(localized: "Notifications off"))
+        case nil: return reminders.hasOwn ? .own : .byDefault
+        }
     }
 
     private var summary: String {
@@ -59,7 +61,6 @@ struct ReminderChip: View {
         }
     }
 
-    /// Short enough to sit in the byline beside the date.
     static func shortLabel(_ minutes: Int64) -> String {
         switch minutes {
         case PageReminders.dayBefore: return String(localized: "Day before")
