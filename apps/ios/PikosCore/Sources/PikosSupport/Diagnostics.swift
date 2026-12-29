@@ -3,9 +3,6 @@ import Foundation
 /// Shows in debug Settings the state nobody can observe from the UI: which
 /// data-protection class the database and its sidecars got, and which App Group
 /// container the widget will read.
-///
-/// Debug-only: `attributesOfItem(atPath:)` is an App Store required-reason API,
-/// and a release binary that never calls it needs no declaration.
 #if DEBUG
     public enum Diagnostics {
         public struct Row: Identifiable {

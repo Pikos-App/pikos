@@ -1,16 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  The privacy manifest App Store review requires of any app that calls one of
-  the "required reason" APIs. Pikos calls two. UserDefaults, for the
-  preferences in the App Group suite (PikosSupport/Preferences.swift):
-  CA92.1 is the reason code for "the app's own defaults, shared with its
-  extensions". And file timestamps, for the "Last backup" line under
-  Settings › Your data (PikosSupport/WorkspaceFiles.swift), which reads the
-  creation date of the backup folders the app itself wrote: C617.1 is the
-  reason code for "shown to the person using the device". Nothing else.
+  The "required reason" APIs this binary calls, with Apple's codes from
+  https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitypereasons
 
-  Nothing is tracked and nothing is collected. The marketing site says so;
-  this file is the same claim in the form the App Store checks.
+  UserDefaults
+    1C8F.1  the App Group's defaults, shared with the extensions (Preferences.swift)
+    CA92.1  the app's own defaults (DeviceSync.swift)
+  File timestamps, which also covers any `stat` call
+    C617.1  files in the app's and the App Group's containers: the database, images, backups
+    DDA9.1  the "Last backup" line in Settings (WorkspaceFiles.swift)
+
+  Every bundle here links SQLite, which calls `statfs` for a disk's format and whether it is
+  read-only. Apple files `statfs` under disk space, but each reason there is about free space,
+  which Pikos never reads, so none is declared.
+
+  Nothing is tracked and nothing is collected.
 -->
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -28,6 +32,7 @@
 			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array>
+				<string>1C8F.1</string>
 				<string>CA92.1</string>
 			</array>
 		</dict>
@@ -37,6 +42,7 @@
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array>
 				<string>C617.1</string>
+				<string>DDA9.1</string>
 			</array>
 		</dict>
 	</array>
