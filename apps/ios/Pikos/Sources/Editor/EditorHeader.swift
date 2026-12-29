@@ -28,6 +28,7 @@ struct EditorHeader: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.isEnabled) private var isEnabled
 
     /// `page` only catches up with a save as typed at the next refresh.
     @State private var title = SavedAsTyped("")
@@ -49,11 +50,12 @@ struct EditorHeader: View {
                 "Untitled", text: $title.typed.returnSubmits { focus.wrappedValue = .subtitle },
                 prompt: .placeholder("Untitled"), axis: .vertical
             )
+            .focused(focus, equals: .title)
+            .modifier(MarksWhereItIsCut(text: title.typed, lines: 4, isEditing: focus.wrappedValue == .title))
             .font(.pkDisplay)
             .tracking(-0.4)
             .foregroundStyle(status.isClosed ? Color.textTertiary : Color.textPrimary)
             .lineLimit(1...4)
-            .focused(focus, equals: .title)
             .submitLabel(.next)
             .disabled(page.scheduleLocked)
             .accessibilityLabel("Title")
@@ -62,10 +64,12 @@ struct EditorHeader: View {
                 "Add a subtitle", text: $subtitle.typed.returnSubmits { focus.wrappedValue = nil },
                 prompt: .placeholder("Add a subtitle"), axis: .vertical
             )
+            .focused(focus, equals: .subtitle)
+            .modifier(
+                MarksWhereItIsCut(text: subtitle.typed, lines: 3, isEditing: focus.wrappedValue == .subtitle))
             .font(.pkBody)
             .foregroundStyle(.textSecondary)
             .lineLimit(1...3)
-            .focused(focus, equals: .subtitle)
             .submitLabel(.done)
             .accessibilityLabel("Subtitle")
 
@@ -267,6 +271,8 @@ struct EditorHeader: View {
             DetailChip(detail).touchLabel
         }
         .detailControl(detail)
+        // A plain button fades itself when it's off, and a menu doesn't.
+        .opacity(isEnabled ? 1 : 0.5)
     }
 
     private var tagsChip: some View {
@@ -360,5 +366,41 @@ struct EditorHeader: View {
 
     private func setPriority(_ priority: Priority?) {
         Task { await store.setPriority(pageId: page.id, priority: priority) }
+    }
+}
+
+/// Ends a field's last line in "…" when its words run past it, until it's being typed in. A text field
+/// cuts them off with no sign that there are more.
+private struct MarksWhereItIsCut: ViewModifier {
+    let text: String
+    let lines: Int
+    let isEditing: Bool
+
+    @State private var fieldHeight: CGFloat = 0
+    @State private var fullHeight: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        let isCut = fullHeight > fieldHeight + 1
+
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fieldHeight = $0 }
+            .background(alignment: .top) {
+                Text(text)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
+                    .hidden()
+            }
+            .overlay {
+                if isCut && !isEditing {
+                    Text(text)
+                        .lineLimit(lines)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .background(.surfacePrimary)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
     }
 }

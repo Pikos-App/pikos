@@ -24,7 +24,7 @@ struct EditorScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var page: Page?
-    @State private var loadFailed = false
+    @State private var missing: Missing?
     @State private var selection = EditorSelection()
     @State private var assetsURL: URL?
     @State private var coldLoadSeconds: TimeInterval?
@@ -55,6 +55,11 @@ struct EditorScreen: View {
     /// Deleted from this screen's own menu, which leaves the page, so it isn't told it's in the trash.
     @State private var isLeaving = false
 
+    private enum Missing {
+        case deleted
+        case unread
+    }
+
     /// The width kept clear on each side of the bar's title, enough for a running focus timer and
     /// the page menu. The bar never shrinks its centre item, so without a cap a long title runs
     /// off both edges. The cap goes on the button's label, since the bar ignores a frame set on
@@ -65,15 +70,19 @@ struct EditorScreen: View {
         Group {
             if let page, let assetsURL {
                 editor(page: page, assetsURL: assetsURL)
-            } else if loadFailed {
+            } else if missing == .unread {
+                UnreadState(String(localized: "Couldn’t load this page")) { await load() }
+            } else if missing == .deleted {
                 EmptyState(String(localized: "Page unavailable"), systemImage: "doc.questionmark") {
                     Text("This page may have been deleted.")
                 }
-                .frame(maxHeight: .infinity)
+                .modifier(FillsAndScrolls())
             } else {
-                ProgressView()
+                ProgressView().appearsLate()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .background(.surfacePrimary)
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         // The store bumps its version after every write and every sync that lands. Facts are
@@ -208,6 +217,10 @@ struct EditorScreen: View {
                     Task { @MainActor in typedPageLink = link }
                 }
             )
+            .overlay {
+                let isStarting = coldLoadSeconds == nil
+                if isStarting { ProgressView().appearsLate() }
+            }
         }
         // Inside the inset below, so the notice sits above the formatting bar.
         .noticeOverlay(onPage: pageId)
@@ -315,7 +328,7 @@ struct EditorScreen: View {
                 .tint(.textSecondary)
             }
         }
-        .modifier(FocusTimer(pageId: page.id, title: page.title, startedAt: $focusStartedAt))
+        .modifier(FocusTimer(pageId: page.id, title: page.title, canStart: !isTrashed, startedAt: $focusStartedAt))
     }
 
     private func closeFind() {
@@ -368,6 +381,7 @@ struct EditorScreen: View {
     private static let log = Logger(subsystem: "app.pikos", category: "editor")
 
     private func load() async {
+        missing = nil
         Waiting.started(.openPage)
         takeFindRequest()
         do {
@@ -376,14 +390,21 @@ struct EditorScreen: View {
             Self.log.error(
                 "opening \(pageId, privacy: .public) failed, the images folder is unreachable: \(FailureText.kind(error), privacy: .public)"
             )
-            loadFailed = true
+            missing = .unread
             return
         }
         await store.saveUnsaved()
-        let loaded = await store.page(id: pageId)
-        page = loaded
-        loadFailed = page == nil
-        guard let page else { return }
+        let page: Page
+        switch await store.readPage(id: pageId) {
+        case .found(let loaded): page = loaded
+        case .gone:
+            missing = .deleted
+            return
+        case .failed:
+            missing = .unread
+            return
+        }
+        self.page = page
 
         openBody = makeOpenBody(loaded: page.content)
         reminders = await store.reminders(pageId: pageId)
@@ -427,10 +448,19 @@ struct EditorScreen: View {
     /// "deleted".
     private func reloadFacts() async {
         guard let page else { return }
-        guard let latest = await store.page(id: pageId) else {
+        let latest: Page
+        switch await store.readPage(id: pageId) {
+        case .found(let found): latest = found
+        case .gone:
             let wentBackToItsSeries = page.seriesId != nil
-            if wentBackToItsSeries { dismiss() }
+            if wentBackToItsSeries {
+                dismiss()
+            } else {
+                self.page = nil
+                missing = .deleted
+            }
             return
+        case .failed: return
         }
 
         self.page = latest

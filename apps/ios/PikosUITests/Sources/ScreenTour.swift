@@ -750,6 +750,74 @@ final class ScreenTour: PikosUITestCase {
         shot(section, 7, "Up next with today finished")
     }
 
+    func test17PageStates() throws {
+        let section = "17 Page states"
+        tourANewPage(section)
+        try tourAPageLoadingAndFailing(section)
+        tourAPageGoneOrMissingItsPhoto(section)
+        tourAVeryLongPage(section)
+    }
+
+    private func tourANewPage(_ section: String) {
+        startOver()
+        app.launchEnvironment["PIKOS_START_PAGES"] = #"{"pages": ["Order the paint"], "folders": {}}"#
+        relaunch(["PIKOS_DEMO_OPEN": "Order the paint"])
+        shot(section, 1, "A page with nothing in it")
+    }
+
+    private func tourAPageLoadingAndFailing(_ section: String) throws {
+        let id = try XCTUnwrap(pageId(titled: "Order the paint"))
+        let link = try XCTUnwrap(URL(string: "pikos://page/\(id)"))
+        app.terminate()
+        try Data("25000".utf8).write(to: workspaceDirectory.appendingPathComponent("open-delay-ms.txt"))
+        relaunch()
+        XCUIDevice.shared.system.open(link)
+        settle(2)
+        shot(section, 2, "A page, while the workspace opens")
+
+        _ = textInput("Title").exists(within: Self.timeout)
+        relaunch()
+        alterWorkspace("ALTER TABLE page_chunks RENAME TO page_chunks_away")
+        XCUIDevice.shared.system.open(link)
+        dismissTheFailure()
+        shot(section, 3, "A page that couldn't be read")
+        app.terminate()
+
+        alterWorkspace("ALTER TABLE page_chunks_away RENAME TO page_chunks")
+        relaunch()
+        XCUIDevice.shared.system.open(try XCTUnwrap(URL(string: "pikos://page/00000000-0000-4000-8000-000000000000")))
+        shot(section, 4, "A page deleted for good")
+    }
+
+    private func tourAPageGoneOrMissingItsPhoto(_ section: String) {
+        let page = ["PIKOS_DEMO_OPEN": "Order the paint"]
+        app.terminate()
+        showMissingPhoto(inPage: "Order the paint")
+        relaunch(page)
+        shot(section, 5, "A photo that isn't on this phone")
+        alterWhileAway("UPDATE pages SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE title = 'Order the paint'")
+        settle(1)
+        shot(section, 6, "A page in the Trash")
+    }
+
+    private func tourAVeryLongPage(_ section: String) {
+        startOver()
+        app.launchEnvironment["PIKOS_PERF_PAGES"] = "20"
+        relaunch()
+        wait(until: { self.pageId(titled: "Long page") != nil })
+        app.terminate()
+        let long = "Ask the contractor whether the kitchen can wait until the week after the wedding, and what moving "
+            + "the date costs us if the countertops have already been cut to size and the floor is still drying"
+        alterWorkspace("UPDATE pages SET title = '\(long)', subtitle = '\(long)' WHERE title = 'Long page'")
+        relaunch(["PIKOS_DEMO_OPEN": long])
+        shot(section, 7, "A very long title over a very long page")
+        app.webViews.firstMatch.swipeUp()
+        shot(section, 8, "A very long page, scrolled")
+        app.webViews.firstMatch.tap()
+        settle(1)
+        shot(section, 9, "A very long page, writing")
+    }
+
     /// An empty workspace directory, for the next launch to fill.
     private func startOver() {
         app.terminate()

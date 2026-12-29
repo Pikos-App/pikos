@@ -79,6 +79,17 @@ test.describe("Increase Contrast", () => {
   }
 });
 
+/** The document's blocks from the top: a photo as "photo", anything else as its text. */
+function linesOf(page: Page): Promise<string[]> {
+  return page
+    .locator(".ProseMirror")
+    .evaluate((body) =>
+      Array.from(body.children, (child) =>
+        child.querySelector("img") ? "photo" : (child.textContent ?? "")
+      )
+    );
+}
+
 test.describe("an empty page", () => {
   const EMPTY_PAGE = JSON.stringify({ content: [{ type: "paragraph" }], type: "doc" });
 
@@ -502,7 +513,7 @@ test.describe("photos", () => {
     expect(await messagesOfType(page, "focusChanged")).toHaveLength(0);
   });
 
-  test("a photo whose file is missing opens nothing", async ({ page }) => {
+  test("a photo that can't be drawn says so in words, and opens nothing", async ({ page }) => {
     await page.route("https://photos.test/gone.png", (route) => route.abort());
     await sendToEditor(page, "load", {
       doc: JSON.stringify({
@@ -515,7 +526,9 @@ test.describe("photos", () => {
       pageId: "p1",
     });
 
-    await page.getByRole("button", { name: "Open photo, Gone" }).click({ force: true });
+    const note = page.getByRole("img", { name: "Gone. This photo couldn’t be loaded." });
+    await expect(note).toHaveText("This photo couldn’t be loaded.");
+    await note.click();
 
     expect(await messagesOfType(page, "imageTapped")).toHaveLength(0);
   });
@@ -1369,10 +1382,8 @@ test.describe("writing", () => {
 
     await expect(page.locator(".ProseMirror img")).toHaveCount(1);
     expect(await latestDoc(page)).toContain("Caption");
-    const order = await page
-      .locator(".ProseMirror")
-      .evaluate((body) => Array.from(body.children, (child) => child.textContent || child.tagName));
-    expect(order.slice(0, 4)).toEqual(["Before", "IMG", "Caption", "After"]);
+    const order = await linesOf(page);
+    expect(order.slice(0, 4)).toEqual(["Before", "photo", "Caption", "After"]);
   });
 
   test("a photo is the first thing on an empty page, with a line to type on under it", async ({
@@ -1384,10 +1395,8 @@ test.describe("writing", () => {
     await sendToEditor(page, "insertImage", { assetPath: "assets/inserted.png" });
     await page.keyboard.type("Caption");
 
-    const order = await page
-      .locator(".ProseMirror")
-      .evaluate((body) => Array.from(body.children, (child) => child.textContent || child.tagName));
-    expect(order.slice(0, 2)).toEqual(["IMG", "Caption"]);
+    const order = await linesOf(page);
+    expect(order.slice(0, 2)).toEqual(["photo", "Caption"]);
   });
 
   test("a photo inserted inside a line splits it, and typing goes on in the second half", async ({
@@ -1401,10 +1410,8 @@ test.describe("writing", () => {
     await sendToEditor(page, "insertImage", { assetPath: "assets/inserted.png" });
     await page.keyboard.type("X");
 
-    const order = await page
-      .locator(".ProseMirror")
-      .evaluate((body) => Array.from(body.children, (child) => child.textContent || child.tagName));
-    expect(order.slice(0, 3)).toEqual(["Bef", "IMG", "Xore"]);
+    const order = await linesOf(page);
+    expect(order.slice(0, 3)).toEqual(["Bef", "photo", "Xore"]);
   });
 });
 

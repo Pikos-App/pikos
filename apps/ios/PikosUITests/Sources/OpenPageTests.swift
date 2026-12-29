@@ -38,6 +38,66 @@ final class OpenPageTests: PikosUITestCase {
         XCTAssertFalse(app.staticTexts["Trip notes"].exists, "which the list no longer shows")
     }
 
+    // qa: IOS-301
+    func testAPageThatCannotBeReadSaysSoAndOpensOnTryAgain() {
+        launch(with: ["Trip notes today"])
+        assertRowExists("Trip notes")
+        alterWorkspace("ALTER TABLE page_chunks RENAME TO page_chunks_away")
+        app.collectionViews.staticTexts["Trip notes"].firstMatch.tap()
+        dismissTheFailure()
+        XCTAssertTrue(app.staticTexts["Couldn’t load this page"].exists(within: Self.timeout))
+        XCTAssertFalse(app.staticTexts["This page may have been deleted."].exists, "it's still there")
+
+        alterWorkspace("ALTER TABLE page_chunks_away RENAME TO page_chunks")
+        app.buttons["Try again"].firstMatch.tap()
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout), "the page opens once it can be read")
+    }
+
+    // qa: IOS-302
+    func testAPageDeletedForGoodWhileInTheTrashStopsOfferingRestore() {
+        openPageAlteredElsewhere(
+            "Trip notes", from: "Trip notes today",
+            "UPDATE pages SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE title = 'Trip notes'")
+        XCTAssertTrue(app.buttons["Restore"].firstMatch.exists(within: Self.timeout))
+        XCTAssertFalse(app.buttons["Start timing this page"].firstMatch.isEnabled, "nor can it be timed")
+
+        alterWhileAway("DELETE FROM pages WHERE title = 'Trip notes'")
+
+        XCTAssertTrue(app.staticTexts["Page unavailable"].exists(within: Self.timeout))
+        XCTAssertFalse(app.buttons["Restore"].exists)
+    }
+
+    // qa: IOS-304
+    /// Read off the picture: the words were in the document and WebKit hadn't drawn them.
+    func testAPageWithNothingInItShowsStartWriting() throws {
+        launch(with: ["Trip notes today"])
+        openPage("Trip notes")
+        let document = app.webViews.firstMatch
+        XCTAssertTrue(document.exists(within: Self.timeout))
+        let screen = app.frame
+        let firstLine = CGVector(dx: 60 / screen.width, dy: (document.settledFrame().minY + 18) / screen.height)
+        let blank = CGVector(dx: 0.5, dy: 0.7)
+
+        wait(until: {
+            guard let words = try? self.colorOnScreen(at: firstLine, reaching: 33),
+                let ground = try? self.colorOnScreen(at: blank, reaching: 33)
+            else { return false }
+            return abs(words.red - ground.red) > 5
+        })
+    }
+
+    // qa: IOS-303
+    func testAPhotoThatIsNotOnThisDeviceSaysSo() {
+        launch(with: ["Harbour walk today"])
+        assertRowExists("Harbour walk")
+        app.terminate()
+        showMissingPhoto(inPage: "Harbour walk")
+        app.launch()
+        openPage("Harbour walk")
+
+        XCTAssertTrue(bodyText("This photo isn’t on this device.").exists(within: Self.timeout))
+    }
+
     // qa: IOS-204
     func testRestoringACalendarsPageFromItsOwnBarAsksFirst() {
         openPageAlteredElsewhere(

@@ -10,34 +10,58 @@ export const TappableImage = createPikosImageNode(resolveAssetUrl).extend({
   addNodeView() {
     return ({ editor, HTMLAttributes, node }) => {
       let shown = node;
-      const dom = document.createElement("img");
+      const dom = document.createElement("div");
+      const photo = document.createElement("img");
+      dom.append(photo);
       for (const [name, value] of Object.entries(HTMLAttributes)) {
-        if (value !== null && value !== undefined) dom.setAttribute(name, String(value));
+        if (value !== null && value !== undefined) photo.setAttribute(name, String(value));
       }
-      if (isJustAdded(dom.src)) {
-        revealCaretOnceDrawn(editor, dom);
-        void storeAddedPhoto(dom.src);
+      if (isJustAdded(photo.src)) {
+        revealCaretOnceDrawn(editor, photo);
+        void storeAddedPhoto(photo.src);
       }
-      dom.setAttribute("role", "button");
-      dom.setAttribute("aria-label", dom.alt ? `Open photo, ${dom.alt}` : "Open photo");
+      photo.setAttribute("role", "button");
+      photo.setAttribute("aria-label", photo.alt ? `Open photo, ${photo.alt}` : "Open photo");
+      photo.addEventListener("error", () => {
+        photo.hidden = true;
+        dom.replaceChildren(photo, missingPhoto(photo));
+      });
 
       return {
         dom,
         // A new element would be empty until its file loads, and the page would jump up and back.
         update: (next) => {
           const path: unknown = next.attrs["data-asset-path"];
-          const wasStored = next.type === shown.type && isJustAdded(dom.src) && Boolean(path);
+          const wasStored = next.type === shown.type && isJustAdded(photo.src) && Boolean(path);
           if (!wasStored) return next.sameMarkup(shown);
 
           shown = next;
-          dom.src = resolveAssetUrl(String(path));
-          dom.dataset["assetPath"] = String(path);
+          photo.src = resolveAssetUrl(String(path));
+          photo.dataset["assetPath"] = String(path);
+          photo.hidden = false;
+          dom.replaceChildren(photo);
           return true;
         },
       };
     };
   },
 });
+
+/** What stands in for a photo with nothing to draw, which WebKit marks with only a small "?". */
+function missingPhoto(photo: HTMLImageElement): HTMLElement {
+  const isStored = photo.dataset["assetPath"] !== undefined;
+  const note = document.createElement("div");
+  note.className = "missing-photo";
+  note.textContent = isStored
+    ? "This photo isn’t on this device."
+    : "This photo couldn’t be loaded.";
+  if (photo.alt) {
+    note.setAttribute("role", "img");
+    note.setAttribute("aria-label", `${photo.alt}. ${note.textContent}`);
+  }
+
+  return note;
+}
 
 /** A photo has no height until it's drawn, and then pushes the line being typed off the screen. */
 export function revealCaretOnceDrawn(editor: Editor, photo: HTMLImageElement): void {

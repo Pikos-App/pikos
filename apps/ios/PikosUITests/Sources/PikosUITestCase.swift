@@ -560,12 +560,13 @@ class PikosUITestCase: XCTestCase {
         try averageColor(in: XCTUnwrap(element.screenshot().image.cgImage))
     }
 
-    /// The colour a few points around `point`, a fraction of the screen, for what an element's frame can't
+    /// The average colour `reach` pixels around `point`, a fraction of the screen, for what an element's frame can't
     /// say: it stays put while iOS moves a page's picture.
-    func colorOnScreen(at point: CGVector) throws -> (red: Int, green: Int, blue: Int) {
+    func colorOnScreen(at point: CGVector, reaching reach: CGFloat = 4) throws -> (red: Int, green: Int, blue: Int) {
         let screen = try XCTUnwrap(XCUIScreen.main.screenshot().image.cgImage)
         let (width, height) = (CGFloat(screen.width), CGFloat(screen.height))
-        let around = CGRect(x: width * point.dx - 4, y: height * point.dy - 4, width: 8, height: 8)
+        let around = CGRect(
+            x: width * point.dx - reach, y: height * point.dy - reach, width: reach * 2, height: reach * 2)
         return try averageColor(in: XCTUnwrap(screen.cropping(to: around)))
     }
 

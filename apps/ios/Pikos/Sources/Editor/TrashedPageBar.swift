@@ -40,8 +40,16 @@ struct TrashedPageBar: View {
 
     private var buttons: some View {
         HStack(spacing: 20) {
-            Button("Restore") { Task { await askOrRestore() } }
-            Button("Close", action: onClose)
+            Button {
+                Task { await askOrRestore() }
+            } label: {
+                Text("Restore").touchTargetLabel()
+            }
+            .touchTargetControl()
+            Button(action: onClose) {
+                Text("Close").touchTargetLabel()
+            }
+            .touchTargetControl()
         }
         .font(.system(.subheadline, weight: .semibold))
         .foregroundStyle(.textAction)

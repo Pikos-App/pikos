@@ -366,12 +366,22 @@ body {
   border-radius: 6px;
 }
 
+.ProseMirror .missing-photo {
+  margin: 0.25em 0 0.5em;
+  padding: 1em;
+  border-radius: 6px;
+  background: var(--pikos-inset);
+  color: var(--pikos-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
 /* The empty alternative keeps VoiceOver from reading it as text. iOS before 17.4 takes only the first. */
 .ProseMirror[contenteditable="true"][aria-placeholder]::before {
   content: attr(aria-placeholder);
   content: attr(aria-placeholder) / "";
   color: var(--pikos-placeholder);
-  float: left;
-  height: 0;
+  /* Out of the flow by position: WebKit doesn't draw a float with no height when it arrives. */
+  position: absolute;
   pointer-events: none;
 }

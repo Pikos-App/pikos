@@ -20,6 +20,8 @@ struct FocusTimer: ViewModifier {
     let pageId: String
     /// The page's title, for the island. Read once at the start of a session.
     let title: String
+    /// False for a page that can't be worked on. A session already running can still be stopped.
+    let canStart: Bool
     /// Held by the page, which hides its header while a session runs.
     @Binding var startedAt: Date?
 
@@ -97,8 +99,9 @@ struct FocusTimer: ViewModifier {
                 start()
             } label: {
                 Image(systemName: "timer")
-                    .foregroundStyle(.textSecondary)
+                    .foregroundStyle(canStart ? .textSecondary : .textDisabled)
             }
+            .disabled(!canStart)
             .accessibilityLabel("Start timing this page")
         }
     }

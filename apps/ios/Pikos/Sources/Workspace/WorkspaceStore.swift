@@ -957,22 +957,34 @@ public final class WorkspaceStore {
 
     // MARK: - Reads
 
+    enum PageRead {
+        case found(Page)
+        case gone
+        /// The reader has been told why.
+        case failed
+    }
+
     public func page(id: String) async -> Page? {
+        guard case .found(let page) = await readPage(id: id) else { return nil }
+        return page
+    }
+
+    func readPage(id: String) async -> PageRead {
         // A link can open the editor at launch, before the workspace has.
         await ensureStarted()
-        guard let workspace else { return nil }
+        guard let workspace else { return .failed }
         do {
-            return try await workspace.getPage(id: id)
+            return .found(try await workspace.getPage(id: id))
         } catch let error as WorkspaceError {
             // A deleted page is routine (a stale deep link, a widget tap, a restored stack), not
             // worth an alert. `NotFound`, capitalised: UniFFI spells an error case as the Rust
             // variant, not in lowerCamelCase.
-            if case .NotFound = error { return nil }
+            if case .NotFound = error { return .gone }
             fail("open the page", error, id: id)
-            return nil
+            return .failed
         } catch {
             fail("open the page", error, id: id)
-            return nil
+            return .failed
         }
     }
 
