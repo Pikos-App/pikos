@@ -17,6 +17,9 @@ struct CalendarDay: View {
     let allDayRows: Int
     /// The small size: no hour labels and no summary, so a title has the width to be read.
     var isNarrow = false
+    /// The small and medium sizes, which draw crowded hours by the Mac's rules: an hour is never too
+    /// short for a quarter hour's title, and pages too narrow to read fold into a count.
+    var isTight = true
 
     @ScaledMetric(relativeTo: .caption) private var rowHeight = CalendarBlockMark.rowHeight
 
@@ -30,7 +33,7 @@ struct CalendarDay: View {
                 Spacer(minLength: 0)
             } else {
                 if !allDay.isEmpty { allDaySection }
-                CalendarHours(entry: entry, mostHours: hours, showsLabels: !isNarrow)
+                CalendarHours(entry: entry, mostHours: hours, showsLabels: !isNarrow, isTight: isTight)
             }
         }
         .widgetURL(URL(string: "pikos://calendar"))
@@ -65,17 +68,32 @@ struct CalendarDay: View {
 
     private var allDaySection: some View {
         VStack(alignment: .leading, spacing: 3) {
-            ForEach(allDay.prefix(allDayRows), id: \.id) { page in
-                CalendarBlockMark(
-                    page: page, tint: blockTint(page, in: entry), time: nil, height: rowHeight)
-                    .frame(height: rowHeight)
+            // A count on a line of its own would cost a tight size an hour.
+            HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(allDay.prefix(allDayRows), id: \.id) { page in
+                        CalendarBlockMark(
+                            page: page, tint: blockTint(page, in: entry), time: nil, height: rowHeight)
+                            .frame(height: rowHeight)
+                    }
+                }
+                if isTight, hiddenAllDay > 0 {
+                    allDayCount(Text("+\(hiddenAllDay)"))
+                        .accessibilityLabel("+\(hiddenAllDay) more all day")
+                }
             }
-            if allDay.count > allDayRows {
-                Text("+\(allDay.count - allDayRows) more all day")
-                    .font(.caption2)
-                    .foregroundStyle(WidgetInk.secondary)
+            if !isTight, hiddenAllDay > 0 {
+                allDayCount(Text("+\(hiddenAllDay) more all day"))
             }
         }
+    }
+
+    private var hiddenAllDay: Int { max(allDay.count - allDayRows, 0) }
+
+    private func allDayCount(_ text: Text) -> some View {
+        text
+            .font(.caption2)
+            .foregroundStyle(WidgetInk.secondary)
     }
 }
 
@@ -85,17 +103,30 @@ private struct CalendarHours: View {
     let entry: NowEntry
     let mostHours: Int
     let showsLabels: Bool
+    let isTight: Bool
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .caption2) private var labelGutter: CGFloat = 40
     /// A title's line and the padding over it.
     @ScaledMetric(relativeTo: .caption) private var minBlockHeight: CGFloat = 18
 
+    // The Mac's `COMPACT_MODE_WIDTH_PX`, `OVERFLOW_MIN_WIDTH_PX` and `TITLE_MIN_WIDTH_PX`.
+    @ScaledMetric(relativeTo: .caption) private var minWidthForTime: CGFloat = 100
+    @ScaledMetric(relativeTo: .caption) private var minLaneWidth: CGFloat = 60
+    @ScaledMetric(relativeTo: .caption) private var minWidthForTitle: CGFloat = 54
+    @ScaledMetric(relativeTo: .caption) private var foldedCountWidth: CGFloat = 24
+
     private var gutterWidth: CGFloat { showsLabels ? labelGutter : 0 }
 
     /// Fewer than `mostHours` when large text needs it: an hour shorter than a title puts pages an
     /// hour apart in columns too narrow to read.
     private func hours(in height: CGFloat) -> Int {
+        if isTight {
+            let minHourHeight = max(4 * CalendarBlockMark.smallestTitledHeight, minBlockHeight)
+
+            return min(mostHours, max(Int(height / minHourHeight), 1))
+        }
+
         let isLargeText = typeSize > .large
         guard isLargeText else { return mostHours }
 
@@ -123,9 +154,10 @@ private struct CalendarHours: View {
                 {
                     nowLine.offset(x: max(gutterWidth - 3, 0), y: now - windowTop - 3)
                 }
-                blocks(metrics: metrics, columnWidth: columnWidth, windowTop: windowTop)
+                blocks(
+                    metrics: metrics, columnWidth: columnWidth,
+                    window: windowTop...(windowTop + proxy.size.height))
                     .offset(x: gutterWidth)
-
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
             .clipped()
@@ -157,28 +189,47 @@ private struct CalendarHours: View {
     }
 
     @ViewBuilder
-    private func blocks(metrics: CalendarGeometry.Metrics, columnWidth: CGFloat, windowTop: CGFloat) -> some View {
+    private func blocks(
+        metrics: CalendarGeometry.Metrics, columnWidth: CGFloat, window: ClosedRange<CGFloat>
+    ) -> some View {
         let day = DayLabel.today(now: entry.date)
         let timed = entry.timed
-        let placed = CalendarGeometry.layOut(
-            timed.map {
-                LayoutPage(
-                    id: $0.id, createdAt: $0.createdAt,
-                    scheduledStart: $0.scheduledStart ?? "", scheduledEnd: $0.scheduledEnd)
-            },
-            on: day, columnWidth: columnWidth, metrics: metrics)
+        let pages = timed.map {
+            LayoutPage(
+                id: $0.id, createdAt: $0.createdAt,
+                scheduledStart: $0.scheduledStart ?? "", scheduledEnd: $0.scheduledEnd)
+        }
+        let layout =
+            isTight
+            ? CalendarGeometry.layOutFolding(
+                pages, on: day, columnWidth: columnWidth, metrics: metrics,
+                widths: .init(lane: minLaneWidth, count: foldedCountWidth), window: window)
+            : (
+                blocks: CalendarGeometry.layOut(pages, on: day, columnWidth: columnWidth, metrics: metrics),
+                folded: []
+            )
 
-        ForEach(placed, id: \.id) { block in
+        ForEach(layout.blocks, id: \.id) { block in
             if let page = timed.first(where: { $0.id == block.id }) {
+                let showsTime = !isTight || block.frame.width >= minWidthForTime
                 CalendarBlockMark(
                     page: page, tint: blockTint(page, in: entry),
-                    time: page.scheduledStart.flatMap {
-                        CalendarBlockMark.timeLabel(start: $0, end: page.scheduledEnd)
-                    },
-                    height: block.frame.height)
+                    time: showsTime
+                        ? page.scheduledStart.flatMap {
+                            CalendarBlockMark.timeLabel(start: $0, end: page.scheduledEnd)
+                        } : nil,
+                    height: block.frame.height, isTight: isTight,
+                    hasTitleWidth: !isTight || block.frame.width >= minWidthForTitle)
                     .frame(width: max(block.frame.width - 2, 1), height: block.frame.height)
-                    .offset(x: block.frame.minX, y: block.frame.minY - windowTop)
+                    .offset(x: block.frame.minX, y: block.frame.minY - window.lowerBound)
             }
+        }
+        ForEach(layout.folded, id: \.ids) { folded in
+            FoldedCount(
+                titles: folded.ids.compactMap { id in timed.first { $0.id == id }.map(displayTitle) },
+                height: folded.frame.height)
+                .frame(width: max(folded.frame.width - 2, 1), height: folded.frame.height)
+                .offset(x: folded.frame.minX, y: folded.frame.minY - window.lowerBound)
         }
     }
 
@@ -190,6 +241,32 @@ private struct CalendarHours: View {
     }
 }
 
+/// The "+N" for pages with no room of their own. It opens the calendar, which has the room.
+private struct FoldedCount: View {
+    let titles: [String]
+    let height: CGFloat
+
+    @ScaledMetric(relativeTo: .caption2) private var fontSize: CGFloat = 11
+
+    var body: some View {
+        if let calendar = URL(string: "pikos://calendar") {
+            Link(destination: calendar) {
+                Text("+\(titles.count)")
+                    .font(.system(size: fontSize * CalendarGeometry.lineFit(height: height, fontSize: fontSize)))
+                    .foregroundStyle(WidgetInk.secondary)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background {
+                        let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        shape.fill(WidgetGround.style)
+                        shape.strokeBorder(WidgetInk.rule, lineWidth: 1)
+                    }
+            }
+            .accessibilityLabel("\(titles.count) more: \(titles.formatted(.list(type: .and, width: .narrow)))")
+        }
+    }
+}
+
 /// One page drawn as the calendar draws a block: its folder colour blended into the ground, a
 /// full-strength stripe at the leading edge, and a box that completes it.
 struct CalendarBlockMark: View {
@@ -197,6 +274,10 @@ struct CalendarBlockMark: View {
     let tint: Color
     let time: String?
     let height: CGFloat
+    /// See `CalendarDay.isTight`.
+    var isTight = false
+    /// Without it only the checkbox shows.
+    var hasTitleWidth = true
 
     /// An all-day row's height at the default text size.
     static let rowHeight: CGFloat = 22
@@ -206,6 +287,8 @@ struct CalendarBlockMark: View {
     @ScaledMetric(relativeTo: .caption) private var titleSize: CGFloat = 12
     /// A block too short for a title this big shows its colour alone.
     private static let smallestTitle: CGFloat = 7
+    /// The least height whose letters show whole at `smallestTitle`, which a tight size draws down to.
+    static let smallestTitledHeight: CGFloat = 7.25
     private static let topPadding: CGFloat = 3
 
     @Environment(\.colorScheme) private var colorScheme
@@ -213,48 +296,51 @@ struct CalendarBlockMark: View {
     var body: some View {
         let status = page.pageStatus
         let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
-        let lineFit = CalendarGeometry.lineFit(height: height, fontSize: titleSize)
-        let showsText = titleSize * lineFit >= Self.smallestTitle
-        let isTight = height < titleSize + Self.topPadding
+        let fullFit = CalendarGeometry.lineFit(height: height, fontSize: titleSize)
+        let lineFit = isTight ? max(fullFit, Self.smallestTitle / titleSize) : fullFit
+        let showsText = isTight ? height >= Self.smallestTitledHeight : titleSize * lineFit >= Self.smallestTitle
+        let isOneLine = height < titleSize + Self.topPadding
 
-        HStack(alignment: isTight ? .center : .top, spacing: 5) {
+        HStack(alignment: isOneLine ? .center : .top, spacing: 5) {
             if showsText {
                 Button(intent: CompletePageIntent(pageId: page.id, done: !status.isClosed)) {
                     Image(systemName: TaskSymbol.filled(status))
                         .font(lineFit < 1 ? .system(size: titleSize * lineFit) : .caption)
                         .foregroundStyle(tint)
                         .invalidatableContent()
-                        .frame(width: boxSize, height: isTight ? height : boxSize)
+                        .frame(width: boxSize, height: isOneLine ? height : boxSize)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(status.isClosed ? "Reopen" : "Mark as done")
 
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(displayTitle(page))
-                        .font(
-                            lineFit < 1
-                                ? .system(size: titleSize * lineFit, weight: .medium) : .caption.weight(.medium))
-                        .foregroundStyle(WidgetInk.primary)
-                        .lineLimit(1)
-                    if height >= timeLineHeight, let time {
-                        Text(time)
-                            .font(.caption2)
-                            .foregroundStyle(Color(CalendarBlockColor.detail))
+                if hasTitleWidth {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(displayTitle(page))
+                            .font(
+                                lineFit < 1
+                                    ? .system(size: titleSize * lineFit, weight: .medium) : .caption.weight(.medium))
+                            .foregroundStyle(WidgetInk.primary)
                             .lineLimit(1)
+                        if height >= timeLineHeight, let time {
+                            Text(time)
+                                .font(.caption2)
+                                .foregroundStyle(Color(CalendarBlockColor.detail))
+                                .lineLimit(1)
+                        }
                     }
+                } else {
+                    spokenTitle
                 }
             } else {
-                Color.clear
-                    .accessibilityElement()
-                    .accessibilityLabel(displayTitle(page))
+                spokenTitle
             }
             Spacer(minLength: 0)
         }
         .padding(.leading, 6)
         .padding(.trailing, 3)
-        .padding(.top, isTight ? 0 : Self.topPadding)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isTight ? .leading : .topLeading)
+        .padding(.top, isOneLine ? 0 : Self.topPadding)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isOneLine ? .leading : .topLeading)
         .background {
             shape.fill(WidgetGround.style)
             shape.fill(tint.opacity(colorScheme == .dark ? CalendarBlockColor.tintOpacity : 0.2))
@@ -264,6 +350,13 @@ struct CalendarBlockMark: View {
         }
         .clipShape(shape)
         .opacity(status.isClosed ? 0.5 : 1)
+    }
+
+    /// Stands in for a title there's no room to draw.
+    private var spokenTitle: some View {
+        Color.clear
+            .accessibilityElement()
+            .accessibilityLabel(displayTitle(page))
     }
 
     static func timeLabel(start: String, end: String?) -> String? {

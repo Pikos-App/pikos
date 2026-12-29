@@ -63,6 +63,7 @@ final class WidgetGalleryTests: PikosUITestCase {
 
     // qa: IOS-218
     func testAtTheLargestTextACalendarWidgetsBlocksAreNotDrawnOverEachOther() {
+        app.launchEnvironment["TZ"] = Self.zoneAtMidday
         openGallery("placeholder", arguments: Self.largestText)
 
         let small = app.otherElements.matching(identifier: "systemSmall widget").element(boundBy: 1)
@@ -83,8 +84,63 @@ final class WidgetGalleryTests: PikosUITestCase {
         }
     }
 
+    // qa: IOS-259
+    func testBackToBackQuarterHoursEachShowATitleInTheSmallAndMediumCalendarWidgets() {
+        for phone in ["smallest", "largest"] {
+            openGallery("now-tight", arguments: ["-PikosWidgetGalleryPhone", phone])
+
+            let small = app.otherElements.matching(identifier: "systemSmall widget")
+            let medium = app.otherElements["systemMedium widget"].firstMatch
+            XCTAssertTrue(medium.exists(within: Self.timeout))
+
+            for (name, widget) in [
+                ("small", small.element(boundBy: 0)), ("small, all-day pages", small.element(boundBy: 1)),
+                ("medium, all-day pages", medium),
+            ] {
+                for title in ["Call the dentist", "Send the invoice"] {
+                    XCTAssertTrue(widget.staticTexts[title].exists, "\(title) in \(name) on the \(phone) iPhone")
+                }
+            }
+        }
+    }
+
+    // qa: IOS-260
+    func testPagesAtOnceDropTheirTimesThenFoldIntoACountInTheCalendarWidget() {
+        // The one phone whose hours are tall enough for a time under a title.
+        openGallery("now-tight", arguments: ["-PikosWidgetGalleryPhone", "largest"])
+
+        let small = app.otherElements.matching(identifier: "systemSmall widget")
+        let medium = app.otherElements.matching(identifier: "systemMedium widget").element(boundBy: 1)
+        XCTAssertTrue(medium.exists(within: Self.timeout))
+        let times = NSPredicate(format: "label CONTAINS '–'")
+
+        let twoAtOnce = small.element(boundBy: 2)
+        XCTAssertTrue(twoAtOnce.staticTexts["Budget review"].exists)
+        XCTAssertTrue(twoAtOnce.staticTexts["Pick up parcel"].exists)
+        XCTAssertEqual(twoAtOnce.staticTexts.matching(times).count, 0)
+
+        let threeAtOnce = small.element(boundBy: 3)
+        XCTAssertTrue(threeAtOnce.staticTexts["Budget review"].exists)
+        XCTAssertEqual(threeAtOnce.staticTexts.matching(times).count, 1)
+        XCTAssertFalse(threeAtOnce.staticTexts["Laundry"].exists)
+        XCTAssertTrue(threeAtOnce.buttons["2 more: Pick up parcel, Laundry"].exists)
+
+        for title in ["Budget review", "Pick up parcel", "Laundry"] {
+            XCTAssertTrue(medium.staticTexts[title].exists, title)
+        }
+        XCTAssertEqual(medium.staticTexts.matching(times).count, 0)
+    }
+
     /// What the gallery, as the system does, leaves around a home-screen widget's content.
     private static let contentMargin: CGFloat = 16
+
+    /// The sample pages sit around now, and late in the evening start above the hours a widget shows.
+    private static var zoneAtMidday: String {
+        let hoursFromMidday = 12 - Int(Date.now.timeIntervalSince1970 / 3600) % 24
+
+        // This family of names counts hours west of Greenwich.
+        return hoursFromMidday >= 0 ? "Etc/GMT-\(hoursFromMidday)" : "Etc/GMT+\(-hoursFromMidday)"
+    }
 
     private func openGallery(_ board: String, arguments: [String] = []) {
         app.terminate()

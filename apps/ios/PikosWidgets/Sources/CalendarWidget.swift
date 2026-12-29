@@ -180,7 +180,7 @@ struct NowWidgetView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .widgetURL(URL(string: "pikos://today"))
         case .systemLarge:
-            CalendarDay(entry: entry, hours: 8, allDayRows: 2)
+            CalendarDay(entry: entry, hours: 8, allDayRows: 2, isTight: false)
         case .systemMedium:
             CalendarDay(entry: entry, hours: 3, allDayRows: 1)
         default:

@@ -59,8 +59,7 @@ func scheduledInstant(_ page: PageSummary) -> Date? {
 /// Generic pages for a widget that has none of its own to draw yet: its first draw, and the
 /// system's widget picker.
 enum WidgetSample {
-    /// The earliest start of the last three hours, the shortest window the Calendar widget shows, so
-    /// the timed pages stay inside it late in the evening.
+    /// The latest hour that leaves room for three timed pages before midnight.
     private static let latestHour = 21
 
     static func pages(now: Date = .now) -> [PageSummary] {

@@ -189,6 +189,61 @@ final class CalendarGeometryTests: XCTestCase {
         XCTAssertEqual(placed.map(\.frame.width), [300, 300])
     }
 
+    private func layOutFolding(
+        _ times: [(String, String)], columnWidth: CGFloat, window: ClosedRange<CGFloat> = 0...(24 * 64)
+    ) -> (blocks: [CalendarGeometry.PlacedBlock], folded: [CalendarGeometry.FoldedPages]) {
+        let day = "2026-03-23"
+        let pages = times.enumerated().map { index, time in
+            LayoutPage(
+                id: "\(index)", createdAt: "", scheduledStart: "\(day)T\(time.0):00",
+                scheduledEnd: "\(day)T\(time.1):00")
+        }
+
+        return CalendarGeometry.layOutFolding(
+            pages, on: day, columnWidth: columnWidth, metrics: .init(hourHeight: 64),
+            widths: .init(lane: 60, count: 24), window: window)
+    }
+
+    func testLanesThatFitAreNotFolded() {
+        let layout = layOutFolding([("09:00", "10:00"), ("09:15", "10:00")], columnWidth: 120)
+        XCTAssertEqual(layout.blocks.map(\.frame.width), [60, 60])
+        XCTAssertEqual(layout.folded, [])
+    }
+
+    func testLanesTooNarrowFoldIntoACountBesideTheOnesThatFit() {
+        let times = [("09:00", "10:00"), ("09:15", "10:00"), ("09:30", "10:00")]
+
+        let narrow = layOutFolding(times, columnWidth: 126)
+        XCTAssertEqual(narrow.blocks.map(\.id), ["0"])
+        XCTAssertEqual(narrow.blocks.map(\.frame.width), [102])
+        XCTAssertEqual(narrow.folded.map(\.ids), [["1", "2"]])
+        XCTAssertEqual(narrow.folded.map(\.frame), [CGRect(x: 102, y: 9.25 * 64, width: 24, height: 48)])
+
+        let wider = layOutFolding(times, columnWidth: 150)
+        XCTAssertEqual(wider.blocks.map(\.frame.width), [63, 63])
+        XCTAssertEqual(wider.folded.map(\.ids), [["2"]])
+    }
+
+    func testTheFirstLaneNeverFoldsHoweverNarrow() {
+        let layout = layOutFolding([("09:00", "10:00"), ("09:15", "10:00")], columnWidth: 50)
+        XCTAssertEqual(layout.blocks.map(\.frame.width), [26])
+        XCTAssertEqual(layout.folded.map(\.ids), [["1"]])
+    }
+
+    func testFoldedPagesApartInTimeGetACountEach() {
+        let layout = layOutFolding(
+            [("09:00", "12:00"), ("09:15", "10:00"), ("11:00", "12:00")], columnWidth: 100)
+        XCTAssertEqual(layout.folded.map(\.ids), [["1"], ["2"]])
+    }
+
+    func testACountLeavesOutPagesOutsideTheHoursShown() {
+        let layout = layOutFolding(
+            [("09:00", "12:00"), ("09:15", "10:00"), ("09:30", "11:00")], columnWidth: 100,
+            window: (10 * 64)...(12 * 64))
+        XCTAssertEqual(layout.folded.map(\.ids), [["2"]])
+        XCTAssertEqual(layout.folded.map(\.frame.minY), [10 * 64], "it starts where the hours do")
+    }
+
     func testTheNowIndicatorOnlyAppearsOnToday() {
         XCTAssertEqual(
             CalendarGeometry.nowOffset(

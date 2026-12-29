@@ -196,24 +196,89 @@ public enum CalendarGeometry {
     public static func layOut(
         _ pages: [LayoutPage], on day: String, columnWidth: CGFloat, metrics: Metrics
     ) -> [PlacedBlock] {
+        let timed = timedPages(pages, on: day)
+
+        return place(timed, in: slots(for: timed.map(\.slotInput), columnWidth: columnWidth), metrics: metrics)
+    }
+
+    /// The widths a small column folds by.
+    public struct FoldWidths: Equatable, Sendable {
+        /// The narrowest a lane gets before its pages fold; the first lane never does.
+        public var lane: CGFloat
+        /// What the count of folded pages takes at the column's trailing edge.
+        public var count: CGFloat
+
+        public init(lane: CGFloat, count: CGFloat) {
+            self.lane = lane
+            self.count = count
+        }
+    }
+
+    /// Pages folded out of a column whose times connect, and where their "+N" goes.
+    public struct FoldedPages: Equatable, Sendable {
+        /// In the order they start.
+        public var ids: [String]
+        public var frame: CGRect
+    }
+
+    /// `layOut` for a column too small to give every overlapping page a lane: the lanes that don't fit
+    /// fold into counts, which get a strip of their own so they never cover a title. Counts cover only
+    /// the pages inside `window`, in points from the top of the day.
+    public static func layOutFolding(
+        _ pages: [LayoutPage], on day: String, columnWidth: CGFloat, metrics: Metrics,
+        widths: FoldWidths, window: ClosedRange<CGFloat>
+    ) -> (blocks: [PlacedBlock], folded: [FoldedPages]) {
+        let timed = timedPages(pages, on: day)
+        let slots = slots(for: timed.map(\.slotInput), columnWidth: columnWidth, foldingBy: widths)
+        let foldedIds = Set(zip(timed, slots).filter { $1.isFolded }.map { $0.0.block.pageId })
+        let placed = place(timed, in: slots, metrics: metrics)
+
+        var folded: [FoldedPages] = []
+        for block in placed where foldedIds.contains(block.id) {
+            let top = max(block.frame.minY, window.lowerBound)
+            let bottom = min(block.frame.maxY, window.upperBound)
+            guard top < bottom else { continue }
+
+            let frame = CGRect(x: block.frame.minX, y: top, width: block.frame.width, height: bottom - top)
+            if let last = folded.last, top < last.frame.maxY {
+                folded[folded.count - 1] = FoldedPages(ids: last.ids + [block.id], frame: last.frame.union(frame))
+            } else {
+                folded.append(FoldedPages(ids: [block.id], frame: frame))
+            }
+        }
+
+        return (placed.filter { !foldedIds.contains($0.id) }, folded)
+    }
+
+    /// A page touching the day, with its Rust block and the minutes it covers.
+    private struct TimedPage {
+        var block: TimedBlock
+        var span: (start: Int, end: Int)
+
+        var slotInput: SlotInput {
+            SlotInput(
+                depth: Int(block.cascadeDepth), start: span.start,
+                end: max(span.end, span.start + shortestBlockMinutes))
+        }
+    }
+
+    private static func timedPages(_ pages: [LayoutPage], on day: String) -> [TimedPage] {
         guard !pages.isEmpty else { return [] }
 
         let pagesById = Dictionary(pages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let timed = layoutTimedDay(
+
+        return layoutTimedDay(
             pages: pages, day: day, shortestBlockMinutes: Double(shortestBlockMinutes)
-        ).compactMap { block -> (block: TimedBlock, span: (start: Int, end: Int))? in
+        ).compactMap { block in
             guard let page = pagesById[block.pageId], let start = page.scheduledStart,
                 let span = minuteSpan(start: start, end: page.scheduledEnd, on: day)
             else { return nil }
-            return (block, span)
+            return TimedPage(block: block, span: span)
         }
-        let slots = slots(
-            for: timed.map {
-                SlotInput(
-                    depth: Int($0.block.cascadeDepth), start: $0.span.start,
-                    end: max($0.span.end, $0.span.start + shortestBlockMinutes))
-            },
-            columnWidth: columnWidth)
+    }
+
+    /// Each page at its time in its slot, from the top of the day down.
+    private static func place(_ timed: [TimedPage], in slots: [Slot], metrics: Metrics) -> [PlacedBlock] {
         let edges = timed.map { drawnEdges(of: $0.span, metrics: metrics) }
 
         var placed: [PlacedBlock] = []
@@ -305,6 +370,8 @@ public enum CalendarGeometry {
     struct Slot: Equatable {
         var x: CGFloat
         var width: CGFloat
+        /// In the strip for counts, not a lane.
+        var isFolded = false
 
         /// Lanes that only meet at an edge don't share, whatever a third of the width rounds to.
         func sharesWidth(with other: Slot) -> Bool {
@@ -324,16 +391,31 @@ public enum CalendarGeometry {
     /// piled their titles over the neighbouring blocks, and splitting only close pairs made one day
     /// mix two layouts. Lanes are narrow on a crowded hour in a multi-day view, where a block too
     /// narrow for its title shows its colour alone.
-    static func slots(for blocks: [SlotInput], columnWidth: CGFloat) -> [Slot] {
+    ///
+    /// With `widths`, a cluster whose lanes come out too narrow keeps the leading ones that fit beside
+    /// the strip for its count.
+    static func slots(
+        for blocks: [SlotInput], columnWidth: CGFloat, foldingBy widths: FoldWidths? = nil
+    ) -> [Slot] {
         var slots = blocks.map { _ in Slot(x: 0, width: columnWidth) }
 
         for cluster in overlapClusters(blocks) {
             // Ranked rather than used directly: Rust rounds a page up to the quarter hour, so a cluster here can start below depth 0.
             let depths = Set(cluster.map { blocks[$0].depth }).sorted()
-            let width = columnWidth / CGFloat(depths.count)
+            var laneCount = depths.count
+            var lanesWidth = columnWidth
+            if let widths, columnWidth / CGFloat(laneCount) < widths.lane, laneCount > 1 {
+                lanesWidth = max(columnWidth - widths.count, 0)
+                laneCount = min(max(Int(lanesWidth / widths.lane), 1), laneCount - 1)
+            }
+
+            let width = lanesWidth / CGFloat(laneCount)
             for index in cluster {
                 let lane = depths.firstIndex(of: blocks[index].depth) ?? 0
-                slots[index] = Slot(x: width * CGFloat(lane), width: width)
+                slots[index] =
+                    lane < laneCount
+                    ? Slot(x: width * CGFloat(lane), width: width)
+                    : Slot(x: lanesWidth, width: columnWidth - lanesWidth, isFolded: true)
             }
         }
         return slots

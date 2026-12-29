@@ -6,10 +6,11 @@
 
     /// Every widget's own view at its family's size over sample entries, for the screen tour: no test
     /// can photograph a home screen. Launched with `-PikosWidgetGallery <board>`, one of `list`, `now`,
-    /// `lock`, `list-edge`, `list-long`, `now-edge` and `placeholder`, and with
+    /// `lock`, `list-edge`, `list-long`, `now-edge`, `now-tight` and `placeholder`, and with
     /// `-PikosWidgetGalleryDark YES` for the dark theme.
     ///
-    /// Sizes are the HIG's for a 6.1-inch iPhone. The lock screen is approximate: its vibrant
+    /// Sizes are the HIG's for a 6.1-inch iPhone, or with `-PikosWidgetGalleryPhone smallest` or
+    /// `largest`, for an iPhone SE or a Pro Max. The lock screen is approximate: its vibrant
     /// rendering belongs to the system, so the accessories are drawn monochrome on a dark ground.
     struct WidgetGallery: View {
         static var requestedBoard: String? { UserDefaults.standard.string(forKey: "PikosWidgetGallery") }
@@ -27,6 +28,7 @@
                 case "list-edge": listEdgeBoard
                 case "list-long": listLongBoard
                 case "now-edge": nowEdgeBoard
+                case "now-tight": nowTightBoard
                 case "placeholder": placeholderBoard
                 default: listBoard
                 }
@@ -129,6 +131,22 @@
             }
         }
 
+        /// Quarter hours back to back, without and with all-day pages, and two and three pages at once.
+        private var nowTightBoard: some View {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
+                    HomeTile(.systemSmall) { NowWidgetView(entry: sample.nowQuarters, family: .systemSmall) }
+                    HomeTile(.systemSmall) { NowWidgetView(entry: sample.nowQuartersAllDay, family: .systemSmall) }
+                }
+                HStack(spacing: 12) {
+                    HomeTile(.systemSmall) { NowWidgetView(entry: sample.nowTwoAtOnce, family: .systemSmall) }
+                    HomeTile(.systemSmall) { NowWidgetView(entry: sample.nowThreeAtOnce, family: .systemSmall) }
+                }
+                HomeTile(.systemMedium) { NowWidgetView(entry: sample.nowQuartersAllDay, family: .systemMedium) }
+                HomeTile(.systemMedium) { NowWidgetView(entry: sample.nowThreeAtOnce, family: .systemMedium) }
+            }
+        }
+
         /// What WidgetKit draws before a widget's first read, without its redaction, which hides the
         /// rows from a test.
         private var placeholderBoard: some View {
@@ -144,7 +162,15 @@
     }
 
     private func gallerySize(_ family: WidgetFamily) -> CGSize {
-        switch family {
+        switch (UserDefaults.standard.string(forKey: "PikosWidgetGalleryPhone"), family) {
+        case ("smallest", .systemSmall): return CGSize(width: 148, height: 148)
+        case ("smallest", .systemMedium): return CGSize(width: 321, height: 148)
+        case ("largest", .systemSmall): return CGSize(width: 170, height: 170)
+        case ("largest", .systemMedium): return CGSize(width: 364, height: 170)
+        default: break
+        }
+
+        return switch family {
         case .systemSmall: CGSize(width: 158, height: 158)
         case .systemMedium: CGSize(width: 338, height: 158)
         case .systemLarge: CGSize(width: 338, height: 354)
@@ -213,6 +239,10 @@
         let nowLong: NowEntry
         let nowEmpty: NowEntry
         let nowFailure: NowEntry
+        let nowQuarters: NowEntry
+        let nowQuartersAllDay: NowEntry
+        let nowTwoAtOnce: NowEntry
+        let nowThreeAtOnce: NowEntry
 
         init(now: Date) {
             let calendar = Calendar.current
@@ -283,6 +313,24 @@
             nowEmpty = Self.now(at: now, pages: [])
             nowFailure = NowEntry(
                 date: now, plan: NowPlan(items: [], now: now), pages: [], failure: "Open Pikos to finish updating")
+
+            // At a fixed hour: near midnight the hours shown would no longer start at the first page.
+            let twoOClock = calendar.date(bySettingHour: 14, minute: 0, second: 0, of: now) ?? now
+            func timed(_ id: String, _ title: String, _ start: String, _ end: String) -> PageSummary {
+                Self.page(id, title, start: "\(todayKey)T\(start):00", end: "\(todayKey)T\(end):00")
+            }
+            let quarters = [
+                timed("q1", "Call the dentist", "14:00", "14:15"), timed("q2", "Send the invoice", "14:15", "14:30"),
+            ]
+            let allDay = [transfer, Self.page("bins", "Take the bins out", start: todayKey)]
+            let atOnce = [
+                timed("o1", "Budget review", "14:00", "15:00"), timed("o2", "Pick up parcel", "14:15", "15:00"),
+                timed("o3", "Laundry", "14:30", "15:00"),
+            ]
+            nowQuarters = Self.now(at: twoOClock, pages: quarters)
+            nowQuartersAllDay = Self.now(at: twoOClock, pages: quarters + allDay)
+            nowTwoAtOnce = Self.now(at: twoOClock, pages: Array(atOnce.prefix(2)))
+            nowThreeAtOnce = Self.now(at: twoOClock, pages: atOnce)
         }
 
         private static func now(at instant: Date, pages: [PageSummary]) -> NowEntry {
