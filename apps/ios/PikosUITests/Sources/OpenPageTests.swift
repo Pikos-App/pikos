@@ -146,6 +146,98 @@ final class OpenPageTests: PikosUITestCase {
             "and the editor webview loads — a missing bundle fails here")
     }
 
+    // qa: IOS-284
+    func testAPageFoldsBackTowardsTheRowResultOrBlockItWasOpenedFrom() throws {
+        launch(with: ["Trip notes today", "Coffee with Sam today at 11am for 2 hours"], animated: true)
+        openPage("Trip notes")
+        try assertThePageFoldsUnderTheFinger("from a row")
+
+        app.buttons["Search"].firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.exists(within: Self.timeout))
+        field.typeText("trip")
+        let result = app.buttons["Trip notes"].firstMatch
+        XCTAssertTrue(result.exists(within: Self.timeout))
+        result.tap()
+        try assertThePageFoldsUnderTheFinger("from a search result")
+        XCTAssertTrue(result.waitForHittable(), "back on the results")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        app.buttons["Calendar"].firstMatch.tap()
+        let block = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Coffee with Sam'")).firstMatch
+        XCTAssertTrue(block.exists(within: Self.timeout))
+        for _ in 0..<3 where !block.isHittable { app.scrollViews.firstMatch.swipeDown() }
+        block.tap()
+        try assertThePageFoldsUnderTheFinger("from a calendar block")
+        XCTAssertTrue(block.waitForHittable(), "back on the calendar")
+    }
+
+    // qa: IOS-285
+    func testADragDownOrAcrossTheTextNeverClosesThePage() {
+        launch(with: ["Trip notes today"], animated: true)
+        openPage("Trip notes")
+        tapIntoBody()
+        app.typeText("Pack the charger")
+
+        dragDown(from: 0.3, to: 0.45)
+        XCTAssertTrue(bodyText("Pack the charger").isHittable, "a short drag while typing")
+
+        dragDown(from: 0.3, to: 0.95)
+        XCTAssertTrue(bodyText("Pack the charger").isHittable, "one that reaches the keyboard")
+
+        tapIntoBody()
+        app.buttons["Bold"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
+            forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)),
+            withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(bodyText("Pack the charger").isHittable, "one from the formatting bar")
+
+        if app.keyboards.firstMatch.exists { app.buttons["Hide keyboard"].firstMatch.tap() }
+        dragDown(from: 0.4, to: 0.9)
+        XCTAssertTrue(bodyText("Pack the charger").isHittable, "one with the keyboard away, at the page's top")
+        dragDown(from: 0.2, to: 0.9)
+        XCTAssertTrue(bodyText("Pack the charger").isHittable, "one from the title")
+
+        let text = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6))
+        text.press(
+            forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.6)),
+            withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(bodyText("Pack the charger").isHittable, "a drag across the text")
+    }
+
+    private func dragDown(from top: CGFloat, to bottom: CGFloat) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: top)).press(
+            forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: bottom)),
+            withVelocity: .fast, thenHoldForDuration: 0)
+    }
+
+    /// A push slides the page away at its full height, so only a page that shrinks shows the dimmed screen
+    /// behind it under its bottom edge.
+    private func assertThePageFoldsUnderTheFinger(
+        _ opened: String, file: StaticString = #filePath, line: UInt = #line
+    ) throws {
+        let page = app.webViews.firstMatch
+        XCTAssertTrue(page.exists(within: Self.timeout), file: file, line: line)
+        page.settledFrame()
+        let underThePage = CGVector(dx: 0.95, dy: 0.97)
+        let open = try colorOnScreen(at: underThePage)
+        var held: (red: Int, green: Int, blue: Int)?
+
+        let screen = app.frame
+        TouchPath(stops: [
+            .init(point: CGPoint(x: 1, y: screen.midY), hold: 0.05),
+            .init(point: CGPoint(x: screen.width * 0.6, y: screen.midY), hold: 2),
+            .init(point: CGPoint(x: screen.width * 0.95, y: screen.midY), hold: 0),
+        ]).perform(whileDown: {
+            Thread.sleep(forTimeInterval: 1.2)
+            held = try? self.colorOnScreen(at: underThePage)
+        })
+
+        XCTAssertLessThan(
+            try XCTUnwrap(held).red, open.red - 20, "a page opened \(opened) shrinks as it's pulled back",
+            file: file, line: line)
+        XCTAssertTrue(page.isGone(within: Self.timeout), "and closes when let go", file: file, line: line)
+    }
+
     // qa: IOS-245
     func testTappingALinkToAPageOpensItAndBackReturns() {
         showView("Start here")

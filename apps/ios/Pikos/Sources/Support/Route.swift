@@ -31,7 +31,7 @@ final class Route {
     }
 
     enum Destination: Hashable {
-        case page(String)
+        case page(String, from: PageSource? = nil)
         case search(SearchDraft)
     }
 
@@ -285,7 +285,7 @@ final class Route {
 
     /// The page open on top of the workspace, if any.
     var openPageId: String? {
-        guard case .page(let id) = path.last else { return nil }
+        guard case .page(let id, _) = path.last else { return nil }
         return id
     }
 
@@ -335,14 +335,14 @@ final class Route {
         }
     }
 
-    func open(page id: String) {
-        path.append(.page(id))
+    func open(page id: String, from source: PageSource? = nil) {
+        path.append(.page(id, from: source))
     }
 
     /// Open a page a search found by its body, at the words searched for.
-    func open(page id: String, atWords words: String) {
+    func open(page id: String, atWords words: String, from source: PageSource) {
         findRequest = FindRequest(pageId: id, words: words)
-        open(page: id)
+        open(page: id, from: source)
     }
 
     func openReminderSettings() {

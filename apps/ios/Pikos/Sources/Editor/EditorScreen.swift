@@ -210,7 +210,7 @@ struct EditorScreen: View {
             )
         }
         // Inside the inset below, so the notice sits above the formatting bar.
-        .noticeOverlay(on: .page(pageId))
+        .noticeOverlay(onPage: pageId)
         // The formatting bar sits in the safe area's bottom inset, which the keyboard shrinks, so it
         // rides with the keyboard. Not a `.keyboard` toolbar item: that attaches to a SwiftUI text
         // field's input accessory, and the webview brings its own responder and accessory view.

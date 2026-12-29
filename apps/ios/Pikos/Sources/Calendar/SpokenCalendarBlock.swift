@@ -6,6 +6,7 @@ import SwiftUI
 /// carries the verbs its hold menu has.
 struct SpokenCalendarBlock: ViewModifier {
     let entry: CalendarEntry
+    let source: PageSource
     /// The weekday or weekdays it's on, where more than one day is on screen.
     var day: String?
     var continuesBefore = false
@@ -38,7 +39,7 @@ struct SpokenCalendarBlock: ViewModifier {
     }
 
     private var verbs: [PageVerbs.Verb] {
-        let open = PageVerbs.Verb(name: String(localized: "Open")) { route.open(page: entry.pageId) }
+        let open = PageVerbs.Verb(name: String(localized: "Open")) { route.open(page: entry.pageId, from: source) }
 
         return [open] + PageVerbs(page: PageFacts(entry), state: $actions, store: store, exports: exports).all
     }

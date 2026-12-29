@@ -16,7 +16,7 @@ struct CalendarGrid: View {
     @Binding var actions: PageActionState
     /// A block is lifted, so the finger is carrying it and not turning to another day.
     @Binding var isHoldingBlock: Bool
-    let onOpen: (String) -> Void
+    let onOpen: (String, PageSource) -> Void
     /// A press on empty grid, let go: the day, the minute it starts, and how long it was dragged
     /// out to, or nil when the finger never left the quarter hour it pressed.
     let onCreate: (String, Int, Int?) -> Void
@@ -323,6 +323,7 @@ struct CalendarGrid: View {
         let entry = allDayEntry(bar, from: covered.first ?? "")
         let tint = entry.map(color(for:)) ?? CalendarPalette.unfiled
         let status = entry?.pageStatus ?? .open
+        let block = "\(bar.pageId)-\(bar.startCol)"
         let shape = UnevenRoundedRectangle(
             topLeadingRadius: bar.continuesLeft ? 0 : 3, bottomLeadingRadius: bar.continuesLeft ? 0 : 3,
             bottomTrailingRadius: bar.continuesRight ? 0 : 4, topTrailingRadius: bar.continuesRight ? 0 : 4)
@@ -356,13 +357,14 @@ struct CalendarGrid: View {
         .pointerHighlight(in: shape)
         // Before the offset, or the ring is drawn around the first row's first day.
         .modifier(MarkRing(mark: entry.flatMap { mark(on: $0) }))
+        .pageSource(.block(block))
         .offset(
             x: columnWidth * CGFloat(bar.startCol) + 1.5,
             y: CGFloat(bar.row) * metrics.allDayRowHeight)
         .contentShape(.accessibility, Rectangle())
-        .onTapGesture { if let entry { onOpen(entry.pageId) } }
-        .modifier(HeldBar(entry: entry) { entry in heldBlock(entry, id: "\(bar.pageId)-\(bar.startCol)") { _ in nil } })
-        .modifier(SpokenAllDayBar(entry: entry, day: spokenDays(covered), actions: $actions))
+        .onTapGesture { if let entry { onOpen(entry.pageId, .block(block)) } }
+        .modifier(HeldBar(entry: entry) { entry in heldBlock(entry, id: block) { _ in nil } })
+        .modifier(SpokenAllDayBar(entry: entry, source: .block(block), day: spokenDays(covered), actions: $actions))
     }
 
     /// The occurrence a bar stands for. A Mon/Wed/Fri series is three bars sharing one page id, each
@@ -619,6 +621,7 @@ struct CalendarGrid: View {
 
             ForEach(placed, id: \.id) { block in
                 if let entry = timed.first(where: { $0.key == block.id }) {
+                    let id = "\(day)-\(entry.key)"
                     CalendarBlockView(
                         title: entry.title,
                         // A range does not fit a phone's third of a width; the block's height already shows the end.
@@ -639,15 +642,16 @@ struct CalendarGrid: View {
                     .contentShape(.accessibility, Rectangle())
                     .contentShape(.interaction, BlockTouchShape(reach: block.touchReach))
                     .pointerHighlight(in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-                    .onTapGesture { onOpen(entry.pageId) }
+                    .pageSource(.block(id))
+                    .onTapGesture { onOpen(entry.pageId, .block(id)) }
                     .modifier(
-                        heldBlock(entry, id: "\(day)-\(entry.key)") { point in
+                        heldBlock(entry, id: id) { point in
                             block.isContinuationBefore ? nil : point.y - dayFrame.minY - block.frame.minY
                         })
                     .modifier(MarkRing(mark: mark(on: entry)))
                     .modifier(
                         SpokenCalendarBlock(
-                            entry: entry, day: spokenDays([day]),
+                            entry: entry, source: .block(id), day: spokenDays([day]),
                             continuesBefore: block.isContinuationBefore, continuesAfter: block.isContinuationAfter,
                             actions: $actions))
                     .offset(x: block.frame.minX + 1.5, y: block.frame.minY)
@@ -890,12 +894,13 @@ private struct HeldBar: ViewModifier {
 /// A bar whose page has gone from the entries says nothing.
 private struct SpokenAllDayBar: ViewModifier {
     let entry: CalendarEntry?
+    let source: PageSource
     let day: String?
     @Binding var actions: PageActionState
 
     func body(content: Content) -> some View {
         if let entry {
-            content.modifier(SpokenCalendarBlock(entry: entry, day: day, actions: $actions))
+            content.modifier(SpokenCalendarBlock(entry: entry, source: source, day: day, actions: $actions))
         } else {
             content.accessibilityHidden(true)
         }

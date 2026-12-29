@@ -72,9 +72,14 @@ private extension EnvironmentValues {
 }
 
 extension View {
-    /// Show the store's current notice over this view while `screen` is the one in front.
-    func noticeOverlay(on screen: Route.Destination) -> some View {
-        modifier(BottomChrome(host: .screen(screen)) { EmptyView() })
+    /// Show the store's current notice over this page while it is the one in front.
+    func noticeOverlay(onPage id: String) -> some View {
+        modifier(BottomChrome(host: .page(id)) { EmptyView() })
+    }
+
+    /// Show the store's current notice over this search while it is the one in front.
+    func noticeOverlay(onSearch draft: Route.SearchDraft) -> some View {
+        modifier(BottomChrome(host: .search(draft)) { EmptyView() })
     }
 
     /// Show the store's current notice over a sheet that says what it did, and covers every screen's.
@@ -97,7 +102,8 @@ extension View {
 /// Where a notice can be drawn.
 private enum NoticeHost {
     case shell
-    case screen(Route.Destination)
+    case page(String)
+    case search(Route.SearchDraft)
     /// The folder manager or the trash, which are never up together.
     case sheet
 
@@ -109,7 +115,8 @@ private enum NoticeHost {
         return switch self {
         case .sheet: true
         case .shell: !isUnderSheet && route.path.isEmpty
-        case .screen(let screen): !isUnderSheet && route.path.last == screen
+        case .page(let id): !isUnderSheet && route.openPageId == id
+        case .search(let draft): !isUnderSheet && route.path.last == .search(draft)
         }
     }
 }

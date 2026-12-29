@@ -332,6 +332,7 @@ struct PageListScreen: View {
                 .accessibilityAddTraits(isSelecting && isSelected ? .isSelected : [])
         }
         .contentShape(Rectangle())
+        .pageSource(.row(page.id))
         .modifier(
             SpokenPageRow(
                 page: facts, detail: page.subtitle, dateTone: dateTone, showsFolder: store.scope.isDateGrouped,
@@ -342,7 +343,7 @@ struct PageListScreen: View {
                 } else if layout == .split {
                     route.path = [.page(page.id)]
                 } else {
-                    route.open(page: page.id)
+                    route.open(page: page.id, from: .row(page.id))
                 }
             })
         .modifier(OpensPage(id: page.id, isEnabled: !isSelecting))
@@ -881,7 +882,7 @@ private struct OpensPage: ViewModifier {
             content.onTapGesture { route.path = [.page(id)] }
         } else {
             content.background {
-                NavigationLink(value: Route.Destination.page(id)) { EmptyView() }.opacity(0)
+                NavigationLink(value: Route.Destination.page(id, from: .row(id))) { EmptyView() }.opacity(0)
             }
         }
     }

@@ -231,7 +231,7 @@ extension View {
     func routeDestinations() -> some View {
         navigationDestination(for: Route.Destination.self) { destination in
             switch destination {
-            case .page(let id): EditorScreen(pageId: id)
+            case .page(let id, let source): EditorScreen(pageId: id).zooms(from: source)
             case .search(let draft): SearchScreen(draft: draft)
             }
         }
@@ -252,6 +252,7 @@ struct RootView: View {
 
     /// Until the last visit has been read back, leaving the app must not write over it.
     @State private var hasRestored = false
+    @Namespace private var pageZoom
 
     private static let log = Logger(subsystem: "app.pikos", category: "left-off")
 
@@ -322,6 +323,7 @@ struct RootView: View {
             }
         }
         .environment(\.shellLayout, layout)
+        .environment(\.pageZoom, pageZoom)
         .tint(.textAction)
         .noticeLifetime()
         .reminderOffer()

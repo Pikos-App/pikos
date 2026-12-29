@@ -64,7 +64,7 @@ struct SearchScreen: View {
         .onChange(of: isSearchActive) { wasActive, isActive in
             if wasActive && !isActive { Task { route.closeSearch() } }
         }
-        .noticeOverlay(on: .search(draft))
+        .noticeOverlay(onSearch: draft)
         .onAppear {
             // The keyboard is up the first time search opens, as the desktop palette takes focus;
             // coming back from a page opened here leaves it down over the results.
@@ -286,10 +286,12 @@ private struct ResultRow: View {
     }
 
     private func open() {
+        let source = PageSource.searchResult(page.id)
+
         if wordsToFind.isEmpty {
-            route.open(page: page.id)
+            route.open(page: page.id, from: source)
         } else {
-            route.open(page: page.id, atWords: wordsToFind)
+            route.open(page: page.id, atWords: wordsToFind, from: source)
         }
     }
 
@@ -336,6 +338,7 @@ private struct ResultRow: View {
         }
         .padding(.leading, 8)
         .contentShape(Rectangle())
+        .pageSource(.searchResult(page.id))
         .modifier(
             SpokenPageRow(
                 page: page, detail: detail?.text, dateTone: dateTone, actions: $actions, onActivate: open))
