@@ -32,6 +32,10 @@ set -euo pipefail
 # PIKOS_UI_TEST_DEVICE names another simulator, such as an iPad. TEST_RUNNER_TZ=Asia/Tokyo runs the
 # tests at another hour.
 #
+# RandomMovesTests makes random moves from a seed. A failure names its seed, and this makes the same
+# moves again:
+#   TEST_RUNNER_PIKOS_MOVES_SEED=7 TEST_RUNNER_PIKOS_MOVES=90 scripts/ios-ui-test.sh RandomMovesTests
+#
 # The build, the log and the result bundle are in target/ios-ui-test.
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -43,9 +47,9 @@ BUNDLE="$OUT/run.xcresult"
 LAST_RUN=("$OUT/results.json" --asked "$OUT/asked.txt" --backlog "$ROOT/.agent/backlog")
 OWN_DEVICE="Pikos UI Tests"
 DEVICE="${PIKOS_UI_TEST_DEVICE:-$OWN_DEVICE}"
-# A run stops when no test has finished for this long. Outside the screen tour the slowest test takes a
-# minute or two and a cold simulator about two to start; each tour section is one test that can take
-# nearly seven minutes at the largest text size.
+# A run stops when no test, and no move of a random run, has finished for this long. Outside the
+# screen tour the slowest test takes a minute or two and a cold simulator about two to start; each tour
+# section is one test that can take nearly seven minutes at the largest text size.
 STALL_SECONDS=240
 TOUR_STALL_SECONDS=480
 
@@ -180,7 +184,7 @@ watch_run() {  # <pid>
   local finished=0 now last=$SECONDS
   while kill -0 "$1" 2>/dev/null; do
     sleep 2
-    now=$(grep -ciE "^Test Case .* (passed|failed|skipped)" "$LOG" || true)
+    now=$(grep -ciE "^Test Case .* (passed|failed|skipped)|Move [0-9]+ of [0-9]+:" "$LOG" || true)
     if [ "$now" != "$finished" ]; then
       finished=$now
       last=$SECONDS

@@ -289,21 +289,37 @@ class PikosUITestCase: XCTestCase {
     }
 
     func pageColumn(_ column: String, where key: String, is value: String) -> String? {
+        storedRows("SELECT \(column) FROM pages WHERE \(key) = ?1 LIMIT 1", value)?.first?.first ?? nil
+    }
+
+    /// What a query finds in the test's own workspace file, nil when the file can't be read.
+    func storedRows(_ sql: String, _ values: String...) -> [[String?]]? {
         var db: OpaquePointer?
         let file = workspaceDirectory.appendingPathComponent("pikos.sqlite")
         // A closed workspace has no log, and SQLite won't open one read-only unless told nobody is writing.
         let isClosed = !FileManager.default.fileExists(atPath: file.path + "-wal")
         let uri = file.absoluteString + (isClosed ? "?immutable=1" : "")
-        guard sqlite3_open_v2(uri, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) == SQLITE_OK else { return nil }
         defer { sqlite3_close(db) }
+        guard sqlite3_open_v2(uri, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) == SQLITE_OK else { return nil }
 
         var statement: OpaquePointer?
-        let sql = "SELECT \(column) FROM pages WHERE \(key) = ?1 LIMIT 1"
         guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else { return nil }
         defer { sqlite3_finalize(statement) }
-        sqlite3_bind_text(statement, 1, value, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-        guard sqlite3_step(statement) == SQLITE_ROW, let text = sqlite3_column_text(statement, 0) else { return nil }
-        return String(cString: text)
+        for (index, value) in values.enumerated() {
+            sqlite3_bind_text(
+                statement, Int32(index + 1), value, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+        }
+
+        var rows: [[String?]] = []
+        var step = sqlite3_step(statement)
+        while step == SQLITE_ROW {
+            rows.append((0..<sqlite3_column_count(statement)).map { column in
+                sqlite3_column_text(statement, column).map { String(cString: $0) }
+            })
+            step = sqlite3_step(statement)
+        }
+
+        return step == SQLITE_DONE ? rows : nil
     }
 
     /// The haptics the app has played in this test, in order.
@@ -454,11 +470,11 @@ class PikosUITestCase: XCTestCase {
         wait(until: { cell.isSelected })
     }
 
-    func storedDay(_ daysFromToday: Int) -> String {
+    func storedDay(_ days: Int, after start: Date = Date()) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
-        let day = Calendar.current.date(byAdding: .day, value: daysFromToday, to: Date()) ?? Date()
+        let day = Calendar.current.date(byAdding: .day, value: days, to: start) ?? start
         return formatter.string(from: day)
     }
 
