@@ -47,7 +47,9 @@ BUNDLE="$OUT/run.xcresult"
 LAST_RUN=("$OUT/results.json" --asked "$OUT/asked.txt" --backlog "$ROOT/.agent/backlog")
 OWN_DEVICE="Pikos UI Tests"
 DEVICE="${PIKOS_UI_TEST_DEVICE:-$OWN_DEVICE}"
-# A run stops when no test, and no move of a random run, has finished for this long. Outside the
+# A run stops when no test, no move of a random run and no launch of the app has shown in the log for
+# this long. With --retry, xcodebuild prints a class's results only once the whole class is done, and a
+# launch is the one sign of life before that. Outside the
 # screen tour the slowest test takes a minute or two and a cold simulator about two to start; each tour
 # section is one test that can take nearly seven minutes at the largest text size.
 STALL_SECONDS=240
@@ -179,12 +181,12 @@ run_tests() {
     "${selection[@]}" ${options[@]+"${options[@]}"}
 }
 
-# Returns the run's own exit code, or 124 when no test has finished for STALL_SECONDS.
+# Returns the run's own exit code, or 124 when the log has shown no progress for STALL_SECONDS.
 watch_run() {  # <pid>
   local finished=0 now last=$SECONDS
   while kill -0 "$1" 2>/dev/null; do
     sleep 2
-    now=$(grep -ciE "^Test Case .* (passed|failed|skipped)|Move [0-9]+ of [0-9]+:" "$LOG" || true)
+    now=$(grep -ciE "^Test Case .* (passed|failed|skipped)|Move [0-9]+ of [0-9]+:|IDELaunchParametersSnapshot: no debugger version" "$LOG" || true)
     if [ "$now" != "$finished" ]; then
       finished=$now
       last=$SECONDS
