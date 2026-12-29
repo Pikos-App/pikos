@@ -16,6 +16,8 @@ struct SearchScreen: View {
     @Environment(Route.self) private var route
 
     @State private var results: SearchResults?
+    @State private var isUnread = false
+    @State private var attempts = 0
     @State private var recents: [PageSummary] = []
     @State private var hasLoadedRecents = false
     @State private var knownTags: [String] = []
@@ -29,25 +31,13 @@ struct SearchScreen: View {
 
     /// No `NavigationStack` of its own: it is pushed onto the one on `Route.path`.
     var body: some View {
-        // A `List`, since only its rows take a swipe.
-        List {
-            Group {
-                if fullQuery.isEmpty {
-                    // All at once: recents landing under chips already drawn pushed them down while the keyboard rose.
-                    if hasLoadedRecents { suggestedPages }
-                } else {
-                    matches
-                }
+        Group {
+            if isUnread {
+                UnreadState(String(localized: "Couldn’t search your pages")) { attempts += 1 }
+            } else {
+                pageList
             }
-            .listRowInsets(EdgeInsets())
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.surfacePrimary)
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .environment(\.defaultMinListRowHeight, 0)
-        .contentMargins(.bottom, 24, for: .scrollContent)
-        .scrollDismissesKeyboard(.immediately)
         .background(.surfacePrimary)
         .navigationTitle("Search")
         .navigationBarTitleDisplayMode(.inline)
@@ -78,9 +68,10 @@ struct SearchScreen: View {
             hasLoadedRecents = true
             knownTags = await store.allTags()
         }
-        .task(id: SearchRequest(query: fullQuery, includeCompleted: draft.showsCompleted, version: store.dataVersion)) {
+        .task(id: SearchRequest(query: fullQuery, includeCompleted: draft.showsCompleted, version: store.dataVersion, attempts: attempts)) {
             guard !fullQuery.isEmpty else {
                 results = nil
+                isUnread = false
                 return
             }
             // Debounced by cancellation: each keystroke cancels the previous run.
@@ -90,8 +81,40 @@ struct SearchScreen: View {
             let found = await store.search(fullQuery, includeCompleted: draft.showsCompleted)
             guard !Task.isCancelled else { return }
             results = found
+            isUnread = found == nil
             if found != nil { Waiting.record(.search, since: asked) }
         }
+    }
+
+    /// A `List`, since only its rows take a swipe.
+    private var pageList: some View {
+        List {
+            Group {
+                if !fullQuery.isEmpty {
+                    matches
+                } else if hasLoadedRecents {
+                    // All at once: recents landing under chips already drawn pushed them down while the keyboard rose.
+                    suggestedPages
+                } else {
+                    waiting
+                }
+            }
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.surfacePrimary)
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .environment(\.defaultMinListRowHeight, 0)
+        .contentMargins(.bottom, 24, for: .scrollContent)
+        .scrollDismissesKeyboard(.immediately)
+    }
+
+    private var waiting: some View {
+        ProgressView()
+            .appearsLate()
+            .frame(maxWidth: .infinity)
+            .padding(.top, 48)
     }
 
     /// At the bottom on iOS 26, in thumb reach, where Mail and Notes put it; in the navigation bar before.
@@ -105,6 +128,7 @@ struct SearchScreen: View {
         let query: String
         let includeCompleted: Bool
         let version: Int
+        let attempts: Int
     }
 
     // MARK: - Before typing
@@ -170,16 +194,28 @@ struct SearchScreen: View {
                     wordsToFind: hit.matchedInBody ? results.searchedText : "", actions: route.pageActionsBinding)
             }
 
-            if results.hits.isEmpty && results.completedCount == 0 && fullQuery.count >= 2 {
-                Text("No pages found")
+            if let note = note(on: results) {
+                Text(note)
                     .font(.pkBodySm)
                     .foregroundStyle(.textTertiary)
+                    .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 48)
+                    .padding(.horizontal, 20)
+                    .padding(.top, results.hits.isEmpty ? 48 : 12)
             }
 
             completedToggle(results)
+        } else {
+            waiting
         }
+    }
+
+    /// What the rows alone don't say: why there are none, or that they aren't every match.
+    private func note(on results: SearchResults) -> LocalizedStringKey? {
+        if results.onlyClosest { return "Only the closest matches are shown. Add a word to find others." }
+        guard results.hits.isEmpty && results.completedCount == 0 else { return nil }
+
+        return fullQuery.count < 2 ? "Type another letter to search" : "No pages found"
     }
 
     /// The desktop's quiet line under the results. A search that asked for finished pages already

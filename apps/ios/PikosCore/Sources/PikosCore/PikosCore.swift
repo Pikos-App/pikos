@@ -7841,6 +7841,10 @@ public struct SearchResults: Equatable, Hashable {
      */
     public var completedCount: UInt32
     /**
+     * True when more pages may match than were looked through, or than `hits` carries.
+     */
+    public var onlyClosest: Bool
+    /**
      * True when the query itself says `is:done`, so completed pages are in
      * `hits` whatever `include_completed` was.
      */
@@ -7863,6 +7867,9 @@ public struct SearchResults: Equatable, Hashable {
          * so the UI can offer to show them.
          */completedCount: UInt32, 
         /**
+         * True when more pages may match than were looked through, or than `hits` carries.
+         */onlyClosest: Bool, 
+        /**
          * True when the query itself says `is:done`, so completed pages are in
          * `hits` whatever `include_completed` was.
          */askedForCompleted: Bool, 
@@ -7875,6 +7882,7 @@ public struct SearchResults: Equatable, Hashable {
          */searchedText: String) {
         self.hits = hits
         self.completedCount = completedCount
+        self.onlyClosest = onlyClosest
         self.askedForCompleted = askedForCompleted
         self.terms = terms
         self.searchedText = searchedText
@@ -7898,6 +7906,7 @@ public struct FfiConverterTypeSearchResults: FfiConverterRustBuffer {
             try SearchResults(
                 hits: FfiConverterSequenceTypeSearchHit.read(from: &buf), 
                 completedCount: FfiConverterUInt32.read(from: &buf), 
+                onlyClosest: FfiConverterBool.read(from: &buf), 
                 askedForCompleted: FfiConverterBool.read(from: &buf), 
                 terms: FfiConverterSequenceString.read(from: &buf), 
                 searchedText: FfiConverterString.read(from: &buf)
@@ -7907,6 +7916,7 @@ public struct FfiConverterTypeSearchResults: FfiConverterRustBuffer {
     public static func write(_ value: SearchResults, into buf: inout [UInt8]) {
         FfiConverterSequenceTypeSearchHit.write(value.hits, into: &buf)
         FfiConverterUInt32.write(value.completedCount, into: &buf)
+        FfiConverterBool.write(value.onlyClosest, into: &buf)
         FfiConverterBool.write(value.askedForCompleted, into: &buf)
         FfiConverterSequenceString.write(value.terms, into: &buf)
         FfiConverterString.write(value.searchedText, into: &buf)

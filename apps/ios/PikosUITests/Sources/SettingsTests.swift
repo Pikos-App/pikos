@@ -1,4 +1,3 @@
-import Network
 import XCTest
 
 final class SettingsTests: PikosUITestCase {
@@ -146,26 +145,77 @@ final class SettingsTests: PikosUITestCase {
 
     // qa: IOS-194
     func testConnectingToACalendarServerThatIsSlowToAnswerSaysItIsStillGoing() throws {
-        let server = try silentServer()
-        defer { server.cancel() }
-        let port = try XCTUnwrap(server.port)
-        openCalendarAccounts()
-        app.buttons["Add calendar account"].firstMatch.tap()
-        app.staticTexts["Other calendar"].firstMatch.tap()
-        let address = app.textFields.firstMatch
-        XCTAssertTrue(address.exists(within: Self.timeout), "the account sheet is open")
-        address.tap()
-        address.typeText("http://127.0.0.1:\(port)")
-        app.textFields["Username"].firstMatch.tap()
-        app.textFields["Username"].firstMatch.typeText("ada")
-        app.secureTextFields["App password"].firstMatch.tap()
-        app.secureTextFields["App password"].firstMatch.typeText("secret")
+        let server = try CalendarServer(answering: .nothing)
+        defer { server.stop() }
+        fillInAnotherCalendar(at: server.address)
 
         app.buttons["Connect"].firstMatch.tap()
 
         let stillGoing = app.staticTexts["Still connecting to the server…"].firstMatch
         XCTAssertFalse(stillGoing.exists, "a quick answer needs no line")
         XCTAssertTrue(stillGoing.exists(within: 20), "a slow one says what is happening")
+    }
+
+    // qa: IOS-312
+    func testAnAccountThatCantConnectKeepsItsFormAndWhatWasTyped() {
+        fillInAnotherCalendar(at: "http://127.0.0.1:9")
+
+        app.buttons["Connect"].firstMatch.tap()
+
+        dismissTheFailure()
+        XCTAssertTrue(app.navigationBars["Other calendar"].exists(within: 5), "the form is still there to fix")
+        XCTAssertEqual(app.textFields.firstMatch.value as? String, "http://127.0.0.1:9", "with the address as typed")
+        XCTAssertTrue(app.buttons["Connect"].isEnabled, "and ready to try again")
+    }
+
+    // qa: IOS-319
+    func testACalendarJustTurnedOnStaysOnWhileItsEventsAreRead() throws {
+        let server = try CalendarServer(answering: .calendarsOnly(["Home"]))
+        defer { server.stop() }
+        fillInAnotherCalendar(at: server.address)
+        app.buttons["Connect"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Other calendar"].isGone(within: Self.timeout), "it connects")
+        // iOS offers to save the password over the whole screen.
+        app.terminate()
+        app.launch()
+
+        openCalendarAccounts()
+        let home = app.switches["Home"].firstMatch
+        XCTAssertTrue(home.exists(within: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Turn on a calendar to see its events in Pikos."].exists, "none is on yet")
+        home.switches.firstMatch.tap()
+
+        wait(until: { home.value as? String == "1" })
+        XCTAssertFalse(app.buttons["Sync now"].firstMatch.isEnabled, "while its first sync is still going")
+    }
+
+    // qa: IOS-313
+    func testSettingsSaysWhichAccountOrSyncNeedsAttention() {
+        connectAnAccount(needingReconnect: true)
+        app.terminate()
+        app.launchEnvironment["PIKOS_SYNC_STOPPED"] = "storage"
+        app.launch()
+
+        openSettings()
+
+        XCTAssertTrue(app.buttons["Calendar accounts, Reconnect"].exists(within: Self.timeout), "not that one is syncing")
+        XCTAssertTrue(app.buttons["iCloud, Not syncing"].exists)
+    }
+
+    // qa: IOS-314
+    func testCalendarAccountsThatCantBeReadSaySoAndTryAgain() {
+        XCTAssertTrue(app.buttons["Switch view"].firstMatch.exists(within: Self.timeout))
+        alterWorkspace("ALTER TABLE sync_account RENAME TO sync_account_away")
+
+        openCalendarAccounts()
+        dismissTheFailure()
+        XCTAssertTrue(app.staticTexts["Couldn’t load your calendar accounts"].exists(within: 5))
+        XCTAssertFalse(app.staticTexts["No calendars connected."].exists, "nobody is told theirs are gone")
+
+        alterWorkspace("ALTER TABLE sync_account_away RENAME TO sync_account")
+        connectAnAccount(needingReconnect: false)
+        app.buttons["Try again"].firstMatch.tap()
+        XCTAssertTrue(app.switches["Meetings"].exists(within: 5), "the account is back once it can be read")
     }
 
     // qa: IOS-226
@@ -188,15 +238,8 @@ final class SettingsTests: PikosUITestCase {
 
     // qa: IOS-202
     func testTurningACalendarOffAndDisconnectingItsAccountAskFirst() {
-        XCTAssertTrue(app.buttons["Switch view"].firstMatch.exists(within: Self.timeout))
+        connectAnAccount(needingReconnect: false)
         app.terminate()
-        alterWorkspace(
-            """
-            INSERT INTO sync_account (id, provider, display_name, auth_kind, created_at, updated_at)
-            VALUES ('account', 'caldav', 'Work', 'basic', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
-            INSERT INTO sync_calendar (id, account_id, calendar_id, display_name, enabled, created_at, updated_at)
-            VALUES ('meetings', 'account', 'work', 'Meetings', 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')
-            """)
         app.launch()
         openCalendarAccounts()
         let meetings = app.switches["Meetings"].firstMatch
@@ -334,6 +377,33 @@ final class SettingsTests: PikosUITestCase {
         XCTAssertTrue(deleteAll.isEnabled, "a delete is open again")
     }
 
+    /// Everything the form asks for, up to Connect.
+    private func fillInAnotherCalendar(at server: String) {
+        openCalendarAccounts()
+        app.buttons["Add calendar account"].firstMatch.tap()
+        app.staticTexts["Other calendar"].firstMatch.tap()
+        let address = app.textFields.firstMatch
+        XCTAssertTrue(address.exists(within: Self.timeout), "the account sheet is open")
+        address.tap()
+        address.typeText(server)
+        app.textFields["Username"].firstMatch.tap()
+        app.textFields["Username"].firstMatch.typeText("ada")
+        app.secureTextFields["App password"].firstMatch.tap()
+        app.secureTextFields["App password"].firstMatch.typeText("secret")
+    }
+
+    /// An account called Work with its Meetings calendar on, for the app to find when it next reads them.
+    private func connectAnAccount(needingReconnect: Bool) {
+        XCTAssertTrue(app.buttons["Switch view"].firstMatch.exists(within: Self.timeout))
+        alterWorkspace(
+            """
+            INSERT INTO sync_account (id, provider, display_name, auth_kind, reconnect_needed, created_at, updated_at)
+            VALUES ('account', 'caldav', 'Work', 'basic', \(needingReconnect ? 1 : 0), '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+            INSERT INTO sync_calendar (id, account_id, calendar_id, display_name, enabled, created_at, updated_at)
+            VALUES ('meetings', 'account', 'work', 'Meetings', 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')
+            """)
+    }
+
     private func relaunch(unsent: String?) {
         app.terminate()
         app.launchEnvironment["PIKOS_UNSENT"] = unsent
@@ -354,17 +424,6 @@ final class SettingsTests: PikosUITestCase {
         XCTAssertTrue(app.collectionViews.firstMatch.exists(within: Self.timeout), "Settings is open")
         for _ in 0..<6 where !calendars.isHittable { app.collectionViews.firstMatch.swipeUp() }
         calendars.tap()
-    }
-
-    /// Takes a connection and never answers it.
-    private func silentServer() throws -> NWListener {
-        let listener = try NWListener(using: .tcp, on: .any)
-        let isReady = expectation(description: "the server is listening")
-        listener.stateUpdateHandler = { if case .ready = $0 { isReady.fulfill() } }
-        listener.newConnectionHandler = { $0.start(queue: .global()) }
-        listener.start(queue: .global())
-        wait(for: [isReady], timeout: 10)
-        return listener
     }
 
     private func todaysBackupName() -> String {

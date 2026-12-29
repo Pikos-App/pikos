@@ -10,6 +10,7 @@ struct SyncSection: View {
     var body: some View {
         Section {
             Toggle("Sync with iCloud", isOn: isOn)
+                .tint(.interactiveFill)
             Text(deviceSync.line.text)
                 .font(.footnote)
                 .foregroundStyle(.textSecondary)

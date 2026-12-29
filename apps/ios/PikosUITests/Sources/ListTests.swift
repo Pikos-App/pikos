@@ -118,6 +118,28 @@ final class ListTests: PikosUITestCase {
         XCTAssertNil(pageId(titled: "Old flyer"))
     }
 
+    // qa: IOS-315
+    func testATrashThatCantBeReadSaysSoAndTriesAgain() {
+        launch(with: ["Old receipt"])
+        showView("Inbox")
+        assertRowExists("Old receipt")
+        alterWorkspace("UPDATE pages SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE title = 'Old receipt'")
+        app.buttons["Switch view"].firstMatch.tap()
+        let trash = app.buttons["Trash"].firstMatch
+        XCTAssertTrue(trash.exists(within: 5))
+        alterWorkspace("ALTER TABLE pages RENAME TO pages_away")
+
+        trash.tap()
+        dismissTheFailure()
+        XCTAssertTrue(app.staticTexts["Couldn’t load the trash"].exists(within: 5))
+        XCTAssertFalse(app.staticTexts["Nothing deleted"].exists, "nobody is told a page they want back is gone")
+
+        alterWorkspace("ALTER TABLE pages_away RENAME TO pages")
+        app.buttons["Try again"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Trash"].exists)
+        XCTAssertTrue(app.buttons["Empty trash…"].exists(within: 5), "the page is there once it can be read")
+    }
+
     // qa: IOS-203
     func testRestoringACalendarsPageFromTheTrashAsksFirst() {
         launch(with: ["Standup today"])

@@ -1049,6 +1049,8 @@ pub struct SearchResults {
     /// Completed pages that matched, counted whether or not `hits` carries them,
     /// so the UI can offer to show them.
     pub completed_count: u32,
+    /// True when more pages may match than were looked through, or than `hits` carries.
+    pub only_closest: bool,
     /// True when the query itself says `is:done`, so completed pages are in
     /// `hits` whatever `include_completed` was.
     pub asked_for_completed: bool,
@@ -3620,25 +3622,28 @@ async fn search_in(
     };
     let terms = pikos_db::fts_tokens(indexed_text);
     let searched_text = indexed_text.trim().to_owned();
-    let (results, completed_count) = if parsed.has_operators {
-        let rows = filtered_search(pool, &parsed).await?;
+    let (results, completed_count, is_cut) = if parsed.has_operators {
+        let (rows, is_cut) = filtered_search(pool, &parsed).await?;
         let completed = rows.iter().filter(|r| r.status != "not_started").count();
         let shows_done = include_completed || asked_for_completed;
         let rows = rows
             .into_iter()
             .filter(|r| shows_done || r.status == "not_started")
             .collect();
-        (rows, completed)
+        (rows, completed, is_cut)
     } else if query.trim().chars().count() < MIN_FTS_QUERY_CHARS {
-        (Vec::new(), 0)
+        (Vec::new(), 0, false)
     } else {
         let response = pikos_db::search_pages_impl(pool, query, Some(include_completed)).await?;
         let completed = usize::try_from(response.completed_count).unwrap_or(0);
-        (response.results, completed)
+        let is_cut = response.results.len() >= pikos_db::SEARCH_RESULT_LIMIT;
+        (response.results, completed, is_cut)
     };
     // The data layer returns its own capped set, so the cap is applied here. A larger limit
     // won't get more results; that fix belongs in `search_pages_impl`.
+    let only_closest = is_cut || results.len() > limit as usize;
     Ok(SearchResults {
+        only_closest,
         hits: results
             .into_iter()
             .take(limit as usize)
@@ -4095,7 +4100,7 @@ fn moved_occurrences<'a>(
 async fn filtered_search(
     pool: &sqlx::SqlitePool,
     parsed: &pikos_core::ParsedSearchQuery,
-) -> Result<Vec<pikos_db::SearchResult>, WorkspaceError> {
+) -> Result<(Vec<pikos_db::SearchResult>, bool), WorkspaceError> {
     let mut filter = pikos_db::PageFilter::default();
 
     if let Some(name) = &parsed.folder {
@@ -4108,7 +4113,7 @@ async fn filtered_search(
             }
             // A name nothing matches narrows to nothing; the unfiltered set answers another
             // question.
-            None => return Ok(Vec::new()),
+            None => return Ok((Vec::new(), false)),
         }
     }
 
@@ -4130,25 +4135,28 @@ async fn filtered_search(
     let summaries = pikos_db::list_pages_impl(pool, Some(filter)).await?;
 
     // A single leftover character is matched on the title rather than thrown away.
-    let rows: Vec<pikos_db::SearchResult> = if parsed.text.chars().count() >= MIN_FTS_QUERY_CHARS {
-        let allowed: std::collections::HashSet<String> =
-            summaries.iter().map(|p| p.id.clone()).collect();
-        pikos_db::search_pages_impl(pool, parsed.text.clone(), Some(true))
-            .await?
-            .results
-            .into_iter()
-            .filter(|r| allowed.contains(&r.id))
-            .collect()
-    } else {
+    if parsed.text.chars().count() < MIN_FTS_QUERY_CHARS {
         let needle = parsed.text.to_lowercase();
-        summaries
+        let rows = summaries
             .into_iter()
             .filter(|p| needle.is_empty() || p.title.to_lowercase().contains(&needle))
             .map(summary_as_hit)
-            .collect()
-    };
+            .collect();
+        return Ok((rows, false));
+    }
 
-    Ok(rows)
+    let allowed: std::collections::HashSet<String> =
+        summaries.iter().map(|p| p.id.clone()).collect();
+    let found = pikos_db::search_pages_impl(pool, parsed.text.clone(), Some(true))
+        .await?
+        .results;
+    let is_cut = found.len() >= pikos_db::SEARCH_RESULT_LIMIT;
+    let rows = found
+        .into_iter()
+        .filter(|r| allowed.contains(&r.id))
+        .collect();
+
+    Ok((rows, is_cut))
 }
 
 /// The data layer's folder as the one that crosses the boundary.

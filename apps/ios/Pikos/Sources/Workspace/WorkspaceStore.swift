@@ -1029,6 +1029,7 @@ public final class WorkspaceStore {
     public func search(_ query: String, includeCompleted: Bool, limit: UInt32 = 50) async
         -> SearchResults?
     {
+        await ensureStarted()
         guard let workspace, !query.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
         do {
             return try await workspace.search(
@@ -1042,6 +1043,7 @@ public final class WorkspaceStore {
     /// The pages opened most recently, for search to offer before anything is typed.
     /// An empty list on failure: search without suggestions still works.
     public func recentPages(limit: UInt32 = 10) async -> [PageSummary] {
+        await ensureStarted()
         guard let workspace else { return [] }
         do {
             return try await workspace.recentPages(limit: limit)
@@ -2619,13 +2621,15 @@ public final class WorkspaceStore {
 
     /// What is in the trash, newest first. Fetched on demand: the trash is opened rarely, so
     /// keeping it live would be paid for on every refresh.
-    public func trashedPages() async -> [TrashedPage] {
-        guard let workspace else { return [] }
+    /// Nil when the trash couldn't be read, which `failure` then says.
+    public func trashedPages() async -> [TrashedPage]? {
+        await ensureStarted()
+        guard let workspace else { return nil }
         do {
             return try await workspace.listTrashedPages()
         } catch {
             fail("open the trash", error)
-            return []
+            return nil
         }
     }
 

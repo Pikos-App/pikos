@@ -15,6 +15,7 @@ struct TrashSheet: View {
 
     @State private var pages: [TrashedPage] = []
     @State private var isLoading = true
+    @State private var isUnread = false
     @State private var deletingForever: TrashedPage?
     @State private var restoringToCalendar: TrashedPage?
     @State private var isAskingToEmpty = false
@@ -23,7 +24,9 @@ struct TrashSheet: View {
         NavigationStack {
             Group {
                 if isLoading {
-                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ProgressView().appearsLate().frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if isUnread {
+                    UnreadState(String(localized: "Couldn’t load the trash")) { await load() }
                 } else if pages.isEmpty {
                     EmptyState(String(localized: "Nothing deleted"), systemImage: "trash") {
                         Text(retentionRule)
@@ -62,34 +65,21 @@ struct TrashSheet: View {
                             // The bar draws a destructive role in black.
                             .tint(.statusOverdue)
                             .foregroundStyle(.statusOverdue)
+                            .confirmationDialog(
+                                "Empty the trash?", isPresented: $isAskingToEmpty, titleVisibility: .visible
+                            ) {
+                                Button("Empty trash", role: .destructive) {
+                                    Task {
+                                        await store.emptyTrash()
+                                        await load()
+                                    }
+                                }
+                                Button("Cancel", role: .cancel) {}
+                            } message: {
+                                Text(emptyTrashMessage)
+                            }
                     }
                 }
-            }
-            .confirmationDialog(
-                "Delete this page forever?", isPresented: isAskingToDeleteForever, titleVisibility: .visible,
-                presenting: deletingForever
-            ) { page in
-                Button("Delete forever", role: .destructive) {
-                    Task {
-                        await store.deleteForever(pageId: page.id)
-                        await load()
-                    }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: { page in
-                Text("“\(page.displayTitle)” will be gone for good. You can’t undo this.")
-            }
-            .restoreToCalendarQuestion($restoringToCalendar, onRestore: restore)
-            .confirmationDialog("Empty the trash?", isPresented: $isAskingToEmpty, titleVisibility: .visible) {
-                Button("Empty trash", role: .destructive) {
-                    Task {
-                        await store.emptyTrash()
-                        await load()
-                    }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text(emptyTrashMessage)
             }
             // Read again as pages change under it: a restore, or Undo on a delete made just before.
             .task(id: store.dataVersion) { await load() }
@@ -170,10 +160,32 @@ struct TrashSheet: View {
             }
             .disabled(page.isSynced)
         }
+        .confirmationDialog(
+            "Delete this page forever?", isPresented: isAskingToDeleteForever(page), titleVisibility: .visible
+        ) {
+            Button("Delete forever", role: .destructive) {
+                Task {
+                    await store.deleteForever(pageId: page.id)
+                    await load()
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("“\(page.displayTitle)” will be gone for good. You can’t undo this.")
+        }
+        .restoreToCalendarQuestion(question($restoringToCalendar, about: page), onRestore: restore)
     }
 
-    private var isAskingToDeleteForever: Binding<Bool> {
-        Binding(get: { deletingForever != nil }, set: { if !$0 { deletingForever = nil } })
+    private func isAskingToDeleteForever(_ page: TrashedPage) -> Binding<Bool> {
+        let asked = question($deletingForever, about: page)
+        return Binding(get: { asked.wrappedValue != nil }, set: { if !$0 { asked.wrappedValue = nil } })
+    }
+
+    /// The page a question is about, only for that page's own row: iOS points a question at the view
+    /// it's attached to.
+    private func question(_ asked: Binding<TrashedPage?>, about page: TrashedPage) -> Binding<TrashedPage?> {
+        Binding(
+            get: { asked.wrappedValue?.id == page.id ? asked.wrappedValue : nil }, set: { asked.wrappedValue = $0 })
     }
 
     private var hasDestroyablePages: Bool {
@@ -221,7 +233,9 @@ struct TrashSheet: View {
     }
 
     private func load() async {
-        pages = await store.trashedPages()
+        let read = await store.trashedPages()
+        pages = read ?? []
+        isUnread = read == nil
         isLoading = false
     }
 

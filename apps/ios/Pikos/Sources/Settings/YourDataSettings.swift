@@ -78,7 +78,7 @@ struct YourDataSettings: View {
                     }
                 }
             }
-            .disabled(exports.isBackingUp)
+            .disabledFormButton(exports.isBackingUp)
         } footer: {
             Text(
                 "Your pages, folders and images are stored on this device. A backup copies all of them into Pikos › Backups in the Files app, where you can keep it, move it or send it anywhere. Nothing leaves the phone unless you move it."
@@ -104,7 +104,7 @@ struct YourDataSettings: View {
                         } label: {
                             BackupLabel(backup: backup)
                         }
-                        .disabled(deviceSync.unsentGuard.isWaiting)
+                        .disabledFormButton(deviceSync.unsentGuard.isWaiting)
                     }
                 }
             } header: {
@@ -217,7 +217,7 @@ struct YourDataSettings: View {
                         }
                     }
                 }
-                .disabled(exports.isExporting != nil)
+                .disabledFormButton(exports.isExporting != nil)
             }
 
             // Only when there is a calendar to include. Without one the toggle
@@ -382,6 +382,8 @@ private struct WaitingNotice: View {
 
     var body: some View {
         NoticeLabel(text: text)
+            // A form's footer can offer less height than the words need, which cuts them short.
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -155,6 +155,12 @@ extension View {
     func pikosFormRows() -> some View {
         self.listRowBackground(Color.surfaceElevated)
     }
+
+    /// `disabled` for a form's button whose label is more than plain words. The system dims plain words
+    /// itself but only takes the tint off a label, which leaves it darker than when it could be tapped.
+    func disabledFormButton(_ isDisabled: Bool) -> some View {
+        disabled(isDisabled).opacity(isDisabled ? 0.4 : 1)
+    }
 }
 
 private struct PointerHighlight: ViewModifier {

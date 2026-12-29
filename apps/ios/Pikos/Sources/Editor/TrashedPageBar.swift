@@ -59,7 +59,7 @@ struct TrashedPageBar: View {
 
     private func askOrRestore() async {
         // Missing when the trash couldn't be read, which the store has already said.
-        guard let page = await store.trashedPages().first(where: { $0.id == pageId }) else { return }
+        guard let page = await store.trashedPages()?.first(where: { $0.id == pageId }) else { return }
 
         if page.isSynced {
             restoringToCalendar = page

@@ -15,6 +15,8 @@ import os
 public final class CalendarSyncStore {
     public private(set) var accounts: [SyncAccountWithCalendars] = []
     public private(set) var isLoading = true
+    /// The last read failed, so an empty `accounts` doesn't mean there are none.
+    public private(set) var isUnread = false
 
     /// The last thing that went wrong, and whether retrying is worth it: a network failure is
     /// worth retrying unchanged, a rejected password is not.
@@ -62,7 +64,9 @@ public final class CalendarSyncStore {
         isLoading = true
         do {
             accounts = try await workspace.syncStatus()
+            isUnread = false
         } catch {
+            isUnread = true
             record(error, doing: "read the accounts")
         }
         isLoading = false
@@ -131,11 +135,9 @@ public final class CalendarSyncStore {
             return
         }
 
-        if enabled {
-            await sync(accountID: accountID)
-        } else {
-            await load()
-        }
+        // Before the sync too, or its switch goes back to off until the events are in.
+        await load()
+        if enabled { await sync(accountID: accountID) }
     }
 
     /// Sync one account now. `full` discards every cursor and re-reads
@@ -254,7 +256,7 @@ public final class CalendarSyncStore {
         // Capitalised, as UniFFI spells it.
         if let error = error as? WorkspaceError, case .Network = error {
             problem = Problem(
-                message: String(localized: "Could not reach the server. Check the address and your connection."),
+                message: String(localized: "Check the address and your connection."),
                 isRetryable: true)
         } else {
             problem = Problem(message: FailureText.message(error), isRetryable: false)

@@ -48,7 +48,8 @@ const SEARCH_COLUMNS: &str = "pages.id, pages.title, pages.subtitle, pages.conte
          AS is_recurring,
      EXISTS(SELECT 1 FROM page_sync
          WHERE page_sync.page_id = pages.id AND page_sync.sync_state = 'active') AS schedule_locked";
-const RESULT_LIMIT: i64 = 20;
+/// The most results [`search_pages_impl`] returns, however many pages match.
+pub const SEARCH_RESULT_LIMIT: usize = 20;
 
 #[derive(Debug, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
@@ -882,7 +883,7 @@ fn ranked_sql(query: &Query, is_capped: bool, include_completed: bool) -> String
                 (SELECT COUNT(*) FROM live WHERE status <> 'not_started') AS completed_count
          FROM live AS pages
          ORDER BY {done_first} pages.tier, pages.score, {done_last} pages.updated_at DESC
-         LIMIT {RESULT_LIMIT}"
+         LIMIT {SEARCH_RESULT_LIMIT}"
     )
 }
 

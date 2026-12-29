@@ -93,6 +93,7 @@ private struct CaldavCredentialForm: View {
     @State private var username = ""
     @State private var password = ""
     @State private var isWorking = false
+    @State private var isFinished = false
     @FocusState private var focus: Field?
 
     private enum Field { case url, username, password }
@@ -168,6 +169,7 @@ private struct CaldavCredentialForm: View {
         }
         .onAppear { focus = firstField }
         .interactiveDismissDisabled(isWorking)
+        .syncProblemAlert(isHeld: isWorking || isFinished)
     }
 
     private var serverSection: some View {
@@ -255,6 +257,9 @@ private struct CaldavCredentialForm: View {
         case .reconnect(let account):
             ok = await sync.reconnect(accountID: account.id, password: password)
         }
-        if ok { close() }
+        if ok {
+            isFinished = true
+            close()
+        }
     }
 }

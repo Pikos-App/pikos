@@ -56,6 +56,47 @@ final class SearchTests: PikosUITestCase {
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS 'completed ('")).firstMatch.exists)
     }
 
+    // qa: IOS-316
+    func testASearchThatCantBeReadSaysSoAndTriesAgain() {
+        launch(with: ["Quarterly review"])
+        showView("Inbox")
+        assertRowExists("Quarterly review")
+        app.buttons["Search"].firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.exists(within: Self.timeout))
+        alterWorkspace("ALTER TABLE pages RENAME TO pages_away")
+
+        field.typeText("quarterly")
+        dismissTheFailure()
+        XCTAssertTrue(app.staticTexts["Couldn’t search your pages"].exists(within: 5), "not an empty screen")
+
+        alterWorkspace("ALTER TABLE pages_away RENAME TO pages")
+        app.buttons["Try again"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Quarterly review"].exists(within: 5), "the page is found once it can be read")
+    }
+
+    // qa: IOS-317
+    func testASearchSaysWhenItNeedsAnotherLetterAndWhenItShowsOnlyTheClosest() {
+        launch(with: Array(repeating: "Receipt", count: 24) + ["Receipt from Lisbon"])
+        wait(until: { self.pageId(titled: "Receipt from Lisbon") != nil })
+        app.buttons["Search"].firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.exists(within: Self.timeout))
+
+        field.typeText("R")
+        XCTAssertTrue(app.staticTexts["Type another letter to search"].exists(within: 5))
+        field.typeText("eceipt\n")
+
+        let onlyTheClosest = app.staticTexts["Only the closest matches are shown. Add a word to find others."].firstMatch
+        for _ in 0..<8 where !onlyTheClosest.exists { app.swipeUp() }
+        XCTAssertTrue(onlyTheClosest.exists, "the end of the results isn't the end of what matches")
+
+        field.tap()
+        field.typeText(" Lisbon")
+        XCTAssertTrue(onlyTheClosest.isGone(within: 5), "one match is all there is")
+        XCTAssertTrue(app.buttons["Receipt from Lisbon"].exists)
+    }
+
     // qa: IOS-138
     func testAFolderChipInSearchFindsThatFolderWhenAnotherHasItsFirstWord() {
         launch(inFolders: ["Work": ["Ship the build"], "Work Admin": ["File the expenses"]])

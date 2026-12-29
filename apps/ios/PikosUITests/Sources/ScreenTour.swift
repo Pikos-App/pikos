@@ -936,6 +936,196 @@ final class ScreenTour: PikosUITestCase {
         alterWorkspace("ALTER TABLE page_schedules_away RENAME TO page_schedules")
     }
 
+    func test19SearchAndTrashStates() throws {
+        let section = "19 Search and trash states"
+        try tourSearchLoadingAndFailing(section)
+        tourAFullSearch(section)
+        tourTheTrash(section)
+    }
+
+    private func tourSearchLoadingAndFailing(_ section: String) throws {
+        startOver()
+        app.launchEnvironment["PIKOS_START_PAGES"] = #"{"pages": ["Order the paint"], "folders": {}}"#
+        relaunch(["PIKOS_DEMO_SEARCH": ""])
+        shot(section, 1, "Search, with nothing opened yet")
+        relaunch(["PIKOS_DEMO_SEARCH": "zebra"])
+        shot(section, 2, "Search, nothing found")
+        relaunch(["PIKOS_DEMO_SEARCH": "q"])
+        shot(section, 3, "Search, one letter")
+
+        app.terminate()
+        try Data("20000".utf8).write(to: workspaceDirectory.appendingPathComponent("open-delay-ms.txt"))
+        relaunch()
+        if tap(button("Search"), "search while the workspace opens") {
+            shot(section, 4, "Search, while the workspace opens")
+            _ = button("tutorial").exists(within: Self.timeout)
+        }
+
+        relaunch(["PIKOS_DEMO_SEARCH": ""])
+        alterWorkspace("ALTER TABLE pages RENAME TO pages_away")
+        app.searchFields.firstMatch.typeText("paint")
+        dismissTheFailure()
+        shot(section, 5, "Search, after it couldn't be read")
+        alterWorkspace("ALTER TABLE pages_away RENAME TO pages")
+    }
+
+    private func tourAFullSearch(_ section: String) {
+        startOver()
+        app.launchEnvironment["PIKOS_PERF_PAGES"] = "600"
+        relaunch()
+        wait(until: { self.pageId(titled: "Long page") != nil })
+        app.terminate()
+        alterWorkspace("UPDATE pages SET title = '\(Self.longLine)', subtitle = '\(Self.longLine)' WHERE title IN ('Page 1', 'Page 2')")
+
+        relaunch(["PIKOS_DEMO_SEARCH": "page"])
+        shot(section, 6, "Search, hundreds found")
+        for _ in 0..<12 { app.collectionViews.firstMatch.swipeUp(velocity: .fast) }
+        shot(section, 7, "Search, the end of hundreds found")
+        relaunch(["PIKOS_DEMO_SEARCH": "contractor"])
+        shot(section, 8, "Search, the longest titles")
+    }
+
+    private func tourTheTrash(_ section: String) {
+        let trash = {
+            self.relaunch(["PIKOS_DEMO_SWITCHER": "1"])
+            _ = self.tap(self.button("Trash"), "trash")
+        }
+        app.terminate()
+        alterWorkspace("UPDATE pages SET deleted_at = '\(storedDay(-3))T09:00:00Z' WHERE rowid % 2 = 0")
+        trash()
+        shot(section, 9, "A full trash")
+        if tap(button("Empty trash…"), "empty trash") {
+            shot(section, 10, "Empty the trash?")
+        }
+        trash()
+        app.collectionViews.cells.element(boundBy: 1).swipeLeft()
+        if tap(button("Delete forever"), "delete forever") {
+            shot(section, 13, "Delete one page forever?")
+        }
+
+        app.terminate()
+        alterWorkspace("UPDATE pages SET deleted_at = NULL")
+        trash()
+        shot(section, 11, "An empty trash, over full lists")
+
+        relaunch(["PIKOS_DEMO_SWITCHER": "1"])
+        alterWorkspace("ALTER TABLE pages RENAME TO pages_away")
+        if tap(button("Trash"), "trash") {
+            dismissTheFailure()
+            shot(section, 12, "A trash that couldn't be read")
+        }
+    }
+
+    func test20SettingsStates() throws {
+        let section = "20 Settings states"
+        tourSyncStopped(section)
+        try tourConnectingACalendar(section)
+        tourCalendarAccountsInTrouble(section)
+    }
+
+    private func tourSyncStopped(_ section: String) {
+        startOver()
+        for (number, stop) in [(1, "storage"), (3, "account")] {
+            app.launchEnvironment["PIKOS_SYNC_STOPPED"] = stop
+            relaunch(["PIKOS_DEMO_SETTINGS": "1"])
+            shot(section, number, "Settings, sync stopped: \(stop)")
+            if tap(scrolledTo(buttonStarting("iCloud")), "iCloud") {
+                shot(section, number + 1, "iCloud, sync stopped: \(stop)")
+            }
+        }
+        app.launchEnvironment["PIKOS_SYNC_STOPPED"] = nil
+
+        app.launchEnvironment["PIKOS_UNSENT"] = "sending 1284"
+        relaunch(["PIKOS_DEMO_SETTINGS": "1"])
+        if tap(scrolledTo(button("Your data")), "your data") {
+            _ = scrolledTo(button("Delete all data"))
+            shot(section, 16, "Your data, while changes are sent")
+        }
+        app.launchEnvironment["PIKOS_UNSENT"] = nil
+    }
+
+    private func tourConnectingACalendar(_ section: String) throws {
+        let server = try CalendarServer(answering: .calendarsOnly(["Home", "Work"]))
+        defer { server.stop() }
+
+        openCalendarAccounts()
+        shot(section, 5, "Calendar accounts, none")
+        if tap(scrolledTo(button("Add calendar account")), "add account"),
+            tap(app.staticTexts["Other calendar"].firstMatch, "other calendar")
+        {
+            shot(section, 6, "Another calendar, nothing typed")
+            connect(to: "http://127.0.0.1:9")
+            shot(section, 7, "A calendar that can't connect")
+            dismissTheFailure()
+            shot(section, 8, "The form after it couldn't connect")
+        }
+
+        openCalendarAccounts()
+        if tap(scrolledTo(button("Add calendar account")), "add account"),
+            tap(app.staticTexts["Other calendar"].firstMatch, "other calendar")
+        {
+            connect(to: server.address)
+            // Opened again, since iOS now offers to save the password over the whole screen.
+            openCalendarAccounts()
+            shot(section, 9, "Calendar accounts, just connected")
+        }
+        if tap(app.switches["Home"].switches.firstMatch, "home's switch") {
+            shot(section, 10, "A first sync, just started")
+            settle(5)
+            shot(section, 11, "A first sync, still going")
+        }
+    }
+
+    private func connect(to address: String) {
+        let url = app.textFields.firstMatch
+        guard tap(url, "server address") else { return }
+
+        url.typeText(address)
+        app.textFields["Username"].firstMatch.tap()
+        app.textFields["Username"].firstMatch.typeText("ada")
+        for _ in 0..<4 where !app.secureTextFields["App password"].firstMatch.exists { app.swipeUp(velocity: .slow) }
+        app.secureTextFields["App password"].firstMatch.tap()
+        app.secureTextFields["App password"].firstMatch.typeText("secret")
+        app.buttons["Connect"].firstMatch.tap()
+        settle(2)
+    }
+
+    private func tourCalendarAccountsInTrouble(_ section: String) {
+        startOver()
+        relaunch()
+        alterWorkspace("ALTER TABLE sync_account RENAME TO sync_account_away")
+        openSettings()
+        if tap(scrolledTo(buttonStarting("Calendar accounts")), "calendar accounts") {
+            dismissTheFailure()
+            shot(section, 12, "Calendar accounts that couldn't be read")
+        }
+
+        app.terminate()
+        alterWorkspace("ALTER TABLE sync_account_away RENAME TO sync_account")
+        let made = "'2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'"
+        alterWorkspace(
+            """
+            INSERT INTO sync_account (id, provider, display_name, auth_kind, reconnect_needed, created_at, updated_at)
+            VALUES ('refused', 'caldav', 'ada.lovelace@fastmail.com · https://caldav.fastmail.com/dav/calendars/', 'basic', 1, \(made)),
+                   ('bare', 'caldav', 'Nextcloud', 'basic', 0, \(made));
+            INSERT INTO sync_calendar (id, account_id, calendar_id, display_name, enabled, last_synced_at, created_at, updated_at)
+            VALUES ('a', 'refused', 'a', 'Meetings', 1, '\(storedDay(-2))T09:00:00Z', \(made)),
+                   ('b', 'refused', 'b', 'Birthdays of everyone in the family and the neighbours on both sides', 0, NULL, \(made))
+            """)
+        openCalendarAccounts()
+        shot(section, 13, "Calendar accounts, a password refused")
+        app.collectionViews.firstMatch.swipeUp()
+        shot(section, 14, "Calendar accounts, one with no calendars")
+
+        relaunch(["PIKOS_DEMO_SETTINGS": "1"])
+        shot(section, 15, "Settings, over accounts in trouble")
+    }
+
+    private func openCalendarAccounts() {
+        relaunch(["PIKOS_DEMO_SETTINGS": "1"])
+        _ = tap(scrolledTo(buttonStarting("Calendar accounts")), "calendar accounts")
+    }
+
     /// Opens the page afresh and taps the detail whose chip starts with `chip`.
     private func openDetail(_ page: String, _ chip: String) {
         relaunch(["PIKOS_DEMO_OPEN": page])

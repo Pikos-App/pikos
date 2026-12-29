@@ -7,7 +7,7 @@ import SwiftUI
 /// instead.
 struct CalendarSyncScreen: View {
     @Environment(CalendarSyncStore.self) private var sync
-    @Environment(\.dismiss) private var dismiss
+    @Environment(WorkspaceStore.self) private var store
 
     @State private var isAddPresented = false
     @State private var reconnecting: Reconnecting?
@@ -31,55 +31,20 @@ struct CalendarSyncScreen: View {
     }
 
     var body: some View {
-        @Bindable var sync = sync
-
-        List {
-            Group {
-                if sync.isLoading && sync.accounts.isEmpty {
-                    ProgressView().frame(maxWidth: .infinity)
-                } else if sync.accounts.isEmpty {
-                    Section {
-                        Text("No calendars connected.")
-                            .font(.footnote)
-                            .foregroundStyle(.textSecondary)
-                    } footer: {
-                        Text(
-                            "Connect iCloud or a CalDAV server, such as Fastmail or Nextcloud, and its events appear in Pikos as pages you can see but not edit."
-                        )
-                    }
-                }
-
-                ForEach(sync.accounts, id: \.account.id) { entry in
-                    accountSection(entry)
-                }
-
-                Section {
-                    Button {
-                        isAddPresented = true
-                    } label: {
-                        Label("Add calendar account", systemImage: "plus")
-                    }
-                    .disabled(sync.isBusy)
-                } footer: {
-                    // Both limits said up front: a day-stale calendar reads as a bug to anyone who doesn't
-                    // know what iOS allows.
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(
-                            "Google accounts can only be added in Pikos for Mac, because signing in to Google needs a browser that can hand back to Pikos."
-                        )
-                        Text(
-                            "Calendars sync when you open Pikos, when you ask, and in the background when iPhone allows it, which is on its own schedule rather than every few minutes."
-                        )
-                    }
-                }
+        Group {
+            if sync.isUnread && sync.accounts.isEmpty {
+                UnreadState(String(localized: "Couldn’t load your calendar accounts")) { await sync.load() }
+                    .background(.surfaceTertiary)
+            } else {
+                accountList
             }
-            .pikosFormRows()
         }
         .navigationTitle("Calendar accounts")
-        .pikosFormStyle()
         .navigationBarTitleDisplayMode(.inline)
-        .task { await sync.load() }
-        .refreshable { await sync.load() }
+        .task {
+            await store.ensureStarted()
+            await sync.load()
+        }
         .sheet(isPresented: $isAddPresented) {
             CaldavAccountSheet(mode: .connect)
         }
@@ -117,16 +82,54 @@ struct CalendarSyncScreen: View {
                 )
             }
         }
-        .alert(
-            sync.problem?.isRetryable == true ? "Could not reach the server" : "Sync problem",
-            isPresented: .init(
-                get: { sync.problem != nil },
-                set: { if !$0 { sync.problem = nil } }
-            ),
-            presenting: sync.problem,
-            actions: { _ in Button("OK", role: .cancel) {} },
-            message: { Text($0.message) }
-        )
+        .syncProblemAlert(isHeld: isAddPresented || reconnecting != nil)
+    }
+
+    private var accountList: some View {
+        List {
+            Group {
+                if sync.isLoading && sync.accounts.isEmpty {
+                    ProgressView().appearsLate().frame(maxWidth: .infinity)
+                } else if sync.accounts.isEmpty {
+                    Section {
+                        Text("No calendars connected.")
+                            .font(.footnote)
+                            .foregroundStyle(.textSecondary)
+                    } footer: {
+                        Text(
+                            "Connect iCloud or a CalDAV server, such as Fastmail or Nextcloud, and its events appear in Pikos as pages you can see but not edit."
+                        )
+                    }
+                }
+
+                ForEach(sync.accounts, id: \.account.id) { entry in
+                    accountSection(entry)
+                }
+
+                Section {
+                    Button {
+                        isAddPresented = true
+                    } label: {
+                        Label("Add calendar account", systemImage: "plus")
+                    }
+                    .disabledFormButton(sync.isBusy)
+                } footer: {
+                    // Both limits said up front: a day-stale calendar reads as a bug to anyone who doesn't
+                    // know what iOS allows.
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(
+                            "Google accounts can only be added in Pikos for Mac, because signing in to Google needs a browser that can hand back to Pikos."
+                        )
+                        Text(
+                            "Calendars sync when you open Pikos, when you ask, and in the background when iPhone allows it, which is on its own schedule rather than every few minutes."
+                        )
+                    }
+                }
+            }
+            .pikosFormRows()
+        }
+        .pikosFormStyle()
+        .refreshable { await sync.load() }
     }
 
     private var isAsking: Binding<Bool> {
@@ -164,7 +167,7 @@ struct CalendarSyncScreen: View {
             } label: {
                 Label("Sync now", systemImage: "arrow.triangle.2.circlepath")
             }
-            .disabled(sync.isBusy)
+            .disabledFormButton(sync.isBusy)
 
             Menu {
                 Button {
@@ -190,7 +193,7 @@ struct CalendarSyncScreen: View {
             }
             // A menu takes taps only within its own size, so it fills the row and gives the space back.
             .padding(-Self.rowPadding)
-            .disabled(sync.isBusy)
+            .disabledFormButton(sync.isBusy)
         } header: {
             HStack {
                 Text(entry.account.displayName).sectionLabelStyle()
@@ -240,6 +243,11 @@ struct CalendarSyncScreen: View {
 
     /// The newest of its calendars' stamps, since syncing is per calendar and the account has none.
     private func footer(for entry: SyncAccountWithCalendars) -> String {
+        if entry.calendars.isEmpty { return String(localized: "This account has no calendars.") }
+
+        let hasNoneOn = !entry.calendars.contains(where: \.enabled)
+        if hasNoneOn { return String(localized: "Turn on a calendar to see its events in Pikos.") }
+
         let stamps = entry.calendars.compactMap { $0.lastSyncedAt }
         guard let newest = stamps.max(), let at = StorageTimestamp.utc(newest) else {
             return String(localized: "Not synced yet.")

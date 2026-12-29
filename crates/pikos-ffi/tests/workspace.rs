@@ -4519,6 +4519,30 @@ async fn a_plain_search_counts_the_completed_pages_it_leaves_out() {
 }
 
 #[tokio::test]
+async fn a_search_says_when_more_may_match_than_it_returns() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    for n in 0..25 {
+        tagged_page(&ws, &format!("Invoice {n}"), None, &["money"], 0, None).await;
+    }
+
+    for query in ["invoice", "tag:money invoice"] {
+        let many = ws.search(query.to_string(), false, 50).await.unwrap();
+        assert!(many.only_closest, "{query}");
+    }
+    let every_tagged = ws.search("tag:money".to_string(), false, 50).await.unwrap();
+    assert_eq!(every_tagged.hits.len(), 25);
+    assert!(!every_tagged.only_closest);
+    let cut_by_the_caller = ws.search("tag:money".to_string(), false, 10).await.unwrap();
+    assert!(cut_by_the_caller.only_closest);
+    let one = ws
+        .search("invoice 24".to_string(), false, 50)
+        .await
+        .unwrap();
+    assert!(!one.only_closest);
+}
+
+#[tokio::test]
 async fn a_plain_query_of_one_character_waits_for_another() {
     let tmp = TempWorkspace::new();
     let ws = Workspace::open(tmp.path.clone()).await.unwrap();

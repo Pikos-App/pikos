@@ -16,10 +16,17 @@ final class DeviceSync {
         return name.flatMap { $0.isEmpty ? nil : $0 }
     }()
 
-    static var isAvailable: Bool { container != nil }
+    static var isAvailable: Bool {
+        #if DEBUG
+            if pretendedStop != nil { return true }
+        #endif
+
+        return container != nil
+    }
 
     private(set) var isOn = false
     private(set) var line = SyncStatusLine(status: nil, queue: DeviceSync.nothingQueued)
+    var isStopped: Bool { status?.isStopped == true }
     private(set) var unsentGuard = UnsentGuard.clear
     private(set) var zone = "No zone yet"
     private(set) var counts = ""
@@ -49,6 +56,7 @@ final class DeviceSync {
     func resume() async {
         #if DEBUG
             if let pretended = Self.pretendedStop {
+                isOn = true
                 show(pretended)
                 return
             }
