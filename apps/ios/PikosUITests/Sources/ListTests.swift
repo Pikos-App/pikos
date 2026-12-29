@@ -302,11 +302,24 @@ final class ListTests: PikosUITestCase {
         XCTAssertTrue(app.staticTexts["You finished 10 pages."].exists(within: Self.timeout))
         XCTAssertEqual(times("tick"), 10, "each row leaves by itself")
         wait(until: { self.times("sun") == 1 })
+        XCTAssertEqual(times("no tomorrow"), 0, "the day's end arrives whole, with what tomorrow starts with")
 
         showView("Start here")
         XCTAssertTrue(app.buttons["Connect your calendar"].exists(within: Self.timeout))
         endInBackgroundAndRelaunch()
         XCTAssertEqual(times("sun"), 1, "an empty view that is only opened is still")
+    }
+
+    // qa: IOS-289
+    func testARepeatingPageThatEndsTheDayShowsWhatTomorrowStartsWithAtOnce() {
+        launch(with: ["Stretch every day"], animated: true)
+        assertRowExists("Stretch")
+
+        row(titled: "Stretch").buttons["Mark as done"].firstMatch.tap()
+
+        wait(until: { self.times("sun") == 1 })
+        XCTAssertEqual(times("no tomorrow"), 0, "the day's end arrives whole")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Tomorrow starts with'")).firstMatch.exists)
     }
 
     // qa: IOS-248
@@ -323,6 +336,19 @@ final class ListTests: PikosUITestCase {
 
         quickAdd("Dentist today")
         wait(until: { self.times("ring") == 1 })
+    }
+
+    // qa: IOS-290
+    func testAPageAddedOutOfSightRingsTheCountThatHoldsIt() {
+        launch(with: ["Buy milk today", "Water the fern today"], animated: true)
+        assertRowExists("Buy milk")
+        app.buttons["Calendar"].firstMatch.tap()
+
+        quickAdd("Late call today at 10pm for 1h")
+        wait(until: { self.times("ring") == 1 })
+
+        quickAdd("Post the parcel today")
+        wait(until: { self.times("ring") == 2 })
     }
 
     private func times(_ moment: String) -> Int { movedFeedback().filter { $0 == moment }.count }

@@ -281,6 +281,10 @@ struct CalendarGrid: View {
         let rowCount = Int(bars.map(\.row).max() ?? 0) + 1
         let shown = allDayExpanded ? rowCount : min(rowCount, Self.collapsedAllDayRows)
         let hidden = rowCount - shown
+        let hiddenEntries = bars.filter { Int($0.row) >= shown }
+            .compactMap { bar in
+                CalendarGeometry.covered(by: bar, of: days).first.flatMap { allDayEntry(bar, from: $0) }
+            }
 
         return HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .trailing, spacing: 2) {
@@ -295,6 +299,12 @@ struct CalendarGrid: View {
                     }
                     .font(.pkUISm)
                     .foregroundStyle(.textAction)
+                    .overlay {
+                        Color.clear
+                            .modifier(MarkRing(mark: mark(onAnyOf: hiddenEntries)))
+                            .padding(.horizontal, -5)
+                            .padding(.vertical, -2)
+                    }
                 }
             }
             .frame(width: Self.gutterWidth - 8, alignment: .trailing)
@@ -500,15 +510,16 @@ struct CalendarGrid: View {
             ZStack(alignment: .topLeading) {
                 Rectangle().fill(.surfaceSecondary.opacity(0.6))
                 ForEach(Array(days.enumerated()), id: \.element) { index, day in
-                    let count = foldedCount(band, on: day)
-                    if count > 0 {
-                        Text("+\(count)")
+                    let folded = foldedEntries(band, on: day)
+                    if !folded.isEmpty {
+                        Text("+\(folded.count)")
                             .font(.system(.caption2, weight: .semibold))
                             .monospacedDigit()
                             .foregroundStyle(.textSecondary)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(Capsule().fill(.surfaceElevated))
+                            .modifier(MarkRing(mark: mark(onAnyOf: folded), cornerRadius: 100))
                             .frame(width: columnWidth, height: height)
                             .offset(x: columnWidth * CGFloat(index))
                     }
@@ -526,11 +537,11 @@ struct CalendarGrid: View {
         .accessibilityHint("Opens them")
     }
 
-    private func foldedCount(_ band: CalendarGeometry.Band, on day: String) -> Int {
+    private func foldedEntries(_ band: CalendarGeometry.Band, on day: String) -> [CalendarEntry] {
         timedEntries.filter {
             CalendarGeometry.foldedBand(start: $0.scheduledStart, end: $0.scheduledEnd, on: day, metrics: metrics)
                 == band
-        }.count
+        }
     }
 
     /// Pages, not marks: one that runs overnight can be folded away on two days.
@@ -794,6 +805,11 @@ struct CalendarGrid: View {
         route.markedBlock.flatMap { $0.pageId == entry.key ? $0 : nil }
     }
 
+    /// For a count, which is ringed when the page is one of those it stands for.
+    private func mark(onAnyOf entries: [CalendarEntry]) -> Route.MarkedBlock? {
+        entries.lazy.compactMap { mark(on: $0) }.first
+    }
+
     private func toggleDone(_ entry: CalendarEntry) {
         Task { await OccurrenceActions.toggleDone(PageFacts(entry), asking: $actions, in: store) }
     }
@@ -1023,20 +1039,23 @@ private struct PositionsAtHour: ViewModifier {
     }
 }
 
-/// The desktop's ring around a block just added or jumped to: the interactive teal inside the block's
+/// The desktop's ring around a block just added or jumped to, or the count it's folded into: the interactive teal inside the block's
 /// edge, pulsed twice. Under Reduce Motion it holds, then fades.
 private struct MarkRing: ViewModifier {
     let mark: Route.MarkedBlock?
+    var cornerRadius: CGFloat = 4
 
     func body(content: Content) -> some View {
         content.overlay {
             if let mark {
-                Ring().id(mark.id)
+                Ring(cornerRadius: cornerRadius).id(mark.id)
             }
         }
     }
 
     private struct Ring: View {
+        let cornerRadius: CGFloat
+
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @State private var hasAppeared = false
 
@@ -1051,7 +1070,7 @@ private struct MarkRing: ViewModifier {
         }
 
         var body: some View {
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .strokeBorder(.interactivePrimary.opacity(0.65), lineWidth: 2)
                 .keyframeAnimator(initialValue: Pulse(), trigger: hasAppeared) { [reduceMotion] ring, pulse in
                     ring.opacity(pulse.opacity).scaleEffect(reduceMotion ? 1 : pulse.scale)

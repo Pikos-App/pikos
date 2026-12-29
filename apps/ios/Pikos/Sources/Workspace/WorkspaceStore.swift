@@ -561,6 +561,13 @@ public final class WorkspaceStore {
             // Sequential: two local SQLite queries in single-digit milliseconds gain nothing from
             // overlap.
             let loaded = try await load(scope, generation: generation)
+            let leavesTodayEmpty = scope == .today && loaded.allSatisfy(\.pages.isEmpty)
+            if leavesTodayEmpty {
+                let line = await readTomorrowLine(workspace)
+                guard refreshes == generation else { throw StaleRead() }
+                tomorrowLine = line
+            }
+
             if loaded != sections { noteRowChange() }
             sections = loaded
             comingBack = nil
@@ -634,6 +641,8 @@ public final class WorkspaceStore {
         } catch {
             fail("update the list", error)
         }
+        let leavesTodayEmpty = scope == .today && pages.allSatisfy { heldTicks.contains($0.id) }
+        if leavesTodayEmpty { tomorrowLine = await readTomorrowLine(workspace) }
 
         let isStillHeld = heldTicks.remove(pageId) != nil
         guard isStillHeld else { return }
@@ -715,8 +724,12 @@ public final class WorkspaceStore {
     }
 
     /// What tomorrow starts with, for a finished day's last line. Nil when tomorrow is empty.
-    func tomorrowLine() async -> String? {
-        guard let workspace else { return nil }
+    ///
+    /// Read before Today's last row leaves: a line that arrives once the message is on screen is cut
+    /// short until the row has finished moving, then pushes everything down.
+    private(set) var tomorrowLine: String?
+
+    private func readTomorrowLine(_ workspace: Workspace) async -> String? {
         let today = DayLabel.today()
         do {
             let days = try await workspace.listUpcoming()

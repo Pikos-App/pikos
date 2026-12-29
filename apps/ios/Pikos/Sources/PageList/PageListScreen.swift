@@ -968,14 +968,13 @@ private struct FinishedDayMessage: View {
     let finished: Int
 
     @Environment(WorkspaceStore.self) private var store
-    @State private var tomorrow: String?
 
     var body: some View {
         EmptyState(
             String(localized: "All done for today"), systemImage: "sun.max", turnsIn: store.hasJustTickedToday
         ) {
             Text(FinishedDay.finished(finished))
-            if let tomorrow {
+            if let tomorrow = store.tomorrowLine {
                 Text(tomorrow)
                 Button {
                     store.scope = .upcoming
@@ -988,7 +987,6 @@ private struct FinishedDayMessage: View {
                 .padding(.top, 8)
             }
         }
-        // The tick that finished the day can be the one that moved a repeating page onto tomorrow.
-        .task(id: store.dataVersion) { tomorrow = await store.tomorrowLine() }
+        .onAppear { FeedbackRecord.note(store.tomorrowLine ?? "no tomorrow", in: .moved) }
     }
 }
