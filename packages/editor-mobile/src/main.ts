@@ -5,10 +5,14 @@
 // The webview never talks to the database. It reports what changed; Swift decides what to store.
 
 import { extractText, withLinkScheme } from "@pikos/core";
-import { createDocumentExtensions, setIndentForSelection } from "@pikos/editor-schema";
+import {
+  createDocumentExtensions,
+  pasteMarkdown,
+  setIndentForSelection,
+} from "@pikos/editor-schema";
 import { createDocument, Editor, type EditorOptions } from "@tiptap/core";
 
-import { goToBlankLineAt, showStoredPhoto } from "./addedPhotos";
+import { bringsPhoto, goToBlankLineAt, showStoredPhoto } from "./addedPhotos";
 import { resolveAssetUrl } from "./assetUrl";
 import { debounce, hasHost, send } from "./bridge";
 import { photoAt, revealCaretOnceDrawn, TappableImage } from "./image";
@@ -78,9 +82,10 @@ function mount(): Mounted {
 
   element.addEventListener("beforeinput", () => inputTimings.start());
 
-  const editor = new Editor({
+  const editor: Editor = new Editor({
     editorProps: {
       attributes: placeholderAttributes,
+      handlePaste: (_view, event) => !bringsPhoto(event) && pasteMarkdown(editor, event),
       handleScrollToSelection: keepRoomBelowCaret,
       transformPastedHTML: withoutLinkUnderlines,
     },

@@ -7,7 +7,8 @@
 // the next save from the other platform. Check the snapshot test rather than the name.
 //
 // Placeholders, slash menus, input rules, node views and drop handling stay out: they
-// differ by platform and cannot change a stored document.
+// differ by platform and cannot change a stored document. Pasting Markdown is in, since the same
+// clipboard must make the same document on both.
 
 import type { Extensions } from "@tiptap/core";
 import Link from "@tiptap/extension-link";
@@ -22,6 +23,7 @@ import { PikosTable } from "./table";
 import { TaskItem } from "./taskItem";
 
 export { createPikosImageNode, PageLink, PikosTable, TabIndent };
+export { pasteMarkdown } from "./markdownPaste";
 export { getIndentLevel, isCursorAtLineStart, setIndentForSelection } from "./tabIndent";
 export { Markdown } from "tiptap-markdown";
 export type { ResolveAssetUrl };

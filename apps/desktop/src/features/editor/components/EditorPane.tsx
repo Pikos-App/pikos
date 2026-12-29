@@ -2,7 +2,7 @@
 // (setContent instead of destroy/recreate) for instant switching.
 
 import { isBodyFromNewerBuild, storageErrorUserMessage } from "@pikos/core";
-import { createDocumentExtensions } from "@pikos/editor-schema";
+import { createDocumentExtensions, pasteMarkdown } from "@pikos/editor-schema";
 import type { JSONContent } from "@tiptap/core";
 import Placeholder from "@tiptap/extension-placeholder";
 import Typography from "@tiptap/extension-typography";
@@ -39,7 +39,6 @@ import { useEditorPage } from "../hooks/useEditorPage";
 import { usePageLinkTargets } from "../hooks/usePageLinkTargets";
 import { keepRoomBelowCaret } from "../utils/caretRoom";
 import { registerActiveEditor } from "../utils/imageDropBridge";
-import { looksLikeMarkdown } from "../utils/markdownPaste";
 import { loadPageContent, openPageContent, type RestOfPage } from "../utils/pageLoad";
 import { attachPageMenu, findInPage } from "../utils/pageMenu";
 import { saveDelayFor } from "../utils/saveDelay";
@@ -75,19 +74,7 @@ export const editorExtensions = [
   PageLinkPicker,
 ];
 
-// tiptap-markdown converts pasted markdown only when the clipboard has no text/html, but VS Code,
-// browsers and ChatGPT all attach HTML. Force conversion when the plain text looks like markdown.
 const log = createLogger("EditorPane");
-
-function handleMarkdownPaste(editor: Editor | null, event: ClipboardEvent): boolean {
-  if (!editor) return false;
-  // Inside a code block, raw text is intended.
-  if (editor.state.selection.$from.parent.type.spec.code) return false;
-  const text = event.clipboardData?.getData("text/plain");
-  if (!text || !looksLikeMarkdown(text)) return false;
-  // insertContent is overridden by tiptap-markdown to parse strings as markdown.
-  return editor.chain().setMeta("paste", true).insertContent(text).run();
-}
 
 /** Load a newer body into the page already open, keeping the caret and the scroll where they were. */
 function reloadInPlace(editor: Editor, doc: JSONContent, scroller: HTMLElement | null): void {
@@ -197,7 +184,8 @@ export function EditorPane() {
         keydown: finishOpeningFirst,
         paste: finishOpeningFirst,
       },
-      handlePaste: (_view, event) => handleMarkdownPaste(editorRef.current, event),
+      handlePaste: (_view, event) =>
+        editorRef.current !== null && pasteMarkdown(editorRef.current, event),
       handleScrollToSelection: (view) => keepRoomBelowCaret(view, scrollContainerRef.current),
     },
     extensions: editorExtensions,

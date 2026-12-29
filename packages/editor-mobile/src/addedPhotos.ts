@@ -11,6 +11,14 @@ export function isJustAdded(url: string): boolean {
   return url.startsWith("blob:");
 }
 
+/** Whether a paste holds a photo, which only its HTML carries. */
+export function bringsPhoto(event: ClipboardEvent): boolean {
+  const html = event.clipboardData?.getData("text/html") ?? "";
+  const { images } = new DOMParser().parseFromString(html, "text/html");
+
+  return Array.from(images).some((image) => isJustAdded(image.src));
+}
+
 /** Hand the host a photo that was just added, once however often it's redrawn meanwhile. */
 export async function storeAddedPhoto(url: string): Promise<void> {
   if (beingStored.has(url)) return;

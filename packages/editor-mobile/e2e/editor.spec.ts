@@ -1395,6 +1395,48 @@ test.describe("photos pasted or dropped into the page", () => {
   });
 });
 
+test.describe("Markdown copied with HTML beside it", () => {
+  const MARKDOWN = "## Plan\n\n- **first** step\n- second step";
+
+  async function paste(page: Page, html: string) {
+    await page.locator(".ProseMirror").evaluate(
+      (body, { html, text }) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData("text/html", html);
+        clipboardData.setData("text/plain", text);
+        body.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, clipboardData }));
+      },
+      { html, text: MARKDOWN }
+    );
+  }
+
+  test("pastes as a heading, a list and bold, and is sent to be saved that way", async ({
+    page,
+  }) => {
+    await sendToEditor(page, "load", { doc: docWithText(""), pageId: "p1" });
+    await page.locator(".ProseMirror").click();
+
+    await paste(page, "<div>## Plan</div><div>- **first** step</div><div>- second step</div>");
+
+    await expect(page.locator(".ProseMirror h2")).toHaveText("Plan");
+    await expect(page.locator(".ProseMirror li")).toHaveText(["first step", "second step"]);
+    await expect(page.locator(".ProseMirror strong")).toHaveText("first");
+    expect(await latestDoc(page)).not.toContain("**");
+  });
+
+  test("keeps a photo that came with it", async ({ page }) => {
+    await sendToEditor(page, "load", { doc: docWithText(""), pageId: "p1" });
+    await page.locator(".ProseMirror").click();
+    const url = await page.evaluate(() =>
+      URL.createObjectURL(new Blob(["photo bytes"], { type: "image/png" }))
+    );
+
+    await paste(page, `<p>Plan</p><img src="${url}">`);
+
+    await expect.poll(async () => (await messagesOfType(page, "photoAdded")).length).toBe(1);
+  });
+});
+
 test("a pasted link isn't stored as underlined, and a writer's own underline is", async ({
   page,
 }) => {

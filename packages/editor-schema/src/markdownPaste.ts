@@ -1,8 +1,4 @@
-// Markdown paste detection. tiptap-markdown converts pasted markdown via `clipboardTextParser`, which
-// runs only when the clipboard has no `text/html` (prosemirror-view: `asText = !!text && (plainText ||
-// inCode || !html)`). VS Code, browsers and ChatGPT attach `text/html`, so the markdown is never
-// converted. We intercept paste and force markdown only when the plain text looks like markdown, so
-// genuine rich-text paste (an article whose plain text carries no syntax) is untouched.
+import type { Editor } from "@tiptap/core";
 
 const MARKDOWN_PATTERNS: readonly RegExp[] = [
   /^#{1,6}\s+\S/m, // ATX heading: "# Title"
@@ -26,4 +22,20 @@ const MARKDOWN_PATTERNS: readonly RegExp[] = [
 export function looksLikeMarkdown(text: string): boolean {
   if (!text || text.length < 2) return false;
   return MARKDOWN_PATTERNS.some((re) => re.test(text));
+}
+
+/**
+ * Paste the clipboard's plain text as Markdown when it looks like Markdown, and say whether it did.
+ * tiptap-markdown converts a paste only when the clipboard has no `text/html`, and VS Code, browsers
+ * and ChatGPT all attach some. Rich text whose plain copy has no syntax is left to the HTML paste.
+ */
+export function pasteMarkdown(editor: Editor, event: ClipboardEvent): boolean {
+  const isInCode = editor.state.selection.$from.parent.type.spec.code === true;
+  if (isInCode) return false;
+
+  const text = event.clipboardData?.getData("text/plain") ?? "";
+  if (!looksLikeMarkdown(text)) return false;
+
+  // tiptap-markdown overrides insertContent to parse a string as Markdown.
+  return editor.chain().setMeta("paste", true).insertContent(text).run();
 }
