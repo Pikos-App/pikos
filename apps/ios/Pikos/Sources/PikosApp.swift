@@ -232,7 +232,7 @@ extension View {
         navigationDestination(for: Route.Destination.self) { destination in
             switch destination {
             case .page(let id): EditorScreen(pageId: id)
-            case .search: SearchScreen()
+            case .search(let draft): SearchScreen(draft: draft)
             }
         }
     }
@@ -333,6 +333,7 @@ struct RootView: View {
 
         return screens(in: layout)
             // Above the shell rather than in it, so a sheet stays up when the window changes shape.
+            .pageActionSheets($route.pageActions)
             .sheet(isPresented: $route.isSettingsPresented, onDismiss: { route.settingsOpensOn = nil }) {
                 SettingsScreen(opensOn: route.settingsOpensOn)
                     .failureAlert(isHeld: !route.isSettingsPresented)

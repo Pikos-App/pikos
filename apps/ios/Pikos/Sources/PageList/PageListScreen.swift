@@ -13,11 +13,7 @@ struct PageListScreen: View {
     @Environment(DeviceSync.self) private var deviceSync
     @Environment(CalendarSyncStore.self) private var calendars
 
-    @State private var actions = PageActionState()
     @State private var isMovingOverdue = false
-    @State private var isSelecting = false
-    @State private var selection: Set<String> = []
-    @State private var datingSelection: SelectedPages?
     @State private var isSwipeTipAvailable = false
 
     private let swipeTip = SwipeRowTip()
@@ -25,6 +21,9 @@ struct PageListScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.shellLayout) private var layout
     @Environment(\.isSidebarShown) private var isSidebarShown
+
+    private var isSelecting: Bool { route.isSelectingPages }
+    private var selection: Set<String> { route.selectedPageIds }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -36,7 +35,7 @@ struct PageListScreen: View {
                 if isSelecting || layout != .single {
                     Color.clear.frame(height: ShellBar.clearance)
                 } else {
-                    DayPeek(actions: $actions)
+                    DayPeek(actions: route.pageActionsBinding)
                         .transition(.move(edge: .bottom))
                 }
             }
@@ -49,16 +48,11 @@ struct PageListScreen: View {
             }
         }
         .environment(\.editMode, .constant(isSelecting ? .active : .inactive))
-        .pageActionSheets($actions)
-        .sheet(item: $datingSelection) { batch in
-            SchedulePageSheet(pages: batch.pages) { leaveSelection() }
-        }
         .animation(reduceMotion ? nil : .pkQuick, value: isSelecting)
-        .onChange(of: store.scope) { _, _ in leaveSelection() }
+        .onChange(of: store.scope) { _, _ in route.leaveSelection() }
         .onChange(of: isInboxHolding, initial: true) { _, isHolding in
             if isHolding { settings.inboxHasHeld = true }
         }
-        .onChange(of: isSelecting) { _, selecting in route.isSelectingPages = selecting }
         .task {
             for await status in swipeTip.statusUpdates {
                 isSwipeTipAvailable = status == .available
@@ -75,14 +69,14 @@ struct PageListScreen: View {
             PaneHeader {
                 Button(selection.count == selectable.count && store.nextWindow == nil ? "Deselect all" : "Select all") {
                     if selection.count == selectable.count && store.nextWindow == nil {
-                        selection = []
+                        route.selectedPageIds = []
                     } else {
                         Task {
                             guard await store.loadAllRows() else {
                                 store.errorMessage = String(localized: "Couldn’t read the whole list, so nothing was selected.")
                                 return
                             }
-                            selection = Set(selectable.map(\.id))
+                            route.selectedPageIds = Set(selectable.map(\.id))
                         }
                     }
                 }
@@ -94,7 +88,7 @@ struct PageListScreen: View {
                     .font(.pkUI)
                     .foregroundStyle(.textSecondary)
                     .padding(.trailing, 12)
-                Button("Done") { leaveSelection() }
+                Button("Done") { route.leaveSelection() }
                     .font(.system(.subheadline, weight: .semibold))
                     .foregroundStyle(.textAction)
                     .frame(minWidth: 44, minHeight: 44)
@@ -157,21 +151,25 @@ struct PageListScreen: View {
                 .font(.pkScreenTitle)
                 .foregroundStyle(.textPrimary)
                 .lineLimit(1)
-            Text(subline)
-                .font(.pkUISm)
-                .foregroundStyle(.textTertiary)
-                .lineLimit(1)
+            ViewThatFits(in: .horizontal) {
+                Text(subline(day: .gregorianDay.weekday(.wide).month(.wide).day()))
+                Text(subline(day: .gregorianDay.weekday(.abbreviated).month(.abbreviated).day()))
+                    .minimumScaleFactor(0.8)
+            }
+            .font(.pkUISm)
+            .foregroundStyle(.textTertiary)
+            .lineLimit(1)
         }
     }
 
-    private var subline: String {
+    private func subline(day: Date.FormatStyle) -> String {
         let open = store.pages.count
         let count = open == 0 ? String(localized: "Nothing open") : String(localized: "\(open) open")
         let note = deviceSync.syncingNote
         let syncing = note.isShown ? " · " + note.progress.text : ""
         switch store.scope {
         case .today:
-            return route.today.formatted(.gregorianDay.weekday(.wide).month(.wide).day()) + " · " + count + syncing
+            return route.today.formatted(day) + " · " + count + syncing
         case .upcoming:
             return String(localized: "Next seven days") + " · " + count + syncing
         case .inbox, .folder:
@@ -322,12 +320,12 @@ struct PageListScreen: View {
                 SelectionMark(isSelected: isSelected)
             } else {
                 CompletionToggle(pageTitle: page.title, status: page.pageStatus, priority: PagePriority(stored: page.priority)) { _ in
-                    Task { await OccurrenceActions.toggleDone(facts, asking: $actions, in: store) }
+                    Task { await OccurrenceActions.toggleDone(facts, asking: route.pageActionsBinding, in: store) }
                 }
             }
             PageRow(
                 page: page, showsFolder: store.scope.isDateGrouped, dateTone: dateTone,
-                dateActions: isSelecting ? nil : $actions,
+                dateActions: isSelecting ? nil : route.pageActionsBinding,
                 comesBack: store.comingBack.flatMap { $0.pageId == page.id ? $0.label : nil }
             )
                 .accessibilityAddTraits(isSelecting && isSelected ? .isSelected : [])
@@ -336,7 +334,7 @@ struct PageListScreen: View {
         .modifier(
             SpokenPageRow(
                 page: facts, detail: page.subtitle, dateTone: dateTone, showsFolder: store.scope.isDateGrouped,
-                isSelected: isSelecting ? isSelected : nil, actions: $actions
+                isSelected: isSelecting ? isSelected : nil, actions: route.pageActionsBinding
             ) {
                 if isSelecting {
                     toggleSelection(page.id)
@@ -354,8 +352,8 @@ struct PageListScreen: View {
                 ? Color.surfaceSelected : Color.surfacePrimary)
         .listRowSeparatorTint(.borderSecondary)
         .alignmentGuide(.listRowSeparatorLeading) { _ in 44 }
-        .modifier(PageRowSwipe(page: facts, actions: $actions))
-        .contextMenu { PageActionsMenu(page: facts, state: $actions) }
+        .modifier(PageRowSwipe(page: facts, actions: route.pageActionsBinding))
+        .contextMenu { PageActionsMenu(page: facts, state: route.pageActionsBinding) }
         .modifier(SchedulableRow(page: facts, isEnabled: !isSelecting && facts.canSendToDay))
     }
 
@@ -688,7 +686,7 @@ struct PageListScreen: View {
                 let pages = orderedSelection
                 Task {
                     await store.completePages(pages)
-                    leaveSelection()
+                    route.leaveSelection()
                 }
             }
             // A disabled Menu keeps drawing its label as enabled, so an empty selection gets a plain
@@ -700,7 +698,7 @@ struct PageListScreen: View {
                 Menu {
                     WhenMenuItems(
                         onChoose: { schedule(to: $0.day()) },
-                        onPickDate: { datingSelection = SelectedPages(pages: orderedSelection) },
+                        onPickDate: { route.pageActions.sheet = .schedulePages(orderedSelection) },
                         onClear: { schedule(to: nil) })
                 } label: {
                     verbLabel("When", systemImage: "calendar")
@@ -718,7 +716,7 @@ struct PageListScreen: View {
                 let ids = orderedSelection.map(\.id)
                 Task {
                     await store.trashPages(ids: ids)
-                    leaveSelection()
+                    route.leaveSelection()
                 }
             }
             if selection.isEmpty {
@@ -729,7 +727,7 @@ struct PageListScreen: View {
                         let pages = orderedSelection
                         Task {
                             await store.skipPages(pages)
-                            leaveSelection()
+                            route.leaveSelection()
                         }
                     } label: {
                         Label("Skip", systemImage: TaskSymbol.skipped)
@@ -808,24 +806,19 @@ struct PageListScreen: View {
     }
 
     private func enterSelection() {
-        selection = []
-        isSelecting = true
-    }
-
-    private func leaveSelection() {
-        isSelecting = false
-        selection = []
+        route.selectedPageIds = []
+        route.isSelectingPages = true
     }
 
     private func toggleSelection(_ id: String) {
-        selection.formSymmetricDifference([id])
+        route.selectedPageIds.formSymmetricDifference([id])
     }
 
     private func schedule(to day: String?) {
         let pages = orderedSelection
         Task {
             await store.schedulePages(pages, to: day)
-            leaveSelection()
+            route.leaveSelection()
         }
     }
 
@@ -841,7 +834,7 @@ struct PageListScreen: View {
         let pages = orderedSelection.map { PageFacts($0) }
         Task {
             await store.changePriority(of: pages, to: PagePriority(stored: stored))
-            leaveSelection()
+            route.leaveSelection()
         }
     }
 
@@ -849,14 +842,9 @@ struct PageListScreen: View {
         let pages = orderedSelection
         Task {
             await store.movePages(pages, toFolder: folderId)
-            leaveSelection()
+            route.leaveSelection()
         }
     }
-}
-
-private struct SelectedPages: Identifiable {
-    let id = UUID()
-    let pages: [PageSummary]
 }
 
 /// A select bar verb's symbol. A view of its own so its height is scaled inside the bar's text size cap.

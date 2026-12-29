@@ -32,7 +32,28 @@ final class Route {
 
     enum Destination: Hashable {
         case page(String)
-        case search
+        case search(SearchDraft)
+    }
+
+    /// What one search holds. Kept with its place in the stack, since the screen is built again when an
+    /// iPad's window changes shape.
+    @Observable
+    final class SearchDraft: Hashable {
+        var query: String
+        var tokens: [SearchToken] = []
+        var showsCompleted = false
+        /// Whether the field has taken the keyboard, which it does only as search first opens.
+        var hasActivated = false
+
+        init(query: String = "") {
+            self.query = query
+        }
+
+        nonisolated static func == (left: SearchDraft, right: SearchDraft) -> Bool { left === right }
+
+        nonisolated func hash(into hasher: inout Hasher) {
+            hasher.combine(ObjectIdentifier(self))
+        }
     }
 
     var pane: Pane = .list
@@ -147,25 +168,28 @@ final class Route {
         isQuickAddPresented = true
     }
 
-    /// Text to open search with, from a `pikos://search` link. The search screen takes it when it appears.
-    var searchPrefill = ""
-
     /// Search is put in place rather than pushed: its field sits at the bottom where the bar's button
     /// was, so the keyboard rising with it is the only motion. `replacing` is for the three panels,
     /// where it takes the detail column instead of stacking on the page there.
     func openSearch(replacing: Bool = false) {
         isSwitcherPresented = false
-        guard path.last != .search else { return }
+        guard !isSearchOnTop else { return }
 
         withTransaction(\.disablesAnimations, true) {
-            if replacing { path = [.search] } else { path.append(.search) }
+            let search = Destination.search(SearchDraft())
+            if replacing { path = [search] } else { path.append(search) }
         }
     }
 
     /// Taken away as it was put in place, with no slide back.
     func closeSearch() {
-        guard path.last == .search else { return }
+        guard isSearchOnTop else { return }
         withTransaction(\.disablesAnimations, true) { _ = path.removeLast() }
+    }
+
+    private var isSearchOnTop: Bool {
+        if case .search = path.last { return true }
+        return false
     }
 
     /// The page a `?focus=1` link opened, whose timer starts when its editor appears.
@@ -193,6 +217,18 @@ final class Route {
 
     /// Select mode hands the bottom of the screen to the list's verbs, so the shell's bar steps aside.
     var isSelectingPages = false
+    var selectedPageIds: Set<String> = []
+
+    func leaveSelection() {
+        isSelectingPages = false
+        selectedPageIds = []
+    }
+
+    /// The sheet or question a page's menu asked for, shown from the root so it stays up when the window
+    /// changes shape.
+    var pageActions = PageActionState()
+    var pageActionsBinding: Binding<PageActionState> { Bindable(self).pageActions }
+
     /// Scrolling down shrinks the shell's bar to one button, and scrolling up or tapping it brings it back.
     var isBarMinimized = false
 
@@ -329,6 +365,7 @@ final class Route {
         isTrashPresented = false
         isFolderManagerPresented = false
         isQuickAddPresented = false
+        pageActions = PageActionState()
     }
 
     /// Open a page just made, ready for its title. Put in place rather than pushed, since the title
@@ -472,8 +509,7 @@ final class Route {
 
         case .search(let prefill):
             wasSentSomewhere = true
-            searchPrefill = prefill
-            path = [.search]
+            path = [.search(SearchDraft(query: prefill))]
         }
     }
 }

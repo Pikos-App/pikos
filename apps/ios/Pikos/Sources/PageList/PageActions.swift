@@ -119,11 +119,13 @@ struct PageFacts: Identifiable, Hashable {
 
 /// What a page menu has asked the screen to show.
 ///
-/// Held by the screen and handed to the menu as a binding: a `.sheet` wants a view that stays
-/// put, and a menu is not one.
+/// Held by `Route` and handed to the menu as a binding: a `.sheet` wants a view that stays put, and
+/// neither a menu nor a screen in an iPad's window is one.
 struct PageActionState {
     enum Sheet: Identifiable {
         case schedule(PageFacts)
+        /// Select mode's pages.
+        case schedulePages([PageSummary])
         /// Only for a page with a date, which is the day the time is set on.
         case time(PageFacts)
         case tags(PageFacts)
@@ -133,6 +135,7 @@ struct PageActionState {
         var id: String {
             switch self {
             case .schedule(let page): return "schedule-\(page.id)"
+            case .schedulePages: return "schedule-pages"
             case .time(let page): return "time-\(page.id)"
             case .tags(let page): return "tags-\(page.id)"
             case .repeatRule(let page): return "repeat-\(page.id)"
@@ -499,8 +502,7 @@ enum PagePriority: Int64, CaseIterable, Identifiable {
 }
 
 extension View {
-    /// Attach the sheets and the rename alert a `PageActionsMenu` can ask for, once per screen,
-    /// on a view that stays put while the menu comes and goes.
+    /// Attach the sheets and the rename alert a `PageActionsMenu` can ask for, once, at the root.
     func pageActionSheets(_ state: Binding<PageActionState>) -> some View {
         modifier(PageActionSheets(state: state))
     }
@@ -598,12 +600,14 @@ private struct PageActionSheets: ViewModifier {
     @Binding var state: PageActionState
     @Environment(WorkspaceStore.self) private var store
     @Environment(ExportStore.self) private var exports
+    @Environment(Route.self) private var route
 
     func body(content: Content) -> some View {
         content
             .sheet(item: $state.sheet) { sheet in
                 switch sheet {
                 case .schedule(let page): SchedulePageSheet(page: page)
+                case .schedulePages(let pages): SchedulePageSheet(pages: pages) { route.leaveSelection() }
                 case .time(let page):
                     PageTimeSheet(page: page) { chosen in
                         Task {

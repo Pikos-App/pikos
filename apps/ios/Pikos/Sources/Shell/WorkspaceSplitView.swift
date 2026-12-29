@@ -10,13 +10,23 @@ import SwiftUI
 struct WorkspaceSplitView: View {
     var body: some View {
         GeometryReader { geometry in
-            WorkspacePanels(fitsSidebar: geometry.size.width >= WorkspacePanels.widthForAll)
+            WorkspacePanels(
+                fitsSidebar: geometry.size.width >= WorkspacePanels.widthForAll,
+                windowControlsHeight: windowControlsHeight(in: geometry))
         }
+    }
+
+    private func windowControlsHeight(in geometry: GeometryProxy) -> CGFloat {
+        guard #available(iOS 26.0, *) else { return 0 }
+
+        return geometry.containerCornerInsets.topLeading.height
     }
 }
 
 private struct WorkspacePanels: View {
     let fitsSidebar: Bool
+    /// Measured on the window: the sidebar floats in a container of its own, which reports none.
+    let windowControlsHeight: CGFloat
 
     static let widthForAll = sidebarWidth + listWidth + CalendarSpan.readableWeekWidth
     private static let sidebarWidth: CGFloat = 260
@@ -29,8 +39,9 @@ private struct WorkspacePanels: View {
 
     /// Given its columns from the first frame, since the system otherwise opens a 13-inch held upright with
     /// the sidebar, which leaves the week's columns too narrow for a word.
-    init(fitsSidebar: Bool) {
+    init(fitsSidebar: Bool, windowControlsHeight: CGFloat) {
         self.fitsSidebar = fitsSidebar
+        self.windowControlsHeight = windowControlsHeight
         _columns = State(initialValue: Self.columns(fitsSidebar: fitsSidebar))
     }
 
@@ -43,6 +54,7 @@ private struct WorkspacePanels: View {
 
         NavigationSplitView(columnVisibility: $columns) {
             ScopeSwitcher(style: .sidebar)
+                .safeAreaPadding(.top, windowControlsHeight)
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationSplitViewColumnWidth(min: 220, ideal: Self.sidebarWidth, max: 320)
         } content: {

@@ -119,6 +119,7 @@ struct ScopeSwitcher: View {
             .padding(6)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .clearsWindowControls(.top)
         .safeAreaInset(edge: .bottom, spacing: 0) { footer }
         // Keyed on the workspace's version so a sidebar, which never closes, keeps its counts true.
         .task(id: store.dataVersion) { counts = await store.viewCounts() }

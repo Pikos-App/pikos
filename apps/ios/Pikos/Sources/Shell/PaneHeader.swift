@@ -13,6 +13,7 @@ struct PaneHeader<Leading: View, Trailing: View>: View {
             Spacer(minLength: 8)
             HStack(spacing: 0) { trailing() }
         }
+        .clearsWindowControls(.leading)
         .padding(.leading, 16)
         .padding(.trailing, 8)
         .padding(.top, 4)
@@ -22,6 +23,19 @@ struct PaneHeader<Leading: View, Trailing: View>: View {
         .background(.surfacePrimary)
         .overlay(alignment: .bottom) {
             Rectangle().fill(.borderSecondary).frame(height: 1 / displayScale)
+        }
+    }
+}
+
+extension View {
+    /// Moves what tops a window past the close and resize dots iPadOS draws over its corner. A navigation
+    /// bar moves its own.
+    @ViewBuilder
+    func clearsWindowControls(_ edge: Edge.Set) -> some View {
+        if #available(iOS 26.0, *) {
+            containerCornerOffset(edge, sizeToFit: true)
+        } else {
+            self
         }
     }
 }

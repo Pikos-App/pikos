@@ -10,22 +10,19 @@ import SwiftUI
 /// operators are chips: tapping one puts a token in the field, and the query sent is the tokens'
 /// operators followed by the typed words.
 struct SearchScreen: View {
+    @Bindable var draft: Route.SearchDraft
+
     @Environment(WorkspaceStore.self) private var store
     @Environment(Route.self) private var route
 
-    @State private var query = ""
-    @State private var tokens: [SearchToken] = []
     @State private var results: SearchResults?
-    @State private var showCompleted = false
     @State private var recents: [PageSummary] = []
     @State private var hasLoadedRecents = false
     @State private var knownTags: [String] = []
     @State private var isSearchActive = false
-    @State private var hasActivated = false
-    @State private var actions = PageActionState()
 
     private var fullQuery: String {
-        (tokens.map(\.query) + [query.trimmingCharacters(in: .whitespaces)])
+        (draft.tokens.map(\.query) + [draft.query.trimmingCharacters(in: .whitespaces)])
             .filter { !$0.isEmpty }
             .joined(separator: " ")
     }
@@ -56,7 +53,7 @@ struct SearchScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.surfacePrimary, for: .navigationBar)
         .searchable(
-            text: $query, tokens: $tokens, isPresented: $isSearchActive, placement: Self.fieldPlacement,
+            text: $draft.query, tokens: $draft.tokens, isPresented: $isSearchActive, placement: Self.fieldPlacement,
             prompt: "Search pages"
         ) { token in
             Label(token.label, systemImage: token.systemImage)
@@ -67,25 +64,21 @@ struct SearchScreen: View {
         .onChange(of: isSearchActive) { wasActive, isActive in
             if wasActive && !isActive { Task { route.closeSearch() } }
         }
-        .pageActionSheets($actions)
-        .noticeOverlay(on: .search)
+        .noticeOverlay(on: .search(draft))
         .onAppear {
             // The keyboard is up the first time search opens, as the desktop palette takes focus;
             // coming back from a page opened here leaves it down over the results.
-            if !hasActivated {
-                hasActivated = true
+            if !draft.hasActivated {
+                draft.hasActivated = true
                 isSearchActive = true
             }
-            guard !route.searchPrefill.isEmpty else { return }
-            query = route.searchPrefill
-            route.searchPrefill = ""
         }
         .task {
             recents = await store.recentPages()
             hasLoadedRecents = true
             knownTags = await store.allTags()
         }
-        .task(id: SearchRequest(query: fullQuery, includeCompleted: showCompleted, version: store.dataVersion)) {
+        .task(id: SearchRequest(query: fullQuery, includeCompleted: draft.showsCompleted, version: store.dataVersion)) {
             guard !fullQuery.isEmpty else {
                 results = nil
                 return
@@ -94,7 +87,7 @@ struct SearchScreen: View {
             try? await Task.sleep(for: .milliseconds(150))
             guard !Task.isCancelled else { return }
             let asked = ContinuousClock.now
-            let found = await store.search(fullQuery, includeCompleted: showCompleted)
+            let found = await store.search(fullQuery, includeCompleted: draft.showsCompleted)
             guard !Task.isCancelled else { return }
             results = found
             if found != nil { Waiting.record(.search, since: asked) }
@@ -121,7 +114,7 @@ struct SearchScreen: View {
         if !recents.isEmpty {
             sectionLabel("Recent")
             ForEach(recents, id: \.id) { page in
-                ResultRow(page: PageFacts(page), titleTerms: [], detail: nil, actions: $actions)
+                ResultRow(page: PageFacts(page), titleTerms: [], detail: nil, actions: route.pageActionsBinding)
             }
         } else {
             sectionLabel("Recent")
@@ -136,7 +129,7 @@ struct SearchScreen: View {
         FlowLayout {
             ForEach(narrowingTokens) { token in
                 Button {
-                    tokens.append(token)
+                    draft.tokens.append(token)
                 } label: {
                     Pill(title: token.label, systemImage: token.dot == nil ? token.systemImage : nil, dot: token.dot)
                 }
@@ -174,7 +167,7 @@ struct SearchScreen: View {
                 ResultRow(
                     page: PageFacts(hit), titleTerms: hit.highlightsTitle ? results.terms : [],
                     detail: hit.detail(terms: results.terms),
-                    wordsToFind: hit.matchedInBody ? results.searchedText : "", actions: $actions)
+                    wordsToFind: hit.matchedInBody ? results.searchedText : "", actions: route.pageActionsBinding)
             }
 
             if results.hits.isEmpty && results.completedCount == 0 && fullQuery.count >= 2 {
@@ -201,11 +194,11 @@ struct SearchScreen: View {
                 .padding(.vertical, 12)
         } else if results.completedCount > 0 {
             Button {
-                showCompleted.toggle()
+                draft.showsCompleted.toggle()
             } label: {
                 Label(
-                    "\(showCompleted ? "Hide" : "Show") completed (\(results.completedCount))",
-                    systemImage: showCompleted ? "chevron.up" : "chevron.down")
+                    "\(draft.showsCompleted ? "Hide" : "Show") completed (\(results.completedCount))",
+                    systemImage: draft.showsCompleted ? "chevron.up" : "chevron.down")
                     .font(.pkUI)
                     .foregroundStyle(.textAction)
                     .padding(.horizontal, 20)
@@ -223,16 +216,16 @@ struct SearchScreen: View {
     /// covers the results on a black ground the theme cannot reach.
     @ViewBuilder
     private var suggestions: some View {
-        let words = query.split(separator: " ").map(String.init)
+        let words = draft.query.split(separator: " ").map(String.init)
         if let last = words.last, !last.isEmpty {
-            let matching = SearchToken.completions(for: last, from: narrowingTokens, without: tokens)
+            let matching = SearchToken.completions(for: last, from: narrowingTokens, without: draft.tokens)
             if !matching.isEmpty {
                 sectionLabel("Narrow to")
                 FlowLayout {
                     ForEach(matching) { token in
                         Button {
-                            tokens.append(token)
-                            query = words.dropLast().joined(separator: " ")
+                            draft.tokens.append(token)
+                            draft.query = words.dropLast().joined(separator: " ")
                         } label: {
                             Pill(
                                 title: token.label, systemImage: token.dot == nil ? token.systemImage : nil,

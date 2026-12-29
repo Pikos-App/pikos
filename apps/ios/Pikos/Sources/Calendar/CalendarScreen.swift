@@ -15,7 +15,6 @@ struct CalendarScreen: View {
     /// keep the grid up while the next range loads, so paging does not flash blank.
     @State private var hasLoaded = false
     @State private var now = WallClockDay.instant(from: Date())
-    @State private var actions = PageActionState()
     @State private var isHoldingBlock = false
     @State private var isJumping = false
     @State private var steppedForward = true
@@ -115,7 +114,6 @@ struct CalendarScreen: View {
             route.calendarFitsWeek = fitsWeek
         }
         .background(.surfacePrimary)
-        .pageActionSheets($actions)
         .animation(reduceMotion ? nil : .pkQuick, value: isJumping)
         .onChange(of: route.weekFocus) { _, focus in
             guard let focus else { return }
@@ -246,7 +244,7 @@ struct CalendarScreen: View {
                     nowPing: nowPing,
                     hourHeightBase: settings.calendarDensity.hourHeight,
                     folderColors: folderColors,
-                    actions: $actions,
+                    actions: route.pageActionsBinding,
                     isHoldingBlock: $isHoldingBlock,
                     onOpen: { pageId in openPage(pageId) },
                     onCreate: { day, minute, minutes in create(on: day, at: minute, minutes: minutes) },
@@ -373,6 +371,7 @@ struct CalendarScreen: View {
                             .font(.pkScreenTitle)
                             .foregroundStyle(.textPrimary)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                         Image(systemName: "chevron.down")
                             .symbolSize(13, weight: .semibold, beside: .title2)
                             .foregroundStyle(.textTertiary)

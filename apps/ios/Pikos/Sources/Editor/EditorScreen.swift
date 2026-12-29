@@ -29,7 +29,6 @@ struct EditorScreen: View {
     @State private var assetsURL: URL?
     @State private var coldLoadSeconds: TimeInterval?
     @State private var typing = TypingTimes()
-    @State private var actions = PageActionState()
     @State private var isKeyboardVisible = false
     @State private var documentHasCaret = false
     /// The header asked back by tapping the bar's title. Cleared when the title and subtitle let go
@@ -104,7 +103,6 @@ struct EditorScreen: View {
                 await store.refresh()
             }
         }
-        .pageActionSheets($actions)
     }
 
     @ViewBuilder
@@ -131,7 +129,7 @@ struct EditorScreen: View {
 
             if !isHeaderHidden {
                 EditorHeader(
-                    page: page, repeatLabel: store.repeatLabel(of: facts), actions: $actions, reminders: $reminders,
+                    page: page, repeatLabel: store.repeatLabel(of: facts), actions: route.pageActionsBinding, reminders: $reminders,
                     focus: $headerFocus, pageHeight: pageSize.height)
                     // Otherwise the webview squeezes it, and at large text its lines overlap.
                     .fixedSize(horizontal: false, vertical: true)
@@ -294,7 +292,7 @@ struct EditorScreen: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    PageActionsMenu(page: facts, state: $actions, showsRename: false, reminders: $reminders) {
+                    PageActionsMenu(page: facts, state: route.pageActionsBinding, showsRename: false, reminders: $reminders) {
                         // The page is in the trash: back to wherever it was opened from.
                         isLeaving = true
                         dismiss()

@@ -147,8 +147,7 @@ final class ScreenShapeTests: PikosUITestCase {
         XCTAssertTrue(line.exists(within: Self.timeout))
         line.tap()
         line.typeText("Call the plumber")
-        // The keyboard covers the window's resize handle.
-        app.keyboards.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'keyboard'")).firstMatch.tap()
+        hideKeyboard()
 
         resizeWindow(toWidth: 0.4)
         XCTAssertTrue(line.exists(within: Self.timeout))
@@ -170,6 +169,122 @@ final class ScreenShapeTests: PikosUITestCase {
         // The days follow the window's width as it settles.
         wait(until: { self.visibleDays.label == nextWeek })
     }
+
+    // qa: IOS-275
+    func testNarrowingAndWideningTheWindowKeepsAPagesSheetAndAHalfTypedTag() throws {
+        try requirePad()
+        launch(with: ["Trip notes today"], animated: true)
+        openPage("Trip notes")
+
+        app.buttons["Tags: No tags"].firstMatch.tap()
+        let tag = app.textFields["Add a tag"].firstMatch
+        XCTAssertTrue(tag.exists(within: Self.timeout))
+        tag.typeText("hol")
+        hideKeyboard()
+
+        resizeWindow(toWidth: 0.4)
+        XCTAssertTrue(tag.exists(within: Self.timeout), "the sheet is still up")
+        XCTAssertEqual(tag.value as? String, "hol", "with the half-typed tag")
+        XCTAssertEqual(storedTags(titled: "Trip notes") ?? "", "", "which nothing has saved early")
+
+        dragWindowCorner(to: Self.fullScreenCorner)
+        XCTAssertTrue(tag.exists(within: Self.timeout), "and still up once widened")
+        XCTAssertEqual(tag.value as? String, "hol")
+
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout), "over the page it was opened from")
+        wait(until: { self.storedTags(titled: "Trip notes") == "hol" })
+    }
+
+    // qa: IOS-276
+    func testNarrowingAndWideningTheWindowKeepsAHalfTypedSearch() throws {
+        try requirePad()
+        launch(with: ["Trip notes", "Pay rent"], animated: true)
+
+        app.buttons["Search"].firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.exists(within: Self.timeout))
+        field.typeText("trip")
+        let result = app.buttons["Trip notes"].firstMatch
+        XCTAssertTrue(result.exists(within: Self.timeout))
+        hideKeyboard()
+
+        resizeWindow(toWidth: 0.4)
+        XCTAssertTrue(field.exists(within: Self.timeout), "search is still open")
+        XCTAssertEqual(field.value as? String, "trip", "with its words")
+        XCTAssertTrue(result.waitForHittable(), "and what they found")
+
+        dragWindowCorner(to: Self.fullScreenCorner)
+        XCTAssertTrue(field.exists(within: Self.timeout))
+        XCTAssertEqual(field.value as? String, "trip")
+
+        app.navigationBars.buttons["Back"].firstMatch.tap()
+        app.buttons["Search"].firstMatch.tap()
+        XCTAssertTrue(field.exists(within: Self.timeout))
+        XCTAssertNotEqual(field.value as? String, "trip", "and opened again it starts empty")
+    }
+
+    // qa: IOS-277
+    func testNarrowingTheWindowKeepsTheSelectedPagesAndDoneBringsTheBarBack() throws {
+        try requirePad()
+        launch(with: ["Trip notes today", "Pay rent today"], animated: true)
+        assertRowExists("Trip notes")
+        select(["Trip notes", "Pay rent"])
+        XCTAssertTrue(app.staticTexts["2 selected"].exists(within: Self.timeout))
+
+        resizeWindow(toWidth: 0.4)
+        XCTAssertTrue(app.staticTexts["2 selected"].exists(within: Self.timeout), "both are still selected")
+
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["New page"].firstMatch.waitForHittable(), "and the bar comes back")
+    }
+
+    func testWordsTypedInAPageJustBeforeTheWindowNarrowsAreKept() throws {
+        try requirePad()
+        launch(with: ["Trip notes today"], animated: true)
+        openPage("Trip notes")
+        tapIntoBody()
+        app.typeText("Pack the blue tent")
+        hideKeyboard()
+
+        resizeWindow(toWidth: 0.4)
+        let words = app.webViews.staticTexts["Pack the blue tent"].firstMatch
+        XCTAssertTrue(words.exists(within: Self.timeout), "the page shows them")
+        wait(until: { self.storedBody(titled: "Trip notes")?.contains("Pack the blue tent") == true })
+    }
+
+    // qa: IOS-278
+    func testAWindowsCloseAndResizeDotsCoverNoControl() throws {
+        try requirePad()
+        launch(with: ["Trip notes today"], animated: true)
+        rotate(to: .landscapeLeft)
+        let hasSidebar = app.frame.width >= 1300
+        let dots = CGSize(width: 60, height: 48)
+
+        if hasSidebar {
+            resizeWindow(toWidth: 0.95)
+            let today = app.buttons.matching(NSPredicate(format: "label == 'Today' OR label BEGINSWITH 'Today, '")).firstMatch
+            XCTAssertTrue(today.waitForHittable())
+            XCTAssertGreaterThan(today.settledFrame().minY - windowFrame.minY, dots.height, "the sidebar starts below them")
+        }
+
+        resizeWindow(toWidth: 0.4)
+        let switcher = app.buttons["Switch view"].firstMatch
+        XCTAssertTrue(switcher.waitForHittable())
+        XCTAssertGreaterThan(switcher.settledFrame().minX - windowFrame.minX, dots.width, "the list's title starts beside them")
+
+        switcher.tap()
+        XCTAssertTrue(sidebarInbox.waitForHittable())
+        let today = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today, '")).firstMatch
+        XCTAssertGreaterThan(today.settledFrame().minY - windowFrame.minY, dots.height, "and the menu starts below them")
+        app.buttons["Close menu"].firstMatch.tap()
+
+        app.buttons["Calendar"].firstMatch.tap()
+        XCTAssertTrue(visibleDays.waitForHittable())
+        XCTAssertGreaterThan(visibleDays.settledFrame().minX - windowFrame.minX, dots.width, "as the calendar's title does")
+    }
+
+    private var windowFrame: CGRect { app.windows.firstMatch.frame }
 
     private var visibleDays: XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch
@@ -203,6 +318,11 @@ final class ScreenShapeTests: PikosUITestCase {
     private func resizeWindow(toWidth fraction: CGFloat) {
         dragWindowCorner(to: CGVector(dx: fraction, dy: 0.95))
         addTeardownBlock { @MainActor in self.dragWindowCorner(to: Self.fullScreenCorner) }
+    }
+
+    /// The keyboard covers the window's resize handle.
+    private func hideKeyboard() {
+        app.keyboards.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'keyboard'")).firstMatch.tap()
     }
 
     /// Drags the corner handle iPadOS draws on a windowed app to a point on the screen.

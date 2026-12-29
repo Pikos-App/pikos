@@ -157,8 +157,7 @@
                 route.isQuickAddPresented = true
             }
             if let text = environment["PIKOS_DEMO_SEARCH"] {
-                route.searchPrefill = text
-                route.path = [.search]
+                route.path = [.search(Route.SearchDraft(query: text))]
             }
             if environment["PIKOS_DEMO_SETTINGS"] != nil { route.isSettingsPresented = true }
             if let message = environment["PIKOS_DEMO_ERROR"] { store.errorMessage = message }
