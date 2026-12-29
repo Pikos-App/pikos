@@ -11,6 +11,8 @@ final class DarkContrastTests: PikosUITestCase {
         launch(with: ["Pay the rent today"], arguments: Self.dark)
         assertRowExists("Pay the rent")
         openTheWhenSheet()
+        // Opened to its full height, since late in a month today is below the sheet's edge.
+        app.navigationBars["When"].firstMatch.swipeUp()
         try assertTodayReads("in the When sheet")
         app.navigationBars["When"].buttons["Done"].firstMatch.tap()
 

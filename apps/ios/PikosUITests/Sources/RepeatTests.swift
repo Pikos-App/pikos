@@ -350,7 +350,7 @@ final class RepeatTests: PikosUITestCase {
 
     // qa: IOS-86:3
     func testARepeatingPageSentToTomorrowMovesJustThatDate() {
-        launch(with: ["Standup every day at 9am"])
+        launch(with: ["Standup today every day at 9am"])
         showView("Upcoming")
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
@@ -410,7 +410,7 @@ final class RepeatTests: PikosUITestCase {
 
     // qa: IOS-86:3
     func testARepeatingPageSentToTomorrowWithAllDatesMovesTheSeries() {
-        launch(with: ["Standup every day at 9am"])
+        launch(with: ["Standup today every day at 9am"])
         showView("Upcoming")
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))

@@ -42,7 +42,7 @@ final class SettingsTests: PikosUITestCase {
 
         app.buttons["Email report"].tap()
         let copyInstead = app.staticTexts.containing(
-            NSPredicate(format: "label CONTAINS 'Couldn\\'t open an email app'")
+            NSPredicate(format: "label CONTAINS 'Couldn’t open an email app'")
         ).firstMatch
         XCTAssertTrue(copyInstead.exists(within: Self.timeout), "a phone with no mail app says to copy it")
         app.buttons["Copy report"].tap()

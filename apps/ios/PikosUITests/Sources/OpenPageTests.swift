@@ -384,8 +384,11 @@ final class OpenPageTests: PikosUITestCase {
         let viewer = app.otherElements["QLPreviewControllerView"].firstMatch
         XCTAssertTrue(viewer.exists(within: Self.timeout), "iOS's viewer is open")
         XCTAssertFalse(app.keyboards.firstMatch.exists, "opening a photo doesn't start typing")
-        viewer.tap()
-        XCTAssertTrue(app.buttons["Share"].firstMatch.exists(within: Self.timeout), "a tap shows share and save")
+        // iOS opens it with its controls showing, and a drag while it's still growing is lost.
+        let share = app.buttons["Share"].firstMatch
+        XCTAssertTrue(share.exists(within: Self.timeout), "share and save are there")
+        _ = share.settledFrame()
+        _ = app.images["Liftable subject available"].firstMatch.exists(within: 3)
 
         viewer.swipeDown()
 
