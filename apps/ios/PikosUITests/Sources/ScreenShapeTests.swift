@@ -28,9 +28,7 @@ final class ScreenShapeTests: PikosUITestCase {
         showView("Inbox")
         XCTAssertFalse(app.buttons["Day peek"].exists, "the day under the list gives way to the calendar beside it")
 
-        assertRowExists("Trip notes")
-        app.staticTexts["Trip notes"].firstMatch.tap()
-        XCTAssertTrue(textInput("Title").exists(within: Self.timeout), "a page opens from the list beside the calendar")
+        openPage("Trip notes")
     }
 
     // qa: IOS-81
@@ -89,10 +87,7 @@ final class ScreenShapeTests: PikosUITestCase {
         XCTAssertTrue(app.buttons["Week"].firstMatch.exists(within: Self.timeout), "a week has the room here")
         visibleDays.tap()
 
-        let row = app.collectionViews.staticTexts["Trip notes"].firstMatch
-        XCTAssertTrue(row.exists(within: Self.timeout))
-        row.tap()
-        XCTAssertTrue(textInput("Title").exists(within: Self.timeout), "a page opens in place of the calendar")
+        openPage("Trip notes")
         XCTAssertTrue(switcher.isHittable, "and the list stays beside it")
     }
 
@@ -121,10 +116,7 @@ final class ScreenShapeTests: PikosUITestCase {
         XCTAssertNotEqual(nextWeek, thisWeek, "the calendar moved on")
 
         showView("Inbox")
-        let row = app.collectionViews.staticTexts["Trip notes"].firstMatch
-        XCTAssertTrue(row.exists(within: Self.timeout))
-        row.tap()
-        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
+        openPage("Trip notes")
 
         app.buttons["New page"].firstMatch.tap()
         let line = textInput("What needs doing?")

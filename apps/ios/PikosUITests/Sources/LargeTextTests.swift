@@ -184,8 +184,7 @@ final class LargeTextTests: PikosUITestCase {
     func testAtTheLargestTextAPagesWritingGrows() {
         launch(with: ["Trip notes today // Pack"])
         func openedBody() -> XCUIElement {
-            assertRowExists("Trip notes")
-            app.staticTexts["Trip notes"].firstMatch.tap()
+            openPage("Trip notes")
             let body = app.webViews.firstMatch.staticTexts["Pack"].firstMatch
             XCTAssertTrue(body.exists(within: Self.timeout))
             return body

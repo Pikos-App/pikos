@@ -74,9 +74,7 @@ final class OpenPageTests: PikosUITestCase {
     // qa: IOS-92
     func testThePageMenuOffersARemindersAndThePagesInfo() {
         launch(with: ["Renew the passport today at 11pm"])
-        assertRowExists("Renew the passport")
-        app.collectionViews.staticTexts["Renew the passport"].firstMatch.tap()
-        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
+        openPage("Renew the passport")
 
         app.buttons["Page options"].firstMatch.tap()
         let any = app.descendants(matching: .any)
@@ -98,9 +96,7 @@ final class OpenPageTests: PikosUITestCase {
     // qa: IOS-106
     func testAPageIsSharedFromItsMenuAsAFileNamedAfterIt() {
         launch(with: ["Packing list today"])
-        assertRowExists("Packing list")
-        app.collectionViews.staticTexts["Packing list"].firstMatch.tap()
-        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
+        openPage("Packing list")
 
         app.buttons["Page options"].firstMatch.tap()
         let share = app.buttons["Share…"].firstMatch
@@ -122,9 +118,7 @@ final class OpenPageTests: PikosUITestCase {
         app.terminate()
         showMissingPhoto(inPage: "Harbour walk")
         app.launch()
-        assertRowExists("Harbour walk")
-        app.collectionViews.staticTexts["Harbour walk"].firstMatch.tap()
-        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
+        openPage("Harbour walk")
 
         app.buttons["Page options"].firstMatch.tap()
         let share = app.buttons["Share…"].firstMatch
@@ -143,13 +137,9 @@ final class OpenPageTests: PikosUITestCase {
     /// The one flow that crosses into the webview, so it proves the editor bundle shipped.
     func testOpeningAPageShowsTheEditor() {
         launch(with: ["Trip notes today"])
-        assertRowExists("Trip notes")
+        openPage("Trip notes")
 
-        app.staticTexts["Trip notes"].firstMatch.tap()
-
-        let title = textInput("Title")
-        XCTAssertTrue(title.exists(within: Self.timeout), "the editor opens on the page")
-        XCTAssertEqual(title.value as? String, "Trip notes")
+        XCTAssertEqual(textInput("Title").value as? String, "Trip notes")
         XCTAssertTrue(
             app.webViews.firstMatch.exists(within: Self.timeout),
             "and the editor webview loads — a missing bundle fails here")
@@ -350,10 +340,8 @@ final class OpenPageTests: PikosUITestCase {
     func testALongTitleInTheBarStaysOnScreenWhileTheContentIsEdited() {
         let longTitle = "Plan the kitchen renovation budget with quotes from three builders and the bank"
         launch(with: ["\(longTitle) today"])
-        assertRowExists(longTitle)
-        app.staticTexts[longTitle].firstMatch.tap()
+        openPage(longTitle)
         let title = textInput("Title")
-        XCTAssertTrue(title.exists(within: Self.timeout))
 
         tapIntoBody()
         XCTAssertTrue(title.isGone(within: Self.timeout))
@@ -381,10 +369,8 @@ final class OpenPageTests: PikosUITestCase {
     // qa: IOS-69
     func testAFocusSessionHidesTheHeaderUntilItStops() {
         launch(with: ["Essay draft today"])
-        assertRowExists("Essay draft")
-        app.staticTexts["Essay draft"].firstMatch.tap()
+        openPage("Essay draft")
         let title = textInput("Title")
-        XCTAssertTrue(title.exists(within: Self.timeout))
 
         app.buttons["Start timing this page"].tap()
         XCTAssertTrue(title.isGone(within: Self.timeout), "starting focus gives the header's height back")
@@ -449,9 +435,7 @@ final class OpenPageTests: PikosUITestCase {
     func testAChangeFromAnOpenPagesMenuIsUndoneOnThePage() {
         launch(with: ["Water the plants today"])
         showView("Inbox")
-        assertRowExists("Water the plants")
-        app.collectionViews.staticTexts["Water the plants"].firstMatch.tap()
-        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
+        openPage("Water the plants")
         let before = scheduledStart(titled: "Water the plants")
 
         app.buttons["Page options"].firstMatch.tap()
@@ -475,8 +459,7 @@ final class OpenPageTests: PikosUITestCase {
     func testAPageWithNoTagsShowsOnlyTheTagIcon() {
         launch(with: ["Pack the lunch"])
         showView("Inbox")
-        assertRowExists("Pack the lunch")
-        app.collectionViews.staticTexts["Pack the lunch"].firstMatch.tap()
+        openPage("Pack the lunch")
 
         let tags = app.buttons["Add tags"].firstMatch
         XCTAssertTrue(tags.exists(within: Self.timeout), "the tags button is still there to tap")
@@ -585,9 +568,7 @@ final class OpenPageTests: PikosUITestCase {
 
     private func openPageAlteredElsewhere(_ title: String, from line: String, _ sql: String) {
         launch(with: [line])
-        assertRowExists(title)
-        app.collectionViews.staticTexts[title].firstMatch.tap()
-        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
+        openPage(title)
         alterWhileAway(sql)
     }
 
