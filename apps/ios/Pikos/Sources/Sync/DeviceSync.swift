@@ -47,6 +47,13 @@ final class DeviceSync {
 
     /// At launch: syncs again if it was on when the app last ran.
     func resume() async {
+        #if DEBUG
+            if let pretended = Self.pretendedStop {
+                show(pretended)
+                return
+            }
+        #endif
+
         guard Self.isAvailable, let workspace = workspace() else { return }
 
         let state: SyncState
@@ -283,6 +290,15 @@ final class DeviceSync {
             guard words.count == 2, let count = Int(words[1]) else { return nil }
 
             return words[0] == "sending" ? .sending(count) : .stuck(count)
+        }()
+
+        /// A UI test's `PIKOS_SYNC_STOPPED`: "account" is another Apple ID signed in, "storage" is iCloud full.
+        private static let pretendedStop: SyncStatus? = {
+            switch ProcessInfo.processInfo.environment["PIKOS_SYNC_STOPPED"] {
+            case "account": .accountChanged
+            case "storage": .storageFull
+            default: nil
+            }
         }()
     #endif
 

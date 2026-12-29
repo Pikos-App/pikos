@@ -65,28 +65,46 @@ struct NotSyncingBannerView: View {
     var body: some View {
         if let line = deviceSync.notSyncingBanner.shown {
             HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 6) {
-                    NoticeLabel(text: String(localized: "Pikos isn’t syncing with iCloud. \(line.text)"))
-                    if let label = line.action.label {
-                        Button(label) {
-                            Task { await deviceSync.perform(line.action) }
-                        }
-                        .font(.pkBodySm)
-                    }
+                // The list takes whatever height is left, so at large text the reason is cut short
+                // unless it scrolls.
+                ViewThatFits(in: .vertical) {
+                    reason(line)
+                    ScrollView { reason(line) }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
                 Button {
                     deviceSync.notSyncingBanner.hide()
                 } label: {
                     Image(systemName: "xmark")
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel("Hide until Pikos opens again")
                 .foregroundStyle(.textSecondary)
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 10)
+            .padding(.leading, 20)
+            .padding(.trailing, 8)
             .noticeGround()
         }
+    }
+
+    private func reason(_ line: SyncStatusLine) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            NoticeLabel(text: String(localized: "Pikos isn’t syncing with iCloud. \(line.text)"))
+                .padding(.top, 12)
+            if let label = line.action.label {
+                Button {
+                    Task { await deviceSync.perform(line.action) }
+                } label: {
+                    Text(label)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .font(.pkBodySm)
+            } else {
+                Color.clear.frame(height: 12)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

@@ -403,6 +403,35 @@ final class LargeTextTests: PikosUITestCase {
         XCTAssertTrue(undo.isHittable)
     }
 
+    func testAtTheLargestTextTheNotSyncingBannerSaysWhySyncStopped() {
+        app.launchEnvironment["PIKOS_SYNC_STOPPED"] = "account"
+        relaunchAtTheLargestText()
+        let join = app.buttons["Sync with this account"].firstMatch
+        XCTAssertTrue(join.exists(within: Self.timeout))
+        let why = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'different iCloud account'")).firstMatch
+        attachScreen("The reason and its action")
+
+        XCTAssertGreaterThan(why.frame.height, 350, "the reason runs to every line it needs")
+        for _ in 0..<4 where !join.isHittable { why.swipeUp() }
+        XCTAssertTrue(join.isHittable, "and its action is reached")
+
+        app.launchEnvironment["PIKOS_SYNC_STOPPED"] = "storage"
+        relaunchAtTheLargestText()
+        let hide = app.buttons["Hide until Pikos opens again"].firstMatch
+        XCTAssertTrue(hide.exists(within: Self.timeout))
+        attachScreen("The longest reason")
+        XCTAssertTrue(app.buttons["Switch view"].firstMatch.isHittable, "the longest reason leaves the header on screen")
+        hide.tap()
+        XCTAssertTrue(hide.isGone(within: Self.timeout), "and can still be hidden")
+    }
+
+    private func attachScreen(_ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     /// The prompt is hidden from accessibility, so what its second line pushes down stands in for it.
     private func assertPromptWraps(
         in field: XCUIElement, above next: XCUIElement, file: StaticString = #filePath, line: UInt = #line

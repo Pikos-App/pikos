@@ -459,6 +459,22 @@ final class ListTests: PikosUITestCase {
         XCTAssertTrue(row(titled: "Return the library book").isGone(within: Self.timeout), "and it leaves the Inbox")
     }
 
+    func testTheNotSyncingBannersButtonsAreLargeEnoughToTap() {
+        app.terminate()
+        app.launchEnvironment["PIKOS_SYNC_STOPPED"] = "account"
+        app.launch()
+        let join = app.buttons["Sync with this account"].firstMatch
+        XCTAssertTrue(join.exists(within: Self.timeout), "the banner is up")
+        let hide = app.buttons["Hide until Pikos opens again"].firstMatch
+
+        for button in [join, hide] {
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44, button.label)
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44, button.label)
+        }
+        above(hide, by: 18).tap()
+        XCTAssertTrue(join.isGone(within: Self.timeout), "a tap near the cross's edge hides the banner")
+    }
+
     func testARowsDateAndUndoAnswerAFingerJustOutsideTheirWords() {
         launch(with: ["Water the plants today", "Return the library book"])
         showView("Inbox")
