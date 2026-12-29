@@ -218,7 +218,7 @@ struct PageListScreen: View {
                 .appearsLate()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if store.listState == .failed {
-            unreadList
+            UnreadState(String(localized: "Couldn’t load this list")) { await store.refresh() }
         } else if store.pages.isEmpty && store.completedTotal == 0 {
             // Nothing open *and* nothing finished; a view of finished work still has a section to reach.
             emptyState
@@ -228,21 +228,6 @@ struct PageListScreen: View {
                 list(now: context.date)
             }
         }
-    }
-
-    private var unreadList: some View {
-        EmptyState(String(localized: "Couldn’t load this list"), systemImage: "exclamationmark.triangle") {
-            Button {
-                Task { await store.refresh() }
-            } label: {
-                Text("Try again").touchTargetLabel()
-            }
-            .touchTargetControl()
-            .buttonStyle(.borderless)
-            .foregroundStyle(.textAction)
-            .padding(.top, 8)
-        }
-        .modifier(FillsAndScrolls())
     }
 
     private func list(now: Date) -> some View {
@@ -874,17 +859,6 @@ struct PageListScreen: View {
         Task {
             await store.movePages(pages, toFolder: folderId)
             route.leaveSelection()
-        }
-    }
-}
-
-/// A message centred in the list's room, which scrolls once large text makes it taller than that.
-private struct FillsAndScrolls: ViewModifier {
-    func body(content: Content) -> some View {
-        GeometryReader { pane in
-            ScrollView {
-                content.frame(maxWidth: .infinity, minHeight: pane.size.height)
-            }
         }
     }
 }

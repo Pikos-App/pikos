@@ -979,13 +979,16 @@ public final class WorkspaceStore {
     /// Everything the calendar draws for a visible range, inclusive of both ends, in `YYYY-MM-DD`.
     /// Not cached nor folded into `pages`: it needs recurring occurrences projected onto the days
     /// on screen, and the range changes as the user swipes, so a cache would be a staleness bug.
-    public func calendarRange(from start: String, to end: String) async -> [CalendarEntry] {
-        guard let workspace else { return [] }
+    /// Waits for the workspace to open, so a calendar still opening isn't taken for an empty one. Nil
+    /// when the range couldn't be read.
+    public func calendarRange(from start: String, to end: String) async -> [CalendarEntry]? {
+        await ensureStarted()
+        guard let workspace else { return nil }
         do {
             return try await workspace.calendarRange(start: start, end: end)
         } catch {
             fail("load the calendar", error)
-            return []
+            return nil
         }
     }
 

@@ -42,6 +42,43 @@ struct EmptyState<Detail: View>: View {
     }
 }
 
+/// What a screen that couldn't be read shows in place of what it had, or of nothing at all.
+struct UnreadState: View {
+    private let message: String
+    private let retry: () async -> Void
+
+    init(_ message: String, retry: @escaping () async -> Void) {
+        self.message = message
+        self.retry = retry
+    }
+
+    var body: some View {
+        EmptyState(message, systemImage: "exclamationmark.triangle") {
+            Button {
+                Task { await retry() }
+            } label: {
+                Text("Try again").touchTargetLabel()
+            }
+            .touchTargetControl()
+            .buttonStyle(.borderless)
+            .foregroundStyle(.textAction)
+            .padding(.top, 8)
+        }
+        .modifier(FillsAndScrolls())
+    }
+}
+
+/// A message centred in its screen's room, which scrolls once large text makes it taller than that.
+struct FillsAndScrolls: ViewModifier {
+    func body(content: Content) -> some View {
+        GeometryReader { pane in
+            ScrollView {
+                content.frame(maxWidth: .infinity, minHeight: pane.size.height)
+            }
+        }
+    }
+}
+
 private struct TurnsIn: ViewModifier {
     let isOn: Bool
 

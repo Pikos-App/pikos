@@ -131,6 +131,32 @@ final class UpNextTests: PikosUITestCase {
         XCTAssertFalse(app.buttons["Tomorrow"].exists, "a drag, not a hold that opened the menu")
     }
 
+    // qa: IOS-296
+    func testADayThatCannotBeReadIsNotSaidToBeFree() {
+        launch(with: ["Standup every day at 9am", "Order the paint"])
+        showView("Inbox")
+        assertRowExists("Order the paint")
+        app.terminate()
+        alterWorkspace("ALTER TABLE page_schedules RENAME TO page_schedules_away")
+        app.launch()
+        dismissTheFailure()
+        showView("Inbox")
+
+        XCTAssertTrue(app.staticTexts["Couldn’t load today"].exists(within: Self.timeout))
+        XCTAssertFalse(app.staticTexts["Nothing scheduled today"].exists)
+        alterWorkspace("ALTER TABLE page_schedules_away RENAME TO page_schedules")
+        app.buttons["Try again"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Couldn’t load today"].isGone(within: Self.timeout))
+    }
+
+    // qa: IOS-299
+    func testAllDayPagesLeftTodayAreCountedRatherThanSaidToBeNothing() {
+        launch(with: ["Pay rent today", "Post the form today"])
+        showView("Inbox")
+
+        XCTAssertTrue(app.staticTexts["2 all-day pages today"].exists(within: Self.timeout))
+    }
+
     /// A time later today that Up next has on screen, which shows three hours from this one.
     private var soon: String {
         let hour = Calendar.current.component(.hour, from: Date())

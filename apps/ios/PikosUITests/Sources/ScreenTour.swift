@@ -657,6 +657,99 @@ final class ScreenTour: PikosUITestCase {
         shot(section, 10, "The switcher over full lists")
     }
 
+    func test15CalendarStates() {
+        let section = "15 Calendar states"
+        tourACalendarOfNothing(section)
+        tourACalendarLoadingAndFailing(section)
+    }
+
+    func test16FullCalendar() {
+        tourAFullCalendar("16 Full calendar")
+    }
+
+    private func tourACalendarOfNothing(_ section: String) {
+        startOver()
+        relaunch(["PIKOS_DEMO_SCOPE": "inbox"])
+        shot(section, 1, "Up next with nothing")
+        relaunch(["PIKOS_DEMO_PANE": "week"])
+        shot(section, 2, "An empty day")
+        relaunch(["PIKOS_DEMO_PANE": "week", "PIKOS_DEMO_SPAN": "threeDays"])
+        shot(section, 3, "Three empty days")
+        relaunch(["PIKOS_DEMO_PANE": "week", "PIKOS_DEMO_SPAN": "month"])
+        shot(section, 4, "An empty month")
+    }
+
+    private func tourACalendarLoadingAndFailing(_ section: String) {
+        startOver()
+        app.launchEnvironment["PIKOS_START_PAGES"] = #"{"pages": ["Order the paint", "Call the plumber today", "Standup every day at 9am"], "folders": {}}"#
+        relaunch()
+        app.terminate()
+        let delay = workspaceDirectory.appendingPathComponent("open-delay-ms.txt")
+        do {
+            try Data("20000".utf8).write(to: delay)
+        } catch {
+            missed.append("\(name): a calendar loading: \(error)")
+        }
+        relaunch()
+        showView("Inbox")
+        shot(section, 5, "Up next, while the workspace opens")
+        app.buttons["Calendar"].firstMatch.tap()
+        shot(section, 6, "A day, while the workspace opens")
+
+        _ = buttonStarting("Call the plumber").exists(within: Self.timeout)
+        relaunch(["PIKOS_DEMO_PANE": "week"])
+        alterWorkspace("ALTER TABLE pages RENAME TO pages_away")
+        app.buttons["Next"].firstMatch.tap()
+        dismissTheFailure()
+        shot(section, 7, "A day that couldn't be read")
+        app.terminate()
+
+        alterWorkspace("ALTER TABLE pages_away RENAME TO pages")
+        alterWorkspace("ALTER TABLE page_schedules RENAME TO page_schedules_away")
+        relaunch(["PIKOS_DEMO_SCOPE": "inbox"])
+        dismissTheFailure()
+        shot(section, 8, "Up next that couldn't be read")
+    }
+
+    private func tourAFullCalendar(_ section: String) {
+        startOver()
+        let long = "Ask the contractor whether the kitchen can be finished before the wedding"
+        let allDay = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen"].map { "Errand \($0) today" }
+        let timed = ["8am", "9am", "11am", "12pm", "1pm", "2pm", "3pm", "4pm", "8pm"].map { "Meeting today \($0)" }
+        let together = ["Ana", "Ben", "Cam", "Dee", "Eli", "Fay"].map { "\($0) calls today 10am-11am" }
+        let titled = ["\(long) today", "\(long) today 9am-10am", "\(long) tomorrow 7am"]
+        let all = ["Order the paint"] + titled + allDay + timed + together
+        do {
+            let pages = String(decoding: try JSONEncoder().encode(all), as: UTF8.self)
+            app.launchEnvironment["PIKOS_START_PAGES"] = "{\"pages\": \(pages), \"folders\": {}}"
+        } catch {
+            missed.append("\(name): a full calendar: \(error)")
+        }
+
+        relaunch()
+        wait(until: { self.pageId(titled: "Fay calls") != nil })
+        relaunch(["PIKOS_DEMO_SCOPE": "inbox"])
+        shot(section, 1, "Up next on a packed day")
+        relaunch(["PIKOS_DEMO_PANE": "week"])
+        shot(section, 2, "A packed day")
+        if tap(buttonStarting("Show "), "the rest of the all-day pages") {
+            shot(section, 3, "A packed day, every all-day page shown")
+        }
+        relaunch(["PIKOS_DEMO_PANE": "week", "PIKOS_DEMO_SPAN": "threeDays"])
+        shot(section, 4, "Three packed days")
+        relaunch(["PIKOS_DEMO_PANE": "week", "PIKOS_DEMO_SPAN": "month"])
+        shot(section, 5, "A month with a packed day")
+
+        app.terminate()
+        alterWorkspace("UPDATE pages SET status = 'done' WHERE length(scheduled_start) > 10 AND scheduled_start LIKE '\(storedDay(0))%'")
+        relaunch(["PIKOS_DEMO_SCOPE": "inbox"])
+        shot(section, 6, "Up next with only all-day pages left")
+        app.terminate()
+        alterWorkspace("UPDATE pages SET status = 'done' WHERE scheduled_start = '\(storedDay(0))'")
+        relaunch(["PIKOS_DEMO_SCOPE": "inbox"])
+        shot(section, 7, "Up next with today finished")
+    }
+
     /// An empty workspace directory, for the next launch to fill.
     private func startOver() {
         app.terminate()

@@ -44,7 +44,10 @@ struct KnownAuditIssue {
 
     /// Surfaces where the audit reads text in the picture that no element carries.
     private static let surfacesWithUnspokenText: Set<String> = [
-        "Day", "Three days", "Month", "An empty month", "Delete a repeating page, asked which dates",
+        "Day", "Three days", "Month", "An empty month", "Three empty days", "A packed day",
+        "A packed day, every all-day page shown", "Three packed days", "A month with a packed day",
+        "Up next on a packed day",
+        "Delete a repeating page, asked which dates",
         "Quick add", "Quick add opened from Today", "Quick add opened from a folder", "Quick add, a sentence read",
         "Folder, from a swipe", "Repeat", "Tags", "When sheet",
         "Time, on one date of a series", "Time, on the page's day",
@@ -88,8 +91,13 @@ struct KnownAuditIssue {
         KnownAuditIssue(why: "The day's now line, which VoiceOver skips") {
             isUnnamed($0) && $0.element?.elementType == .other && ($0.element?.frame.height ?? .infinity) < 10
         },
-        KnownAuditIssue(why: "The room kept clear under the bottom bar, which holds nothing to describe") {
-            isUnnamed($0) && $0.element?.elementType == .other && $0.element?.frame.height == 76
+        KnownAuditIssue(why: "The room kept clear under the bottom bar, or the hours' fade there, which hold nothing to describe") {
+            guard isUnnamed($0), let element = $0.element, element.elementType == .other else { return false }
+            let isUnderTheBar = element.frame.minY > 700 && element.frame.height >= 76
+            return isUnderTheBar
+        },
+        KnownAuditIssue(why: "Six pages at one time share a day a third of the phone wide; One day has them wider") {
+            isSmallControl($0) && $0.surface == "Three packed days" && $0.name.contains(" calls, ")
         },
         KnownAuditIssue(why: "A calendar's block or month cell is read as one element, and a sheet hides the page behind it") {
             // On an iPad the calendar is beside or behind every surface.

@@ -29,6 +29,7 @@ struct CalendarGrid: View {
 
     @State private var stretch: Stretch?
     @State private var allDayExpanded = false
+    @State private var gridHeight: CGFloat = .infinity
     @State private var hover: DropHover?
     @State private var allDayHover: String?
     @State private var carry: BlockCarry?
@@ -53,6 +54,8 @@ struct CalendarGrid: View {
     /// literal and the base is a setting.
     @ScaledMetric(relativeTo: .body) private var typeScale: CGFloat = 100
 
+    @ScaledMetric(relativeTo: .caption) private var minimumTextWidth = CalendarBlockView.minimumTextWidth
+
     private var hourHeight: CGFloat { hourHeightBase * typeScale / 100 }
 
     private var metrics: CalendarGeometry.Metrics {
@@ -63,6 +66,8 @@ struct CalendarGrid: View {
 
     /// Capped so a fortnight-long holiday does not push the hours off the screen.
     private static let collapsedAllDayRows = 2
+    /// The most of the grid's height the all-day pages take once opened, so the hours stay in reach.
+    private static let allDayShare: CGFloat = 0.45
 
     private var hairline: CGFloat { 1 / displayScale }
 
@@ -108,6 +113,7 @@ struct CalendarGrid: View {
         .background(.surfacePrimary)
         .overlay(alignment: .topLeading) { carriedCard }
         .coordinateSpace(Self.space)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { gridHeight = $0 }
         .modifier(GridFeedback(isHeld: carry != nil, stretch: stretch, hover: hover, allDayHover: allDayHover))
         .onChange(of: carry) { old, new in
             if (old == nil) != (new == nil) { isHoldingBlock = new != nil }
@@ -121,15 +127,20 @@ struct CalendarGrid: View {
     /// The hours fade out under the floating bar, which only floats over the grid in the single
     /// layout: a label half under its edge read as clipped ("5 PN").
     private var barFade: some View {
-        LinearGradient(
-            stops: [
-                .init(color: Color.surfacePrimary.opacity(0), location: 0),
-                .init(color: .surfacePrimary, location: 0.6),
-            ],
-            startPoint: .top, endPoint: .bottom
-        )
-        .frame(height: ShellBar.clearance + Self.barFadeLead)
-        .ignoresSafeArea(edges: .bottom)
+        VStack(spacing: 0) {
+            LinearGradient(
+                stops: [
+                    .init(color: Color.surfacePrimary.opacity(0), location: 0),
+                    .init(color: .surfacePrimary, location: 0.6),
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            .frame(height: ShellBar.clearance + Self.barFadeLead)
+            // On down past the bar, or the hours show again under it.
+            Color.surfacePrimary
+                .frame(height: 0)
+                .background(.surfacePrimary, ignoresSafeAreaEdges: .bottom)
+        }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -281,44 +292,29 @@ struct CalendarGrid: View {
         let rowCount = Int(bars.map(\.row).max() ?? 0) + 1
         let shown = allDayExpanded ? rowCount : min(rowCount, Self.collapsedAllDayRows)
         let hidden = rowCount - shown
+        let rowsHeight = CGFloat(shown) * metrics.allDayRowHeight
+        let height = allDayHeight(rows: shown)
         let hiddenEntries = bars.filter { Int($0.row) >= shown }
             .compactMap { bar in
                 CalendarGeometry.covered(by: bar, of: days).first.flatMap { allDayEntry(bar, from: $0) }
             }
 
         return HStack(alignment: .top, spacing: 0) {
-            VStack(alignment: .trailing, spacing: 2) {
-                Text("all-day")
-                    .font(.pkUISm)
-                    .foregroundStyle(.textTertiary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                if hidden > 0 || allDayExpanded {
-                    Button(allDayExpanded ? "less" : "+\(hidden)") {
-                        withAnimation(reduceMotion ? nil : .pkQuick) { allDayExpanded.toggle() }
-                    }
-                    .font(.pkUISm)
-                    .foregroundStyle(.textAction)
-                    .overlay {
-                        Color.clear
-                            .modifier(MarkRing(mark: mark(onAnyOf: hiddenEntries)))
-                            .padding(.horizontal, -5)
-                            .padding(.vertical, -2)
-                    }
-                }
-            }
-            .frame(width: Self.gutterWidth - 8, alignment: .trailing)
-            .padding(.trailing, 8)
-            .padding(.top, 4)
+            allDayGutter(hidden: hidden, hiddenEntries: hiddenEntries)
 
             GeometryReader { geometry in
                 let columnWidth = geometry.size.width / CGFloat(max(days.count, 1))
                 ZStack(alignment: .topLeading) {
-                    ForEach(bars.filter { Int($0.row) < shown }, id: \.self) { bar in
-                        allDayBar(bar, columnWidth: columnWidth)
+                    ScrollsPast(height: height, contentHeight: rowsHeight) {
+                        ZStack(alignment: .topLeading) {
+                            ForEach(bars.filter { Int($0.row) < shown }, id: \.self) { bar in
+                                allDayBar(bar, columnWidth: columnWidth)
+                            }
+                        }
+                        .frame(width: geometry.size.width, height: rowsHeight, alignment: .topLeading)
                     }
                     if let allDayHover, let index = days.firstIndex(of: allDayHover) {
-                        allDayDropGhost(columnWidth: columnWidth, height: CGFloat(shown) * metrics.allDayRowHeight)
+                        allDayDropGhost(columnWidth: columnWidth, height: height)
                             .offset(x: columnWidth * CGFloat(index))
                     }
                 }
@@ -330,10 +326,64 @@ struct CalendarGrid: View {
                         drag: drag, days: days, columnWidth: columnWidth, hover: $allDayHover,
                         onDrop: onDropAllDay))
             }
-            .frame(height: CGFloat(shown) * metrics.allDayRowHeight)
+            .frame(height: height)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: Self.space) } action: { allDayFrame = $0 }
         }
         .padding(.vertical, 4)
+    }
+
+    /// Ends halfway through a row where there are more to scroll to, so the cut reads as one.
+    private func allDayHeight(rows: Int) -> CGFloat {
+        let whole = CGFloat(rows) * metrics.allDayRowHeight
+        let room = gridHeight * Self.allDayShare
+        guard rows > Self.collapsedAllDayRows, whole > room else { return whole }
+
+        let rowsWithRoom = max(CGFloat(Self.collapsedAllDayRows), (room / metrics.allDayRowHeight).rounded(.down))
+        return (rowsWithRoom - 0.5) * metrics.allDayRowHeight
+    }
+
+    @ViewBuilder
+    private func allDayGutter(hidden: Int, hiddenEntries: [CalendarEntry]) -> some View {
+        let name = Text("all-day")
+            .font(.pkUISm)
+            .foregroundStyle(.textTertiary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+        let canFold = hidden > 0 || allDayExpanded
+
+        Group {
+            if canFold {
+                // The word is part of the button, which is too small to tap as a count alone.
+                Button {
+                    withAnimation(reduceMotion ? nil : .pkQuick) { allDayExpanded.toggle() }
+                } label: {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        name
+                        Text(allDayExpanded ? "less" : "+\(hidden)")
+                            .font(.pkUISm)
+                            .foregroundStyle(.textAction)
+                            .overlay {
+                                Color.clear
+                                    .modifier(MarkRing(mark: mark(onAnyOf: hiddenEntries)))
+                                    .padding(.horizontal, -5)
+                                    .padding(.vertical, -2)
+                            }
+                    }
+                    .padding(.top, 4)
+                    .frame(width: Self.gutterWidth - 8, alignment: .trailing)
+                    .frame(minHeight: 44, alignment: .top)
+                    .contentShape(Rectangle())
+                    .pointerHighlight()
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(allDayExpanded ? "Show fewer all-day pages" : "Show \(hidden) more all-day pages")
+            } else {
+                name
+                    .padding(.top, 4)
+                    .frame(width: Self.gutterWidth - 8, alignment: .trailing)
+            }
+        }
+        .padding(.trailing, 8)
     }
 
     private func allDayBar(_ bar: AllDayBar, columnWidth: CGFloat) -> some View {
@@ -373,16 +423,16 @@ struct CalendarGrid: View {
         .clipShape(shape)
         .opacity(status.isClosed ? 0.5 : 1)
         .pointerHighlight(in: shape)
-        // Before the offset, or the ring is drawn around the first row's first day.
-        .modifier(MarkRing(mark: entry.flatMap { mark(on: $0) }))
-        .pageSource(.block(block))
-        .offset(
-            x: columnWidth * CGFloat(bar.startCol) + 1.5,
-            y: CGFloat(bar.row) * metrics.allDayRowHeight)
         .contentShape(.accessibility, Rectangle())
+        .pageSource(.block(block))
         .onTapGesture { if let entry { onOpen(entry.pageId, .block(block)) } }
         .modifier(HeldBar(entry: entry) { entry in heldBlock(entry, id: block) { _ in nil } })
         .modifier(SpokenAllDayBar(entry: entry, source: .block(block), day: spokenDays(covered), actions: $actions))
+        .modifier(MarkRing(mark: entry.flatMap { mark(on: $0) }))
+        // Last, or the ring and VoiceOver's outline are drawn around the first row's first day.
+        .offset(
+            x: columnWidth * CGFloat(bar.startCol) + 1.5,
+            y: CGFloat(bar.row) * metrics.allDayRowHeight)
     }
 
     /// The occurrence a bar stands for. A Mon/Wed/Fri series is three bars sharing one page id, each
@@ -650,7 +700,7 @@ struct CalendarGrid: View {
                         tint: color(for: entry),
                         status: entry.pageStatus,
                         height: block.frame.height,
-                        showsText: block.frame.width >= Self.minimumTextWidth,
+                        showsText: block.frame.width >= minimumTextWidth,
                         showsCheckbox: !PageFacts(entry).waitsForEarlierDay,
                         isRecurring: entry.isRecurring,
                         squaredTop: block.isContinuationBefore,
@@ -841,8 +891,6 @@ struct CalendarGrid: View {
     private static let hourLabelClearance: CGFloat = 12
     private static let timedTopInset: CGFloat = 8
     private static let foldButtonSize: CGFloat = 22
-    /// Narrower than this a title wraps a letter to a line, so a block shows its colour alone.
-    private static let minimumTextWidth: CGFloat = 44
     /// Where the grid opens when today is not on screen, rather than at an empty midnight.
     private static let defaultOpeningHour = 7
 
@@ -887,6 +935,22 @@ struct CalendarGrid: View {
         guard parts.count == 3 else { return nil }
         return calendar.date(
             from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+    }
+}
+
+/// Scrolls only what is taller than its room: a scroll view around rows that fit would cut the ring
+/// around a page just added.
+private struct ScrollsPast<Content: View>: View {
+    let height: CGFloat
+    let contentHeight: CGFloat
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if contentHeight > height {
+            ScrollView(.vertical) { content }
+        } else {
+            content
+        }
     }
 }
 

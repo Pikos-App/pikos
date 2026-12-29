@@ -11,9 +11,17 @@ struct CalendarScreen: View {
     @Environment(\.shellLayout) private var layout
 
     @State private var entries: [CalendarEntry] = []
-    /// False until the first range has arrived. Only that first wait shows a spinner; later ones
+    private enum ReadState {
+        case reading
+        case read
+        case failed
+    }
+
+    /// `reading` until the first range has arrived. Only that first wait shows a spinner; later ones
     /// keep the grid up while the next range loads, so paging does not flash blank.
-    @State private var hasLoaded = false
+    @State private var readState = ReadState.reading
+    /// Bumped by Try again.
+    @State private var attempts = 0
     @State private var now = WallClockDay.instant(from: Date())
     @State private var isHoldingBlock = false
     @State private var isJumping = false
@@ -22,8 +30,8 @@ struct CalendarScreen: View {
     /// True while Day was reached by tapping a day in Month, so the header offers the way back.
     @State private var cameFromMonth = false
     /// What the week strip's dots are drawn from: the week around the day on screen, fetched only
-    /// in day view.
-    @State private var weekEntries: [CalendarEntry] = []
+    /// in day view. Nil when it couldn't be read.
+    @State private var weekEntries: [CalendarEntry]? = []
 
     /// The days `entries` were read for.
     @State private var shownRange: [String] = []
@@ -104,7 +112,7 @@ struct CalendarScreen: View {
     }
 
     private var reloadKey: String {
-        drawnRange.joined(separator: ",") + "|" + (stripDayStrings.first ?? "") + "#\(store.dataVersion)"
+        drawnRange.joined(separator: ",") + "|" + (stripDayStrings.first ?? "") + "#\(store.dataVersion).\(attempts)"
     }
 
     /// Held still through a pinch, whose own animation this would replace.
@@ -186,8 +194,20 @@ struct CalendarScreen: View {
             now = WallClockDay.instant(from: Date())
             let range = drawnRange
             let loaded = await store.calendarRange(from: range.first ?? "", to: range.last ?? "")
-            show(loaded, for: range)
-            hasLoaded = true
+            guard !Task.isCancelled else { return }
+
+            if let loaded {
+                show(loaded, for: range)
+                readState = .read
+            } else {
+                let isNewRange = range != shownRange
+                if isNewRange {
+                    readState = .failed
+                    weekEntries = nil
+                }
+                return
+            }
+
             // The strip's week loads after the day: the day is what the reader waits for.
             if let first = stripDayStrings.first, let last = stripDayStrings.last {
                 weekEntries = await store.calendarRange(from: first, to: last)
@@ -275,8 +295,12 @@ struct CalendarScreen: View {
                     anchor = chosen
                 }
             }
-            if !hasLoaded {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            if readState == .reading {
+                ProgressView()
+                    .appearsLate()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if readState == .failed {
+                UnreadState(String(localized: "Couldn’t load the calendar")) { attempts += 1 }
             } else if layer.shown.span == .month {
                 MonthGrid(
                     days: dayStrings,
@@ -449,8 +473,10 @@ struct CalendarScreen: View {
         AccessibilityNotification.Announcement(spoken).post()
     }
 
-    private var weekBars: [String: [Color]] {
-        MonthLayout.byDay(weekEntries, days: stripDayStrings, start: \.scheduledStart, end: \.scheduledEnd)
+    private var weekBars: [String: [Color]]? {
+        guard let weekEntries else { return nil }
+
+        return MonthLayout.byDay(weekEntries, days: stripDayStrings, start: \.scheduledStart, end: \.scheduledEnd)
             .mapValues { entries in
                 entries.map { CalendarPalette.tint(folderId: $0.folderId, colors: folderColors) }
             }
@@ -553,12 +579,17 @@ struct CalendarScreen: View {
         } trailing: {
             HeaderIconButton(systemImage: "chevron.left", label: "Previous") { step(by: -1) }
             HeaderIconButton(systemImage: "chevron.right", label: "Next") { step(by: 1) }
-            Button("Today") { goToToday() }
-                .font(.pkUI)
-                .foregroundStyle(showsToday ? Color.textDisabled : Color.textAction)
-                .disabled(showsToday)
-                .frame(minWidth: 52, minHeight: 44)
-                .padding(.trailing, 4)
+            Button(action: goToToday) {
+                Text("Today")
+                    .font(.pkUI)
+                    .foregroundStyle(showsToday ? Color.textDisabled : Color.textAction)
+                    .frame(minWidth: 52, minHeight: 44)
+                    .contentShape(Rectangle())
+                    .pointerHighlight()
+            }
+            .buttonStyle(.plain)
+            .disabled(showsToday)
+            .padding(.trailing, 4)
         }
     }
 

@@ -17,6 +17,10 @@ struct CalendarBlockView: View {
     var squaredBottom = false
     var onToggle: (() -> Void)?
 
+    /// Narrower than this, before Dynamic Type, a title wraps a letter to a line, so a block shows its
+    /// colour alone.
+    static let minimumTextWidth: CGFloat = 44
+
     @ScaledMetric(relativeTo: .caption) private var markSize: CGFloat = 12
     @ScaledMetric(relativeTo: .caption) private var titleSize: CGFloat = 12
 

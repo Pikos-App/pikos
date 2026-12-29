@@ -110,7 +110,7 @@ struct PageTimeSheet: View {
             }
         }
         .task(id: store.dataVersion) {
-            entries = await store.calendarRange(from: day, to: day)
+            if let loaded = await store.calendarRange(from: day, to: day) { entries = loaded }
         }
         .onDisappear {
             let hasChanged = schedule != opened

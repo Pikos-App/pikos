@@ -18,7 +18,12 @@ struct DayPeek: View {
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var entries: [CalendarEntry] = []
+    /// Nil until the first read.
+    @State private var entries: [CalendarEntry]?
+    @State private var hasFailed = false
+    /// Bumped by Try again.
+    @State private var attempts = 0
+    @ScaledMetric(relativeTo: .caption) private var minimumTextWidth = CalendarBlockView.minimumTextWidth
     @State private var headerHeight: CGFloat = 32
     @State private var isOverAllDay = false
 
@@ -50,11 +55,15 @@ struct DayPeek: View {
                 gridInset: Self.gridTopInset, isOverAllDay: $isOverAllDay,
                 onDrop: dropPage, onDropAllDay: dropPageAllDay))
         .onPreferenceChange(PeekHeaderHeight.self) { headerHeight = $0 }
-        .task(id: "\(WallClockDay.string(from: Date()))#\(store.dataVersion)") {
+        .task(id: "\(WallClockDay.string(from: Date()))#\(store.dataVersion).\(attempts)") {
             let today = Date()
             let weekOut = Calendar.current.date(byAdding: .day, value: 7, to: today) ?? today
-            entries = await store.calendarRange(
+            let loaded = await store.calendarRange(
                 from: WallClockDay.string(from: today), to: WallClockDay.string(from: weekOut))
+            guard !Task.isCancelled else { return }
+
+            hasFailed = loaded == nil
+            if let loaded { entries = loaded }
         }
         .sensoryFeedback(.selection, trigger: drag.hoverMinute) { _, new in new != nil }
         .sensoryFeedback(.selection, trigger: isOverAllDay) { _, new in new }
@@ -62,7 +71,7 @@ struct DayPeek: View {
 
     @ViewBuilder
     private func content(now: Date) -> some View {
-        let day = Timeline(entries: entries, now: now)
+        let day = Timeline(entries: entries ?? [], now: now)
         let isDropping = drag.page != nil
         let hours = isDropping ? Self.droppingHours : Self.restingHours
         let firstHour = Self.firstHour(now: now, hours: hours)
@@ -75,10 +84,14 @@ struct DayPeek: View {
                     if isDropping {
                         allDayRow
                     }
-                    if day.remaining.isEmpty && !isDropping {
-                        emptyStrip(day: day)
-                    } else {
+                    if isDropping || !day.rest.remaining.isEmpty {
                         grid(day: day, firstHour: firstHour, hours: hours)
+                    } else if entries != nil {
+                        emptyStrip(day: day)
+                    } else if hasFailed {
+                        unreadStrip
+                    } else {
+                        unknownStrip
                     }
                 }
                 .transition(.move(edge: .bottom))
@@ -162,22 +175,67 @@ struct DayPeek: View {
             .accessibilityIdentifier("All day today")
     }
 
+    /// On one line where it fits, on two where it doesn't: a long title gives way before its day does.
     private func emptyStrip(day: Timeline) -> some View {
-        HStack(spacing: 8) {
-            Text(day.hasAnythingToday ? "Nothing else today" : "Nothing scheduled today")
-                .font(.pkBodySm)
-                .foregroundStyle(.textSecondary)
-            if let next = day.next {
-                Text("Next: \(next)")
-                    .font(.pkBodySm)
-                    .foregroundStyle(.textTertiary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-            Spacer(minLength: 0)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { stripWords(day: day) }
+            VStack(alignment: .leading, spacing: 2) { stripWords(day: day) }
         }
+        .font(.pkBodySm)
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
+    }
+
+    @ViewBuilder
+    private func stripWords(day: Timeline) -> some View {
+        Text(whatIsLeft(of: day.rest))
+            .foregroundStyle(.textSecondary)
+        if let next = day.next {
+            HStack(spacing: 0) {
+                Text("Next: \(next.title)")
+                Text(verbatim: ", \(next.when)")
+                    .layoutPriority(1)
+            }
+            .foregroundStyle(.textTertiary)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func whatIsLeft(of day: UpNextDay) -> String {
+        switch day.openAllDayCount {
+        case 0: day.hasAnything ? String(localized: "Nothing else today") : String(localized: "Nothing scheduled today")
+        case 1: String(localized: "1 all-day page today")
+        default: String(localized: "\(day.openAllDayCount) all-day pages today")
+        }
+    }
+
+    private var unreadStrip: some View {
+        HStack(spacing: 8) {
+            Text("Couldn’t load today")
+                .foregroundStyle(.textSecondary)
+            Button {
+                attempts += 1
+            } label: {
+                Text("Try again").touchTargetLabel()
+            }
+            .touchTargetControl()
+            .buttonStyle(.plain)
+            .foregroundStyle(.textAction)
+        }
+        .font(.pkBodySm)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 12)
+    }
+
+    /// A line's height with nothing said, since today isn't known yet.
+    private var unknownStrip: some View {
+        Text(verbatim: " ")
+            .font(.pkBodySm)
+            .padding(.bottom, 12)
+            .accessibilityHidden(true)
     }
 
     // MARK: - The hours
@@ -231,7 +289,7 @@ struct DayPeek: View {
         let origin = CGFloat(firstHour) * Self.hourHeight
         let colors = CalendarPalette.folderColors(store.folders)
         let placed = CalendarGeometry.layOut(
-            day.timed.map {
+            day.rest.timed.map {
                 LayoutPage(
                     id: $0.key, createdAt: $0.createdAt,
                     scheduledStart: $0.scheduledStart, scheduledEnd: $0.scheduledEnd)
@@ -241,13 +299,14 @@ struct DayPeek: View {
         return ForEach(placed, id: \.id) { block in
             let frame = block.frame
             let isInWindow = frame.maxY > origin && frame.minY - origin < height
-            if isInWindow, let entry = day.timed.first(where: { $0.key == block.id }) {
+            if isInWindow, let entry = day.rest.timed.first(where: { $0.key == block.id }) {
                 CalendarBlockView(
                     title: entry.title,
                     time: CalendarPalette.timeLabel(start: entry.scheduledStart, end: entry.scheduledEnd),
                     tint: CalendarPalette.tint(folderId: entry.folderId, colors: colors),
                     status: entry.pageStatus,
                     height: frame.height,
+                    showsText: frame.width >= minimumTextWidth,
                     showsCheckbox: !PageFacts(entry).waitsForEarlierDay,
                     isRecurring: entry.isRecurring,
                     onToggle: {
@@ -355,64 +414,41 @@ struct DayPeek: View {
 private struct Timeline {
     let today: String
     let nowMinute: Int
-    let timed: [CalendarEntry]
-    let remaining: [CalendarEntry]
-    let hasAnythingToday: Bool
+    let rest: UpNextDay
     let summary: String
-    let next: String?
+    /// The first page after today, and when it is.
+    let next: (title: String, when: String)?
 
     @MainActor
     init(entries: [CalendarEntry], now: Date) {
         today = WallClockDay.string(from: now)
         nowMinute = CalendarGeometry.minutesIntoDay(WallClockDay.instant(from: now)) ?? 0
+        rest = UpNextDay(entries: entries, today: today, nowMinute: nowMinute)
 
-        let today = self.today
-        let nowMinute = self.nowMinute
-        timed = entries.filter {
-            !CalendarGeometry.isAllDay($0.scheduledStart)
-                && CalendarGeometry.minuteSpan(
-                    start: $0.scheduledStart, end: $0.scheduledEnd, on: today) != nil
-        }
-        hasAnythingToday =
-            !timed.isEmpty || entries.contains { CalendarGeometry.day(of: $0.scheduledStart) == today }
-        remaining = timed.filter { entry in
-            guard !entry.pageStatus.isClosed else { return false }
-            let end =
-                entry.scheduledEnd.flatMap { CalendarGeometry.day(of: $0) == today ? $0 : nil }
-                .flatMap(CalendarGeometry.minutesIntoDay)
-                ?? (CalendarGeometry.minutesIntoDay(entry.scheduledStart) ?? 0) + 15
-            return end > nowMinute
-        }
-
-        let upcoming = remaining.sorted { $0.scheduledStart < $1.scheduledStart }
-        if let first = upcoming.first, let start = CalendarGeometry.minutesIntoDay(first.scheduledStart),
-            start > nowMinute
-        {
-            summary = upcoming.count == 1
+        let count = rest.remaining.count
+        if let start = rest.firstStart, start > nowMinute {
+            summary = count == 1
                 ? String(localized: "Free until \(DayPeek.timeLabel(start))")
-                : String(localized: "\(upcoming.count) more · next at \(DayPeek.timeLabel(start))")
-        } else if !upcoming.isEmpty {
-            summary = upcoming.count == 1
-                ? String(localized: "1 in progress")
-                : String(localized: "\(upcoming.count) more today")
+                : String(localized: "\(count) more · next at \(DayPeek.timeLabel(start))")
+        } else if count > 0 {
+            summary = count == 1 ? String(localized: "1 in progress") : String(localized: "\(count) more today")
         } else {
             summary = ""
         }
 
-        let future = entries
-            .filter { ($0.scheduledStart.prefix(10)) > today && !$0.pageStatus.isClosed }
-            .sorted { $0.scheduledStart < $1.scheduledStart }
-        next = future.first.map { entry in
+        next = rest.next.map { entry in
             let title = entry.title.isEmpty ? String(localized: "Untitled") : entry.title
-            guard let date = StorageTimestamp.wallClock(entry.scheduledStart) else { return title }
-            let calendar = Calendar.current
-            let dayText =
-                calendar.isDateInTomorrow(date)
-                ? String(localized: "tomorrow")
-                : date.formatted(.dateTime.weekday(.abbreviated))
-            guard let time = ClockTime.string(of: entry.scheduledStart) else { return "\(title), \(dayText)" }
-            return "\(title), \(dayText) \(time)"
+            return (title, Self.when(entry.scheduledStart))
         }
+    }
+
+    @MainActor
+    private static func when(_ start: String) -> String {
+        guard let date = StorageTimestamp.wallClock(start) else { return "" }
+
+        let day = Calendar.current.isDateInTomorrow(date)
+            ? String(localized: "tomorrow") : date.formatted(.dateTime.weekday(.abbreviated))
+        return [day, ClockTime.string(of: start)].compactMap { $0 }.joined(separator: " ")
     }
 }
 

@@ -9,8 +9,8 @@ struct WeekStrip: View {
     let days: [String]
     let selected: String
     let today: String
-    /// The folder colour of each thing on a day. Absent means none.
-    let bars: [String: [Color]]
+    /// The folder colour of each thing on a day. Absent means none; nil means the week couldn't be read.
+    let bars: [String: [Color]]?
     let onSelect: (String) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -38,7 +38,7 @@ struct WeekStrip: View {
     private func cell(_ day: String) -> some View {
         let isSelected = day == selected
         let isToday = day == today
-        let colors = bars[day] ?? []
+        let colors = bars?[day] ?? []
         return Button {
             onSelect(day)
         } label: {
@@ -71,7 +71,7 @@ struct WeekStrip: View {
         }
         .buttonStyle(.plain)
         .animation(reduceMotion ? nil : .pkQuick, value: selected)
-        .accessibilityLabel(Self.accessibleLabel(day, count: colors.count, isToday: isToday))
+        .accessibilityLabel(Self.accessibleLabel(day, count: bars == nil ? nil : colors.count, isToday: isToday))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
@@ -82,14 +82,15 @@ struct WeekStrip: View {
         return date.formatted(.dateTime.weekday(.narrow))
     }
 
-    private static func accessibleLabel(_ day: String, count: Int, isToday: Bool) -> String {
+    private static func accessibleLabel(_ day: String, count: Int?, isToday: Bool) -> String {
         guard let date = date(from: day) else { return day }
         var parts = [date.formatted(.gregorianDay.weekday(.wide).month(.wide).day())]
         if isToday { parts.append(String(localized: "today")) }
         switch count {
+        case nil: break
         case 0: parts.append(String(localized: "nothing scheduled"))
         case 1: parts.append(String(localized: "1 page"))
-        default: parts.append(String(localized: "\(count) pages"))
+        case let count?: parts.append(String(localized: "\(count) pages"))
         }
         return parts.joined(separator: ", ")
     }

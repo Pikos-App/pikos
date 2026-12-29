@@ -488,6 +488,43 @@ final class CalendarTests: PikosUITestCase {
     }
 
     /// The calendar's title over several days, counted from today.
+    // qa: IOS-295
+    func testACalendarThatCannotBeReadSaysSoAndTriesAgain() {
+        launch(with: ["Call the plumber tomorrow at 9am"])
+        app.buttons["Calendar"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Next"].firstMatch.exists(within: Self.timeout))
+        alterWorkspace("ALTER TABLE pages RENAME TO pages_away")
+
+        app.buttons["Next"].firstMatch.tap()
+        dismissTheFailure()
+
+        XCTAssertTrue(app.staticTexts["Couldn’t load the calendar"].exists(within: Self.timeout))
+        alterWorkspace("ALTER TABLE pages_away RENAME TO pages")
+        app.buttons["Try again"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Couldn’t load the calendar"].isGone(within: Self.timeout))
+    }
+
+    // qa: IOS-298
+    func testManyAllDayPagesOpenedLeaveTheHoursInReachAndScrollToTheLast() {
+        let names = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+            "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"]
+        launch(with: names.map { "Errand \($0) today" })
+        app.buttons["Calendar"].firstMatch.tap()
+        let more = app.buttons["Show 18 more all-day pages"].firstMatch
+        XCTAssertTrue(more.exists(within: Self.timeout))
+        XCTAssertGreaterThanOrEqual(more.frame.height, 44)
+
+        more.tap()
+
+        let last = calendarBlock("Errand twenty,")
+        let halfway = app.windows.firstMatch.frame.midY + 80
+        XCTAssertTrue(app.buttons["Show fewer all-day pages"].firstMatch.exists(within: Self.timeout))
+        XCTAssertGreaterThan(last.frame.minY, halfway, "the last is past the strip's foot")
+        let foot = calendarBlock("Errand ten,").coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5))
+        foot.press(forDuration: 0.05, thenDragTo: foot.withOffset(CGVector(dx: 0, dy: -260)))
+        XCTAssertLessThan(last.settledFrame().maxY, halfway, "and a scroll brings it into the strip")
+    }
+
     private func titled(_ first: Int, to last: Int) -> String {
         let day = { Calendar.current.date(byAdding: .day, value: $0, to: Date())! }
         let sameMonth = Calendar.current.isDate(day(first), equalTo: day(last), toGranularity: .month)
