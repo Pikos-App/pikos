@@ -283,7 +283,8 @@ struct PageTimeSheet: View {
             }
         }
         .frame(width: width, height: metrics.dayHeight, alignment: .topLeading)
-        .contentShape(Rectangle())
+        // For touch alone: a shape for every kind makes VoiceOver outline the page's block as the whole day.
+        .contentShape(.interaction, Rectangle())
         .onTapGesture { point in
             let isOnPage = ownFrame?.contains(point) ?? false
             if !isOnPage { place(at: CalendarGeometry.slotMinute(atY: point.y, metrics: metrics, slotMinutes: 15)) }
