@@ -163,7 +163,8 @@ struct EditorHeader: View {
                 .foregroundStyle(.textAction)
             } else {
                 if let start = page.scheduledStart {
-                    dateChip(start)
+                    // The page on now changes as times pass.
+                    TimelineView(.everyMinute) { context in dateChip(start, now: context.date) }
                     timeChip(start)
                     repeatChip
                     ReminderChip(
@@ -210,12 +211,15 @@ struct EditorHeader: View {
         }
     }
 
-    private func dateChip(_ start: String) -> some View {
+    /// Only the day, since the time has a chip of its own, or a page on now by when it ends.
+    private func dateChip(_ start: String, now: Date) -> some View {
+        let end = page.scheduledEnd
+        let tone = RowDateTone.chip(
+            start: start, end: end, isClosed: status.isClosed, now: WallClockDay.instant(from: now))
+        let isOnNow = tone == .now
         let date = ScheduleLabel(
-            iso: String(start.prefix(10)), end: page.scheduledEnd.map { String($0.prefix(10)) },
-            tone: .chip(
-                start: start, end: page.scheduledEnd, isClosed: status.isClosed, today: DayLabel.today(now: route.today)),
-            today: route.today)
+            iso: String(start.prefix(10)), end: isOnNow ? end : end.map { String($0.prefix(10)) }, tone: tone,
+            today: route.today, showsEnd: true)
 
         return Button {
             if page.scheduleLocked { return }

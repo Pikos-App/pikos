@@ -275,8 +275,23 @@ private struct ResultRow: View {
     private var displayTitle: String { page.title.isEmpty ? String(localized: "Untitled") : page.title }
 
     var body: some View {
+        // The page on now changes as times pass.
+        TimelineView(.everyMinute) { context in
+            row(dateTone: dateTone(at: context.date))
+        }
+    }
+
+    private func dateTone(at now: Date) -> RowDateTone {
+        guard let start = page.scheduledStart else { return .quiet }
+
+        return .row(
+            start: start, end: page.scheduledEnd, isClosed: page.pageStatus.isClosed, isNextDue: false,
+            now: WallClockDay.instant(from: now))
+    }
+
+    private func row(dateTone: RowDateTone) -> some View {
         let titleLine = AnyLayout.titleAndDate(at: typeSize)
-        HStack(alignment: .top, spacing: 0) {
+        return HStack(alignment: .top, spacing: 0) {
             CompletionToggle(pageTitle: page.title, status: page.pageStatus, priority: PagePriority(stored: page.priority)) { _ in
                 Task { await OccurrenceActions.toggleDone(page, asking: $actions, in: store) }
             }
@@ -295,11 +310,7 @@ private struct ResultRow: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         if let scheduledStart = page.scheduledStart {
                             ScheduleLabel(
-                                iso: scheduledStart, end: page.scheduledEnd,
-                                tone: .row(
-                                    start: scheduledStart, isClosed: page.pageStatus.isClosed, isNextDue: false,
-                                    today: DayLabel.today(now: route.today)),
-                                today: route.today)
+                                iso: scheduledStart, end: page.scheduledEnd, tone: dateTone, today: route.today)
                         }
                     }
                     if let detail {
@@ -324,7 +335,9 @@ private struct ResultRow: View {
         .padding(.leading, 8)
         .contentShape(Rectangle())
         .modifier(
-            SpokenPageRow(page: page, detail: detail?.text, actions: $actions) { route.open(page: page.id) })
+            SpokenPageRow(page: page, detail: detail?.text, dateTone: dateTone, actions: $actions) {
+                route.open(page: page.id)
+            })
         .modifier(PageRowSwipe(page: page, actions: $actions))
         .contextMenu { PageActionsMenu(page: page, state: $actions) }
     }

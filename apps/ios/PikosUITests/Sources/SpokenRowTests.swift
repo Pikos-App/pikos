@@ -71,4 +71,39 @@ final class SpokenRowTests: PikosUITestCase {
             app.descendants(matching: .any).matching(identifier: "Scheduled, 1").firstMatch.exists,
             "today's own pages are headed as on the Mac")
     }
+
+    // qa: IOS-252:5
+    func testAPageOnNowReadsNowOnItsRowInSearchAndOnItsDateChip() {
+        launch(with: ["Design review today", "Water the plants today"])
+        assertRowExists("Design review")
+        let clock = DateFormatter()
+        clock.locale = Locale(identifier: "en_US_POSIX")
+        clock.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+        let start = clock.string(from: Date(timeIntervalSinceNow: -3600))
+        let end = clock.string(from: Date(timeIntervalSinceNow: 3600))
+        alterWorkspace(
+            """
+            UPDATE page_schedules SET scheduled_start = '\(start)', scheduled_end = '\(end)'
+                WHERE page_id = (SELECT id FROM pages WHERE title = 'Design review');
+            UPDATE pages SET scheduled_start = '\(start)', scheduled_end = '\(end)' WHERE title = 'Design review'
+            """)
+        endInBackgroundAndRelaunch()
+
+        let row = NSPredicate(format: "label BEGINSWITH 'Design review, Now, until '")
+        XCTAssertTrue(app.buttons.matching(row).firstMatch.exists(within: Self.timeout), "the row says when it ends")
+        let date = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'When: Now, until '")).firstMatch
+        XCTAssertTrue(date.exists, "and so does its date")
+
+        app.buttons["Search"].firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.exists(within: Self.timeout))
+        field.tap()
+        field.typeText("review")
+        let results = app.buttons.matching(row)
+        wait(until: { results.allElementsBoundByIndex.contains { $0.isHittable } })
+
+        results.allElementsBoundByIndex.first { $0.isHittable }?.tap()
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
+        XCTAssertTrue(date.exists(within: Self.timeout), "the open page's date chip")
+    }
 }

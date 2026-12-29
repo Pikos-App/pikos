@@ -115,6 +115,7 @@ enum WidgetInk {
         switch tone {
         case .overdue: return Color(PikosToken.statusOverdue)
         case .next: return Color(PikosToken.textDueSoon)
+        case .now: return Color(PikosToken.textNow)
         case .quiet: return secondary
         }
     }

@@ -9,6 +9,7 @@ struct SpokenPageRow: ViewModifier {
     let page: PageFacts
     /// The row's second line, read only when asked for.
     let detail: String?
+    let dateTone: RowDateTone
     var showsFolder = false
     /// Nil outside select mode. In it a row has no verbs, only its selected state.
     var isSelected: Bool?
@@ -45,9 +46,7 @@ struct SpokenPageRow: ViewModifier {
         var parts = [page.title.isEmpty ? String(localized: "Untitled") : page.title]
 
         if let start = page.scheduledStart {
-            let tone = RowDateTone.row(
-                start: start, isClosed: page.pageStatus.isClosed, isNextDue: false, today: DayLabel.today(now: route.today))
-            parts.append(ScheduleLabel(iso: start, end: page.scheduledEnd, tone: tone, today: route.today).spokenLabel)
+            parts.append(ScheduleLabel(iso: start, end: page.scheduledEnd, tone: dateTone, today: route.today).spokenLabel)
         }
 
         if let closed = page.pageStatus.spoken { parts.append(closed) }

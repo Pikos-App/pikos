@@ -159,13 +159,17 @@ struct ListProvider: AppIntentTimelineProvider {
     }
 
     /// Refreshed at the next hour, which catches a new day; a write anywhere reloads it sooner.
-    /// Within the hour, an entry a minute after each start moves the amber on to the next page.
+    /// Within the hour, an entry at each start and end turns a page's date to Now and back, and one a
+    /// minute after each start moves the amber on to the next page.
     func timeline(for configuration: ListWidgetIntent, in context: Context) async -> Timeline<ListEntry> {
         let first = await entry(configuration.list ?? .today)
         let refresh = WidgetClock.nextHour(after: first.date)
-        let passed = Set(first.pages.compactMap(timeOfDay).map { $0.addingTimeInterval(60) })
+        let starts = first.pages.compactMap(timeOfDay)
+        let ends = first.pages.compactMap(\.scheduledEnd).filter { $0.contains("T") }
+            .compactMap { StorageTimestamp.wallClock($0) }
+        let turns = Set(starts + ends + starts.map { $0.addingTimeInterval(60) })
             .filter { $0 > first.date && $0 < refresh }
-        let later = passed.sorted().map {
+        let later = turns.sorted().map {
             ListEntry(date: $0, list: first.list, pages: first.pages, today: first.today, failure: first.failure)
         }
 
@@ -226,17 +230,20 @@ private struct HomeScreenView: View {
     }
 
     /// "Today" beside a page with no time says nothing in the Today list; an earlier day does.
-    private func detail(_ page: PageSummary) -> String? {
+    private func detail(_ page: PageSummary, tone: RowDateTone) -> String? {
         let isTodayList = entry.list.id == ListChoice.today.id
         let isPlainToday = isTodayList && page.scheduledStart == entry.today
         if family == .systemSmall || isPlainToday { return nil }
+        if tone == .now { return String(localized: "Now") }
+
         return dueLabel(page, today: entry.today)
     }
 
     private func tone(_ page: PageSummary, nextDueId: String?) -> RowDateTone {
         guard let start = page.scheduledStart else { return .quiet }
         return .row(
-            start: start, isClosed: page.pageStatus.isClosed, isNextDue: page.id == nextDueId, today: entry.today)
+            start: start, end: page.scheduledEnd, isClosed: page.pageStatus.isClosed, isNextDue: page.id == nextDueId,
+            now: WidgetClock.now(entry.date))
     }
 
     private func rows(_ count: Int) -> some View {
@@ -244,11 +251,12 @@ private struct HomeScreenView: View {
 
         return VStack(alignment: .leading, spacing: 4) {
             ForEach(entry.pages.prefix(count), id: \.id) { page in
+                let tone = tone(page, nextDueId: nextDueId)
                 WidgetPageRow(
                     page: page,
                     linksToPage: family != .systemSmall,
-                    detail: detail(page),
-                    detailTone: tone(page, nextDueId: nextDueId),
+                    detail: detail(page, tone: tone),
+                    detailTone: tone,
                     size: .list)
             }
             if family == .systemLarge, entry.pages.count > count {

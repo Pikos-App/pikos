@@ -208,7 +208,7 @@ struct PageListScreen: View {
             // Nothing open *and* nothing finished; a view of finished work still has a section to reach.
             emptyState
         } else {
-            // The next page due today moves on as its time passes.
+            // The next page due today, and the page on now, move on as their times pass.
             TimelineView(.everyMinute) { context in
                 list(now: context.date)
             }
@@ -216,7 +216,8 @@ struct PageListScreen: View {
     }
 
     private func list(now: Date) -> some View {
-        let nextDueId = RowDateTone.nextDueTodayId(in: store.pages, now: WallClockDay.instant(from: now))
+        let clock = WallClockDay.instant(from: now)
+        let nextDueId = RowDateTone.nextDueTodayId(in: store.pages, now: clock)
 
         // No selection binding: select mode's circle is the row's own, so edit mode only adds handles.
         return List {
@@ -237,7 +238,7 @@ struct PageListScreen: View {
 
             // Headings are rows, not sticky `Section` headers: the desktop's don't stick, and a plain
             // List's header carries top padding nothing can remove.
-            openRows(nextDueId: nextDueId)
+            openRows(nextDueId: nextDueId, now: clock)
 
             completedSection
 
@@ -271,34 +272,39 @@ struct PageListScreen: View {
     }
 
     @ViewBuilder
-    private func openRows(nextDueId: String?) -> some View {
+    private func openRows(nextDueId: String?, now: String) -> some View {
         if store.scope.isDateGrouped {
             ForEach(dateRows) { dateRow in
                 switch dateRow {
                 case .header(let title, let section):
                     sectionHeader(title, section: section)
                 case .page(let page):
-                    openRow(page, nextDueId: nextDueId)
+                    openRow(page, nextDueId: nextDueId, now: now)
                 }
             }
         } else {
             ForEach(store.pages, id: \.id) { page in
-                openRow(page, nextDueId: nextDueId)
+                openRow(page, nextDueId: nextDueId, now: now)
             }
             .onMove(perform: canReorder ? { from, to in move(from: from, to: to) } : nil)
         }
     }
 
-    private func openRow(_ page: PageSummary, nextDueId: String?) -> some View {
+    private func openRow(_ page: PageSummary, nextDueId: String?, now: String) -> some View {
         let readsMoreAt = store.readMoreAt
+        let dateTone = page.scheduledStart.map {
+            RowDateTone.row(
+                start: $0, end: page.scheduledEnd, isClosed: page.pageStatus.isClosed,
+                isNextDue: page.id == nextDueId, now: now)
+        }
 
-        return row(page, isNextDue: page.id == nextDueId)
+        return row(page, dateTone: dateTone ?? .quiet)
             .onAppear {
                 if page.id == readsMoreAt { Task { await store.loadMoreRows() } }
             }
     }
 
-    private func row(_ page: PageSummary, isNextDue: Bool = false) -> some View {
+    private func row(_ page: PageSummary, dateTone: RowDateTone) -> some View {
         let facts = PageFacts(page)
         let isSelected = selection.contains(page.id)
         // The checkbox sits beside the link, not inside it: a Button in a link's label loses its tap.
@@ -311,7 +317,7 @@ struct PageListScreen: View {
                 }
             }
             PageRow(
-                page: page, showsFolder: store.scope.isDateGrouped, isNextDue: isNextDue,
+                page: page, showsFolder: store.scope.isDateGrouped, dateTone: dateTone,
                 dateActions: isSelecting ? nil : $actions
             )
                 .accessibilityAddTraits(isSelecting && isSelected ? .isSelected : [])
@@ -319,7 +325,7 @@ struct PageListScreen: View {
         .contentShape(Rectangle())
         .modifier(
             SpokenPageRow(
-                page: facts, detail: page.subtitle, showsFolder: store.scope.isDateGrouped,
+                page: facts, detail: page.subtitle, dateTone: dateTone, showsFolder: store.scope.isDateGrouped,
                 isSelected: isSelecting ? isSelected : nil, actions: $actions
             ) {
                 if isSelecting {
@@ -433,7 +439,7 @@ struct PageListScreen: View {
                     .listRowSeparator(.hidden)
             } else {
                 ForEach(store.completedPages, id: \.id) { page in
-                    row(page)
+                    row(page, dateTone: .quiet)
                 }
                 if store.hasMoreCompleted {
                     Button("Show more completed") {

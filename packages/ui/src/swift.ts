@@ -37,7 +37,7 @@ export const NATIVE_SEMANTIC_GROUPS = [
 ] as const;
 
 /** Tokens a native renderer needs from a group that is otherwise web-only. */
-const NATIVE_TOKENS = ["icon-today", "icon-upcoming", "icon-inbox"] as const;
+const NATIVE_TOKENS = ["text-now", "icon-today", "icon-upcoming", "icon-inbox"] as const;
 
 const TRANSPARENT: Rgba = { a: 0, b: 0, g: 0, r: 0 };
 

@@ -626,6 +626,22 @@
     "Notifications" : {
 
     },
+    "Now" : {
+
+    },
+    "Now, until %@" : {
+
+    },
+    "Now, until %@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Now, until %1$@ %2$@"
+          }
+        }
+      }
+    },
     "Off by default: events mirrored from a calendar are that calendar’s copy, and your calendar app already has them." : {
 
     },

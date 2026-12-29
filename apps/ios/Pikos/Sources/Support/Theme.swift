@@ -21,6 +21,7 @@ extension ShapeStyle where Self == Color {
     /// the light grounds, so the phone does not expose them.
     static var textAction: Color { Color(PikosToken.textAction) }
     static var textDueSoon: Color { Color(PikosToken.textDueSoon) }
+    static var textNow: Color { Color(PikosToken.textNow) }
 
     static var borderPrimary: Color { Color(PikosToken.borderPrimary) }
     static var borderSecondary: Color { Color(PikosToken.borderSecondary) }

@@ -120,8 +120,7 @@ struct PageRow: View {
     let page: PageSummary
     /// On in the date views, where rows from every folder sit together; off inside a folder.
     var showsFolder = false
-    /// The list's one amber date, from `RowDateTone.nextDueTodayId`.
-    var isNextDue = false
+    let dateTone: RowDateTone
     /// Makes the date a menu of days to send the page to. Nil in select mode, where a tap selects.
     var dateActions: Binding<PageActionState>? = nil
 
@@ -149,9 +148,7 @@ struct PageRow: View {
                     Spacer(minLength: 4)
                 }
                 if let scheduled = page.scheduledStart {
-                    let tone = RowDateTone.row(
-                        start: scheduled, isClosed: isClosed, isNextDue: isNextDue, today: DayLabel.today(now: route.today))
-                    let label = ScheduleLabel(iso: scheduled, end: page.scheduledEnd, tone: tone, today: route.today)
+                    let label = ScheduleLabel(iso: scheduled, end: page.scheduledEnd, tone: dateTone, today: route.today)
                     if let dateActions, !page.scheduleLocked {
                         Menu {
                             PageWhenItems(page: PageFacts(page), choices: WhenChoice.allCases, state: dateActions)
@@ -221,7 +218,8 @@ struct PageRow: View {
 
 /// A page's date the way the desktop's row prints it, coloured by its `RowDateTone`.
 ///
-/// "Today" and "Tomorrow" are words, and a time today is only its time.
+/// "Today" and "Tomorrow" are words, and a time today is only its time. A page on now is "Now",
+/// spoken with its end.
 struct ScheduleLabel: View {
     let tone: RowDateTone
 
@@ -231,11 +229,14 @@ struct ScheduleLabel: View {
     private let today: Date
 
     private let date: RowDate
+    private let showsEnd: Bool
 
-    init(iso: String, end: String?, tone: RowDateTone, today: Date) {
+    /// `showsEnd` draws the end a page on now is spoken with, where there is room for it.
+    init(iso: String, end: String?, tone: RowDateTone, today: Date, showsEnd: Bool = false) {
         date = RowDate(start: iso, end: end)
         self.tone = tone
         self.today = today
+        self.showsEnd = showsEnd
     }
 
     var body: some View {
@@ -255,16 +256,25 @@ struct ScheduleLabel: View {
     }
 
     var spokenLabel: String {
-        tone == .overdue ? String(localized: "Overdue, \(formatted)") : formatted
+        switch tone {
+        case .overdue: return String(localized: "Overdue, \(formatted)")
+        case .now: return date.untilEnd(today: today)
+        case .next, .quiet: return formatted
+        }
     }
 
     private var color: Color {
         switch tone {
         case .overdue: return .statusOverdue
         case .next: return .textDueSoon
+        case .now: return .textNow
         case .quiet: return .textTertiary
         }
     }
 
-    private var formatted: String { date.text(today: today) }
+    private var formatted: String {
+        guard tone == .now else { return date.text(today: today) }
+
+        return showsEnd ? date.untilEnd(today: today) : String(localized: "Now")
+    }
 }

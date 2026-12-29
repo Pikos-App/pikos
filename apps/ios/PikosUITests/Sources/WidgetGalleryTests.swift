@@ -34,6 +34,15 @@ final class WidgetGalleryTests: PikosUITestCase {
         }
     }
 
+    // qa: IOS-252:5
+    func testTheListWidgetSaysNowBesideThePageOnNow() {
+        openGallery("list")
+
+        let widget = app.otherElements["systemLarge widget"].firstMatch
+        XCTAssertTrue(widget.exists(within: Self.timeout))
+        XCTAssertEqual(widget.staticTexts.matching(identifier: "Now").count, 1)
+    }
+
     // qa: IOS-217
     func testAtTheLargestTextAListWidgetsRowsStayInsideIt() {
         openGallery("list-long", arguments: Self.largestText)

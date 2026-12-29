@@ -40,6 +40,18 @@ final class RowDateTests: XCTestCase {
         XCTAssertEqual(try text("soon", today: "2026-12-14", in: calendar), "soon")
     }
 
+    // qa: IOS-252:5
+    func testAPageOnNowNamesItsEndWithTheWeekdayOnlyOnAnotherDay() throws {
+        let calendar = calendar("America/New_York")
+        let now = try XCTUnwrap(StorageTimestamp.wallClock("2026-06-16T23:30:00", in: calendar))
+        func until(_ end: String) -> String {
+            RowDate(start: "2026-06-16T22:00:00", end: end, calendar: calendar).untilEnd(today: now, locale: american)
+        }
+
+        XCTAssertEqual(until("2026-06-16T23:45:00"), "Now, until 11:45pm")
+        XCTAssertEqual(until("2026-06-17T01:00:00"), "Now, until Wed 1:00am")
+    }
+
     /// Clocks in Beirut skip midnight on March 29, 2026, so that day starts at 01:00.
     func testADayWithNoMidnightIsReadAndCountedLikeAnyOther() throws {
         let beirut = calendar("Asia/Beirut")
