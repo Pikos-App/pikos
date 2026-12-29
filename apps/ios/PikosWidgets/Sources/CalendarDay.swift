@@ -40,7 +40,7 @@ struct CalendarDay: View {
     }
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
+        HStack(spacing: 4) {
             Text("Today")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(WidgetInk.primary)
@@ -51,7 +51,9 @@ struct CalendarDay: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
-            NowAddButton(hour: nil)
+            if let add = NowLink.add(atHour: nil) {
+                WidgetAddButton(destination: add, label: "New page today")
+            }
         }
     }
 
@@ -161,6 +163,7 @@ private struct CalendarHours: View {
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
             .clipped()
+            .compositingGroup()
         }
     }
 
@@ -210,7 +213,10 @@ private struct CalendarHours: View {
             )
 
         ForEach(layout.blocks, id: \.id) { block in
-            if let page = timed.first(where: { $0.id == block.id }) {
+            // Only the part inside the window, so a title is never out of sight above it or cut by its end.
+            let top = max(block.frame.minY, window.lowerBound)
+            let height = min(block.frame.maxY, window.upperBound) - top
+            if height > 0, let page = timed.first(where: { $0.id == block.id }) {
                 let showsTime = !isTight || block.frame.width >= minWidthForTime
                 CalendarBlockMark(
                     page: page, tint: blockTint(page, in: entry),
@@ -218,16 +224,18 @@ private struct CalendarHours: View {
                         ? page.scheduledStart.flatMap {
                             CalendarBlockMark.timeLabel(start: $0, end: page.scheduledEnd)
                         } : nil,
-                    height: block.frame.height, isTight: isTight,
+                    height: height, isTight: isTight,
                     hasTitleWidth: !isTight || block.frame.width >= minWidthForTitle)
-                    .frame(width: max(block.frame.width - 2, 1), height: block.frame.height)
-                    .offset(x: block.frame.minX, y: block.frame.minY - window.lowerBound)
+                    .background { WidgetGroundPatch() }
+                    .frame(width: max(block.frame.width - 2, 1), height: height)
+                    .offset(x: block.frame.minX, y: top - window.lowerBound)
             }
         }
         ForEach(layout.folded, id: \.ids) { folded in
             FoldedCount(
                 titles: folded.ids.compactMap { id in timed.first { $0.id == id }.map(displayTitle) },
                 height: folded.frame.height)
+                .background { WidgetGroundPatch() }
                 .frame(width: max(folded.frame.width - 2, 1), height: folded.frame.height)
                 .offset(x: folded.frame.minX, y: folded.frame.minY - window.lowerBound)
         }
@@ -257,9 +265,8 @@ private struct FoldedCount: View {
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background {
-                        let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        shape.fill(WidgetGround.style)
-                        shape.strokeBorder(WidgetInk.rule, lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .strokeBorder(WidgetInk.rule, lineWidth: 1)
                     }
             }
             .accessibilityLabel("\(titles.count) more: \(titles.formatted(.list(type: .and, width: .narrow)))")
@@ -325,7 +332,7 @@ struct CalendarBlockMark: View {
                         if height >= timeLineHeight, let time {
                             Text(time)
                                 .font(.caption2)
-                                .foregroundStyle(Color(CalendarBlockColor.detail))
+                                .foregroundStyle(WidgetInk.blockDetail)
                                 .lineLimit(1)
                         }
                     }
@@ -342,7 +349,6 @@ struct CalendarBlockMark: View {
         .padding(.top, isOneLine ? 0 : Self.topPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isOneLine ? .leading : .topLeading)
         .background {
-            shape.fill(WidgetGround.style)
             shape.fill(tint.opacity(colorScheme == .dark ? CalendarBlockColor.tintOpacity : 0.2))
         }
         .overlay(alignment: .leading) {

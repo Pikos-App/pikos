@@ -280,12 +280,7 @@ private struct HomeScreenView: View {
                 }
                 Spacer(minLength: 4)
                 if let add = entry.list.addLink {
-                    Link(destination: add) {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.body)
-                            .foregroundStyle(Brand.accent)
-                    }
-                    .accessibilityLabel("New page in \(entry.list.name)")
+                    WidgetAddButton(destination: add, label: "New page in \(entry.list.name)")
                 }
             }
 

@@ -1,6 +1,7 @@
 import SwiftUI
+import WidgetKit
 
-/// The mark beside an urgent or high page's title while Differentiate Without Colour is on. Only
+/// The mark beside an urgent or high page's title while colour can't say it. Only
 /// those two draw a coloured checkbox, so only they need one.
 ///
 /// Hidden from VoiceOver, which hears the priority in words.
@@ -29,7 +30,7 @@ public struct PriorityWithoutColor: View {
     }
 }
 
-/// The glyph beside a red date while Differentiate Without Colour is on. Hidden from VoiceOver,
+/// The glyph beside a red date while colour can't say it. Hidden from VoiceOver,
 /// since the date already says Overdue.
 public struct LateWithoutColor: View {
     @DifferentiatesWithoutColor private var isShown
@@ -48,17 +49,19 @@ public struct LateWithoutColor: View {
     }
 }
 
-/// Whether the system's Differentiate Without Colour setting is on. A debug build also takes
+/// Whether the system's Differentiate Without Colour setting is on, or a widget is on a clear or tinted home
+/// screen, which paints everything one colour. A debug build also takes
 /// `PIKOS_WITHOUT_COLOR`, since neither a UI test nor the screen tour can reach the setting.
 @propertyWrapper
 private struct DifferentiatesWithoutColor: DynamicProperty {
     @Environment(\.accessibilityDifferentiateWithoutColor) private var isSettingOn
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
     var wrappedValue: Bool {
         #if DEBUG
             if ProcessInfo.processInfo.environment["PIKOS_WITHOUT_COLOR"] == "1" { return true }
         #endif
 
-        return isSettingOn
+        return isSettingOn || renderingMode == .accented
     }
 }

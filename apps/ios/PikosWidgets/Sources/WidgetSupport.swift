@@ -104,19 +104,62 @@ enum WidgetGround {
 /// The widgets' text colours. Named tokens rather than `.primary` and `.secondary`: a hierarchical
 /// style inside a `Link` resolves against the link's tint, which turned every time label teal.
 enum WidgetInk {
-    static var primary: Color { Color(PikosToken.textPrimary) }
-    static var secondary: Color { Color(PikosToken.textTertiary) }
+    static var primary: WidgetInkStyle { WidgetInkStyle(color: Color(PikosToken.textPrimary)) }
+    static var secondary: WidgetInkStyle { WidgetInkStyle(color: Color(PikosToken.textTertiary), flattened: 0.7) }
+    static var blockDetail: WidgetInkStyle { WidgetInkStyle(color: Color(CalendarBlockColor.detail), flattened: 0.7) }
     static var action: Color { Color(PikosToken.textAction) }
-    static var rule: Color { Color(PikosToken.borderSecondary) }
+    static var rule: WidgetInkStyle { WidgetInkStyle(color: Color(PikosToken.borderSecondary), flattened: 0.3) }
 
     /// The colours the app's `ScheduleLabel` gives a date.
-    static func date(_ tone: RowDateTone) -> Color {
+    static func date(_ tone: RowDateTone) -> WidgetInkStyle {
         switch tone {
-        case .overdue: return Color(PikosToken.statusOverdue)
-        case .next: return Color(PikosToken.textDueSoon)
-        case .now: return Color(PikosToken.textNow)
+        case .overdue: return WidgetInkStyle(color: Color(PikosToken.statusOverdue))
+        case .next: return WidgetInkStyle(color: Color(PikosToken.textDueSoon))
+        case .now: return WidgetInkStyle(color: Color(PikosToken.textNow))
         case .quiet: return secondary
         }
+    }
+}
+
+/// A colour that stays apart from the others on a clear or tinted home screen, where the system paints
+/// everything one colour and keeps only its opacity.
+struct WidgetInkStyle: ShapeStyle {
+    let color: Color
+    var flattened = 1.0
+
+    func resolve(in environment: EnvironmentValues) -> Color {
+        let isFlattened = environment.widgetRenderingMode == .accented
+
+        return isFlattened ? color.opacity(flattened) : color
+    }
+}
+
+/// Covers what a calendar block or count is drawn over. On a clear or tinted home screen a fill would be a
+/// solid slab, so it cuts a hole instead. Whatever holds it needs a `compositingGroup`, and can't have a
+/// `widgetAccentable` view under a patch: the system draws those in a layer the hole doesn't reach.
+struct WidgetGroundPatch: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 4, style: .continuous)
+            .fill(WidgetGround.style)
+            .blendMode(renderingMode == .accented ? .destinationOut : .normal)
+    }
+}
+
+/// The header's plus, the same on every widget.
+struct WidgetAddButton: View {
+    let destination: URL
+    let label: LocalizedStringKey
+
+    var body: some View {
+        Link(destination: destination) {
+            Image(systemName: "plus.circle.fill")
+                .font(.body)
+                .foregroundStyle(Brand.accent)
+                .widgetAccentable()
+        }
+        .accessibilityLabel(label)
     }
 }
 
@@ -127,7 +170,7 @@ func ringColor(priority: Int64) -> Color {
     switch priority {
     case 1: return Color(PikosToken.priorityUrgent)
     case 2: return Color(PikosToken.statusDueSoon)
-    default: return WidgetInk.secondary
+    default: return WidgetInk.secondary.color
     }
 }
 
@@ -197,7 +240,7 @@ struct WidgetPageRow: View {
         return Button(intent: CompletePageIntent(pageId: page.id, done: !status.isClosed)) {
             Image(systemName: TaskSymbol.filled(status))
                 .font(isList ? .body : .caption2)
-                .foregroundStyle(status.isClosed ? WidgetInk.secondary : ringColor(priority: page.priority))
+                .foregroundStyle(status.isClosed ? WidgetInk.secondary.color : ringColor(priority: page.priority))
                 // Drawn dimmed while the tap is being written, so it reads as working, not ignored.
                 .invalidatableContent()
                 .frame(minWidth: isList ? 24 : nil, minHeight: isList ? 22 : nil, alignment: .leading)
@@ -213,7 +256,7 @@ struct WidgetPageRow: View {
             PriorityWithoutColor(
                 stored: page.priority, isClosed: status.isClosed, color: ringColor(priority: page.priority))
             Text(displayTitle(page))
-                .strikethrough(status == .done, color: WidgetInk.secondary)
+                .strikethrough(status == .done, color: WidgetInk.secondary.color)
                 .foregroundStyle(status.isClosed ? WidgetInk.secondary : WidgetInk.primary)
                 .lineLimit(lineLimit)
                 // A link centres a wrapped label; a row's second line starts under its first.

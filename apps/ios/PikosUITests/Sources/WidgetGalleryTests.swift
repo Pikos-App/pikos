@@ -47,8 +47,9 @@ final class WidgetGalleryTests: PikosUITestCase {
     func testAtTheLargestTextAListWidgetsRowsStayInsideIt() {
         openGallery("list-long", arguments: Self.largestText)
 
-        // The gallery's tile heights, since rows that overflow a widget stretch its element's frame.
-        for (family, height) in [("systemSmall", 158.0), ("systemMedium", 158), ("systemLarge", 354)] {
+        for (family, height) in [
+            ("systemSmall", Self.smallTileHeight), ("systemMedium", Self.smallTileHeight), ("systemLarge", 354),
+        ] {
             let widget = app.otherElements["\(family) widget"].firstMatch
             XCTAssertTrue(widget.exists(within: Self.timeout))
             let boxes = widget.buttons.matching(identifier: "Mark as done").allElementsBoundByIndex
@@ -130,6 +131,65 @@ final class WidgetGalleryTests: PikosUITestCase {
         }
         XCTAssertEqual(medium.staticTexts.matching(times).count, 0)
     }
+
+    // qa: IOS-320
+    func testInTheClearLookACalendarBlockIsNotASolidSlabOverItsTitle() throws {
+        openGallery("now-started", arguments: Self.clearLook)
+
+        for family in ["systemSmall", "systemMedium", "systemLarge"] {
+            let title = app.otherElements["\(family) widget"].firstMatch.staticTexts["Call mom"].firstMatch
+            XCTAssertTrue(title.exists(within: Self.timeout), family)
+
+            let color = try averageColor(of: title)
+            XCTAssertLessThan(color.red, 220, "\(family)'s title and what's behind it are \(color)")
+        }
+    }
+
+    // qa: IOS-321
+    func testInTheClearLookAnUrgentPageHasAMarkInPlaceOfItsColor() {
+        openGallery("list", arguments: Self.clearLook)
+
+        let widget = app.otherElements["systemSmall widget"].firstMatch
+        let urgent = widget.staticTexts["File Q1 estimated tax payment"].firstMatch
+        XCTAssertTrue(urgent.exists(within: Self.timeout))
+        let plain = widget.staticTexts["Order FlexiSpot E7 frame"].firstMatch
+
+        XCTAssertGreaterThan(urgent.frame.minX, plain.frame.minX + 4, "the mark sits before the title")
+    }
+
+    // qa: IOS-322
+    func testAPageThatBeganBeforeTheCalendarWidgetsHoursShowsItsTitleInThem() {
+        openGallery("now-started")
+
+        for family in ["systemSmall", "systemMedium", "systemLarge"] {
+            let widget = app.otherElements["\(family) widget"].firstMatch
+            let title = widget.staticTexts["Budget review"].firstMatch
+            XCTAssertTrue(title.exists(within: Self.timeout), family)
+            let header = widget.staticTexts["Today"].firstMatch
+
+            XCTAssertGreaterThan(title.frame.minY, header.frame.maxY, "\(family) draws the title under its header")
+        }
+    }
+
+    // qa: IOS-323
+    func testAPageAtTheEndOfTheCalendarWidgetsHoursIsNotCutThroughItsTitle() {
+        openGallery("now-started")
+
+        for family in ["systemSmall", "systemMedium"] {
+            let widget = app.otherElements["\(family) widget"].firstMatch
+            let title = widget.staticTexts["Laundry"].firstMatch
+            XCTAssertTrue(title.exists(within: Self.timeout), family)
+
+            let contentBottom = widget.frame.minY + Self.smallTileHeight - Self.contentMargin
+            XCTAssertLessThanOrEqual(title.frame.maxY, contentBottom + 1, family)
+        }
+    }
+
+    private static let clearLook = ["-PikosWidgetGalleryTinted", "YES"]
+
+    /// The gallery's small and medium widgets. An element's own frame won't do, since what overflows a widget
+    /// stretches it.
+    private static let smallTileHeight: CGFloat = 158
 
     /// What the gallery, as the system does, leaves around a home-screen widget's content.
     private static let contentMargin: CGFloat = 16

@@ -189,21 +189,6 @@ struct NowWidgetView: View {
     }
 }
 
-struct NowAddButton: View {
-    let hour: Int?
-
-    var body: some View {
-        if let add = NowLink.add(atHour: hour) {
-            Link(destination: add) {
-                Image(systemName: "plus.circle.fill")
-                    .font(.title3)
-                    .foregroundStyle(Brand.accent)
-            }
-            .accessibilityLabel("New page today")
-        }
-    }
-}
-
 /// The one-glance answer: in a page and until when, or free and for how long, and what to do.
 private struct NowHeadline: View {
     let entry: NowEntry

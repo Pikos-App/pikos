@@ -6,8 +6,9 @@
 
     /// Every widget's own view at its family's size over sample entries, for the screen tour: no test
     /// can photograph a home screen. Launched with `-PikosWidgetGallery <board>`, one of `list`, `now`,
-    /// `lock`, `list-edge`, `list-long`, `now-edge`, `now-tight` and `placeholder`, and with
-    /// `-PikosWidgetGalleryDark YES` for the dark theme.
+    /// `lock`, `list-edge`, `list-long`, `now-edge`, `now-tight`, `now-started`, `empty` and
+    /// `placeholder`, and with `-PikosWidgetGalleryDark YES` for the dark theme or
+    /// `-PikosWidgetGalleryTinted YES` for the home screen's clear and tinted looks.
     ///
     /// Sizes are the HIG's for a 6.1-inch iPhone, or with `-PikosWidgetGalleryPhone smallest` or
     /// `largest`, for an iPhone SE or a Pro Max. The lock screen is approximate: its vibrant
@@ -15,6 +16,7 @@
     struct WidgetGallery: View {
         static var requestedBoard: String? { UserDefaults.standard.string(forKey: "PikosWidgetGallery") }
         private static var isDark: Bool { UserDefaults.standard.bool(forKey: "PikosWidgetGalleryDark") }
+        static var isTinted: Bool { UserDefaults.standard.bool(forKey: "PikosWidgetGalleryTinted") }
 
         let board: String
         private let sample = GallerySample(now: .now)
@@ -29,6 +31,8 @@
                 case "list-long": listLongBoard
                 case "now-edge": nowEdgeBoard
                 case "now-tight": nowTightBoard
+                case "now-started": nowStartedBoard
+                case "empty": emptyBoard
                 case "placeholder": placeholderBoard
                 default: listBoard
                 }
@@ -38,8 +42,15 @@
             .padding(.top, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             // access-ok: stands in for a wallpaper.
-            .background(board == "lock" ? Color(white: 0.12) : Color(white: Self.isDark ? 0.2 : 0.82))
+            .background(Color(white: ground))
             .preferredColorScheme(Self.isDark || board == "lock" ? .dark : .light)
+        }
+
+        private var ground: Double {
+            if board == "lock" { return 0.12 }
+            if Self.isTinted { return 0.35 }
+
+            return Self.isDark ? 0.2 : 0.82
         }
 
         private var listBoard: some View {
@@ -147,6 +158,22 @@
             }
         }
 
+        /// A page an hour old when the widget's hours start, and one that runs past the end of the smaller sizes'.
+        private var nowStartedBoard: some View {
+            VStack(alignment: .leading, spacing: 12) {
+                HomeTile(.systemSmall) { NowWidgetView(entry: sample.nowStarted, family: .systemSmall) }
+                HomeTile(.systemMedium) { NowWidgetView(entry: sample.nowStarted, family: .systemMedium) }
+                HomeTile(.systemLarge) { NowWidgetView(entry: sample.nowStarted, family: .systemLarge) }
+            }
+        }
+
+        private var emptyBoard: some View {
+            VStack(alignment: .leading, spacing: 12) {
+                HomeTile(.systemLarge) { ListWidgetView(entry: sample.empty, family: .systemLarge) }
+                HomeTile(.systemLarge) { NowWidgetView(entry: sample.nowEmpty, family: .systemLarge) }
+            }
+        }
+
         /// What WidgetKit draws before a widget's first read, without its redaction, which hides the
         /// rows from a test.
         private var placeholderBoard: some View {
@@ -192,13 +219,23 @@
 
         var body: some View {
             let size = gallerySize(family)
-            content
-                .padding(16)
+            tile
                 .frame(width: size.width, height: size.height, alignment: .topLeading)
-                .background(WidgetGround.style)
+                // access-ok: stands in for the home screen's glass.
+                .background(WidgetGallery.isTinted ? AnyShapeStyle(.white.opacity(0.15)) : AnyShapeStyle(WidgetGround.style))
                 .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("\(family) widget")
+        }
+
+        /// In the clear and tinted looks the system drops the ground and paints every colour white, keeping
+        /// only its opacity.
+        @ViewBuilder private var tile: some View {
+            if WidgetGallery.isTinted {
+                content.padding(16).environment(\.widgetRenderingMode, .accented).brightness(1)
+            } else {
+                content.padding(16)
+            }
         }
     }
 
@@ -243,6 +280,7 @@
         let nowQuartersAllDay: NowEntry
         let nowTwoAtOnce: NowEntry
         let nowThreeAtOnce: NowEntry
+        let nowStarted: NowEntry
 
         init(now: Date) {
             let calendar = Calendar.current
@@ -331,6 +369,12 @@
             nowQuartersAllDay = Self.now(at: twoOClock, pages: quarters + allDay)
             nowTwoAtOnce = Self.now(at: twoOClock, pages: Array(atOnce.prefix(2)))
             nowThreeAtOnce = Self.now(at: twoOClock, pages: atOnce)
+            nowStarted = Self.now(
+                at: twoOClock,
+                pages: [
+                    timed("s1", "Budget review", "13:00", "15:00"), timed("s2", "Call mom", "15:15", "16:00"),
+                    timed("s3", "Laundry", "16:45", "17:45"),
+                ])
         }
 
         private static func now(at instant: Date, pages: [PageSummary]) -> NowEntry {

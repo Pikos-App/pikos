@@ -545,12 +545,16 @@ final class ScreenTour: PikosUITestCase {
     /// can reach a home screen. The lock screen is always dark.
     func test10Widgets() {
         let section = "10 Widgets"
-        let boards = ["list", "now", "list-edge", "now-edge", "placeholder"]
+        let boards = ["list", "now", "list-edge", "now-edge", "now-started", "placeholder", "empty"]
         for (index, board) in boards.enumerated() {
             relaunch(arguments: ["-PikosWidgetGallery", board])
             shot(section, index + 1, "Gallery: \(board), light")
             relaunch(arguments: ["-PikosWidgetGallery", board, "-PikosWidgetGalleryDark", "YES"])
             shot(section, index + 11, "Gallery: \(board), dark")
+            relaunch(arguments: ["-PikosWidgetGallery", board, "-PikosWidgetGalleryTinted", "YES"])
+            shot(section, index + 31, "Gallery: \(board), clear")
+            relaunch(arguments: ["-PikosWidgetGallery", board] + Self.largestText)
+            shot(section, index + 41, "Gallery: \(board), largest text")
         }
         relaunch(arguments: ["-PikosWidgetGallery", "lock"])
         shot(section, 21, "Gallery: lock screen")
