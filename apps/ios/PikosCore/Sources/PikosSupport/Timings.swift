@@ -7,13 +7,15 @@ public struct Timings: Sendable {
         case openPage = "open page"
         case savePage = "save page"
         case search
+        /// From asking for a new page to a line that takes its first letter.
+        case startPage = "start a page"
         case quickAdd = "add with Quick Add"
         case calendarSync = "calendar sync"
 
         /// Milliseconds past which a wait is written as it happens.
         var limit: Int {
             switch self {
-            case .openPikos: 1000
+            case .openPikos, .startPage: 1000
             case .calendarSync: 5000
             default: 100
             }

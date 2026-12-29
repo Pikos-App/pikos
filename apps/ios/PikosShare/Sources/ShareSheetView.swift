@@ -3,6 +3,7 @@ import PikosSupport
 import SwiftUI
 
 struct ShareSheetView: View {
+    let asked: ContinuousClock.Instant
     let load: () async throws -> SharedContent
     let onSaved: () -> Void
     let onCancel: () -> Void
@@ -87,6 +88,7 @@ struct ShareSheetView: View {
             let content = try await load()
             leavesSomethingOut = content.leavesSomethingOut
             item = content.item
+            WaitRecord.note("open Save to Pikos \(Int((ContinuousClock.now - asked) / .milliseconds(1)))")
         } catch {
             item = SharedItem(title: "", link: nil, text: "")
             fail("read what was shared", error)

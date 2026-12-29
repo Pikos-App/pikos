@@ -283,6 +283,11 @@ struct RootView: View {
                 perform(command, in: layout)
             }
             .onAppear { restoreDraft() }
+            // On the next turn of the run loop, since letters wait while the first keyboard is brought up.
+            .onReceive(
+                NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)
+                    .receive(on: RunLoop.main)
+            ) { _ in Waiting.ended(.startPage) }
             // `initial` because a push or a background refresh can have opened the workspace before there
             // was a screen.
             .onChange(of: store.isLoading, initial: true) { _, loading in
@@ -487,7 +492,9 @@ struct RootView: View {
         switch action {
         case .quickAdd: route.handle(URL(string: "pikos://quick-add")!, store: store)
         case .search: route.handle(URL(string: "pikos://search")!, store: store)
-        case .newPage: Task { await openBlankPage() }
+        case .newPage:
+            Waiting.startedPage()
+            Task { await openBlankPage() }
         }
     }
 

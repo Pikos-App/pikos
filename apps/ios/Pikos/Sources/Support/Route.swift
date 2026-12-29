@@ -41,7 +41,17 @@ final class Route {
     /// from outside it.
     var path: [Destination] = []
 
-    var isQuickAddPresented = false
+    var isQuickAddPresented = false {
+        didSet {
+            guard isQuickAddPresented != oldValue else { return }
+
+            if isQuickAddPresented {
+                Waiting.startedPage()
+            } else {
+                Waiting.dropped(.startPage)
+            }
+        }
+    }
     /// Text to open quick add with, from a `pikos://quick-add?text=…` link.
     /// Cleared when the sheet closes so the next manual open starts empty.
     var quickAddPrefill = ""
@@ -319,11 +329,12 @@ final class Route {
         isQuickAddPresented = false
     }
 
-    /// Open a page just made, ready for its title.
+    /// Open a page just made, ready for its title. Put in place rather than pushed, since the title
+    /// can't take the keyboard until a push has finished sliding.
     func openBlank(page id: String) {
         isSwitcherPresented = false
         titleFocusPageId = id
-        path = [.page(id)]
+        withTransaction(\.disablesAnimations, true) { path = [.page(id)] }
     }
 
     func showWeek(on day: Date) {

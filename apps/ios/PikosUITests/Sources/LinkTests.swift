@@ -156,38 +156,4 @@ final class LinkTests: PikosUITestCase {
 
         XCTAssertTrue(textInput("What needs doing?").exists(within: Self.timeout))
     }
-
-    /// Hold the app's icon on the home screen and tap one of the items it offers.
-    private func chooseQuickAction(_ name: String) {
-        XCUIDevice.shared.press(.home)
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        // Until the home screen has settled, an icon on its first page can't be touched either.
-        var found = appIcon(in: springboard, timeout: 3)
-        if found == nil {
-            springboard.swipeLeft()
-            found = appIcon(in: springboard, timeout: Self.timeout)
-        }
-        guard let icon = found else {
-            XCTFail("the app is on neither of the first two pages")
-            return
-        }
-        holdForMenu(icon)
-
-        XCTAssertTrue(tapInMenu(springboard.buttons[name].firstMatch), "the icon offers \(name)")
-    }
-
-    /// The app's icon on the page of the home screen in view. A widget another test left there goes by
-    /// the app's name too, and says it is one only while its page is in view.
-    private func appIcon(in springboard: XCUIApplication, timeout: TimeInterval) -> XCUIElement? {
-        let named = springboard.icons.matching(identifier: "Pikos Dev")
-        let deadline = Date().addingTimeInterval(timeout)
-        repeat {
-            let icon = named.allElementsBoundByIndex.first { $0.isHittable && $0.value as? String != "Widget" }
-            if let icon { return icon }
-
-            Thread.sleep(forTimeInterval: 0.2)
-        } while Date() < deadline
-
-        return nil
-    }
 }

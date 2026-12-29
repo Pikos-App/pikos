@@ -16,6 +16,18 @@ enum Waiting {
         started[action] = .now
     }
 
+    /// A page asked for before the app is in use is what opened it, so the launch is part of the wait.
+    static func startedPage() {
+        let isLaunching = UIApplication.shared.applicationState != .active
+        let launch = isLaunching ? started[.openPikos] : nil
+        started[.startPage] = launch ?? .now
+    }
+
+    /// The person moved on before it ended.
+    static func dropped(_ action: Timings.Action) {
+        started[action] = nil
+    }
+
     /// Does nothing when no such wait was started.
     static func ended(_ action: Timings.Action) {
         guard let since = started.removeValue(forKey: action) else { return }
@@ -34,6 +46,7 @@ enum Waiting {
         guard !wasAway else { return }
 
         let ms = Int((ContinuousClock.now - since) / .milliseconds(1))
+        WaitRecord.note("\(action.rawValue) \(ms)")
         if let line = timings.add(action, ms: ms) { log.notice("\(line, privacy: .public)") }
     }
 

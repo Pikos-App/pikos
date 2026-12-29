@@ -7,8 +7,10 @@ final class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
 
+        let asked = ContinuousClock.now
         let items = extensionContext?.inputItems.compactMap { $0 as? NSExtensionItem } ?? []
         let sheet = ShareSheetView(
+            asked: asked,
             load: { try await SharedContent.read(items) },
             onSaved: { [weak self] in self?.extensionContext?.completeRequest(returningItems: nil) },
             onCancel: { [weak self] in
