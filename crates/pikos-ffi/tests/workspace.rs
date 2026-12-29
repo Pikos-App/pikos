@@ -4578,6 +4578,7 @@ async fn the_highlight_terms_are_the_words_the_index_saw() {
         .await
         .unwrap();
     assert_eq!(plain.terms, ["multi", "color"]);
+    assert_eq!(plain.searched_text, "multi-color");
     assert_eq!(plain.hits.len(), 1);
 
     let filtered = ws
@@ -4589,6 +4590,7 @@ async fn the_highlight_terms_are_the_words_the_index_saw() {
         ["plan"],
         "an operator is not a word to mark"
     );
+    assert_eq!(filtered.searched_text, "plan");
 }
 
 #[tokio::test]

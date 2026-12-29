@@ -47,6 +47,10 @@ struct EditorScreen: View {
     @State private var controller = EditorController()
     @State private var openBody: OpenPageBody?
     @State private var pageWidth: CGFloat = 0
+    /// The words a search opened this page at, until its editor is ready for them.
+    @State private var wordsToFind: String?
+    /// What is marked in the page, nil with nothing to step through.
+    @State private var found: EditorBridge.IncomingFindResultPayload?
     /// Deleted from this screen's own menu, which leaves the page, so it isn't told it's in the trash.
     @State private var isLeaving = false
 
@@ -144,7 +148,12 @@ struct EditorScreen: View {
                 isEditable: editable,
                 // The three that `openBody` counts run in place, so it hears them in the editor's order
                 // and has the last words once a flush returns. The rest hop to the main actor.
-                onRestarted: { MainActor.assumeIsolated { openBody?.editorRestarted() ?? page.content } },
+                onRestarted: {
+                    MainActor.assumeIsolated {
+                        found = nil
+                        return openBody?.editorRestarted() ?? page.content
+                    }
+                },
                 onDocumentChanged: { _, json, _ in
                     // Typing still on its way when the page was trashed is kept for a restore.
                     guard canSave else { return }
@@ -154,7 +163,11 @@ struct EditorScreen: View {
                     Task { @MainActor in selection = EditorSelection(report) }
                 },
                 onFocusChanged: { focused in
-                    Task { @MainActor in documentHasCaret = focused }
+                    Task { @MainActor in
+                        documentHasCaret = focused
+                        // Tapping in to write ends find, as clicking into the page does on the Mac.
+                        if focused { closeFind() }
+                    }
                 },
                 onWordCount: { words in
                     Task { @MainActor in wordCount = words }
@@ -177,6 +190,8 @@ struct EditorScreen: View {
                     Task { @MainActor in
                         coldLoadSeconds = duration
                         Waiting.ended(.openPage)
+                        if let wordsToFind { controller.find(wordsToFind) }
+                        wordsToFind = nil
                     }
                 },
                 onInputTiming: { count, median, worst in
@@ -184,6 +199,9 @@ struct EditorScreen: View {
                 },
                 onReloadAnswered: { _, applied in
                     MainActor.assumeIsolated { openBody?.answered(applied: applied) }
+                },
+                onFindResult: { result in
+                    Task { @MainActor in found = result.total > 0 ? result : nil }
                 }
             )
         }
@@ -206,6 +224,9 @@ struct EditorScreen: View {
                     Rectangle().fill(.borderSecondary).frame(height: 1)
                 }
                 .transition(chromeTransition(from: .bottom))
+            } else if let found {
+                FindBar(result: found, onStep: { controller.stepFind(back: $0) }, onClose: closeFind)
+                    .transition(chromeTransition(from: .bottom))
             }
         }
         .background(.surfacePrimary)
@@ -214,6 +235,7 @@ struct EditorScreen: View {
         .animation(reduceMotion ? nil : .snappy, value: isDocumentFocused)
         .animation(reduceMotion ? nil : .snappy, value: isHeaderHidden)
         .animation(reduceMotion ? nil : .snappy, value: isTrashed)
+        .animation(reduceMotion ? nil : .snappy, value: found == nil)
         // The system picker runs out of process, so no photo-library permission is asked for.
         .photosPicker(isPresented: $isPickingPhoto, selection: $pickedPhoto, matching: .images)
         .onChange(of: pickedPhoto) { _, item in
@@ -284,6 +306,13 @@ struct EditorScreen: View {
         .modifier(FocusTimer(pageId: page.id, title: page.title, startedAt: $focusStartedAt))
     }
 
+    private func closeFind() {
+        guard found != nil else { return }
+
+        found = nil
+        controller.closeFind()
+    }
+
     /// How the header and the formatting bar come and go. With Reduce Motion on, the fade carries its
     /// own animation because the layout around it jumps, and nothing fades out, since the document
     /// has already taken the space and the two would overlap.
@@ -328,6 +357,7 @@ struct EditorScreen: View {
 
     private func load() async {
         Waiting.started(.openPage)
+        takeFindRequest()
         do {
             assetsURL = try WorkspaceLocation.assetsURL()
         } catch {
@@ -351,6 +381,13 @@ struct EditorScreen: View {
             route.titleFocusPageId = nil
             headerFocus = .title
         }
+    }
+
+    private func takeFindRequest() {
+        guard let request = route.findRequest, request.pageId == pageId else { return }
+
+        wordsToFind = request.words
+        route.findRequest = nil
     }
 
     private func holdWhatCouldNotBeSaved() async {

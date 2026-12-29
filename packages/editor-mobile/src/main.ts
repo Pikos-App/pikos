@@ -15,6 +15,7 @@ import { createDocument, Editor, type EditorOptions } from "@tiptap/core";
 import { bringsPhoto, goToBlankLineAt, showStoredPhoto } from "./addedPhotos";
 import { resolveAssetUrl } from "./assetUrl";
 import { debounce, hasHost, send } from "./bridge";
+import { createPageFind, type PageFind } from "./find";
 import { photoAt, revealCaretOnceDrawn, TappableImage } from "./image";
 import { createInputTimings } from "./inputTimings";
 import { parseHostMessage, PROTOCOL_VERSION } from "./protocol";
@@ -51,6 +52,7 @@ const PLACEHOLDER = "Start writing";
 
 interface Mounted {
   editor: Editor;
+  find: PageFind;
   /** Typing still inside the debounce, which no docChanged has carried yet. */
   hasUnsentChange: () => boolean;
   /** Sends that typing now, so it reaches the host before this evaluation's reply does. */
@@ -169,7 +171,12 @@ function mount(): Mounted {
   window.addEventListener("resize", () => revealCaretWhenCovered(editor));
   window.addEventListener("pagehide", () => sendDocChanged.flush());
 
-  return { editor, flushChange: sendDocChanged.flush, hasUnsentChange: sendDocChanged.isPending };
+  return {
+    editor,
+    find: createPageFind(editor),
+    flushChange: sendDocChanged.flush,
+    hasUnsentChange: sendDocChanged.isPending,
+  };
 }
 
 const placeholderAttributes: NonNullable<EditorOptions["editorProps"]["attributes"]> = ({
@@ -303,7 +310,10 @@ function parseDocument(editor: Editor, doc: string): ReturnType<typeof createDoc
   }
 }
 
-function handleHostMessage({ editor, flushChange, hasUnsentChange }: Mounted, raw: unknown): void {
+function handleHostMessage(
+  { editor, find, flushChange, hasUnsentChange }: Mounted,
+  raw: unknown
+): void {
   const parsed = parseHostMessage(raw);
   if (!parsed.ok) {
     // Logged, not thrown: the JS evaluation context swallows a throw and the host sees only a
@@ -397,6 +407,19 @@ function handleHostMessage({ editor, flushChange, hasUnsentChange }: Mounted, ra
       return;
     case "blur":
       editor.commands.blur();
+      return;
+    case "find": {
+      const { words } = parsed.payload as { words: string };
+      find.openAt(words);
+      return;
+    }
+    case "stepFind": {
+      const { back } = parsed.payload as { back: boolean };
+      find.step(back ? -1 : 1);
+      return;
+    }
+    case "closeFind":
+      find.close();
       return;
     case "flush":
       flushChange();

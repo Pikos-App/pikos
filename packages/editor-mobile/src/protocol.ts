@@ -32,6 +32,14 @@ export const HOST_TO_WEBVIEW = {
     doc: "Release focus and dismiss the keyboard.",
     fields: {},
   },
+  closeFind: {
+    doc: "Take the marks find drew back out of the page.",
+    fields: {},
+  },
+  find: {
+    doc: "Open the page at the words a search found it by: mark every match, bring the first to the middle of the screen and flash it once. `words` is what was searched for; the editor looks for them together, or else for the first of them the page holds, and answers with findResult. It waits for the page's first screen to be drawn.",
+    fields: { words: "string" },
+  },
   flush: {
     doc: "Send typing still inside the docChanged debounce now, before the host stores the body.",
     fields: {},
@@ -84,6 +92,10 @@ export const HOST_TO_WEBVIEW = {
     doc: "Apply the host's colour scheme so the editor matches the app around it.",
     fields: { accent: "string", scheme: "string" },
   },
+  stepFind: {
+    doc: "Go to the next match, or the one before with `back`, round from either end. Answered with findResult.",
+    fields: { back: "boolean" },
+  },
   toggleBlock: {
     doc: "Toggle the block type of the selection — paragraph, heading, bulletList, orderedList, taskList, blockquote or codeBlock. `headingLevel` is read only when nodeType is heading, and ignored otherwise.",
     fields: { headingLevel: "integer", nodeType: "string" },
@@ -99,6 +111,10 @@ export const WEBVIEW_TO_HOST = {
   docChanged: {
     doc: "The document changed. Debounced in the webview. `plainText` is the extracted text for the search index, sent alongside so the host does not have to re-derive it.",
     fields: { doc: "json", pageId: "string", plainText: "string" },
+  },
+  findResult: {
+    doc: "What find has marked: the words it looked for, how many matches the page holds, and which one is current, counted from 1 and 0 when there are none. Sent for each find and stepFind, and when an edit changes the matches.",
+    fields: { current: "integer", total: "integer", words: "string" },
   },
   focusChanged: {
     doc: "The document took or lost the caret. The host can't tell from the keyboard alone: with a hardware keyboard attached, iOS can report the keyboard hidden while the document is still being typed in.",

@@ -52,6 +52,25 @@ public enum DayLabel {
         return "\(spokenDay), \(time)"
     }
 
+    /// When a ticked repeating page is next due: "Back tomorrow, 9:30am", "Back Thu, Dec 17". Mirror of
+    /// `formatComesBack` in `packages/core/src/format/pageDateLabel.ts`.
+    public static func comesBack(
+        _ start: String, today: String, calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        "Back \(dayAndTime(start, today: today, calendar: calendar, locale: locale))"
+    }
+
+    /// A typed date read back by its weekday, so it needn't be worked out: "Fri, Sep 18 · 4:00pm", or
+    /// "Fri, Sep 18" with no time.
+    public static func readBack(
+        _ start: String, calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        let day = short(String(start.prefix(10)), calendar: calendar)
+        guard let time = ClockTime.string(of: start, locale: locale) else { return day }
+
+        return "\(day) · \(time)"
+    }
+
     /// A bare day for listing several at once, in the reader's locale order.
     ///
     /// Never relative: in a list of missed days "Today" would read as a mistake.

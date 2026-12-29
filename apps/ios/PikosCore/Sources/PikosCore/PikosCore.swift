@@ -7850,6 +7850,10 @@ public struct SearchResults: Equatable, Hashable {
      * highlighting. Operators are not among them.
      */
     public var terms: [String]
+    /**
+     * The same words as they were typed, for finding them again in the page a hit opens.
+     */
+    public var searchedText: String
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -7865,11 +7869,15 @@ public struct SearchResults: Equatable, Hashable {
         /**
          * The words the index matched on, split as FTS5 splits them, for
          * highlighting. Operators are not among them.
-         */terms: [String]) {
+         */terms: [String], 
+        /**
+         * The same words as they were typed, for finding them again in the page a hit opens.
+         */searchedText: String) {
         self.hits = hits
         self.completedCount = completedCount
         self.askedForCompleted = askedForCompleted
         self.terms = terms
+        self.searchedText = searchedText
     }
 
     
@@ -7891,7 +7899,8 @@ public struct FfiConverterTypeSearchResults: FfiConverterRustBuffer {
                 hits: FfiConverterSequenceTypeSearchHit.read(from: &buf), 
                 completedCount: FfiConverterUInt32.read(from: &buf), 
                 askedForCompleted: FfiConverterBool.read(from: &buf), 
-                terms: FfiConverterSequenceString.read(from: &buf)
+                terms: FfiConverterSequenceString.read(from: &buf), 
+                searchedText: FfiConverterString.read(from: &buf)
         )
     }
 
@@ -7900,6 +7909,7 @@ public struct FfiConverterTypeSearchResults: FfiConverterRustBuffer {
         FfiConverterUInt32.write(value.completedCount, into: &buf)
         FfiConverterBool.write(value.askedForCompleted, into: &buf)
         FfiConverterSequenceString.write(value.terms, into: &buf)
+        FfiConverterString.write(value.searchedText, into: &buf)
     }
 }
 

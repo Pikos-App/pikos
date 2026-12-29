@@ -1055,6 +1055,8 @@ pub struct SearchResults {
     /// The words the index matched on, split as FTS5 splits them, for
     /// highlighting. Operators are not among them.
     pub terms: Vec<String>,
+    /// The same words as they were typed, for finding them again in the page a hit opens.
+    pub searched_text: String,
 }
 
 impl From<pikos_db::SearchResult> for SearchHit {
@@ -3617,6 +3619,7 @@ async fn search_in(
         query.as_str()
     };
     let terms = pikos_db::fts_tokens(indexed_text);
+    let searched_text = indexed_text.trim().to_owned();
     let (results, completed_count) = if parsed.has_operators {
         let rows = filtered_search(pool, &parsed).await?;
         let completed = rows.iter().filter(|r| r.status != "not_started").count();
@@ -3644,6 +3647,7 @@ async fn search_in(
         completed_count: u32::try_from(completed_count).unwrap_or(u32::MAX),
         asked_for_completed,
         terms,
+        searched_text,
     })
 }
 

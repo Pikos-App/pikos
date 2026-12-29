@@ -173,7 +173,8 @@ struct SearchScreen: View {
             ForEach(results.hits, id: \.pageId) { hit in
                 ResultRow(
                     page: PageFacts(hit), titleTerms: hit.highlightsTitle ? results.terms : [],
-                    detail: hit.detail(terms: results.terms), actions: $actions)
+                    detail: hit.detail(terms: results.terms),
+                    wordsToFind: hit.matchedInBody ? results.searchedText : "", actions: $actions)
             }
 
             if results.hits.isEmpty && results.completedCount == 0 && fullQuery.count >= 2 {
@@ -270,6 +271,8 @@ private struct ResultRow: View {
     let page: PageFacts
     let titleTerms: [String]
     let detail: SearchHit.Detail?
+    /// What to scroll the page to, empty for one its body didn't match.
+    var wordsToFind = ""
     @Binding var actions: PageActionState
 
     private var displayTitle: String { page.title.isEmpty ? String(localized: "Untitled") : page.title }
@@ -289,15 +292,21 @@ private struct ResultRow: View {
             now: WallClockDay.instant(from: now))
     }
 
+    private func open() {
+        if wordsToFind.isEmpty {
+            route.open(page: page.id)
+        } else {
+            route.open(page: page.id, atWords: wordsToFind)
+        }
+    }
+
     private func row(dateTone: RowDateTone) -> some View {
         let titleLine = AnyLayout.titleAndDate(at: typeSize)
         return HStack(alignment: .top, spacing: 0) {
             CompletionToggle(pageTitle: page.title, status: page.pageStatus, priority: PagePriority(stored: page.priority)) { _ in
                 Task { await OccurrenceActions.toggleDone(page, asking: $actions, in: store) }
             }
-            Button {
-                route.open(page: page.id)
-            } label: {
+            Button(action: open) {
                 VStack(alignment: .leading, spacing: 3) {
                     titleLine {
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -335,9 +344,8 @@ private struct ResultRow: View {
         .padding(.leading, 8)
         .contentShape(Rectangle())
         .modifier(
-            SpokenPageRow(page: page, detail: detail?.text, dateTone: dateTone, actions: $actions) {
-                route.open(page: page.id)
-            })
+            SpokenPageRow(
+                page: page, detail: detail?.text, dateTone: dateTone, actions: $actions, onActivate: open))
         .modifier(PageRowSwipe(page: page, actions: $actions))
         .contextMenu { PageActionsMenu(page: page, state: $actions) }
     }
@@ -359,6 +367,7 @@ extension SearchHit {
         let terms: [String]
     }
 
+    var matchedInBody: Bool { matchSource == "content" || matchSource == "both" }
     var highlightsTitle: Bool { matchSource == "title" || matchSource == "both" }
 
     /// The second line, chosen as the desktop chooses it: the subtitle when that
@@ -368,7 +377,7 @@ extension SearchHit {
         if matchSource == "subtitle", let subtitle, !subtitle.isEmpty {
             return Detail(text: SearchHighlight.leadIn(subtitle, terms: terms), terms: terms)
         }
-        if matchSource == "content" || matchSource == "both", !excerpt.isEmpty {
+        if matchedInBody, !excerpt.isEmpty {
             return Detail(text: SearchHighlight.leadIn(excerpt, terms: terms), terms: terms)
         }
         let summary = facts

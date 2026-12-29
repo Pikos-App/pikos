@@ -82,6 +82,8 @@ struct QuickAddSheet: View {
     @State private var manualTags: [String] = []
     @State private var droppedTags: Set<String> = []
     @State private var knownTags: [String] = []
+    /// The picks that came back with a kept draft, until its words are replaced.
+    @State private var heldPicks: Route.QuickAddPicks?
 
     /// `draft`'s line, from a `pikos://quick-add` link or a sheet swiped away, is parsed on
     /// appearance, as if typed. `prefillDate` arrives from a long press on a calendar slot and
@@ -93,6 +95,21 @@ struct QuickAddSheet: View {
         _line = State(initialValue: draft.line)
         _subtitle = State(initialValue: draft.subtitle)
         _document = State(initialValue: draft.document)
+        if let picks = draft.picks {
+            _pickedSchedule = State(initialValue: picks.schedule?.value)
+            _scheduleIsManual = State(initialValue: picks.schedule != nil)
+            _pickedRrule = State(initialValue: picks.rrule?.value)
+            _repeatIsManual = State(initialValue: picks.rrule != nil)
+            _priority = State(initialValue: picks.priority?.value.flatMap(PagePriority.init(rawValue:))?.value)
+            _priorityIsManual = State(initialValue: picks.priority != nil)
+            _folderId = State(initialValue: picks.folderId?.value)
+            _folderIsManual = State(initialValue: picks.folderId != nil)
+            _manualTags = State(initialValue: picks.tags)
+            _droppedTags = State(initialValue: Set(picks.droppedTags))
+            _heldPicks = State(initialValue: picks)
+        }
+        let isLineAlone = draft.subtitle.isEmpty && draft.document == nil
+        selectsLine = !draft.line.isEmpty && draft.picks != nil && isLineAlone
         self.initialDocument = draft.document ?? plainTextToDocument(text: "")
         self.context = context
         if let prefillDate {
@@ -105,6 +122,9 @@ struct QuickAddSheet: View {
     }
 
     private let context: Route.QuickAddContext
+    /// A kept line opens selected, so typing replaces it. Not one with a subtitle or a body, which
+    /// would stay behind under the new words.
+    private let selectsLine: Bool
     /// What the editor loads. The editor owns its body once loaded, so this is read once.
     private let initialDocument: String
 
@@ -162,11 +182,15 @@ struct QuickAddSheet: View {
                 parsedTitle: parsed?.hasAnything == true ? parsed?.title : nil,
                 priority: parsed?.priority,
                 focusOnAppear: true,
+                selectsOnAppear: selectsLine,
                 keyboard: lineKeyboard,
                 onSubmit: { Task { await save() } },
                 onFocusChange: { isLineFocused = $0 }
             )
-            .onChange(of: line) { _, _ in reparse() }
+            .onChange(of: line) { before, after in
+                dropHeldPicks(from: before, to: after)
+                reparse()
+            }
             .padding(.horizontal, 20)
             .padding(.top, 4)
             .padding(.bottom, 8)
@@ -233,6 +257,11 @@ struct QuickAddSheet: View {
                 )
                 store.failure = FailureNotice(doing: "open the page editor", error: error)
             }
+            let isFolderGone = folderId.map { id in !store.fileableFolders.contains { $0.id == id } } ?? false
+            if isFolderGone && !store.isLoading {
+                folderId = nil
+                folderIsManual = false
+            }
             // Applied through `appliedFolderId` so "~work" in the line still wins over the view's folder.
             if !folderIsManual, let preferred = preferredFolderId,
                 store.fileableFolders.contains(where: { $0.id == preferred })
@@ -267,7 +296,47 @@ struct QuickAddSheet: View {
     }
 
     private var draft: Route.QuickAddDraft {
-        isFinished ? .init() : .init(line: line, subtitle: subtitle, document: document)
+        let hasWords = !line.isEmpty || !subtitle.isEmpty || document != nil
+        guard hasWords && !isFinished else { return .init() }
+
+        return .init(line: line, subtitle: subtitle, document: document, picks: picks)
+    }
+
+    private var picks: Route.QuickAddPicks {
+        .init(
+            schedule: scheduleIsManual ? .init(value: pickedSchedule) : nil,
+            rrule: repeatIsManual ? .init(value: pickedRrule) : nil,
+            priority: priorityIsManual ? .init(value: priorityLevel?.stored) : nil,
+            folderId: folderIsManual ? .init(value: folderId) : nil,
+            tags: manualTags, droppedTags: droppedTags.sorted())
+    }
+
+    /// Lets go of the picks that came back with a draft once its words are replaced, since they were
+    /// about the old page. One picked since the sheet opened stays.
+    private func dropHeldPicks(from before: String, to after: String) {
+        let isCleared = after.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let isTypedOver = after.count == 1 && before.count > 2
+        let isReplaced = isCleared || isTypedOver
+        guard let held = heldPicks, isReplaced else { return }
+
+        heldPicks = nil
+        let now = picks
+        if now.schedule == held.schedule {
+            pickedSchedule = nil
+            scheduleIsManual = false
+        }
+        if now.rrule == held.rrule {
+            pickedRrule = nil
+            repeatIsManual = false
+        }
+        if now.priority == held.priority { priorityIsManual = false }
+        if now.folderId == held.folderId && folderIsManual {
+            folderId = preferredFolderId
+            appliedFolderId = preferredFolderId
+            folderIsManual = false
+        }
+        manualTags.removeAll { held.tags.contains($0) }
+        droppedTags.subtract(held.droppedTags)
     }
 
     /// Leaves the router's copy alone: the open sheet is built from it, and a new one would reload
@@ -581,6 +650,9 @@ struct QuickAddSheet: View {
 
     private var whenLabel: String {
         guard let schedule else { return String(localized: "No date") }
+
+        let coversDays = schedule.end.map { $0.prefix(10) > schedule.day } ?? false
+        guard coversDays else { return DayLabel.relative(schedule.day, today: DayLabel.today()) }
 
         return ScheduleLabel(
             iso: schedule.day, end: schedule.end.map { String($0.prefix(10)) }, tone: .quiet, today: Date()

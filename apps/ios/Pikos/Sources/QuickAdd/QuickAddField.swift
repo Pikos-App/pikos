@@ -14,6 +14,7 @@ struct QuickAddField: UIViewRepresentable {
     let parsedTitle: String?
     let priority: Priority?
     let focusOnAppear: Bool
+    var selectsOnAppear = false
     let keyboard: Keyboard
     let onSubmit: () -> Void
     var onFocusChange: (Bool) -> Void = { _ in }
@@ -47,6 +48,7 @@ struct QuickAddField: UIViewRepresentable {
     func makeUIView(context: Context) -> UITextView {
         let view = FocusingTextView()
         view.focusOnWindow = focusOnAppear
+        view.selectsOnFocus = selectsOnAppear
         view.delegate = context.coordinator
         view.font = Coordinator.font
         view.adjustsFontForContentSizeCategory = true
@@ -82,12 +84,14 @@ struct QuickAddField: UIViewRepresentable {
     /// the request is dropped and the sheet opens with no keyboard.
     final class FocusingTextView: UITextView {
         var focusOnWindow = false
+        var selectsOnFocus = false
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
             guard focusOnWindow, window != nil else { return }
             focusOnWindow = false
             becomeFirstResponder()
+            if selectsOnFocus { selectedRange = NSRange(location: 0, length: textStorage.length) }
         }
     }
 

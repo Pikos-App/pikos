@@ -1,3 +1,4 @@
+import { docMatches, wordsToFind } from "@pikos/editor-schema/find";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
@@ -10,7 +11,6 @@ import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 
 import { useFindDecorations } from "../hooks/useFindDecorations";
-import { docMatches, wordsToFind } from "../utils/findDecorations";
 import { registerFindCommands } from "../utils/pageMenu";
 
 interface FindContentPopoverProps {

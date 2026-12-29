@@ -1455,3 +1455,75 @@ test("a pasted link isn't stored as underlined, and a writer's own underline is"
   await expect(page.locator(".ProseMirror a")).toHaveText("site");
   await expect(page.locator(".ProseMirror u")).toHaveText("mine");
 });
+
+test.describe("a page opened from a search", () => {
+  function docOfLines(lines: string[]): string {
+    return JSON.stringify({
+      content: lines.map((text) => ({ content: [{ text, type: "text" }], type: "paragraph" })),
+      type: "doc",
+    });
+  }
+
+  const LONG_PAGE = Array.from({ length: 200 }, (_, i) =>
+    i === 120 || i === 160 ? `The coupon on line ${i}` : `Line ${i}`
+  );
+
+  async function lastResult(page: Page) {
+    return (await messagesOfType(page, "findResult")).at(-1)?.payload;
+  }
+
+  test("is scrolled to the first match, which flashes, and steps round the rest", async ({
+    page,
+  }) => {
+    await sendToEditor(page, "load", { doc: docOfLines(LONG_PAGE), pageId: "p1" });
+    await sendToEditor(page, "find", { words: "coupon" });
+
+    await expect.poll(() => lastResult(page)).toEqual({ current: 1, total: 2, words: "coupon" });
+    const active = page.locator(".find-match-active");
+    await expect(active).toBeInViewport();
+    await expect(active).toHaveClass(/find-match-flash/);
+    await expect(page.locator("p", { has: active })).toHaveText("The coupon on line 120");
+
+    await sendToEditor(page, "stepFind", { back: false });
+    expect(await lastResult(page)).toEqual({ current: 2, total: 2, words: "coupon" });
+    await expect(active).toBeInViewport();
+    await expect(active).not.toHaveClass(/find-match-flash/);
+
+    await sendToEditor(page, "stepFind", { back: false });
+    expect(await lastResult(page)).toEqual({ current: 1, total: 2, words: "coupon" });
+    await sendToEditor(page, "stepFind", { back: true });
+    expect(await lastResult(page)).toEqual({ current: 2, total: 2, words: "coupon" });
+  });
+
+  test("looks for the first word it holds when the words are apart", async ({ page }) => {
+    await sendToEditor(page, "load", { doc: docOfLines(["Buy milk", "At home"]), pageId: "p1" });
+    await sendToEditor(page, "find", { words: "parcel home" });
+
+    await expect.poll(() => lastResult(page)).toEqual({ current: 1, total: 1, words: "home" });
+  });
+
+  test("counts again as the page changes, and is left as it was when find closes", async ({
+    page,
+  }) => {
+    await sendToEditor(page, "load", { doc: docOfLines(["a fox"]), pageId: "p1" });
+    const plain = await page.locator(".ProseMirror").innerHTML();
+    await sendToEditor(page, "find", { words: "fox" });
+    await expect.poll(() => lastResult(page)).toMatchObject({ total: 1 });
+
+    await sendToEditor(page, "reload", {
+      changesSeen: 0,
+      doc: docOfLines(["a fox", "another fox"]),
+      pageId: "p1",
+    });
+    expect(await lastResult(page)).toMatchObject({ current: 1, total: 2 });
+
+    await sendToEditor(page, "reload", {
+      changesSeen: 0,
+      doc: docOfLines(["a fox"]),
+      pageId: "p1",
+    });
+    await sendToEditor(page, "closeFind", {});
+    expect(await page.locator(".ProseMirror").innerHTML()).toBe(plain);
+    expect(await messagesOfType(page, "docChanged")).toEqual([]);
+  });
+});

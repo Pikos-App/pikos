@@ -191,9 +191,16 @@ final class EditorControllerTests: XCTestCase {
         controller.blur()
         controller.insertImage(assetPath: "assets/a.png")
         controller.setLink("https://example.com")
+        controller.find("coupon")
+        controller.stepFind(back: true)
+        controller.closeFind()
 
         XCTAssertEqual(
-            sink.types, ["toggleMark", "toggleBlock", "focus", "blur", "insertImage", "setLink"])
+            sink.types,
+            [
+                "toggleMark", "toggleBlock", "focus", "blur", "insertImage", "setLink", "find", "stepFind",
+                "closeFind",
+            ])
     }
 
     func testAFlushWaitsForAnEditorThatHasLoaded() async {

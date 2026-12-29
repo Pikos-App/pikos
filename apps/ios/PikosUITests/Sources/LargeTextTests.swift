@@ -450,4 +450,26 @@ final class LargeTextTests: PikosUITestCase {
         app.launchArguments += Self.largestText
         app.launch()
     }
+
+    // qa: IOS-258
+    func testAtTheLargestTextTheFindBarFitsUnderThePage() {
+        launch(with: ["Trip notes today // Bring the coupon"], arguments: Self.largestText)
+        app.buttons["Search"].firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.exists(within: Self.timeout))
+        field.typeText("coupon")
+        let result = app.buttons["Trip notes"].firstMatch
+        XCTAssertTrue(result.exists(within: Self.timeout))
+        result.tap()
+
+        let found = app.descendants(matching: .any)["Found “coupon”"].firstMatch
+        XCTAssertTrue(found.exists(within: Self.timeout))
+        let screen = app.windows.firstMatch.frame
+        XCTAssertTrue(screen.contains(found.frame), "the words and their count are whole")
+        for label in ["Previous match", "Next match", "Close find"] {
+            let button = app.buttons[label].firstMatch
+            XCTAssertTrue(screen.contains(button.frame), label)
+            XCTAssertGreaterThanOrEqual(button.frame.minY, found.frame.maxY - 1, "\(label) is clear of the words")
+        }
+    }
 }

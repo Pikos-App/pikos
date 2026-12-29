@@ -10,6 +10,9 @@
   --pikos-inset: #eae9e6;
   --pikos-check: #d5d4d0;
   --pikos-selection: rgba(45, 212, 168, 0.1);
+  --pikos-find: rgba(217, 165, 20, 0.3);
+  --pikos-find-active: rgba(217, 165, 20, 0.55);
+  --pikos-find-edge: rgba(217, 165, 20, 0.7);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -22,6 +25,9 @@
     --pikos-inset: #0f0f0d;
     --pikos-check: #7a7975;
     --pikos-selection: rgba(45, 212, 168, 0.12);
+    --pikos-find: rgba(217, 165, 20, 0.3);
+    --pikos-find-active: rgba(217, 165, 20, 0.55);
+    --pikos-find-edge: rgba(217, 165, 20, 0.7);
   }
 }
 
@@ -34,6 +40,9 @@
   --pikos-inset: #0f0f0d;
   --pikos-check: #7a7975;
   --pikos-selection: rgba(45, 212, 168, 0.12);
+  --pikos-find: rgba(217, 165, 20, 0.3);
+  --pikos-find-active: rgba(217, 165, 20, 0.55);
+  --pikos-find-edge: rgba(217, 165, 20, 0.7);
 }
 
 @media (prefers-contrast: more) {
@@ -84,6 +93,36 @@ body {
 
 ::selection {
   background: var(--pikos-selection);
+}
+
+/* The desktop's marks (find-match in its editor.css). The margin keeps a match stepped to off the
+   screen's edge. */
+.find-match {
+  border-radius: 3px;
+  background: var(--pikos-find);
+  scroll-margin: 4em;
+}
+
+.find-match-active {
+  background: var(--pikos-find-active);
+  box-shadow: 0 0 0 1px var(--pikos-find-edge);
+}
+
+@keyframes find-flash {
+  from {
+    background: var(--pikos-find-edge);
+    box-shadow: 0 0 0 4px var(--pikos-find);
+  }
+}
+
+.find-match-flash {
+  animation: find-flash 320ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .find-match-flash {
+    animation: none;
+  }
 }
 
 #editor {

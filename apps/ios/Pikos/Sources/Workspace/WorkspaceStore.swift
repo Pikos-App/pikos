@@ -556,6 +556,7 @@ public final class WorkspaceStore {
             let loaded = try await load(scope, generation: generation)
             if loaded != sections { noteRowChange() }
             sections = loaded
+            comingBack = nil
             isNewList = false
             try await refreshAroundTheList(workspace)
             Waiting.ended(.openPikos)
@@ -1966,19 +1967,56 @@ public final class WorkspaceStore {
         }
     }
 
-    /// A repeating page's tick, shown on Today once its date is written, since that date leaves Today
-    /// as a plain page does. Elsewhere the row stays for its next date, and a tick would only undo itself.
-    private func showDateDone(pageId: String) async {
-        let isOnToday = scope == .today && pages.contains { $0.id == pageId }
-        guard isOnToday else { return }
+    /// A ticked repeating page whose row is on its way out of the list, and when it is next due.
+    struct ComingBack: Equatable {
+        let pageId: String
+        let label: String
+    }
 
+    private(set) var comingBack: ComingBack?
+
+    /// A repeating page's tick, shown once its date is written where that date leaves the list as a
+    /// plain page does, with when it is back. On Upcoming that is a page whose next date is past the
+    /// days shown. A row that stays for its next date gets no tick, which would only undo itself.
+    private func showDateDone(pageId: String) async {
+        guard let workspace, pages.contains(where: { $0.id == pageId }) else { return }
+        do {
+            guard try await leavesTheList(pageId, workspace) else { return }
+
+            let today = DayLabel.today()
+            let next = try await nextDate(of: pageId, workspace)
+            // An overdue page can still be due today, and its row stays.
+            if let next, String(next.prefix(10)) > today {
+                comingBack = ComingBack(pageId: pageId, label: DayLabel.comesBack(next, today: today))
+            }
+        } catch {
+            // The date is done; only its row's word on when it is back is missing.
+            logQuietly("read when the page comes back", error, id: pageId)
+        }
         showStatus("done", of: pageId)
         await holdTick()
         await readCompleted()
     }
 
-    /// Tells VoiceOver where a ticked repeating page went, since its row stays and only its date
-    /// changes. Worded as the Mac's announcement is.
+    private func leavesTheList(_ pageId: String, _ workspace: Workspace) async throws -> Bool {
+        switch scope {
+        case .today: return true
+        case .upcoming:
+            let days = try await workspace.listUpcoming()
+            return !days.contains { day in day.pages.contains { $0.id == pageId } }
+        case .inbox, .folder: return false
+        }
+    }
+
+    /// Nil once a repeating page has no date left.
+    private func nextDate(of pageId: String, _ workspace: Workspace) async throws -> String? {
+        let page = try await workspace.getPage(id: pageId)
+        let isSeriesOpen = page.isRecurring && !page.pageStatus.isClosed
+
+        return isSeriesOpen ? page.scheduledStart : nil
+    }
+
+    /// Tells VoiceOver where a ticked repeating page went, in the words its row shows as it leaves.
     private func sayWhenItComesBack(pageId: String) async {
         guard let workspace else { return }
         do {
@@ -1987,7 +2025,7 @@ public final class WorkspaceStore {
 
             let next = page.pageStatus.isClosed ? nil : page.scheduledStart
             let spoken =
-                next.map { String(localized: "Done. Next: \(DayLabel.short(String($0.prefix(10))))") }
+                next.map { String(localized: "Done. \(DayLabel.comesBack($0, today: DayLabel.today()))") }
                 ?? String(localized: "Done")
             FeedbackRecord.note(spoken, in: .spoken)
             AccessibilityNotification.Announcement(spoken).post()

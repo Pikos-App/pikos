@@ -58,6 +58,24 @@ final class Route {
         var subtitle = ""
         /// The editor's Tiptap JSON, nil until something is written in it.
         var document: String?
+        /// Nil in a draft kept by a version that didn't keep them.
+        var picks: QuickAddPicks?
+    }
+
+    /// The chips set by hand, each nil when it was left to the words.
+    struct QuickAddPicks: Codable, Equatable {
+        /// A pick, whose nil value is the chip's own "none".
+        struct Pick<Value: Codable & Equatable & Sendable>: Codable, Equatable {
+            var value: Value?
+        }
+
+        var schedule: Pick<PageSchedule>?
+        var rrule: Pick<String>?
+        /// As `PagePriority` stores it.
+        var priority: Pick<Int64>?
+        var folderId: Pick<String>?
+        var tags: [String] = []
+        var droppedTags: [String] = []
     }
 
     /// The view quick add was opened from, which a line that says nothing else lands in, so the page
@@ -142,6 +160,14 @@ final class Route {
 
     /// The page a `?focus=1` link opened, whose timer starts when its editor appears.
     var focusPageId: String?
+
+    struct FindRequest {
+        let pageId: String
+        let words: String
+    }
+
+    /// The words an opening page is to be scrolled to, which its screen takes.
+    var findRequest: FindRequest?
 
     /// The blank page just made from the home screen, whose title takes the keyboard when its editor
     /// has loaded.
@@ -263,6 +289,12 @@ final class Route {
 
     func open(page id: String) {
         path.append(.page(id))
+    }
+
+    /// Open a page a search found by its body, at the words searched for.
+    func open(page id: String, atWords words: String) {
+        findRequest = FindRequest(pageId: id, words: words)
+        open(page: id)
     }
 
     func openReminderSettings() {

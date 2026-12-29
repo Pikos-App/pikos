@@ -123,6 +123,9 @@ struct PageRow: View {
     let dateTone: RowDateTone
     /// Makes the date a menu of days to send the page to. Nil in select mode, where a tap selects.
     var dateActions: Binding<PageActionState>? = nil
+    /// When a ticked repeating page is next due, in place of its date. Handed in rather than read
+    /// from the store, so the row keeps it while it fades out.
+    var comesBack: String? = nil
 
     @Environment(SettingsStore.self) private var settings
     @Environment(WorkspaceStore.self) private var store
@@ -147,7 +150,14 @@ struct PageRow: View {
                 if !stacksDate {
                     Spacer(minLength: 4)
                 }
-                if let scheduled = page.scheduledStart {
+                if let comesBack {
+                    Text(comesBack)
+                        .font(.pkUISm)
+                        .foregroundStyle(.textTertiary)
+                        .lineLimit(stacksDate ? nil : 1)
+                        .fixedSize(horizontal: !stacksDate, vertical: true)
+                        .onAppear { FeedbackRecord.note(comesBack, in: .moved) }
+                } else if let scheduled = page.scheduledStart {
                     let label = ScheduleLabel(iso: scheduled, end: page.scheduledEnd, tone: dateTone, today: route.today)
                     if let dateActions, !page.scheduleLocked {
                         Menu {

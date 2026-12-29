@@ -1,7 +1,7 @@
 import PikosSupport
 
 /// When a page is, as the workspace stores it: a day or a wall-clock start, and an end if it has one.
-struct PageSchedule: Equatable {
+struct PageSchedule: Codable, Equatable {
     var start: String
     var end: String?
 

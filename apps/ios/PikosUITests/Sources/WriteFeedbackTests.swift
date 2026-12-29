@@ -68,8 +68,26 @@ final class WriteFeedbackTests: PikosUITestCase {
         row(titled: "Stretch").buttons["Mark as done"].firstMatch.tap()
         wait(until: { !self.spokenFeedback().isEmpty })
 
+        XCTAssertEqual(spokenFeedback(), ["Done. Back tomorrow"])
+        XCTAssertTrue(movedFeedback().contains("Back tomorrow"), "and its row says so as it leaves")
+    }
+
+    // qa: IOS-254
+    func testARepeatingPageThatLeavesUpcomingSaysWhenItIsBack() throws {
         let tomorrow = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 1, to: Date()))
-        let label = tomorrow.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-        XCTAssertEqual(spokenFeedback(), ["Done. Next: \(label)"])
+        let weekday = tomorrow.formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "en_US")))
+        launch(with: ["Water the ferns every \(weekday)", "Stretch every day"])
+        showView("Upcoming")
+        assertRowExists("Water the ferns")
+
+        row(titled: "Stretch").buttons["Mark as done"].firstMatch.tap()
+        wait(until: { self.spokenFeedback() == ["Done. Back tomorrow"] })
+        XCTAssertFalse(movedFeedback().contains("Back tomorrow"), "a row that stays only takes its next date")
+
+        row(titled: "Water the ferns").buttons["Mark as done"].firstMatch.tap()
+        let next = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 8, to: Date()))
+        let label = "Back \(next.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))"
+        wait(until: { self.movedFeedback().contains(label) })
+        XCTAssertTrue(row(titled: "Water the ferns").isGone(within: Self.timeout), "it is out of the days shown")
     }
 }

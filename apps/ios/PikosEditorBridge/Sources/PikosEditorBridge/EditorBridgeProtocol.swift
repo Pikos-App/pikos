@@ -26,6 +26,24 @@ public enum EditorBridge {
         public init() {}
     }
 
+    /// Take the marks find drew back out of the page.
+    public struct OutgoingCloseFindPayload: Codable, Equatable {
+        public init() {}
+    }
+
+    /// Open the page at the words a search found it by: mark every match, bring the
+    /// first to the middle of the screen and flash it once. `words` is what was
+    /// searched for; the editor looks for them together, or else for the first of
+    /// them the page holds, and answers with findResult. It waits for the page's
+    /// first screen to be drawn.
+    public struct OutgoingFindPayload: Codable, Equatable {
+        public let words: String
+
+        public init(words: String) {
+            self.words = words
+        }
+    }
+
     /// Send typing still inside the docChanged debounce now, before the host stores
     /// the body.
     public struct OutgoingFlushPayload: Codable, Equatable {
@@ -172,6 +190,16 @@ public enum EditorBridge {
         }
     }
 
+    /// Go to the next match, or the one before with `back`, round from either end.
+    /// Answered with findResult.
+    public struct OutgoingStepFindPayload: Codable, Equatable {
+        public let back: Bool
+
+        public init(back: Bool) {
+            self.back = back
+        }
+    }
+
     /// Toggle the block type of the selection — paragraph, heading, bulletList,
     /// orderedList, taskList, blockquote or codeBlock. `headingLevel` is read only
     /// when nodeType is heading, and ignored otherwise.
@@ -201,6 +229,8 @@ public enum EditorBridge {
     /// Encodes to `{ "v": 1, "type": "...", "payload": { ... } }`.
     public enum Outgoing {
         case blur(OutgoingBlurPayload)
+        case closeFind(OutgoingCloseFindPayload)
+        case find(OutgoingFindPayload)
         case flush(OutgoingFlushPayload)
         case focus(OutgoingFocusPayload)
         case indent(OutgoingIndentPayload)
@@ -214,12 +244,15 @@ public enum EditorBridge {
         case setLink(OutgoingSetLinkPayload)
         case setTextSize(OutgoingSetTextSizePayload)
         case setTheme(OutgoingSetThemePayload)
+        case stepFind(OutgoingStepFindPayload)
         case toggleBlock(OutgoingToggleBlockPayload)
         case toggleMark(OutgoingToggleMarkPayload)
 
         var messageType: String {
             switch self {
             case .blur: return "blur"
+            case .closeFind: return "closeFind"
+            case .find: return "find"
             case .flush: return "flush"
             case .focus: return "focus"
             case .indent: return "indent"
@@ -233,6 +266,7 @@ public enum EditorBridge {
             case .setLink: return "setLink"
             case .setTextSize: return "setTextSize"
             case .setTheme: return "setTheme"
+            case .stepFind: return "stepFind"
             case .toggleBlock: return "toggleBlock"
             case .toggleMark: return "toggleMark"
             }
@@ -248,6 +282,8 @@ public enum EditorBridge {
             let payloadData: Data
             switch self {
             case .blur(let p): payloadData = try encoder.encode(p)
+            case .closeFind(let p): payloadData = try encoder.encode(p)
+            case .find(let p): payloadData = try encoder.encode(p)
             case .flush(let p): payloadData = try encoder.encode(p)
             case .focus(let p): payloadData = try encoder.encode(p)
             case .indent(let p): payloadData = try encoder.encode(p)
@@ -261,6 +297,7 @@ public enum EditorBridge {
             case .setLink(let p): payloadData = try encoder.encode(p)
             case .setTextSize(let p): payloadData = try encoder.encode(p)
             case .setTheme(let p): payloadData = try encoder.encode(p)
+            case .stepFind(let p): payloadData = try encoder.encode(p)
             case .toggleBlock(let p): payloadData = try encoder.encode(p)
             case .toggleMark(let p): payloadData = try encoder.encode(p)
             }
@@ -285,6 +322,21 @@ public enum EditorBridge {
             self.doc = doc
             self.pageId = pageId
             self.plainText = plainText
+        }
+    }
+
+    /// What find has marked: the words it looked for, how many matches the page
+    /// holds, and which one is current, counted from 1 and 0 when there are none.
+    /// Sent for each find and stepFind, and when an edit changes the matches.
+    public struct IncomingFindResultPayload: Codable, Equatable {
+        public let current: Int
+        public let total: Int
+        public let words: String
+
+        public init(current: Int, total: Int, words: String) {
+            self.current = current
+            self.total = total
+            self.words = words
         }
     }
 
@@ -435,6 +487,7 @@ public enum EditorBridge {
     /// A message the editor sends to the host.
     public enum Incoming: Decodable {
         case docChanged(IncomingDocChangedPayload)
+        case findResult(IncomingFindResultPayload)
         case focusChanged(IncomingFocusChangedPayload)
         case heightChanged(IncomingHeightChangedPayload)
         case imageTapped(IncomingImageTappedPayload)
@@ -470,6 +523,8 @@ public enum EditorBridge {
             switch type {
             case "docChanged":
                 self = .docChanged(try container.decode(IncomingDocChangedPayload.self, forKey: .payload))
+            case "findResult":
+                self = .findResult(try container.decode(IncomingFindResultPayload.self, forKey: .payload))
             case "focusChanged":
                 self = .focusChanged(try container.decode(IncomingFocusChangedPayload.self, forKey: .payload))
             case "heightChanged":

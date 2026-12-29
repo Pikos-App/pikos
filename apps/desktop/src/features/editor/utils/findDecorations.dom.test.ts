@@ -1,8 +1,13 @@
+import {
+  createFindPlugin,
+  type FindParams,
+  WHOLE_DOC,
+  wordsToFind,
+} from "@pikos/editor-schema/find";
 import { Editor } from "@tiptap/core";
 import { describe, expect, it, vi } from "vitest";
 
 import { editorExtensions } from "../components/EditorPane";
-import { createFindPlugin, type FindParams, WHOLE_DOC, wordsToFind } from "./findDecorations";
 
 const BLOCK_TEXTS = ["fox 0", "fox 1", "fox 2", "fox 3", "fox 4"];
 

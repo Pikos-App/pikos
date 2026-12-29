@@ -1,6 +1,3 @@
-import type { Editor } from "@tiptap/core";
-import { type RefObject, useEffect, useRef } from "react";
-
 import {
   createFindPlugin,
   decoratedRange,
@@ -9,7 +6,9 @@ import {
   findPluginKey,
   viewportRange,
   WHOLE_DOC,
-} from "../utils/findDecorations";
+} from "@pikos/editor-schema/find";
+import type { Editor } from "@tiptap/core";
+import { type RefObject, useEffect, useRef } from "react";
 
 /**
  * Registers Find's plugin and returns what redraws its matches for a query; while Find is open the
@@ -44,13 +43,16 @@ export function useFindDecorations(
       const { query, range } = paramsRef.current;
       if (!query || editor.isDestroyed) return;
 
-      const viewport = viewportRange(editor.view, el);
+      const viewport = viewportRange(editor.view, el.getBoundingClientRect());
       if (!viewport) return;
 
       const isDecorated = viewport.from >= range.from && viewport.to <= range.to;
       if (isDecorated) return;
 
-      paramsRef.current = { ...paramsRef.current, range: decoratedRange(editor.view, el) };
+      paramsRef.current = {
+        ...paramsRef.current,
+        range: decoratedRange(editor.view, el.getBoundingClientRect()),
+      };
       editor.view.dispatch(editor.state.tr);
     };
     const onScroll = () => {
@@ -71,7 +73,7 @@ export function useFindDecorations(
       activeIndex,
       flash,
       query,
-      range: decoratedRange(editor.view, scroller.current, active),
+      range: decoratedRange(editor.view, scroller.current?.getBoundingClientRect() ?? null, active),
     };
     editor.view.dispatch(editor.state.tr);
   };

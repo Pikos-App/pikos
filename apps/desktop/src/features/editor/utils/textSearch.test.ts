@@ -1,8 +1,8 @@
+import { findDocMatches } from "@pikos/editor-schema/find";
 import { Editor, type JSONContent } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
 
 import { editorExtensions } from "../components/EditorPane";
-import { findDocMatches } from "./textSearch";
 
 function docOf(...content: JSONContent[]) {
   return new Editor({ content: { content, type: "doc" }, extensions: editorExtensions }).state.doc;

@@ -1,6 +1,5 @@
+import { readTextblock } from "@pikos/editor-schema/find";
 import type { Node } from "@tiptap/pm/model";
-
-import { readTextblock } from "./textblocks";
 
 const WORDS_PER_MINUTE = 238;
 

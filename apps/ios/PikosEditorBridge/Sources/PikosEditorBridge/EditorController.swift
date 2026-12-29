@@ -88,6 +88,20 @@ public final class EditorController {
         await sink.deliverAndWait(.flush(.init()))
     }
 
+    /// Mark the words a search found the page by, scrolled to the first. What was marked comes back
+    /// through `EditorWebView.onFindResult`, as it does after `stepFind`.
+    public func find(_ words: String) {
+        send(.find(.init(words: words)))
+    }
+
+    public func stepFind(back: Bool) {
+        send(.stepFind(.init(back: back)))
+    }
+
+    public func closeFind() {
+        send(.closeFind(.init()))
+    }
+
     /// Insert an image the app has already written into the workspace.
     ///
     /// Takes the stored asset path, not a URL, which would only work on the device that made it.

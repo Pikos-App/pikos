@@ -9,6 +9,12 @@ export interface PosRange {
   to: number;
 }
 
+/** In CSS pixels from the top of the window. */
+export interface VerticalSpan {
+  top: number;
+  bottom: number;
+}
+
 /**
  * Only matches inside `range` are decorated, plus the active one wherever it is: decorating every
  * match of a common word on a long page took seconds per letter.
@@ -71,10 +77,10 @@ function textblockAt(view: EditorView, y: number): Element | null {
   return el === view.dom ? null : el;
 }
 
-export function viewportRange(view: EditorView, scroller: HTMLElement | null): PosRange | null {
-  if (!scroller) return null;
+/** The document on screen, where `box` is the part of the window it scrolls in. */
+export function viewportRange(view: EditorView, box: VerticalSpan | null): PosRange | null {
+  if (!box) return null;
 
-  const box = scroller.getBoundingClientRect();
   const contentBottom = view.dom.getBoundingClientRect().bottom;
   const top = textblockAt(view, box.top);
   const bottom = textblockAt(view, Math.min(box.bottom, contentBottom - 1));
@@ -86,10 +92,10 @@ export function viewportRange(view: EditorView, scroller: HTMLElement | null): P
 /** The viewport plus a margin, or a viewport's span around `target` when it is off screen. */
 export function decoratedRange(
   view: EditorView,
-  scroller: HTMLElement | null,
+  box: VerticalSpan | null,
   target?: number
 ): PosRange {
-  const viewport = viewportRange(view, scroller);
+  const viewport = viewportRange(view, box);
   if (!viewport) return WHOLE_DOC;
 
   const span = viewport.to - viewport.from;

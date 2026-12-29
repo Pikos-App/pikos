@@ -211,4 +211,26 @@ final class DateTests: PikosUITestCase {
         let day = Calendar.current.date(byAdding: .day, value: daysFromToday, to: Date()) ?? Date()
         return formatter.string(from: day)
     }
+
+    // qa: IOS-255
+    func testATypedDateIsReadBackBeforeReturnAndWordsThatAreNoDateLeaveNoneBehind() throws {
+        launch(with: ["Pay the rent today"])
+        openPage("Pay the rent")
+        app.buttons["When: Today"].firstMatch.tap()
+        let line = textInput("Type a date")
+        XCTAssertTrue(line.exists(within: 5))
+        line.tap()
+        line.typeText("tomorrow 4pm")
+        let readBack = app.staticTexts["Tomorrow, 4:00pm"].firstMatch
+        XCTAssertTrue(readBack.exists(within: 5), "the line says what it reads, ahead of Return")
+        XCTAssertEqual(scheduledStart(titled: "Pay the rent"), storedDay(0), "and nothing is saved yet")
+
+        line.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + "zzz")
+        XCTAssertTrue(app.staticTexts["No date in that yet"].exists(within: 5))
+        XCTAssertFalse(readBack.exists)
+        app.buttons["Done"].firstMatch.tap()
+
+        XCTAssertTrue(app.buttons["When: Today"].exists(within: 5))
+        XCTAssertEqual(scheduledStart(titled: "Pay the rent"), storedDay(0), "the date it had is kept")
+    }
 }

@@ -136,4 +136,21 @@ extension DayLabelTests {
         XCTAssertTrue(later.contains("17"), "should name the day of the month, got \(later)")
         XCTAssertFalse(later.contains(":"), "a day with no time names no time, got \(later)")
     }
+
+    func testATickedRepeatSaysTheDayItIsBackAndItsTimeWhenItHasOne() {
+        let us = Locale(identifier: "en_US")
+        XCTAssertEqual(
+            DayLabel.comesBack("2026-12-15T09:30:00", today: "2026-12-14", calendar: gregorian, locale: us),
+            "Back tomorrow, 9:30am")
+        XCTAssertEqual(
+            DayLabel.comesBack("2026-12-17", today: "2026-12-14", calendar: gregorian),
+            "Back \(DayLabel.short("2026-12-17", calendar: gregorian))")
+    }
+
+    func testATypedDateIsReadBackByItsWeekdayEvenWhenItIsToday() {
+        let us = Locale(identifier: "en_US")
+        let day = DayLabel.short("2026-12-14", calendar: gregorian)
+        XCTAssertEqual(DayLabel.readBack("2026-12-14T16:00:00", calendar: gregorian, locale: us), "\(day) · 4:00pm")
+        XCTAssertEqual(DayLabel.readBack("2026-12-14", calendar: gregorian), day)
+    }
 }

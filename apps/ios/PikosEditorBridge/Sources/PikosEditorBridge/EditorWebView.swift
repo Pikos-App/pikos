@@ -64,6 +64,9 @@ public struct EditorWebView: UIViewRepresentable {
     /// showed that body.
     public var onReloadAnswered: (_ pageId: String, _ applied: Bool) -> Void
 
+    /// Fired with what `EditorController.find` marked, and as stepping or an edit changes it.
+    public var onFindResult: (EditorBridge.IncomingFindResultPayload) -> Void
+
     /// Called when a new editor is ready in place of one iOS ended, for the body it should load.
     /// `documentJSON` can be older than what was on screen.
     public var onRestarted: () -> String
@@ -87,7 +90,8 @@ public struct EditorWebView: UIViewRepresentable {
         onPhotoAdded: @escaping (String, Data) -> Void,
         onReady: @escaping (TimeInterval) -> Void = { _ in },
         onInputTiming: @escaping (Int, Double, Double) -> Void = { _, _, _ in },
-        onReloadAnswered: @escaping (String, Bool) -> Void = { _, _ in }
+        onReloadAnswered: @escaping (String, Bool) -> Void = { _, _ in },
+        onFindResult: @escaping (EditorBridge.IncomingFindResultPayload) -> Void = { _ in }
     ) {
         self.pageId = pageId
         self.documentJSON = documentJSON
@@ -107,6 +111,7 @@ public struct EditorWebView: UIViewRepresentable {
         self.onReady = onReady
         self.onInputTiming = onInputTiming
         self.onReloadAnswered = onReloadAnswered
+        self.onFindResult = onFindResult
         self.onRestarted = onRestarted
     }
 
@@ -442,6 +447,9 @@ public struct EditorWebView: UIViewRepresentable {
 
             case .reloadResult(let payload):
                 parent.onReloadAnswered(payload.pageId, payload.applied)
+
+            case .findResult(let payload):
+                parent.onFindResult(payload)
 
             case .heightChanged:
                 // Ignored: this host lets the webview scroll itself rather than sizing it inline.

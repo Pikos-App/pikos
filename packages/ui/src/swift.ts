@@ -109,13 +109,15 @@ function nativeSemanticTokens(): TokenDefinition[] {
     if (!group) throw new Error(`tokens.ts has no semantic group named ${title}`);
     return [...group.tokens];
   });
-  const named = NATIVE_TOKENS.map((name) => {
-    const token = SEMANTIC_GROUPS.flatMap((g) => g.tokens).find((t) => t.name === name);
-    if (!token) throw new Error(`tokens.ts has no semantic token named ${name}`);
-    return token;
-  });
+  const named = NATIVE_TOKENS.map(semanticToken);
 
   return [...grouped, ...named];
+}
+
+function semanticToken(name: string): TokenDefinition {
+  const token = SEMANTIC_GROUPS.flatMap((g) => g.tokens).find((t) => t.name === name);
+  if (!token) throw new Error(`tokens.ts has no semantic token named ${name}`);
+  return token;
 }
 
 function primitiveGroup(prefix: string): readonly TokenDefinition[] {
@@ -265,12 +267,14 @@ const EDITOR_VARIABLES = [
   ["--pikos-inset", "surface-inset"],
   ["--pikos-check", "border-control"],
   ["--pikos-selection", "surface-selected"],
+  ["--pikos-find", "surface-find-match"],
+  ["--pikos-find-active", "surface-find-match-active"],
+  ["--pikos-find-edge", "border-find-match-active"],
 ] as const;
 
 export function renderEditorCssBlock(): string {
   const variables = EDITOR_VARIABLES.map(([name, token]) => {
-    const definition = nativeSemanticTokens().find((t) => t.name === token);
-    if (!definition) throw new Error(`No native token ${token}`);
+    const definition = semanticToken(token);
     return { contrast: contrastPair(definition), name, standard: colorPair(definition) };
   });
   const contrasted = variables.flatMap((v) =>

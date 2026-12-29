@@ -132,4 +132,64 @@ final class SearchTests: PikosUITestCase {
             app.buttons["Trip notes"].exists(within: Self.timeout),
             "the page just opened is offered with the field still empty")
     }
+
+    // qa: IOS-253:2
+    func testAPageFoundByItsBodyOpensAtTheWordsAndStepsToTheNext() {
+        launch(with: ["Trip notes today", "Coupon rules today"])
+        openPage("Trip notes")
+        tapIntoBody()
+        app.typeText("Bring the coupon" + String(repeating: "\n", count: 40) + "Post the coupon")
+        wait(until: { self.storedBody(titled: "Trip notes")?.contains("Post the coupon") == true })
+        app.navigationBars.buttons.firstMatch.tap()
+
+        app.buttons["Search"].firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.exists(within: Self.timeout))
+        field.typeText("post the coupon")
+        let result = app.buttons["Trip notes"].firstMatch
+        XCTAssertTrue(result.exists(within: Self.timeout))
+        result.tap()
+
+        let found = app.descendants(matching: .any)["Found “post the coupon”"].firstMatch
+        XCTAssertTrue(found.exists(within: Self.timeout), "the page opens with the searched words in its find bar")
+        XCTAssertEqual(found.value as? String, "1 of 1")
+        XCTAssertTrue(app.buttons["Hide keyboard"].isGone(within: 5), "without the keyboard")
+        let body = app.webViews.firstMatch
+        // Marks split a line's text where they start.
+        let last = body.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Post the'")).firstMatch
+        XCTAssertTrue(last.exists(within: 5))
+        XCTAssertTrue(body.frame.contains(last.frame), "scrolled to them")
+
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(field.exists(within: Self.timeout))
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 15) + "coupon")
+        XCTAssertTrue(app.buttons["Coupon rules"].exists(within: Self.timeout))
+        result.tap()
+        let coupon = app.descendants(matching: .any)["Found “coupon”"].firstMatch
+        XCTAssertTrue(coupon.exists(within: Self.timeout))
+        XCTAssertEqual(coupon.value as? String, "1 of 2")
+        app.buttons["Next match"].firstMatch.tap()
+        wait(until: { coupon.value as? String == "2 of 2" })
+        XCTAssertTrue(body.frame.contains(last.frame), "Next goes to the one below")
+
+        app.buttons["Close find"].firstMatch.tap()
+        XCTAssertTrue(coupon.isGone(within: 5))
+    }
+
+    // qa: IOS-253:2
+    func testAPageFoundByItsTitleOpensWithoutTheFindBar() {
+        launch(with: ["Coupon rules today"])
+        assertRowExists("Coupon rules")
+        app.buttons["Search"].firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.exists(within: Self.timeout))
+        field.typeText("coupon")
+        let result = app.buttons["Coupon rules"].firstMatch
+        XCTAssertTrue(result.exists(within: Self.timeout))
+        result.tap()
+
+        XCTAssertTrue(app.webViews.firstMatch.textViews.firstMatch.exists(within: Self.timeout), "the editor has loaded")
+        XCTAssertFalse(app.buttons["Close find"].exists(within: 2))
+    }
 }

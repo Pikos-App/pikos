@@ -120,14 +120,15 @@ struct SchedulePageSheet: View {
                 prompt: isBatch ? "Type a day, like friday" : "Type a date, like fri 3pm", text: $typed
             )
             .onSubmit {
-                guard understood != nil else { return }
+                guard isUnderstood else { return }
                 saveAndClose()
             }
-            .onChange(of: typed) { _, text in readTyped(text) }
-            if let understood {
-                Label(understood, systemImage: "checkmark")
+            .onChange(of: typed) { previous, text in readTyped(text, after: previous) }
+            if isUnderstood, let start {
+                Label(DayLabel.readBack(start), systemImage: "checkmark")
                     .font(.pkUISm)
                     .foregroundStyle(.textAction)
+                    .accessibilityLabel(Self.spoken(start))
             } else if !typed.trimmingCharacters(in: .whitespaces).isEmpty {
                 Text("No date in that yet")
                     .font(.pkUISm)
@@ -136,20 +137,26 @@ struct SchedulePageSheet: View {
         }
     }
 
-    /// What the typed line last set, said back so a misread is caught before it is kept.
-    @State private var understood: String?
+    /// Whether the typed line reads as a date, said back so a misread is caught before it is kept.
+    @State private var isUnderstood = false
+    /// Nil once a control under the line has set the dates, which typing must not then undo.
+    @State private var beforeTyping: (start: String?, end: String?)?
 
     /// Quick add's parser on the typed line, keeping only the date it finds. A day typed without a
-    /// time leaves the page's time as it is.
-    private func readTyped(_ text: String) {
+    /// time leaves the page's time as it is. Each keystroke is read against the dates from before the
+    /// typing, so words that stop being a date leave none behind.
+    private func readTyped(_ text: String, after previous: String) {
+        if previous.isEmpty { beforeTyping = (start, end) }
+        isUnderstood = false
+        guard let beforeTyping else { return }
+
+        start = beforeTyping.start
+        end = beforeTyping.end
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty,
             let parsed = parseQuickAdd(input: trimmed, reference: WorkspaceStore.wallClock(Date())),
             let read = Self.schedule(of: parsed), let day = CalendarGeometry.day(of: read.start)
-        else {
-            understood = nil
-            return
-        }
+        else { return }
 
         move(to: day)
         if !isBatch, let minute = CalendarGeometry.minutesIntoDay(read.start) {
@@ -157,7 +164,12 @@ struct SchedulePageSheet: View {
             start = placed.start
             end = read.end ?? placed.end
         }
-        understood = start.map(Self.spoken)
+        isUnderstood = true
+    }
+
+    private func stopTyping() {
+        beforeTyping = nil
+        typed = ""
     }
 
     private static func schedule(of result: QuickAddResult) -> (start: String, end: String?)? {
@@ -188,7 +200,6 @@ struct SchedulePageSheet: View {
             Button {
                 start = nil
                 end = nil
-                understood = nil
                 saveAndClose()
             } label: {
                 Pill(title: String(localized: "No date"), systemImage: "calendar.badge.minus", isOn: start == nil)
@@ -199,7 +210,6 @@ struct SchedulePageSheet: View {
 
     private func choose(day: String) {
         move(to: day)
-        understood = nil
         saveAndClose()
     }
 
@@ -249,6 +259,7 @@ struct SchedulePageSheet: View {
     private func setLastDay(_ day: String) {
         guard let start else { return }
 
+        stopTyping()
         end = ScheduleShift.ending(start: start, end: end, onDay: day)
     }
 

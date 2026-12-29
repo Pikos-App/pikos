@@ -410,4 +410,59 @@ final class QuickAddTests: PikosUITestCase {
         quickAdd("Call the plumber")
         assertRowExists("Call the plumber", "the new page is in the view on screen")
     }
+
+    // qa: IOS-256
+    func testQuickAddSwipedAwayKeepsItsChipsAndTypingOverItsWordsStartsAgain() throws {
+        app.buttons["New page"].firstMatch.tap()
+        var line = textInput("What needs doing?")
+        XCTAssertTrue(line.exists(within: Self.timeout))
+        line.tap()
+        line.typeText("Fix the sink")
+        app.buttons["Priority: No priority"].firstMatch.tap()
+        app.buttons["High"].firstMatch.tap()
+        app.buttons["When: Today"].firstMatch.tap()
+        app.buttons["Tomorrow"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["When: Tomorrow"].exists(within: 5))
+
+        swipeQuickAddAway()
+        app.buttons["New page"].firstMatch.tap()
+
+        line = textInput("What needs doing?")
+        XCTAssertTrue(line.exists(within: Self.timeout))
+        XCTAssertEqual(line.value as? String, "Fix the sink")
+        XCTAssertTrue(app.buttons["Priority: High"].exists, "the chips set by hand are back too")
+        XCTAssertTrue(app.buttons["When: Tomorrow"].exists)
+
+        app.typeText("Call the bank")
+        XCTAssertEqual(line.value as? String, "Call the bank", "the kept words were selected")
+        XCTAssertTrue(app.buttons["Priority: No priority"].exists(within: 5), "and their chips go with them")
+        XCTAssertTrue(app.buttons["When: Today"].exists)
+        app.buttons["Add"].firstMatch.tap()
+        assertRowExists("Call the bank")
+
+        app.buttons["New page"].firstMatch.tap()
+        XCTAssertTrue(line.exists(within: Self.timeout))
+        XCTAssertNotEqual(line.value as? String, "Call the bank", "an added page isn't offered")
+    }
+
+    private func swipeQuickAddAway() {
+        let bar = app.navigationBars["New page"].firstMatch
+        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        XCTAssertTrue(bar.isGone(within: Self.timeout), "the sheet is swiped away")
+    }
+
+    // qa: IOS-257
+    func testQuickAddsDateChipNamesALaterDayByItsWeekday() throws {
+        let day = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 4, to: Date()))
+        let typed = day.formatted(.dateTime.month(.abbreviated).day().locale(Locale(identifier: "en_US")))
+        let label = day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        app.buttons["New page"].firstMatch.tap()
+        let line = textInput("What needs doing?")
+        XCTAssertTrue(line.exists(within: Self.timeout))
+        line.tap()
+        line.typeText("Fix the sink \(typed)")
+
+        XCTAssertTrue(app.buttons["When: \(label)"].exists(within: 5))
+    }
 }
