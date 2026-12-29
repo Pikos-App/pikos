@@ -11,10 +11,17 @@
 //!
 //! A body that isn't a document with a block list, `''` or `'{}'`, has no chunks: both are an
 //! empty page.
+//!
+//! A stored chunk that isn't a JSON list of blocks reads as [`UNREADABLE_NOTE`] and then its stored
+//! text in a code block. Left out, its words would be gone from the page with no sign of it, and
+//! from the workspace at the next save.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashSet};
 
+use serde::de::IgnoredAny;
 use serde_json::value::RawValue;
+use serde_json::{json, Value};
 
 use crate::hash::fnv_hex;
 
@@ -23,6 +30,10 @@ pub const CHUNK_MIN_BYTES: usize = 16 * 1024;
 
 /// A chunk splits rather than grow past this, unless one block is bigger on its own.
 pub const CHUNK_MAX_BYTES: usize = 32 * 1024;
+
+/// The paragraph above the stored text of a chunk that couldn't be read.
+pub const UNREADABLE_NOTE: &str =
+    "Pikos couldn’t read this part of the page. This is how it was saved:";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Chunk {
@@ -35,9 +46,9 @@ pub struct Chunk {
 /// their blocks survive.
 pub fn chunk_body(content: &str, previous: &[Chunk]) -> Vec<Chunk> {
     let blocks = top_level_blocks(content);
-    let previous_blocks: Vec<Vec<&str>> = previous
+    let previous_blocks: Vec<Vec<Cow<str>>> = previous
         .iter()
-        .map(|chunk| array_items(&chunk.body))
+        .map(|chunk| chunk_blocks(&chunk.body))
         .collect();
 
     let mut start = 0;
@@ -98,13 +109,27 @@ pub fn chunk_body(content: &str, previous: &[Chunk]) -> Vec<Chunk> {
 
 /// The document whose blocks are `bodies`' in order, as [`chunk_body`] split it.
 pub fn join_chunks<'a>(bodies: impl IntoIterator<Item = &'a str>) -> String {
-    let inners: Vec<&str> = bodies
+    let inners: Vec<Cow<str>> = bodies
         .into_iter()
-        .filter_map(|body| body.strip_prefix('[')?.strip_suffix(']'))
+        .map(|body| match list_inner(body) {
+            Some(inner) => Cow::Borrowed(inner),
+            None => Cow::Owned(unreadable_blocks(body).join(",")),
+        })
         .filter(|inner| !inner.is_empty())
         .collect();
 
-    format!(r#"{{"type":"doc","content":[{}]}}"#, inners.join(","))
+    document_of(&inners.join(","))
+}
+
+/// Whether `doc` shows the stored text of a chunk that couldn't be read.
+pub fn has_unreadable_part(doc: &Value) -> bool {
+    let blocks = doc.get("content").and_then(Value::as_array);
+
+    blocks.is_some_and(|blocks| {
+        blocks
+            .iter()
+            .any(|block| block["content"][0]["text"] == UNREADABLE_NOTE)
+    })
 }
 
 /// Whether `content`'s blocks are `chunks`' blocks in order. A block counts as the same when it is
@@ -112,9 +137,9 @@ pub fn join_chunks<'a>(bodies: impl IntoIterator<Item = &'a str>) -> String {
 /// back with its keys reordered.
 pub fn has_blocks_of(content: &str, chunks: &[Chunk]) -> bool {
     let blocks = top_level_blocks(content);
-    let stored: Vec<&str> = chunks
+    let stored: Vec<Cow<str>> = chunks
         .iter()
-        .flat_map(|chunk| array_items(&chunk.body))
+        .flat_map(|chunk| chunk_blocks(&chunk.body))
         .collect();
 
     let is_same_count = blocks.len() == stored.len();
@@ -122,7 +147,7 @@ pub fn has_blocks_of(content: &str, chunks: &[Chunk]) -> bool {
         && blocks
             .iter()
             .zip(&stored)
-            .all(|(block, was)| block == was || is_same_json(block, was))
+            .all(|(block, was)| *block == was || is_same_json(block, was))
 }
 
 /// The document `content` reads back as once its chunks are stored: its blocks and nothing else.
@@ -133,13 +158,17 @@ pub fn rejoined(content: &str) -> Option<String> {
         return None;
     }
 
-    Some(join_chunks([body_of(&blocks).as_str()]))
+    Some(document_of(&blocks.join(",")))
+}
+
+fn document_of(blocks: &str) -> String {
+    format!(r#"{{"type":"doc","content":[{blocks}]}}"#)
 }
 
 fn is_same_json(a: &str, b: &str) -> bool {
     let parsed = (
-        serde_json::from_str::<serde_json::Value>(a),
-        serde_json::from_str::<serde_json::Value>(b),
+        serde_json::from_str::<Value>(a),
+        serde_json::from_str::<Value>(b),
     );
     matches!(parsed, (Ok(a), Ok(b)) if a == b)
 }
@@ -151,18 +180,62 @@ fn top_level_blocks(content: &str) -> Vec<&str> {
 
     fields
         .get("content")
-        .map(|raw| array_items(raw.get()))
+        .and_then(|raw| array_items(raw.get()))
         .unwrap_or_default()
 }
 
-fn array_items(array: &str) -> Vec<&str> {
-    serde_json::from_str::<Vec<&RawValue>>(array)
-        .map(|items| items.into_iter().map(RawValue::get).collect())
-        .unwrap_or_default()
+/// The blocks a stored chunk reads as.
+fn chunk_blocks(body: &str) -> Vec<Cow<'_, str>> {
+    match array_items(body) {
+        Some(items) => items.into_iter().map(Cow::Borrowed).collect(),
+        None => unreadable_blocks(body)
+            .into_iter()
+            .map(Cow::Owned)
+            .collect(),
+    }
 }
 
-fn is_run_at(blocks: &[&str], at: usize, run: &[&str]) -> bool {
-    blocks.get(at..at + run.len()) == Some(run)
+/// The note and the stored text. No blocks for an empty body, which has no words to show and no valid text node to show them in.
+fn unreadable_blocks(body: &str) -> Vec<String> {
+    if body.is_empty() {
+        return Vec::new();
+    }
+
+    let note = json!({
+        "type": "paragraph",
+        "content": [{ "type": "text", "text": UNREADABLE_NOTE }],
+    });
+    let stored = json!({
+        "type": "codeBlock",
+        "attrs": { "language": null },
+        "content": [{ "type": "text", "text": body }],
+    });
+
+    vec![note.to_string(), stored.to_string()]
+}
+
+/// The items of a JSON array, None when `array` isn't one.
+fn array_items(array: &str) -> Option<Vec<&str>> {
+    let items = serde_json::from_str::<Vec<&RawValue>>(array).ok()?;
+
+    Some(items.into_iter().map(RawValue::get).collect())
+}
+
+/// What a JSON array holds between its brackets, None when `array` isn't one.
+fn list_inner(array: &str) -> Option<&str> {
+    serde_json::from_str::<Vec<IgnoredAny>>(array).ok()?;
+
+    array
+        .trim()
+        .strip_prefix('[')?
+        .strip_suffix(']')
+        .map(str::trim)
+}
+
+fn is_run_at(blocks: &[&str], at: usize, run: &[Cow<str>]) -> bool {
+    blocks
+        .get(at..at + run.len())
+        .is_some_and(|there| there.iter().zip(run).all(|(block, was)| *block == was))
 }
 
 fn body_of(blocks: &[&str]) -> String {

@@ -63,7 +63,7 @@ pub async fn export(
         if !shortfall.is_empty() {
             result["incomplete"] = json!({
                 "missingImages": shortfall.images,
-                "pagesWithoutText": shortfall.pages,
+                "unreadablePages": shortfall.pages,
             });
         }
         print_json(&result);

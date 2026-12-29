@@ -782,7 +782,7 @@ fn images_doc(paths: &[&str]) -> String {
     serde_json::json!({ "type": "doc", "content": images }).to_string()
 }
 
-async fn insert_unparseable_page(pool: &SqlitePool, id: &str, title: &str) {
+async fn insert_damaged_page(pool: &SqlitePool, id: &str, title: &str) {
     insert_test_page(pool, TestPage::new(id, title))
         .await
         .unwrap();
@@ -817,7 +817,7 @@ async fn a_markdown_export_names_what_it_could_not_write_in_full() {
     let shown = images_doc(&[COPIED_IMAGE, MISSING_IMAGE, UNCOPYABLE_IMAGE]);
     insert_rich_page(&pool, "p1", "Paris", &shown, "", 0, "[]").await;
     insert_rich_page(&pool, "p2", "Rome", &shown, "", 0, "[]").await;
-    insert_unparseable_page(&pool, "p3", "Packing").await;
+    insert_damaged_page(&pool, "p3", "Packing").await;
 
     let export = write_markdown_export(&pool, &root.join("out"), &root.join("assets"), false)
         .await
@@ -866,17 +866,20 @@ async fn one_page_exported_alone_names_what_it_is_missing() {
     let root = workspace_folder();
     let shown = images_doc(&[MISSING_IMAGE, UNCOPYABLE_IMAGE]);
     insert_rich_page(&pool, "p1", "Paris", &shown, "", 0, "[]").await;
-    insert_unparseable_page(&pool, "p2", "Packing").await;
+    insert_damaged_page(&pool, "p2", "Packing").await;
 
     let (_, paris) = write_page_markdown(&pool, "p1", &root.join("out"), &root.join("assets"))
         .await
         .unwrap();
-    let (_, packing) = write_page_markdown(&pool, "p2", &root.join("out"), &root.join("assets"))
-        .await
-        .unwrap();
+    let (packing_file, packing) =
+        write_page_markdown(&pool, "p2", &root.join("out"), &root.join("assets"))
+            .await
+            .unwrap();
 
     assert_eq!((paris.images.len(), paris.pages.len()), (2, 0));
     assert_eq!(packing.pages, ["Packing"]);
+    let written = std::fs::read_to_string(packing_file).unwrap();
+    assert!(written.contains("[{broken]"), "{written}");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -897,17 +900,17 @@ fn the_shortfall_reads_as_a_sentence_for_one_and_for_many() {
         (
             shortfall(2, &["Paris"]),
             "2 images aren’t in the export, because they aren’t on this device or couldn’t be copied. \
-             The text of “Paris” couldn’t be read, so its file has only the title and details.",
+             Some of the text of “Paris” couldn’t be read, so its file isn’t complete.",
         ),
         (
             shortfall(0, &["Paris", "", "Rome"]),
-            "The text of “Paris”, “Untitled” and “Rome” couldn’t be read, so their files have only \
-             the title and details.",
+            "Some of the text of “Paris”, “Untitled” and “Rome” couldn’t be read, so their files \
+             aren’t complete.",
         ),
         (
             shortfall(0, &["1", "2", "3", "4", "5", "6"]),
-            "The text of “1”, “2”, “3”, “4”, “5” and 1 more page couldn’t be read, so their files \
-             have only the title and details.",
+            "Some of the text of “1”, “2”, “3”, “4”, “5” and 1 more page couldn’t be read, so their \
+             files aren’t complete.",
         ),
     ] {
         assert_eq!(left_out.sentence().as_deref(), Some(expected));

@@ -169,7 +169,7 @@ fn a_chunk_that_outgrows_the_limit_splits_under_its_old_id_and_a_new_one() {
     let mut blocks = long_page(300);
     let before = chunk_body(&body(&blocks), &[]);
 
-    let middle = array_items(&before[0].body).len() / 2;
+    let middle = chunk_blocks(&before[0].body).len() / 2;
     for i in 0..40 {
         blocks.insert(middle, para(&format!("typed {i} {}", "more ".repeat(100))));
     }
@@ -186,7 +186,7 @@ fn a_chunk_that_outgrows_the_limit_splits_under_its_old_id_and_a_new_one() {
 fn blocks_added_between_chunks_join_the_chunk_before_them() {
     let mut blocks = long_page(300);
     let before = chunk_body(&body(&blocks), &[]);
-    let boundary = array_items(&before[0].body).len();
+    let boundary = chunk_blocks(&before[0].body).len();
 
     blocks.insert(boundary, para("at the boundary"));
     let after = chunk_body(&body(&blocks), &before);
@@ -216,8 +216,8 @@ fn appending_grows_the_last_chunk_instead_of_adding_one_per_block() {
 fn deleting_a_chunks_blocks_drops_only_that_chunk() {
     let blocks = long_page(300);
     let before = chunk_body(&body(&blocks), &[]);
-    let first = array_items(&before[0].body).len();
-    let second = array_items(&before[1].body).len();
+    let first = chunk_blocks(&before[0].body).len();
+    let second = chunk_blocks(&before[1].body).len();
 
     let mut remaining = blocks.clone();
     remaining.drain(first..first + second);
@@ -297,4 +297,83 @@ fn a_body_rejoins_as_its_blocks_alone_the_way_its_chunks_join() {
 
     assert_eq!(rejoined(&wrapped), Some(joined(&chunk_body(&wrapped, &[]))));
     assert_eq!(rejoined(r#"{"type":"doc","content":[]}"#), None);
+}
+
+const DAMAGED: [&str; 3] = [
+    r#"{"type":"paragraph","content":[{"type":"text","text":"flight at \"9\""}]}"#,
+    r#"[{"type":"paragraph","content":[{"type":"text","text":"flight at 9"}"#,
+    r#"[{"type":"paragraph" flight at 9}]"#,
+];
+
+/// `long_page(100)`'s chunks with the third one's bytes replaced by `stored`.
+fn chunks_with_damage(stored: &str) -> Vec<Chunk> {
+    let mut chunks = chunk_body(&body(&long_page(100)), &[]);
+    chunks[2].body = stored.to_string();
+    chunks
+}
+
+fn texts(document: &str) -> Vec<String> {
+    parsed(document)["content"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|block| block["content"][0]["text"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[test]
+fn a_chunk_that_is_not_a_list_of_blocks_reads_as_its_stored_text_between_its_neighbours() {
+    for stored in DAMAGED {
+        let chunks = chunks_with_damage(stored);
+        let document = joined(&chunks);
+        let before = texts(&joined(&chunks[..2]));
+        let after = texts(&joined(&chunks[3..]));
+
+        let expected: Vec<String> = before
+            .into_iter()
+            .chain([UNREADABLE_NOTE.to_string(), stored.to_string()])
+            .chain(after)
+            .collect();
+        assert_eq!(texts(&document), expected);
+        assert!(has_unreadable_part(&parsed(&document)));
+        assert!(has_blocks_of(&document, &chunks));
+    }
+
+    assert!(!has_unreadable_part(&parsed(&body(&long_page(3)))));
+}
+
+#[test]
+fn an_edit_anywhere_on_a_page_keeps_a_chunk_that_could_not_be_read() {
+    for stored in DAMAGED {
+        let before = chunks_with_damage(stored);
+        let document = parsed(&joined(&before));
+        let blocks: Vec<String> = document["content"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(Value::to_string)
+            .collect();
+
+        for at in 0..=blocks.len() {
+            let mut edited = blocks.clone();
+            edited.insert(at, para("typed"));
+            let after = chunk_body(&body(&edited), &before);
+
+            assert_eq!(parsed(&joined(&after)), parsed(&body(&edited)), "at {at}");
+        }
+    }
+}
+
+#[test]
+fn a_list_with_space_around_it_reads_as_its_blocks() {
+    let chunk = format!("\n [{}] ", para("kept"));
+
+    assert_eq!(join_chunks([chunk.as_str()]), body(&[para("kept")]));
+}
+
+#[test]
+fn an_empty_chunk_adds_nothing_to_the_page() {
+    let list = format!("[{}]", para("kept"));
+
+    assert_eq!(join_chunks(["", list.as_str()]), body(&[para("kept")]));
 }

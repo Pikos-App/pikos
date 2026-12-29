@@ -120,8 +120,9 @@ pub struct MarkdownPage {
     pub contents: String,
     /// The stored asset paths this page's body refers to, in document order.
     pub assets: Vec<String>,
-    /// Set when the stored body couldn't be parsed, holding the page's title: `contents` then has
-    /// the frontmatter and none of the page's words.
+    /// Set when some or all of the stored body couldn't be read, holding the page's title.
+    /// `contents` then has a damaged part as its stored text, or none of the page's words when the
+    /// whole body doesn't parse.
     pub unreadable: Option<String>,
 }
 
@@ -130,7 +131,7 @@ pub struct MarkdownPage {
 pub struct ExportShortfall {
     /// The stored path of each image a page shows that isn't in the export.
     pub images: BTreeSet<String>,
-    /// The titles of the pages written without their words.
+    /// The titles of the pages with text that couldn't be read.
     pub pages: Vec<String>,
 }
 
@@ -157,11 +158,11 @@ impl ExportShortfall {
         let pages = match self.pages.len() {
             0 => None,
             1 => Some(format!(
-                "The text of {} couldn’t be read, so its file has only the title and details.",
+                "Some of the text of {} couldn’t be read, so its file isn’t complete.",
                 self.named_pages()
             )),
             _ => Some(format!(
-                "The text of {} couldn’t be read, so their files have only the title and details.",
+                "Some of the text of {} couldn’t be read, so their files aren’t complete.",
                 self.named_pages()
             )),
         };
@@ -364,7 +365,15 @@ fn markdown_page(
     let mut unreadable = None;
     if !content.is_empty() && content != "{}" {
         match serde_json::from_str::<serde_json::Value>(&content) {
-            Ok(doc) => collect_asset_paths(&doc, &mut assets),
+            Ok(doc) => {
+                collect_asset_paths(&doc, &mut assets);
+                if pikos_core::chunks::has_unreadable_part(&doc) {
+                    log::warn!(
+                        "export_markdown_body_damaged page={id}: a part of the page that can't be read exports as its stored text"
+                    );
+                    unreadable = Some(title.clone());
+                }
+            }
             Err(e) => {
                 log::warn!(
                     "export_markdown_body_unparseable page={id} {}: the page exports with its frontmatter only",

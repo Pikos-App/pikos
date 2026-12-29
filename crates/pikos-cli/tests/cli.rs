@@ -2544,7 +2544,7 @@ async fn export_markdown_without_an_image_its_page_shows_says_so() {
 
     assert_eq!(
         json(&as_json)["incomplete"],
-        serde_json::json!({ "missingImages": [image], "pagesWithoutText": [] })
+        serde_json::json!({ "missingImages": [image], "unreadablePages": [] })
     );
     assert!(as_text.status.success());
     let said = String::from_utf8_lossy(&as_text.stderr);

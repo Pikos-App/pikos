@@ -713,8 +713,11 @@ whatever its origin, a live mirror included, because naming one page is the expl
 the workspace export's toggle stands in for. The phone shares the same file from a page's menu,
 zipped when it has images.
 
+A stored part of a page's body that can't be read shows on the page as a code block of what was
+saved, under a line saying so, and stays there through edits, exports and sync.
+
 A Markdown export that can't include an image (not on this device, or it won't copy) or can't read
-a page's text still finishes, and says how many images and which pages beside the result: in the
+some of a page's text still finishes, and says how many images and which pages beside the result: in the
 Settings row, the one-page notice, an alert after the phone's share sheet, and stderr or
 `incomplete` in `--json` for the CLI.
 

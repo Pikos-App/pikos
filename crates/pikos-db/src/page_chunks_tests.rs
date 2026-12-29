@@ -403,3 +403,49 @@ async fn a_save_hands_back_the_body_a_read_gets() {
         assert_eq!(saved.content, read.content, "saving {content:.40}");
     }
 }
+
+#[tokio::test]
+async fn a_damaged_chunk_shows_on_its_page_and_outlives_a_save() {
+    let pool = test_pool().await;
+    let page = crate::create_page_impl(&pool, new_page("Trip"))
+        .await
+        .unwrap();
+    write_body(&pool, &page.id, &long_body(100, "line"))
+        .await
+        .unwrap();
+    let damaged = r#"{"type":"paragraph","text":"the locker code is 4417"}"#;
+    let (chunk_id, _) = stored_chunks(&pool, &page.id).await.swap_remove(1);
+    sqlx::query("UPDATE page_chunks SET body = ? WHERE page_id = ? AND chunk_id = ?")
+        .bind(damaged)
+        .bind(&page.id)
+        .bind(&chunk_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let opened = crate::get_page(&pool, &page.id).await.unwrap().unwrap();
+    let mut doc: serde_json::Value = serde_json::from_str(&opened.content).unwrap();
+    let shown = doc["content"].as_array_mut().unwrap();
+    assert!(shown
+        .iter()
+        .any(|block| block["content"][0]["text"] == damaged));
+
+    // Rewrites the whole run around the damaged chunk, which a save of one far block would not.
+    let first = serde_json::from_str(&para("typed at the start")).unwrap();
+    let last = serde_json::from_str(&para("typed at the end")).unwrap();
+    shown.insert(0, first);
+    shown.push(last);
+    crate::update_page_impl(
+        &pool,
+        page.id.clone(),
+        PageUpdate {
+            content: Some(doc.to_string()),
+            base_content: Some(opened.content),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(read_blocks(&pool, &page.id).await, doc["content"]);
+}
