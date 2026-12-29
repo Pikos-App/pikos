@@ -241,7 +241,7 @@ final class CalendarGeometryTests: XCTestCase {
             [("09:00", "12:00"), ("09:15", "10:00"), ("09:30", "11:00")], columnWidth: 100,
             window: (10 * 64)...(12 * 64))
         XCTAssertEqual(layout.folded.map(\.ids), [["2"]])
-        XCTAssertEqual(layout.folded.map(\.frame.minY), [10 * 64], "it starts where the hours do")
+        XCTAssertEqual(layout.folded.map { $0.frame.minY }, [640.0], "it starts where the hours do")
     }
 
     func testTheNowIndicatorOnlyAppearsOnToday() {
