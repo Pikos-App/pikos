@@ -187,6 +187,31 @@ final class CalendarTests: PikosUITestCase {
         XCTAssertFalse(other.isSelected, "the day it was on no longer is")
     }
 
+    // qa: IOS-250
+    func testAShortPageAndTheOneRightAfterItAreEachFullWidthAndATapJustAboveTheShortOneOpensIt() {
+        // Inside the hours the grid draws, as below.
+        let hour = min(max(Calendar.current.component(.hour, from: Date()) + 1, 7), 20)
+        let clock = "\(hour % 12 == 0 ? 12 : hour % 12)"
+        let half = hour < 12 ? "am" : "pm"
+        launch(with: ["Skincare today at \(clock)\(half) for 15m", "Reading today at \(clock):15\(half) for 45m"])
+        assertRowExists("Skincare")
+        app.buttons["Calendar"].firstMatch.tap()
+
+        let block = { (title: String) in
+            self.app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        }
+        XCTAssertTrue(block("Skincare").exists(within: Self.timeout))
+        let short = block("Skincare").frame
+        let next = block("Reading").frame
+        XCTAssertEqual(short.width, next.width, accuracy: 1)
+        XCTAssertEqual(short.minX, next.minX, accuracy: 1, "neither sits beside the other")
+        XCTAssertLessThanOrEqual(short.maxY, next.minY + 0.5, "nor covers it")
+
+        block("Skincare").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+            .withOffset(CGVector(dx: 0, dy: -3)).tap()
+        XCTAssertTrue(app.webViews.firstMatch.exists(within: Self.timeout), "the short page opens")
+    }
+
     // qa: IOS-24
     func testTappingABlockOpensItsPage() throws {
         // An hour from now, kept inside the hours the grid draws: a block wholly in the folded early

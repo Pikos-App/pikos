@@ -274,7 +274,7 @@ struct PageTimeSheet: View {
 
     private func column(width: CGFloat) -> some View {
         let placed = placedBlocks(width: width)
-        let ownFrame = placed.first { $0.block.id == Self.ownBlock }?.frame
+        let ownFrame = placed.first { $0.block.id == Self.ownBlock }?.touchFrame
 
         return ZStack(alignment: .topLeading) {
             hourLines
@@ -364,31 +364,24 @@ struct PageTimeSheet: View {
         return blocks
     }
 
-    private func placedBlocks(width: CGFloat) -> [(block: Block, frame: CGRect)] {
-        let metrics = metrics
-        let shown = blocks.compactMap { block in
-            CalendarGeometry.placement(start: block.start, end: block.end, on: day, metrics: metrics)
-                .map { (block: block, top: $0.top, height: $0.height) }
-        }
-        guard !shown.isEmpty else { return [] }
-
-        let layout = layoutTimedDay(
-            pages: shown.map {
-                LayoutPage(
-                    id: $0.block.id, createdAt: $0.block.createdAt,
-                    scheduledStart: $0.block.start, scheduledEnd: $0.block.end)
+    private func placedBlocks(width: CGFloat) -> [(block: Block, frame: CGRect, touchFrame: CGRect)] {
+        let blocks = blocks
+        let placed = CalendarGeometry.layOut(
+            blocks.map {
+                LayoutPage(id: $0.id, createdAt: $0.createdAt, scheduledStart: $0.start, scheduledEnd: $0.end)
             },
-            day: day, shortestBlockMinutes: metrics.shortestBlockMinutes)
-        let depths = Dictionary(layout.map { ($0.pageId, Int($0.cascadeDepth)) }, uniquingKeysWith: { first, _ in first })
-        let slots = CalendarGeometry.slots(
-            for: shown.map {
-                CalendarGeometry.SlotInput(depth: depths[$0.block.id] ?? 0, top: $0.top, height: $0.height)
-            },
-            columnWidth: width)
+            on: day, columnWidth: width, metrics: metrics)
 
-        return zip(shown, slots).map { item, slot in
-            let frame = CGRect(x: slot.x + 1.5, y: item.top, width: max(slot.width - 3, 1), height: item.height)
-            return (item.block, frame)
+        return placed.compactMap { item in
+            guard let block = blocks.first(where: { $0.id == item.id }) else { return nil }
+
+            let frame = CGRect(
+                x: item.frame.minX + 1.5, y: item.frame.minY,
+                width: max(item.frame.width - 3, 1), height: item.frame.height)
+            let touchFrame = CGRect(
+                x: frame.minX, y: frame.minY - item.touchReach,
+                width: frame.width, height: frame.height + item.touchReach)
+            return (block, frame, touchFrame)
         }
     }
 

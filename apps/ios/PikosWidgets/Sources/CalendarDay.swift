@@ -160,40 +160,24 @@ private struct CalendarHours: View {
     private func blocks(metrics: CalendarGeometry.Metrics, columnWidth: CGFloat, windowTop: CGFloat) -> some View {
         let day = DayLabel.today(now: entry.date)
         let timed = entry.timed
-        let laidOut =
-            timed.isEmpty
-            ? []
-            : layoutTimedDay(
-                pages: timed.map {
-                    LayoutPage(
-                        id: $0.id, createdAt: $0.createdAt,
-                        scheduledStart: $0.scheduledStart ?? "", scheduledEnd: $0.scheduledEnd)
-                },
-                day: day, shortestBlockMinutes: metrics.shortestBlockMinutes)
-        let placements = laidOut.map { block in
-            timed.first { $0.id == block.pageId }.flatMap { page in
-                page.scheduledStart.flatMap {
-                    CalendarGeometry.placement(start: $0, end: page.scheduledEnd, on: day, metrics: metrics)
-                }
-            }
-        }
-        let slots = CalendarGeometry.slots(
-            for: zip(laidOut, placements).map { block, placed in
-                CalendarGeometry.SlotInput(
-                    depth: Int(block.cascadeDepth), top: placed?.top ?? 0, height: placed?.height ?? 0)
+        let placed = CalendarGeometry.layOut(
+            timed.map {
+                LayoutPage(
+                    id: $0.id, createdAt: $0.createdAt,
+                    scheduledStart: $0.scheduledStart ?? "", scheduledEnd: $0.scheduledEnd)
             },
-            columnWidth: columnWidth)
+            on: day, columnWidth: columnWidth, metrics: metrics)
 
-        ForEach(Array(laidOut.enumerated()), id: \.element.pageId) { index, block in
-            if let page = timed.first(where: { $0.id == block.pageId }), let placed = placements[index] {
+        ForEach(placed, id: \.id) { block in
+            if let page = timed.first(where: { $0.id == block.id }) {
                 CalendarBlockMark(
                     page: page, tint: blockTint(page, in: entry),
                     time: page.scheduledStart.flatMap {
                         CalendarBlockMark.timeLabel(start: $0, end: page.scheduledEnd)
                     },
-                    height: placed.height)
-                    .frame(width: max(slots[index].width - 2, 1), height: placed.height)
-                    .offset(x: slots[index].x, y: placed.top - windowTop)
+                    height: block.frame.height)
+                    .frame(width: max(block.frame.width - 2, 1), height: block.frame.height)
+                    .offset(x: block.frame.minX, y: block.frame.minY - windowTop)
             }
         }
     }
@@ -219,42 +203,58 @@ struct CalendarBlockMark: View {
     /// The shortest block that shows its time under the title.
     @ScaledMetric(relativeTo: .caption) private var timeLineHeight: CGFloat = 34
     @ScaledMetric(relativeTo: .caption) private var boxSize: CGFloat = 16
+    @ScaledMetric(relativeTo: .caption) private var titleSize: CGFloat = 12
+    /// A block too short for a title this big shows its colour alone.
+    private static let smallestTitle: CGFloat = 7
+    private static let topPadding: CGFloat = 3
 
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let status = page.pageStatus
         let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
-        HStack(alignment: .top, spacing: 5) {
-            Button(intent: CompletePageIntent(pageId: page.id, done: !status.isClosed)) {
-                Image(systemName: TaskSymbol.filled(status))
-                    .font(.caption)
-                    .foregroundStyle(tint)
-                    .invalidatableContent()
-                    .frame(width: boxSize, height: boxSize)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(status.isClosed ? "Reopen" : "Mark as done")
+        let lineFit = CalendarGeometry.lineFit(height: height, fontSize: titleSize)
+        let showsText = titleSize * lineFit >= Self.smallestTitle
+        let isTight = height < titleSize + Self.topPadding
 
-            VStack(alignment: .leading, spacing: 0) {
-                Text(displayTitle(page))
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(WidgetInk.primary)
-                    .lineLimit(1)
-                if height >= timeLineHeight, let time {
-                    Text(time)
-                        .font(.caption2)
-                        .foregroundStyle(Color(CalendarBlockColor.detail))
-                        .lineLimit(1)
+        HStack(alignment: isTight ? .center : .top, spacing: 5) {
+            if showsText {
+                Button(intent: CompletePageIntent(pageId: page.id, done: !status.isClosed)) {
+                    Image(systemName: TaskSymbol.filled(status))
+                        .font(lineFit < 1 ? .system(size: titleSize * lineFit) : .caption)
+                        .foregroundStyle(tint)
+                        .invalidatableContent()
+                        .frame(width: boxSize, height: isTight ? height : boxSize)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(status.isClosed ? "Reopen" : "Mark as done")
+
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(displayTitle(page))
+                        .font(
+                            lineFit < 1
+                                ? .system(size: titleSize * lineFit, weight: .medium) : .caption.weight(.medium))
+                        .foregroundStyle(WidgetInk.primary)
+                        .lineLimit(1)
+                    if height >= timeLineHeight, let time {
+                        Text(time)
+                            .font(.caption2)
+                            .foregroundStyle(Color(CalendarBlockColor.detail))
+                            .lineLimit(1)
+                    }
+                }
+            } else {
+                Color.clear
+                    .accessibilityElement()
+                    .accessibilityLabel(displayTitle(page))
             }
             Spacer(minLength: 0)
         }
         .padding(.leading, 6)
         .padding(.trailing, 3)
-        .padding(.top, 3)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.top, isTight ? 0 : Self.topPadding)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isTight ? .leading : .topLeading)
         .background {
             shape.fill(WidgetGround.style)
             shape.fill(tint.opacity(colorScheme == .dark ? CalendarBlockColor.tintOpacity : 0.2))

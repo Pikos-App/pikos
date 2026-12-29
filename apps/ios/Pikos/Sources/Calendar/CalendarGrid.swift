@@ -469,27 +469,13 @@ struct CalendarGrid: View {
             CalendarGeometry.foldedBand(start: $0.scheduledStart, end: $0.scheduledEnd, on: day, metrics: metrics)
                 == nil
         }
-        let pages = timed.map {
-            LayoutPage(
-                id: $0.key, createdAt: $0.createdAt,
-                scheduledStart: $0.scheduledStart, scheduledEnd: $0.scheduledEnd)
-        }
-        let blocks =
-            pages.isEmpty
-            ? [] : layoutTimedDay(pages: pages, day: day, shortestBlockMinutes: metrics.shortestBlockMinutes)
-
-        let placements = blocks.map { block in
-            timed.first { $0.key == block.pageId }.flatMap {
-                CalendarGeometry.placement(
-                    start: $0.scheduledStart, end: $0.scheduledEnd, on: day, metrics: metrics)
-            }
-        }
-        let slots = CalendarGeometry.slots(
-            for: zip(blocks, placements).map { block, placed in
-                CalendarGeometry.SlotInput(
-                    depth: Int(block.cascadeDepth), top: placed?.top ?? 0, height: placed?.height ?? 0)
+        let placed = CalendarGeometry.layOut(
+            timed.map {
+                LayoutPage(
+                    id: $0.key, createdAt: $0.createdAt,
+                    scheduledStart: $0.scheduledStart, scheduledEnd: $0.scheduledEnd)
             },
-            columnWidth: columnWidth)
+            on: day, columnWidth: columnWidth, metrics: metrics)
 
         return ZStack(alignment: .topLeading) {
             // The empty grid under the blocks; the blocks take their own presses first.
@@ -508,11 +494,8 @@ struct CalendarGrid: View {
                         onCancel: { stretch = nil }))
                 .accessibilityHidden(true)
 
-            ForEach(Array(blocks.enumerated()), id: \.element.pageId) { index, block in
-                if let entry = timed.first(where: { $0.key == block.pageId }),
-                    let placed = placements[index]
-                {
-                    let slot = slots[index]
+            ForEach(placed, id: \.id) { block in
+                if let entry = timed.first(where: { $0.key == block.id }) {
                     CalendarBlockView(
                         title: entry.title,
                         // A range does not fit a phone's third of a width; the block's height already shows the end.
@@ -520,17 +503,18 @@ struct CalendarGrid: View {
                             start: entry.scheduledStart, end: columnWidth < 150 ? nil : entry.scheduledEnd),
                         tint: color(for: entry),
                         status: entry.pageStatus,
-                        height: placed.height,
-                        showsText: slot.width >= Self.minimumTextWidth,
+                        height: block.frame.height,
+                        showsText: block.frame.width >= Self.minimumTextWidth,
                         showsCheckbox: !PageFacts(entry).waitsForEarlierDay,
                         isRecurring: entry.isRecurring,
                         squaredTop: block.isContinuationBefore,
                         squaredBottom: block.isContinuationAfter,
                         onToggle: { toggleDone(entry) }
                     )
-                    .frame(width: max(slot.width - 3, 1), height: placed.height)
+                    .frame(width: max(block.frame.width - 3, 1), height: block.frame.height)
                     // Without it VoiceOver and the UI tests see the block as the column under it.
                     .contentShape(.accessibility, Rectangle())
+                    .contentShape(.interaction, BlockTouchShape(reach: block.touchReach))
                     .onTapGesture { onOpen(entry.pageId) }
                     .contextMenu { PageActionsMenu(page: PageFacts(entry), state: $actions) }
                     .modifier(LiftableBlock(page: canLift(entry) ? PageFacts(entry) : nil))
@@ -540,7 +524,7 @@ struct CalendarGrid: View {
                             entry: entry, day: spokenDays([day]),
                             continuesBefore: block.isContinuationBefore, continuesAfter: block.isContinuationAfter,
                             actions: $actions))
-                    .offset(x: slot.x + 1.5, y: placed.top)
+                    .offset(x: block.frame.minX + 1.5, y: block.frame.minY)
                 }
             }
 

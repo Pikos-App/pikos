@@ -62,7 +62,7 @@ struct DayPeek: View {
 
     @ViewBuilder
     private func content(now: Date) -> some View {
-        let day = Timeline(entries: entries, now: now, metrics: Self.metrics)
+        let day = Timeline(entries: entries, now: now)
         let isDropping = drag.page != nil
         let hours = isDropping ? Self.droppingHours : Self.restingHours
         let firstHour = Self.firstHour(now: now, hours: hours)
@@ -225,46 +225,40 @@ struct DayPeek: View {
     private func blocks(day: Timeline, firstHour: Int, height: CGFloat, columnWidth: CGFloat)
         -> some View
     {
-        let metrics = Self.metrics
         let origin = CGFloat(firstHour) * Self.hourHeight
-        let layout = day.layout
         let colors = CalendarPalette.folderColors(store.folders)
-        let placements = day.timed.map {
-            CalendarGeometry.placement(
-                start: $0.scheduledStart, end: $0.scheduledEnd, on: day.today, metrics: metrics)
-        }
-        let slots = CalendarGeometry.slots(
-            for: zip(day.timed, placements).map { entry, placed in
-                CalendarGeometry.SlotInput(
-                    depth: Int(layout[entry.key]?.cascadeDepth ?? 0),
-                    top: placed?.top ?? 0, height: placed?.height ?? 0)
+        let placed = CalendarGeometry.layOut(
+            day.timed.map {
+                LayoutPage(
+                    id: $0.key, createdAt: $0.createdAt,
+                    scheduledStart: $0.scheduledStart, scheduledEnd: $0.scheduledEnd)
             },
-            columnWidth: columnWidth)
+            on: day.today, columnWidth: columnWidth, metrics: Self.metrics)
 
-        return ForEach(Array(day.timed.enumerated()), id: \.element.key) { index, entry in
-            if let placed = placements[index],
-                placed.top - origin + placed.height > 0, placed.top - origin < height
-            {
-                let slot = slots[index]
+        return ForEach(placed, id: \.id) { block in
+            let frame = block.frame
+            let isInWindow = frame.maxY > origin && frame.minY - origin < height
+            if isInWindow, let entry = day.timed.first(where: { $0.key == block.id }) {
                 CalendarBlockView(
                     title: entry.title,
                     time: CalendarPalette.timeLabel(start: entry.scheduledStart, end: entry.scheduledEnd),
                     tint: CalendarPalette.tint(folderId: entry.folderId, colors: colors),
                     status: entry.pageStatus,
-                    height: placed.height,
+                    height: frame.height,
                     showsCheckbox: !PageFacts(entry).waitsForEarlierDay,
                     isRecurring: entry.isRecurring,
                     onToggle: {
                         Task { await OccurrenceActions.toggleDone(PageFacts(entry), asking: $actions, in: store) }
                     }
                 )
-                .frame(width: max(slot.width, 1), height: placed.height)
+                .frame(width: max(frame.width, 1), height: frame.height)
+                .contentShape(.interaction, BlockTouchShape(reach: block.touchReach))
                 .onTapGesture { route.open(page: entry.pageId) }
                 .contextMenu { PageActionsMenu(page: PageFacts(entry), state: $actions) }
                 .modifier(SpokenCalendarBlock(entry: entry, actions: $actions))
                 .position(
-                    x: Self.gutter + slot.x + max(slot.width, 1) / 2,
-                    y: placed.top - origin + placed.height / 2)
+                    x: Self.gutter + frame.minX + max(frame.width, 1) / 2,
+                    y: frame.midY - origin)
             }
         }
     }
@@ -358,12 +352,11 @@ private struct Timeline {
     let timed: [CalendarEntry]
     let remaining: [CalendarEntry]
     let hasAnythingToday: Bool
-    let layout: [String: TimedBlock]
     let summary: String
     let next: String?
 
     @MainActor
-    init(entries: [CalendarEntry], now: Date, metrics: CalendarGeometry.Metrics) {
+    init(entries: [CalendarEntry], now: Date) {
         today = WallClockDay.string(from: now)
         nowMinute = CalendarGeometry.minutesIntoDay(WallClockDay.instant(from: now)) ?? 0
 
@@ -371,9 +364,8 @@ private struct Timeline {
         let nowMinute = self.nowMinute
         timed = entries.filter {
             !CalendarGeometry.isAllDay($0.scheduledStart)
-                && CalendarGeometry.placement(
-                    start: $0.scheduledStart, end: $0.scheduledEnd, on: today,
-                    metrics: CalendarGeometry.Metrics()) != nil
+                && CalendarGeometry.minuteSpan(
+                    start: $0.scheduledStart, end: $0.scheduledEnd, on: today) != nil
         }
         hasAnythingToday =
             !timed.isEmpty || entries.contains { CalendarGeometry.day(of: $0.scheduledStart) == today }
@@ -385,16 +377,6 @@ private struct Timeline {
                 ?? (CalendarGeometry.minutesIntoDay(entry.scheduledStart) ?? 0) + 15
             return end > nowMinute
         }
-
-        let pages = timed.map {
-            LayoutPage(
-                id: $0.key, createdAt: $0.createdAt,
-                scheduledStart: $0.scheduledStart, scheduledEnd: $0.scheduledEnd)
-        }
-        let blocks =
-            pages.isEmpty
-            ? [] : layoutTimedDay(pages: pages, day: today, shortestBlockMinutes: metrics.shortestBlockMinutes)
-        layout = Dictionary(blocks.map { ($0.pageId, $0) }, uniquingKeysWith: { first, _ in first })
 
         let upcoming = remaining.sorted { $0.scheduledStart < $1.scheduledStart }
         if let first = upcoming.first, let start = CalendarGeometry.minutesIntoDay(first.scheduledStart),

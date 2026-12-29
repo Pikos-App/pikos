@@ -34,111 +34,159 @@ final class CalendarGeometryTests: XCTestCase {
         XCTAssertNil(CalendarGeometry.minutesIntoDay("2026-03-23T09:75:00"))
     }
 
+    private func place(
+        start: String, end: String?, on day: String, metrics: CalendarGeometry.Metrics
+    ) -> CGRect? {
+        CalendarGeometry.layOut(
+            [LayoutPage(id: "page", createdAt: "", scheduledStart: start, scheduledEnd: end)],
+            on: day, columnWidth: 300, metrics: metrics
+        ).first?.frame
+    }
+
     func testPlacesAnEventAtItsHour() {
-        let placed = CalendarGeometry.placement(
+        let placed = place(
             start: "2026-03-23T09:00:00", end: "2026-03-23T10:00:00",
             on: "2026-03-23", metrics: metrics)
-        XCTAssertEqual(placed?.top, 9 * metrics.hourHeight)
+        XCTAssertEqual(placed?.minY, 9 * metrics.hourHeight)
         XCTAssertEqual(placed?.height, metrics.hourHeight)
     }
 
     func testAnEventWithNoEndGetsTheMinimumHeight() {
-        let placed = CalendarGeometry.placement(
+        let placed = place(
             start: "2026-03-23T09:00:00", end: nil, on: "2026-03-23", metrics: metrics)
         XCTAssertEqual(placed?.height, metrics.minBlockHeight)
-        XCTAssertEqual(placed?.top, 9 * metrics.hourHeight)
+        XCTAssertEqual(placed?.minY, 9 * metrics.hourHeight)
     }
 
     func testAVeryShortEventIsStillTappable() {
-        let placed = CalendarGeometry.placement(
+        let placed = place(
             start: "2026-03-23T09:00:00", end: "2026-03-23T09:05:00",
             on: "2026-03-23", metrics: metrics)
         XCTAssertEqual(placed?.height, metrics.minBlockHeight)
     }
 
     func testAnEventContinuingFromYesterdayStartsAtTheTop() {
-        let placed = CalendarGeometry.placement(
+        let placed = place(
             start: "2026-03-22T22:00:00", end: "2026-03-23T02:00:00",
             on: "2026-03-23", metrics: metrics)
-        XCTAssertEqual(placed?.top, 0)
+        XCTAssertEqual(placed?.minY, 0)
         XCTAssertEqual(placed?.height, 2 * metrics.hourHeight)
     }
 
     func testAnEventRunningIntoTomorrowStopsAtMidnight() {
-        let placed = CalendarGeometry.placement(
+        let placed = place(
             start: "2026-03-22T22:00:00", end: "2026-03-23T02:00:00",
             on: "2026-03-22", metrics: metrics)
-        XCTAssertEqual(placed?.top, 22 * metrics.hourHeight)
+        XCTAssertEqual(placed?.minY, 22 * metrics.hourHeight)
         XCTAssertEqual(placed?.height, 2 * metrics.hourHeight)
         XCTAssertEqual(
-            (placed?.top ?? 0) + (placed?.height ?? 0), metrics.dayHeight,
+            (placed?.minY ?? 0) + (placed?.height ?? 0), metrics.dayHeight,
             "the block must end exactly at the foot of the grid")
     }
 
     func testABlockNeverOverflowsTheFootOfTheGrid() {
-        let placed = CalendarGeometry.placement(
+        let placed = place(
             start: "2026-03-23T23:58:00", end: nil, on: "2026-03-23", metrics: metrics)
-        let bottom = (placed?.top ?? 0) + (placed?.height ?? 0)
+        let bottom = (placed?.minY ?? 0) + (placed?.height ?? 0)
         XCTAssertLessThanOrEqual(bottom, metrics.dayHeight)
         XCTAssertEqual(placed?.height, metrics.minBlockHeight, "and keeps its minimum height")
     }
 
     func testAnEventOnAnotherDayIsNotPlaced() {
         XCTAssertNil(
-            CalendarGeometry.placement(
+            place(
                 start: "2026-03-25T09:00:00", end: nil, on: "2026-03-23", metrics: metrics))
         XCTAssertNil(
-            CalendarGeometry.placement(
+            place(
                 start: "2026-03-21T09:00:00", end: "2026-03-21T10:00:00",
                 on: "2026-03-23", metrics: metrics))
     }
 
-    func testThreePagesWithinHalfAnHourSitInThreeLanesWithNoneOverAnother() {
-        let slots = CalendarGeometry.slots(
-            for: [
-                .init(depth: 0, top: 540, height: 60),
-                .init(depth: 1, top: 555, height: 45),
-                .init(depth: 2, top: 570, height: 24),
-            ],
-            columnWidth: 300)
+    private func layOut(
+        _ times: [(String, String?)], metrics: CalendarGeometry.Metrics
+    ) -> [CalendarGeometry.PlacedBlock] {
+        let day = "2026-03-23"
+        let pages = times.enumerated().map { index, time in
+            LayoutPage(
+                id: "\(index)", createdAt: "", scheduledStart: "\(day)T\(time.0):00",
+                scheduledEnd: time.1.map { "\(day)T\($0):00" })
+        }
 
-        XCTAssertEqual(
-            slots, [.init(x: 0, width: 100), .init(x: 100, width: 100), .init(x: 200, width: 100)])
+        return CalendarGeometry.layOut(pages, on: day, columnWidth: 300, metrics: metrics)
+            .sorted { $0.id < $1.id }
+    }
+
+    /// Each density at the hour heights small, default and large text make of it.
+    private var everyHourHeight: [CGFloat] {
+        Preferences.CalendarDensity.allCases.flatMap { density in
+            [0.82, 1, 1.35].map { CGFloat(density.hourHeight * $0) }
+        }
+    }
+
+    func testBackToBackPagesAreFullWidthAndNeitherCoversTheOther() {
+        for hourHeight in everyHourHeight {
+            let metrics = CalendarGeometry.Metrics(hourHeight: hourHeight)
+            let placed = layOut([("09:00", "09:15"), ("09:15", "10:00")], metrics: metrics)
+
+            XCTAssertEqual(placed.map(\.frame.width), [300, 300], "at \(hourHeight)pt an hour")
+            XCTAssertLessThanOrEqual(placed[0].frame.maxY, placed[1].frame.minY)
+            XCTAssertEqual(placed[1].frame.minY, 9.25 * hourHeight, accuracy: 0.001)
+        }
+    }
+
+    func testAShortPageStillTakesATouchAsTallAsTheMinimumWhereTheGridAboveIsEmpty() {
+        let placed = layOut([("09:00", "09:15"), ("09:15", "09:30")], metrics: .init(hourHeight: 48))
+
+        XCTAssertEqual(placed[0].frame.height, 12)
+        XCTAssertEqual(placed[0].touchReach, 10)
+        XCTAssertEqual(placed[1].frame.height, 22, "nothing starts under it")
+        XCTAssertEqual(placed[1].touchReach, 0)
+    }
+
+    func testAShortPagesTouchNeverReachesIntoTheOneAboveIt() {
+        let placed = layOut(
+            [("08:00", "09:00"), ("09:00", "09:15"), ("09:15", "10:00")], metrics: .init(hourHeight: 48))
+        XCTAssertEqual(placed[1].touchReach, 0)
+    }
+
+    func testBackToBackPagesAtTheEndOfTheDayDoNotCoverEachOther() {
+        for hourHeight in everyHourHeight {
+            let metrics = CalendarGeometry.Metrics(hourHeight: hourHeight)
+            let placed = layOut([("23:30", "23:45"), ("23:45", nil)], metrics: metrics)
+
+            XCTAssertEqual(placed.map(\.frame.width), [300, 300])
+            XCTAssertLessThanOrEqual(placed[0].frame.maxY, placed[1].frame.minY)
+            XCTAssertLessThanOrEqual(placed[1].frame.maxY, metrics.dayHeight)
+        }
+    }
+
+    func testAPageWithNoEndSharesOnlyWithOnesStartingInItsQuarterHour() {
+        XCTAssertEqual(layOut([("09:00", nil), ("09:10", "10:00")], metrics: metrics).map(\.frame.width), [150, 150])
+        XCTAssertEqual(layOut([("09:00", nil), ("09:15", "10:00")], metrics: metrics).map(\.frame.width), [300, 300])
+    }
+
+    func testThreePagesWithinHalfAnHourSitInThreeLanesWithNoneOverAnother() {
+        let placed = layOut([("09:00", "10:00"), ("09:15", "10:00"), ("09:30", "10:00")], metrics: metrics)
+        XCTAssertEqual(placed.map(\.frame.minX), [0, 100, 200])
+        XCTAssertEqual(placed.map(\.frame.width), [100, 100, 100])
     }
 
     func testABlockStartingWellBelowItsHostTakesALaneBesideItRatherThanCascading() {
-        let slots = CalendarGeometry.slots(
-            for: [
-                .init(depth: 0, top: 512, height: 128),
-                .init(depth: 1, top: 576, height: 64),
-            ],
-            columnWidth: 300)
-
-        XCTAssertEqual(slots, [.init(x: 0, width: 150), .init(x: 150, width: 150)])
+        let placed = layOut([("08:00", "10:00"), ("09:00", "10:00")], metrics: metrics)
+        XCTAssertEqual(placed.map(\.frame.minX), [0, 150])
+        XCTAssertEqual(placed.map(\.frame.width), [150, 150])
     }
 
-    func testAClusterSplitsOnlyItsOwnBlocksAndOnlyByTheDepthsItUses() {
-        let slots = CalendarGeometry.slots(
-            for: [
-                .init(depth: 0, top: 0, height: 60),
-                .init(depth: 1, top: 30, height: 60),
-                .init(depth: 2, top: 200, height: 60),
-            ],
-            columnWidth: 300)
-
-        XCTAssertEqual(
-            slots, [.init(x: 0, width: 150), .init(x: 150, width: 150), .init(x: 0, width: 300)])
+    func testAClusterSplitsOnlyItsOwnBlocks() {
+        let placed = layOut([("08:00", "09:00"), ("08:30", "09:30"), ("11:00", "12:00")], metrics: metrics)
+        XCTAssertEqual(placed.map(\.frame.minX), [0, 150, 0])
+        XCTAssertEqual(placed.map(\.frame.width), [150, 150, 300])
     }
 
-    func testBlocksThatDoNotOverlapKeepTheWholeColumnHoweverCloseTheirTops() {
-        let slots = CalendarGeometry.slots(
-            for: [
-                .init(depth: 0, top: 0, height: 22),
-                .init(depth: 0, top: 30, height: 22),
-            ],
-            columnWidth: 300)
-
-        XCTAssertEqual(slots, [.init(x: 0, width: 300), .init(x: 0, width: 300)])
+    func testAPageEndingOffTheQuarterHourLeavesTheNextOneFullWidth() {
+        let placed = layOut([("09:00", "09:20"), ("09:20", "10:00")], metrics: metrics)
+        XCTAssertEqual(placed.map(\.frame.minX), [0, 0])
+        XCTAssertEqual(placed.map(\.frame.width), [300, 300])
     }
 
     func testTheNowIndicatorOnlyAppearsOnToday() {
@@ -332,9 +380,9 @@ final class CalendarGeometryTests: XCTestCase {
     }
 
     func testABlockRunningOutOfTheEarlyBandStartsAtItsEdge() {
-        let placed = CalendarGeometry.placement(
+        let placed = place(
             start: "2026-09-14T05:00:00", end: "2026-09-14T07:00:00", on: "2026-09-14", metrics: folded)
-        XCTAssertEqual(placed?.top, 36)
+        XCTAssertEqual(placed?.minY, 36)
         XCTAssertEqual(placed?.height, 100 - 36)
     }
 

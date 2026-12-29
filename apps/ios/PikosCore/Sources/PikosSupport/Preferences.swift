@@ -60,9 +60,8 @@ public struct Preferences: @unchecked Sendable {
         }
 
         /// Points per hour. What the setting changes is how many hours fit on screen, not how legible
-        /// a short event is: a block shorter than `Metrics.minBlockHeight` is floored at every one of
-        /// these, so the choice trades overview against the gap between a block's drawn height and
-        /// its true length.
+        /// a short event is: with room under it, a block grows to `Metrics.minBlockHeight` at every one
+        /// of these.
         public var hourHeight: Double {
             switch self {
             case .compact: return 48

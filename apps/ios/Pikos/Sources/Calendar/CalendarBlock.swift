@@ -18,8 +18,12 @@ struct CalendarBlockView: View {
     var onToggle: (() -> Void)?
 
     @ScaledMetric(relativeTo: .caption) private var markSize: CGFloat = 12
+    @ScaledMetric(relativeTo: .caption) private var titleSize: CGFloat = 12
 
     private var isCompact: Bool { height < 34 }
+    /// Shorter than the checkbox's touch area, so the line is centred or it would hang out of the foot.
+    private var isTight: Bool { height < markSize + 10 }
+    private var lineFit: CGFloat { CalendarGeometry.lineFit(height: height, fontSize: titleSize) }
 
     var body: some View {
         let shape = UnevenRoundedRectangle(
@@ -32,7 +36,10 @@ struct CalendarBlockView: View {
                     .padding(.top, isCompact ? 0 : 2)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title.isEmpty ? String(localized: "Untitled") : title)
-                        .font(.system(.caption, weight: .medium))
+                        .font(
+                            lineFit < 1
+                                ? .system(size: titleSize * lineFit, weight: .medium)
+                                : .system(.caption, weight: .medium))
                         .foregroundStyle(.textPrimary)
                         .lineLimit(isCompact ? 1 : max(1, Int((height - 16) / 15)))
                     if !isCompact, let time {
@@ -48,7 +55,7 @@ struct CalendarBlockView: View {
         .padding(.leading, 6)
         .padding(.trailing, 3)
         .padding(.vertical, isCompact ? 0 : 3)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isTight ? .leading : .topLeading)
         .background {
             shape.fill(.surfacePrimary)
             shape.fill(tint.opacity(CalendarBlockColor.tintOpacity))
@@ -64,15 +71,24 @@ struct CalendarBlockView: View {
     @ViewBuilder
     private var leadingMark: some View {
         if isRecurring && !showsCheckbox {
-            RepeatMark(size: 12)
+            RepeatMark(size: 12 * lineFit)
         } else if showsCheckbox {
-            TaskCheckboxMark(status: status, stroke: tint, size: 12, beside: .caption)
-                .frame(width: markSize + 10, height: markSize + 10)
+            TaskCheckboxMark(status: status, stroke: tint, size: 12 * lineFit, beside: .caption)
+                .frame(width: markSize * lineFit + 10, height: markSize * lineFit + 10)
                 .contentShape(Rectangle())
                 .onTapGesture { onToggle?() }
                 .padding(-5)
                 .accessibilityHidden(true)
         }
+    }
+}
+
+/// What a block answers to: itself, and the empty grid just above a short one.
+struct BlockTouchShape: Shape {
+    let reach: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX, y: rect.minY - reach, width: rect.width, height: rect.height + reach))
     }
 }
 

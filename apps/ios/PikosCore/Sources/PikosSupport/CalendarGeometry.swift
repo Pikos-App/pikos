@@ -18,10 +18,10 @@ public enum CalendarGeometry {
     ///
     /// Not the desktop's numbers: its 64px hour makes a 15-minute slot 16px, well under the 44pt a
     /// finger needs. A taller hour tall enough to tap would put barely six hours on a phone, so
-    /// short events keep their true position and gain a minimum height instead.
+    /// short events keep their true position and gain a minimum height where there's room for one.
     public struct Metrics: Equatable, Sendable {
         public var hourHeight: CGFloat
-        /// Floor on a timed block's height, so a zero-length event stays visible and hittable.
+        /// What a short timed block grows to where nothing starts under it.
         public var minBlockHeight: CGFloat
         /// Pitch of one row in the all-day section.
         public var allDayRowHeight: CGFloat
@@ -93,10 +93,6 @@ public enum CalendarGeometry {
             }
             return (top + Double((y - topBandHeight) / hourHeight)) * 60
         }
-
-        /// The minimum block height as minutes of this grid, which is how the
-        /// column layout reads it: a floored block overlaps what its drawn height covers.
-        public var shortestBlockMinutes: Double { Double(minBlockHeight / hourHeight * 60) }
     }
 
     /// The early and late hours, folded into bands so the day opens on the hours that get used,
@@ -174,44 +170,109 @@ public enum CalendarGeometry {
         return hour * 60 + minute
     }
 
-    // MARK: - Placing a timed block
+    // MARK: - Placing timed blocks
 
-    /// Where a timed event sits in the column headed `day`, in points.
+    /// The minutes a page with no end, or a shorter one, takes from its neighbours: the desktop's
+    /// `shortestBlockMinutes`.
+    static let shortestBlockMinutes = 15
+
+    /// One timed page as a day column draws it, in points from the column's top leading corner.
+    public struct PlacedBlock: Equatable, Sendable {
+        public var id: String
+        public var frame: CGRect
+        /// How far above its frame a block shorter than `Metrics.minBlockHeight` still takes a touch,
+        /// into empty grid only.
+        public var touchReach: CGFloat
+        public var isContinuationBefore: Bool
+        public var isContinuationAfter: Bool
+    }
+
+    /// Every timed page touching `day`, placed so that none covers another.
     ///
-    /// Both edges are clamped into the day. The Rust already reports `isContinuationBefore` and
-    /// `isContinuationAfter`, so the renderer can cut the matching edge square. Nil when the event
-    /// does not touch this day, which is a caller error rather than a zero-height sliver.
-    public static func placement(
-        start: String,
-        end: String?,
-        on day: String,
-        metrics: Metrics
-    ) -> (top: CGFloat, height: CGFloat)? {
-        guard let span = minuteSpan(start: start, end: end, on: day) else { return nil }
+    /// Pages share the column's width only when their scheduled times overlap, never because a short
+    /// one is drawn taller than its time: a 9:00–9:15 page and a 9:15 one are each full width at every
+    /// hour height. So the minimum height gives way instead, and a short block stops where the next
+    /// one under it starts.
+    public static func layOut(
+        _ pages: [LayoutPage], on day: String, columnWidth: CGFloat, metrics: Metrics
+    ) -> [PlacedBlock] {
+        guard !pages.isEmpty else { return [] }
 
-        // A block running out of a folded band starts at the band's edge, and one running into a
-        // band ends at it, as the desktop draws them: a start pressed into the band would say
-        // nothing about when, and the band already counts what lies inside it.
+        let pagesById = Dictionary(pages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let timed = layoutTimedDay(
+            pages: pages, day: day, shortestBlockMinutes: Double(shortestBlockMinutes)
+        ).compactMap { block -> (block: TimedBlock, span: (start: Int, end: Int))? in
+            guard let page = pagesById[block.pageId], let start = page.scheduledStart,
+                let span = minuteSpan(start: start, end: page.scheduledEnd, on: day)
+            else { return nil }
+            return (block, span)
+        }
+        let slots = slots(
+            for: timed.map {
+                SlotInput(
+                    depth: Int($0.block.cascadeDepth), start: $0.span.start,
+                    end: max($0.span.end, $0.span.start + shortestBlockMinutes))
+            },
+            columnWidth: columnWidth)
+        let edges = timed.map { drawnEdges(of: $0.span, metrics: metrics) }
+
+        var placed: [PlacedBlock] = []
+        for index in timed.indices.sorted(by: { (edges[$0].top, $0) < (edges[$1].top, $1) }) {
+            let slot = slots[index]
+            let edge = edges[index]
+            let ceiling = placed.filter { slot.sharesWidth(with: $0.frame) }.map(\.frame.maxY).max() ?? 0
+            let nextTop = edges.indices
+                .filter { edges[$0].top > edge.top && slot.sharesWidth(with: slots[$0]) }
+                .map { edges[$0].top }.min()
+
+            let floor = nextTop ?? metrics.dayHeight
+            let bottom = max(edge.bottom, min(edge.top + metrics.minBlockHeight, floor))
+            // A page in the day's last minutes has no room under it, so it rises instead.
+            let isAtDayEnd = nextTop == nil && bottom - edge.top < metrics.minBlockHeight
+            let top = isAtDayEnd ? min(edge.top, max(ceiling, bottom - metrics.minBlockHeight)) : edge.top
+
+            let block = timed[index].block
+            placed.append(
+                PlacedBlock(
+                    id: block.pageId,
+                    frame: CGRect(x: slot.x, y: top, width: slot.width, height: bottom - top),
+                    touchReach: max(0, min(metrics.minBlockHeight - (bottom - top), top - ceiling)),
+                    isContinuationBefore: block.isContinuationBefore,
+                    isContinuationAfter: block.isContinuationAfter))
+        }
+
+        return placed
+    }
+
+    /// How much of its usual size a block's one line of text and its mark take, so a quarter hour
+    /// on a short grid still shows whole letters.
+    public static func lineFit(height: CGFloat, fontSize: CGFloat) -> CGFloat {
+        min(1, height * 0.9 / fontSize)
+    }
+
+    /// The top and bottom of a block at its true length.
+    ///
+    /// A block running out of a folded band starts at the band's edge, and one running into a band
+    /// ends at it, as the desktop draws them: a start pressed into the band would say nothing about
+    /// when, and the band already counts what lies inside it.
+    private static func drawnEdges(
+        of span: (start: Int, end: Int), metrics: Metrics
+    ) -> (top: CGFloat, bottom: CGFloat) {
         let collapse = metrics.collapse
         let startsInTopBand = collapse.isTopFolded && span.start < collapse.topHour * 60
         let endsInBottomBand = collapse.isBottomFolded && span.end > collapse.bottomHour * 60
-        let rawTop = metrics.y(atMinute: Double(span.start))
-        let rawBottom = metrics.y(atMinute: Double(span.end))
-        let top = startsInTopBand ? max(rawTop, metrics.topBandHeight - 4) : rawTop
-        let bottom = endsInBottomBand ? min(rawBottom, metrics.middleEnd + 4) : rawBottom
-        let height = max(metrics.minBlockHeight, bottom - top)
+        let top = metrics.y(atMinute: Double(span.start))
+        let bottom = metrics.y(atMinute: Double(max(span.start, span.end)))
 
-        // Never let a block overflow the grid it sits in: a late event given a
-        // minimum height would otherwise hang past midnight.
-        let clampedTop = min(top, metrics.dayHeight - metrics.minBlockHeight)
-        let clampedHeight = min(height, metrics.dayHeight - clampedTop)
-        return (max(0, clampedTop), max(metrics.minBlockHeight, clampedHeight))
+        return (
+            startsInTopBand ? max(top, metrics.topBandHeight - 4) : top,
+            endsInBottomBand ? min(bottom, metrics.middleEnd + 4) : bottom
+        )
     }
 
     /// The minutes of `day` a timed event covers, or nil when it doesn't touch the day.
-    /// `end` is the stored end; absent means a point in time, which gets the minimum height rather
-    /// than a zero-height block or an assumed duration.
-    static func minuteSpan(start: String, end: String?, on day: String) -> (start: Int, end: Int)? {
+    /// `end` is the stored end; absent means a point in time.
+    public static func minuteSpan(start: String, end: String?, on day: String) -> (start: Int, end: Int)? {
         guard let startDay = self.day(of: start) else { return nil }
         let endDay = end.flatMap { self.day(of: $0) }
 
@@ -232,24 +293,27 @@ public enum CalendarGeometry {
         return (startMinute, endMinute)
     }
 
-    /// One timed block as the horizontal layout reads it: its Rust cascade depth and where it is
-    /// drawn vertically, in points.
-    public struct SlotInput: Equatable, Sendable {
-        public var depth: Int
-        public var top: CGFloat
-        public var height: CGFloat
-
-        public init(depth: Int, top: CGFloat, height: CGFloat) {
-            self.depth = depth
-            self.top = top
-            self.height = height
-        }
+    /// One timed block as the horizontal layout reads it: its Rust cascade depth and the minutes it
+    /// takes from its neighbours.
+    struct SlotInput {
+        var depth: Int
+        var start: Int
+        var end: Int
     }
 
     /// Where a block sits across its day column, in points from the column's leading edge.
-    public struct Slot: Equatable, Sendable {
-        public var x: CGFloat
-        public var width: CGFloat
+    struct Slot: Equatable {
+        var x: CGFloat
+        var width: CGFloat
+
+        /// Lanes that only meet at an edge don't share, whatever a third of the width rounds to.
+        func sharesWidth(with other: Slot) -> Bool {
+            x + 0.5 < other.x + other.width && other.x + 0.5 < x + width
+        }
+
+        func sharesWidth(with frame: CGRect) -> Bool {
+            sharesWidth(with: Slot(x: frame.minX, width: frame.width))
+        }
     }
 
     /// The horizontal slot for each block of one day, parallel to `blocks`.
@@ -260,11 +324,11 @@ public enum CalendarGeometry {
     /// piled their titles over the neighbouring blocks, and splitting only close pairs made one day
     /// mix two layouts. Lanes are narrow on a crowded hour in a multi-day view, where a block too
     /// narrow for its title shows its colour alone.
-    public static func slots(for blocks: [SlotInput], columnWidth: CGFloat) -> [Slot] {
+    static func slots(for blocks: [SlotInput], columnWidth: CGFloat) -> [Slot] {
         var slots = blocks.map { _ in Slot(x: 0, width: columnWidth) }
 
         for cluster in overlapClusters(blocks) {
-            // Ranked rather than used directly: a cluster cut by drawn height can start below depth 0.
+            // Ranked rather than used directly: Rust rounds a page up to the quarter hour, so a cluster here can start below depth 0.
             let depths = Set(cluster.map { blocks[$0].depth }).sorted()
             let width = columnWidth / CGFloat(depths.count)
             for index in cluster {
@@ -275,17 +339,17 @@ public enum CalendarGeometry {
         return slots
     }
 
-    /// Indices of blocks whose drawn spans connect, each cluster in input order.
+    /// Indices of blocks whose minutes connect, each cluster in input order.
     private static func overlapClusters(_ blocks: [SlotInput]) -> [[Int]] {
-        let byTop = blocks.indices.sorted { (blocks[$0].top, $0) < (blocks[$1].top, $1) }
+        let byStart = blocks.indices.sorted { (blocks[$0].start, $0) < (blocks[$1].start, $1) }
         var clusters: [[Int]] = []
-        var clusterEnd = -CGFloat.infinity
+        var clusterEnd = 0
 
-        for index in byTop {
+        for index in byStart {
             let block = blocks[index]
-            if block.top >= clusterEnd || clusters.isEmpty { clusters.append([]) }
+            if block.start >= clusterEnd || clusters.isEmpty { clusters.append([]) }
             clusters[clusters.count - 1].append(index)
-            clusterEnd = max(clusterEnd, block.top + block.height)
+            clusterEnd = max(clusterEnd, block.end)
         }
         return clusters.map { $0.sorted() }
     }
