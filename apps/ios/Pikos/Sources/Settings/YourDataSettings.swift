@@ -165,9 +165,13 @@ struct YourDataSettings: View {
         guard await exports.backUpToFiles() else { return }
 
         await deviceSync.stopForRestore()
-        await store.restore(backup)
+        let isRestored = await store.restore(backup)
         await deviceSync.resume()
         exports.refreshDataFacts()
+        // A workspace that can't open says so on the screen under Settings.
+        let isUnchanged = !isRestored && store.openFailure == nil
+        guard !isUnchanged else { return }
+
         closeSettings()
     }
 

@@ -1260,39 +1260,43 @@ public final class WorkspaceStore {
 
     /// Put a backup back as this phone's workspace, then open it again. The restore closes the
     /// handle, so it runs as the store's open: anything that asks for the workspace meanwhile
-    /// waits for the reopen rather than opening the file mid-copy.
-    public func restore(_ backup: WorkspaceFiles.Backup) async {
-        guard let closing = workspace, opening == nil else { return }
+    /// waits for the reopen rather than opening the file mid-copy. Returns whether the backup was put
+    /// back; a failure has been shown.
+    public func restore(_ backup: WorkspaceFiles.Backup) async -> Bool {
+        guard let closing = workspace, opening == nil else { return false }
 
         workspace = nil
-        await reopen(with: backup) { try await closing.restoreBackup(backup: $0) }
+        return await reopen(with: backup) { try await closing.restoreBackup(backup: $0) }
     }
 
     /// `restore`, over a workspace too damaged to have opened.
     func restoreOverDamage(_ backup: WorkspaceFiles.Backup) async {
         guard openFailure?.isDamaged == true, opening == nil else { return }
 
-        await reopen(with: backup) {
+        _ = await reopen(with: backup) {
             try await restoreDamagedWorkspace(workspacePath: WorkspaceLocation.databaseURL().path, backup: $0)
         }
     }
 
     private func reopen(
         with backup: WorkspaceFiles.Backup, replacing: @escaping (String) async throws -> Void
-    ) async {
+    ) async -> Bool {
+        var isPutBack = false
         let task = Task {
-            await putBack(backup, replacing: replacing)
+            isPutBack = await putBack(backup, replacing: replacing)
             scope = .today
             await open()
         }
         opening = task
         await task.value
         opening = nil
+
+        return isPutBack
     }
 
     private func putBack(
         _ backup: WorkspaceFiles.Backup, replacing: (String) async throws -> Void
-    ) async {
+    ) async -> Bool {
         do {
             // Images first: killed between the two, Pikos opens to the old pages and some spare
             // images, not to the backup's pages with theirs missing.
@@ -1300,8 +1304,10 @@ public final class WorkspaceStore {
                 try WorkspaceFiles.restoreAssets(from: assets, into: WorkspaceLocation.assetsURL())
             }
             try await replacing(backup.database.path)
+            return true
         } catch {
             fail("restore the backup", error)
+            return false
         }
     }
 

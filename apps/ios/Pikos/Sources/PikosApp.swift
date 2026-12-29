@@ -328,9 +328,14 @@ struct RootView: View {
             // Above the shell rather than in it, so a sheet stays up when the window changes shape.
             .sheet(isPresented: $route.isSettingsPresented, onDismiss: { route.settingsOpensOn = nil }) {
                 SettingsScreen(opensOn: route.settingsOpensOn)
+                    .failureAlert(isHeld: !route.isSettingsPresented)
             }
-            .sheet(isPresented: $route.isTrashPresented) { TrashSheet() }
-            .sheet(isPresented: $route.isFolderManagerPresented) { FolderManagerSheet() }
+            .sheet(isPresented: $route.isTrashPresented) {
+                TrashSheet().failureAlert(isHeld: !route.isTrashPresented)
+            }
+            .sheet(isPresented: $route.isFolderManagerPresented) {
+                FolderManagerSheet().failureAlert(isHeld: !route.isFolderManagerPresented)
+            }
             // One sheet for quick add, wherever it was asked for, so the prefill is read and cleared
             // in one place.
             .sheet(
@@ -352,7 +357,7 @@ struct RootView: View {
         screensWithSheets(in: layout)
             // Errors surface above every tab, so a failed write on the calendar is not an
             // alert waiting on the page list.
-            .failureAlert(isHeld: route.isQuickAddPresented)
+            .failureAlert(isHeld: route.isSheetPresented)
             // An alert rather than an action sheet: on an iPad a sheet asked from the root has no
             // control to point at.
             .alert(

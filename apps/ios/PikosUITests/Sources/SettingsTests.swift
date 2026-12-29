@@ -266,7 +266,11 @@ final class SettingsTests: PikosUITestCase {
 
         XCTAssertTrue(app.alerts.buttons["OK"].exists(within: Self.timeout), "the failure is said")
         app.alerts.buttons["OK"].tap()
+        XCTAssertTrue(app.alerts.firstMatch.isGone(within: 5))
+        XCTAssertTrue(app.navigationBars["Your data"].isHittable, "Settings stays open where it was")
         XCTAssertNotNil(pageId(titled: "Made after the backup"), "nothing was replaced")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Done"].firstMatch.tap()
         assertRowExists("Trip notes")
     }
 

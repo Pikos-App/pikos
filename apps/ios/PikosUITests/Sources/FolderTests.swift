@@ -223,6 +223,50 @@ final class FolderTests: PikosUITestCase {
         XCTAssertTrue(trash.isGone(within: Self.timeout), "and a swipe back closes it")
     }
 
+    func testAFolderThatCannotBeMadeKeepsTheFolderManagerOpenWithItsName() {
+        app.buttons["Switch view"].firstMatch.tap()
+        let edit = app.buttons["Edit"].firstMatch
+        XCTAssertTrue(edit.exists(within: Self.timeout))
+        edit.tap()
+        let field = app.textFields["New folder"].firstMatch
+        XCTAssertTrue(field.exists(within: Self.timeout))
+        alterWorkspace("CREATE TRIGGER refuse BEFORE INSERT ON folders BEGIN SELECT RAISE(ABORT, 'refused'); END")
+        field.tap()
+        field.typeText("Errands\n")
+        dismissTheFailure()
+
+        XCTAssertTrue(app.navigationBars["Folders"].isHittable, "the folder manager is still open")
+        XCTAssertEqual(field.value as? String, "Errands", "with the name to try again")
+        alterWorkspace("DROP TRIGGER refuse")
+        app.buttons["Add"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["More for Errands"].firstMatch.exists(within: Self.timeout))
+    }
+
+    func testAPageThatCannotBeRestoredKeepsTheTrashOpen() {
+        launch(with: ["Old receipt"])
+        deleteFromTheInbox("Old receipt")
+        app.buttons["Switch view"].firstMatch.tap()
+        app.buttons["Trash"].firstMatch.tap()
+        let restore = app.buttons["Restore"].firstMatch
+        XCTAssertTrue(app.navigationBars["Trash"].exists(within: Self.timeout))
+        XCTAssertTrue(row(titled: "Old receipt").exists(within: Self.timeout))
+        alterWorkspace("CREATE TRIGGER refuse BEFORE UPDATE ON pages BEGIN SELECT RAISE(ABORT, 'refused'); END")
+
+        row(titled: "Old receipt").swipeLeft()
+        XCTAssertTrue(restore.exists(within: 5))
+        restore.tap()
+        dismissTheFailure()
+
+        XCTAssertTrue(app.navigationBars["Trash"].isHittable, "the trash is still open")
+    }
+
+    private func dismissTheFailure(file: StaticString = #filePath, line: UInt = #line) {
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.exists(within: Self.timeout), "the failure is said", file: file, line: line)
+        alert.buttons["OK"].tap()
+        XCTAssertTrue(alert.isGone(within: 5), file: file, line: line)
+    }
+
     // qa: IOS-09:2
     func testFoldersRearrangedOnThePhoneKeepTheirOrderAfterARelaunch() {
         launch(animated: true)

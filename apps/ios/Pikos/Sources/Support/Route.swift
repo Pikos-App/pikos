@@ -275,6 +275,10 @@ final class Route {
         isSettingsPresented = true
     }
 
+    var isSheetPresented: Bool {
+        isSettingsPresented || isTrashPresented || isFolderManagerPresented || isQuickAddPresented
+    }
+
     /// Take down the root's sheets, which would cover a page or search opened beneath them.
     func closeSheets() {
         isSettingsPresented = false

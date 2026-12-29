@@ -219,7 +219,8 @@ struct FolderManagerSheet: View {
 
     private func create() async {
         guard !trimmedNewName.isEmpty else { return }
-        await store.createFolder(named: trimmedNewName)
+        guard await store.createFolder(named: trimmedNewName) != nil else { return }
+
         newName = ""
         newFieldFocused = true
     }
