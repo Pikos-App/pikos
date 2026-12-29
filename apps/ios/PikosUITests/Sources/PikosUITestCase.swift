@@ -352,6 +352,18 @@ class PikosUITestCase: XCTestCase {
         XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK, String(cString: sqlite3_errmsg(db)))
     }
 
+    /// A change from another device, as the open app meets it: the workspace differs when it comes
+    /// back to the front and reads again.
+    func alterWhileAway(_ sql: String) {
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: Self.timeout), "the app is put away")
+        alterWorkspace(sql)
+        app.activate()
+        // `activate` returns while iOS is still growing the app's window to full size, when a tap is
+        // lost even though what it aims at can already read as hittable.
+        app.windows.firstMatch.settledFrame()
+    }
+
     /// A photo in the page's body whose file never reached this device.
     func showMissingPhoto(inPage title: String) {
         let path = "assets/\(UUID().uuidString.lowercased()).png"
@@ -594,6 +606,7 @@ extension XCUIElement {
 
     /// The element's frame once it has stopped moving, for a touch aimed at a point: an element
     /// exists from the first frame of the animation that brings it in.
+    @discardableResult
     func settledFrame() -> CGRect {
         let deadline = Date().addingTimeInterval(5)
         var last = frame

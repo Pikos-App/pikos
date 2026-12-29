@@ -240,9 +240,7 @@ final class RepeatTests: PikosUITestCase {
     func testAConnectedCalendarsDateCanBeRemovedFromPikosAndNotMoved() {
         launch(with: ["Water the plants today every day"])
         XCTAssertTrue(app.staticTexts["Water the plants"].firstMatch.exists(within: Self.timeout))
-        XCUIDevice.shared.press(.home)
-        XCTAssertTrue(app.wait(for: .runningBackground, timeout: Self.timeout))
-        alterWorkspace(
+        alterWhileAway(
             """
             INSERT INTO sync_account (id, provider, display_name, auth_kind, created_at, updated_at)
             VALUES ('account', 'caldav', 'Work', 'basic', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
@@ -250,7 +248,6 @@ final class RepeatTests: PikosUITestCase {
             SELECT 'link', id, 'account', 'caldav', 'work', 'plants', 'plants', created_at
             FROM pages WHERE title = 'Water the plants'
             """)
-        app.activate()
 
         openCalendar(daysAhead: 1)
         holdTheBar()

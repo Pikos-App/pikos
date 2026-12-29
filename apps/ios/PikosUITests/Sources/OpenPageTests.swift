@@ -26,7 +26,7 @@ final class OpenPageTests: PikosUITestCase {
         XCTAssertTrue(message.exists(within: Self.timeout), "the open page says it was trashed")
         XCTAssertFalse(textInput("Title").isEnabled, "and its title takes no typing")
 
-        app.buttons["Restore"].firstMatch.tap()
+        tapRestoreInTheBar()
         XCTAssertTrue(message.isGone(within: Self.timeout), "restoring takes the bar away")
         XCTAssertTrue(textInput("Title").isEnabled, "and the page can be written in again")
         XCTAssertNil(pageColumn("deleted_at", titled: "Trip notes"), "the page is out of the trash")
@@ -47,7 +47,7 @@ final class OpenPageTests: PikosUITestCase {
         let message = app.staticTexts["This page is in the Trash."]
         XCTAssertTrue(message.exists(within: Self.timeout), "the open page says it was trashed")
 
-        app.buttons["Restore"].firstMatch.tap()
+        tapRestoreInTheBar()
         XCTAssertTrue(app.staticTexts["Restore “Standup”?"].exists(within: 5), "a calendar's page asks first")
         XCTAssertNotNil(pageColumn("deleted_at", titled: "Standup"), "and stays in the trash meanwhile")
         app.sheets.buttons["Restore"].firstMatch.tap()
@@ -566,18 +566,16 @@ final class OpenPageTests: PikosUITestCase {
             """)
     }
 
+    /// The bar slides in, and a tap aimed while it moves misses.
+    private func tapRestoreInTheBar() {
+        let restore = app.buttons["Restore"].firstMatch
+        restore.settledFrame()
+        restore.tap()
+    }
+
     private func openPageAlteredElsewhere(_ title: String, from line: String, _ sql: String) {
         launch(with: [line])
         openPage(title)
         alterWhileAway(sql)
-    }
-
-    /// A change from another device, as the open app meets it: the workspace differs when it comes
-    /// back to the front and reads again.
-    private func alterWhileAway(_ sql: String) {
-        XCUIDevice.shared.press(.home)
-        XCTAssertTrue(app.wait(for: .runningBackground, timeout: Self.timeout), "the app is put away")
-        alterWorkspace(sql)
-        app.activate()
     }
 }
