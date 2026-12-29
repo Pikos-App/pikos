@@ -8,17 +8,43 @@ import SwiftUI
 /// from the list or from search sits over the week and Back returns to it. The surfaces are the
 /// phone's own; only their arrangement is new.
 struct WorkspaceSplitView: View {
+    var body: some View {
+        GeometryReader { geometry in
+            WorkspacePanels(fitsSidebar: geometry.size.width >= WorkspacePanels.widthForAll)
+        }
+    }
+}
+
+private struct WorkspacePanels: View {
+    let fitsSidebar: Bool
+
+    static let widthForAll = sidebarWidth + listWidth + CalendarSpan.readableWeekWidth
+    private static let sidebarWidth: CGFloat = 260
+    private static let listWidth: CGFloat = 360
+
     @Environment(Route.self) private var route
     @Environment(WorkspaceStore.self) private var store
     @State private var drag = PageDragSession()
+    @State private var columns: NavigationSplitViewVisibility
+
+    /// Given its columns from the first frame, since the system otherwise opens a 13-inch held upright with
+    /// the sidebar, which leaves the week's columns too narrow for a word.
+    init(fitsSidebar: Bool) {
+        self.fitsSidebar = fitsSidebar
+        _columns = State(initialValue: Self.columns(fitsSidebar: fitsSidebar))
+    }
+
+    private static func columns(fitsSidebar: Bool) -> NavigationSplitViewVisibility {
+        fitsSidebar ? .all : .doubleColumn
+    }
 
     var body: some View {
         @Bindable var route = route
 
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             ScopeSwitcher(style: .sidebar)
                 .toolbar(.hidden, for: .navigationBar)
-                .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 320)
+                .navigationSplitViewColumnWidth(min: 220, ideal: Self.sidebarWidth, max: 320)
         } content: {
             PageListScreen()
                 .bottomChrome {
@@ -32,7 +58,8 @@ struct WorkspaceSplitView: View {
                     }
                 }
                 .toolbar(.hidden, for: .navigationBar)
-                .navigationSplitViewColumnWidth(min: 300, ideal: 360, max: 440)
+                .navigationSplitViewColumnWidth(min: 300, ideal: Self.listWidth, max: 440)
+                .environment(\.isSidebarShown, columns == .all)
         } detail: {
             NavigationStack(path: $route.path) {
                 CalendarScreen()
@@ -40,8 +67,13 @@ struct WorkspaceSplitView: View {
                     .routeDestinations()
             }
         }
-        // For when the sidebar is folded away, as it is on an iPad held upright.
-        .overlay { ScopeDrawer(opensFromEdge: false) }
+        .onChange(of: fitsSidebar) { _, fits in columns = Self.columns(fitsSidebar: fits) }
+        // The system brings the sidebar back as a window widens, whether or not it fits here.
+        .onChange(of: columns) { _, _ in
+            if !fitsSidebar { columns = Self.columns(fitsSidebar: false) }
+        }
+        // For when the sidebar is folded away.
+        .overlay { ScopeDrawer(opensFromEdge: !fitsSidebar) }
         .onDrop(of: [PageDragItem.type], delegate: PageDragWatch(drag: drag))
         .environment(drag)
     }

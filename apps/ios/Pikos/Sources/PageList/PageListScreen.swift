@@ -24,6 +24,7 @@ struct PageListScreen: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.shellLayout) private var layout
+    @Environment(\.isSidebarShown) private var isSidebarShown
 
     var body: some View {
         VStack(spacing: 0) {
@@ -101,7 +102,11 @@ struct PageListScreen: View {
             }
         } else {
             PaneHeader {
-                switcherButton
+                if isSidebarShown {
+                    scopeTitle.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+                } else {
+                    switcherButton
+                }
             } trailing: {
                 if !store.scope.isDateGrouped {
                     sortMenu
@@ -134,16 +139,7 @@ struct PageListScreen: View {
                 Image(systemName: "line.3.horizontal")
                     .symbolSize(18, beside: .title2)
                     .foregroundStyle(.textSecondary)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(store.scope.title)
-                        .font(.pkScreenTitle)
-                        .foregroundStyle(.textPrimary)
-                        .lineLimit(1)
-                    Text(subline)
-                        .font(.pkUISm)
-                        .foregroundStyle(.textTertiary)
-                        .lineLimit(1)
-                }
+                scopeTitle
             }
             .contentShape(Rectangle())
         }
@@ -153,6 +149,19 @@ struct PageListScreen: View {
         .accessibilityInputLabels([String(localized: "Switch view"), String(localized: "Menu"), store.scope.title])
         .accessibilityValue(store.scope.title)
         .popoverTip(SwitchViewTip(), arrowEdge: .top)
+    }
+
+    private var scopeTitle: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(store.scope.title)
+                .font(.pkScreenTitle)
+                .foregroundStyle(.textPrimary)
+                .lineLimit(1)
+            Text(subline)
+                .font(.pkUISm)
+                .foregroundStyle(.textTertiary)
+                .lineLimit(1)
+        }
     }
 
     private var subline: String {

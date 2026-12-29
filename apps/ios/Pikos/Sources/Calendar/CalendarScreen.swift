@@ -49,7 +49,7 @@ struct CalendarScreen: View {
         nonmutating set { route.calendarSpan = newValue }
     }
 
-    private var effectiveSpan: CalendarSpan { .shown(span, in: layout) }
+    private var effectiveSpan: CalendarSpan { .shown(span, in: layout, fitsWeek: route.calendarFitsWeek) }
 
     /// The reader's calendar with their week-start preference applied. All date arithmetic here
     /// goes through it: `Calendar.current` ignores the setting, so the grid and the setting
@@ -109,6 +109,11 @@ struct CalendarScreen: View {
                 },
             including: isHoldingBlock ? .subviews : .all
         )
+        .onGeometryChange(for: Bool.self) { geometry in
+            geometry.size.width >= CalendarSpan.readableWeekWidth
+        } action: { fitsWeek in
+            route.calendarFitsWeek = fitsWeek
+        }
         .background(.surfacePrimary)
         .pageActionSheets($actions)
         .animation(reduceMotion ? nil : .pkQuick, value: isJumping)

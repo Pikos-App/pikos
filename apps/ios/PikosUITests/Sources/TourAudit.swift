@@ -92,7 +92,13 @@ struct KnownAuditIssue {
             isUnnamed($0) && $0.element?.elementType == .other && $0.element?.frame.height == 76
         },
         KnownAuditIssue(why: "A calendar's block or month cell is read as one element, and a sheet hides the page behind it") {
-            $0.type == .elementDetection && $0.element == nil && surfacesWithUnspokenText.contains($0.surface)
+            // On an iPad the calendar is beside or behind every surface.
+            let showsUnspokenText = surfacesWithUnspokenText.contains($0.surface) || $0.surface.hasPrefix("iPad ")
+            return $0.type == .elementDetection && $0.element == nil && showsUnspokenText
+        },
+        KnownAuditIssue(why: "The iPad keyboard's three suggestions while it has none") {
+            let isSearching = $0.surface.hasPrefix("iPad ") && $0.surface.hasSuffix(": search")
+            return isUnnamed($0) && isSearching && $0.element?.elementType == .other
         },
         KnownAuditIssue(why: "The system's share sheet") {
             $0.surface == "Export share sheet"

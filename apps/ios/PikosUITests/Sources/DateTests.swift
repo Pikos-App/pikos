@@ -23,6 +23,23 @@ final class DateTests: PikosUITestCase {
             app.buttons["Reminders: 30 min"].exists(within: Self.timeout), "and it is still there on reopening")
     }
 
+    // qa: IOS-274
+    func testAShortDayBesideALongerTimeIsReadWhole() {
+        launch(with: ["Call the dentist today at 10:30pm"])
+        openPage("Call the dentist")
+
+        let folder = app.buttons["Folder: Inbox"].firstMatch
+        let date = app.buttons["When: Today"].firstMatch
+        let time = app.buttons["Time: 10:30pm"].firstMatch
+        let reminder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reminders:'")).firstMatch
+        XCTAssertTrue(reminder.exists(within: Self.timeout))
+        XCTAssertEqual(time.frame.midY, reminder.frame.midY, accuracy: 2, "both on one line, so the gap can be read")
+
+        // A cut day leaves the width it was measured at empty after the time.
+        let gap = date.frame.minX - folder.frame.maxX
+        XCTAssertEqual(reminder.frame.minX - time.frame.maxX, gap, accuracy: 2, "the day takes all the width it needs")
+    }
+
     // qa: IOS-95
     func testALengthPickedInTheTimeDrawerSetsTheEndAndPickedAgainTakesItAway() {
         openPageAtThree()

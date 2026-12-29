@@ -70,31 +70,55 @@ final class ScreenShapeTests: PikosUITestCase {
         try requirePad()
         launch(with: ["Trip notes"])
         rotate(to: .landscapeLeft)
+        try requireRoomForTheSidebar()
 
-        let inbox = app.buttons.matching(NSPredicate(format: "label == 'Inbox' OR label BEGINSWITH 'Inbox, '")).firstMatch
-        let switcher = app.buttons["Switch view"].firstMatch
-        XCTAssertTrue(inbox.waitForHittable(), "every view and folder is a sidebar")
-        XCTAssertTrue(switcher.isHittable, "beside the list")
+        XCTAssertTrue(sidebarInbox.waitForHittable(), "every view and folder is a sidebar")
         XCTAssertTrue(visibleDays.isHittable, "beside the calendar")
-        XCTAssertLessThan(inbox.frame.maxX, switcher.frame.minX)
-        XCTAssertLessThan(switcher.frame.maxX, visibleDays.frame.minX, "in the Mac's order")
+        XCTAssertFalse(app.buttons["Switch view"].exists, "with no menu to open a second copy of the sidebar")
         XCTAssertFalse(app.buttons["Calendar"].exists, "with no pane to switch to")
 
-        inbox.tap()
-        XCTAssertEqual(switcher.value as? String, "Inbox", "the sidebar chooses what the list shows")
+        sidebarInbox.tap()
+        wait(until: { self.sidebarInbox.isSelected })
+        assertRowExists("Trip notes", "the sidebar chooses what the list shows")
+
+        let select = app.buttons["Select"].firstMatch
+        XCTAssertLessThan(sidebarInbox.frame.maxX, select.frame.minX, "the list is beside the sidebar")
+        XCTAssertLessThan(select.frame.maxX, visibleDays.frame.minX, "in the Mac's order")
 
         visibleDays.tap()
         XCTAssertTrue(app.buttons["Week"].firstMatch.exists(within: Self.timeout), "a week has the room here")
         visibleDays.tap()
 
         openPage("Trip notes")
-        XCTAssertTrue(switcher.isHittable, "and the list stays beside it")
+        XCTAssertTrue(select.isHittable, "and the list stays beside it")
+    }
+
+    func testAnUprightIPadFoldsTheSidebarAndShowsOnlyAsManyDaysAsStayReadable() throws {
+        try requirePad()
+        launch(with: ["Trip notes"])
+
+        XCTAssertTrue(app.buttons["Switch view"].firstMatch.waitForHittable(), "the views are behind the menu")
+        let isSidebarShown = sidebarInbox.exists && sidebarInbox.isHittable
+        XCTAssertFalse(isSidebarShown, "not in a sidebar that squeezes the days")
+
+        visibleDays.tap()
+        let hasRoomForAWeek = app.frame.width >= 1000
+        let span = app.buttons[hasRoomForAWeek ? "Week" : "Three days"].firstMatch
+        XCTAssertTrue(span.exists(within: Self.timeout))
+        XCTAssertTrue(span.isSelected, "a week only where its columns hold a word")
+        visibleDays.tap()
+
+        rotate(to: .landscapeLeft)
+        XCTAssertTrue(visibleDays.waitForHittable())
+        rotate(to: .portrait)
+        XCTAssertTrue(app.buttons["Switch view"].firstMatch.waitForHittable(), "and it folds again once turned back")
     }
 
     func testTheIPadsSidebarSaysAFoldersCountWhetherOrNotItShows() throws {
         try requirePad()
         launch(inFolders: ["Errands": ["Buy stamps"], "Reading": ["Read the essay"]])
         rotate(to: .landscapeLeft)
+        try requireRoomForTheSidebar()
 
         let errands = app.buttons["Errands, 1"].firstMatch
         XCTAssertTrue(errands.waitForHittable(), "said while another list is chosen, when it isn't drawn")
@@ -142,11 +166,21 @@ final class ScreenShapeTests: PikosUITestCase {
         // Widened rather than switched to: the bar's Calendar button opens on today.
         dragWindowCorner(to: Self.fullScreenCorner)
         XCTAssertTrue(visibleDays.waitForHittable(), "the calendar is beside the list again")
-        XCTAssertEqual(visibleDays.label, nextWeek, "still a week on")
+        XCTAssertTrue(app.buttons["Switch view"].firstMatch.waitForHittable(), "the sidebar stays folded")
+        // The days follow the window's width as it settles.
+        wait(until: { self.visibleDays.label == nextWeek })
     }
 
     private var visibleDays: XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch
+    }
+
+    private var sidebarInbox: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label == 'Inbox' OR label BEGINSWITH 'Inbox, '")).firstMatch
+    }
+
+    private func requireRoomForTheSidebar() throws {
+        try XCTSkipUnless(app.frame.width >= 1180, "an iPad mini folds its sidebar on its side too")
     }
 
     private func requirePhone() throws {

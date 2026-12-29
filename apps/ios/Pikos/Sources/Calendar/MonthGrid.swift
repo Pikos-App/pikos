@@ -4,8 +4,8 @@ import SwiftUI
 
 /// A month, a week to a row, as the desktop's month view lays it out.
 ///
-/// A phone column is too narrow for the desktop's title chips, so each day shows up to three
-/// bars in its folder's colour and a count past that.
+/// Where a column has room for the desktop's titles, a day lists as many as fit. A phone's is too
+/// narrow, so there it shows up to three bars in the folders' colours. Both count the rest.
 struct MonthGrid: View {
     /// The padded month, as `YYYY-MM-DD` keys, a whole number of weeks.
     let days: [String]
@@ -20,6 +20,11 @@ struct MonthGrid: View {
     let onOpenDay: (String) -> Void
 
     private static let barLimit = 3
+    /// A column this wide shows about ten letters of a title.
+    private static let titledColumnWidth: CGFloat = 88
+    private static let titleHeight: CGFloat = 20
+    /// The date above a day's titles, and the count of the rest below them.
+    private static let heightAroundTitles: CGFloat = 56
 
     var body: some View {
         let placed = MonthLayout.byDay(
@@ -30,12 +35,14 @@ struct MonthGrid: View {
             weekdayHeader
             GeometryReader { geometry in
                 let rowHeight = max(64, geometry.size.height / CGFloat(max(weeks.count, 1)))
+                let showsTitles = geometry.size.width / 7 >= Self.titledColumnWidth
+                let titleLimit = max(1, Int((rowHeight - Self.heightAroundTitles) / (Self.titleHeight + 3)))
                 ScrollView {
                     VStack(spacing: 0) {
                         ForEach(weeks, id: \.first) { week in
                             HStack(spacing: 0) {
                                 ForEach(week, id: \.self) { day in
-                                    cell(day, entries: placed[day] ?? [])
+                                    cell(day, entries: placed[day] ?? [], titleLimit: showsTitles ? titleLimit : nil)
                                 }
                             }
                             .frame(height: rowHeight)
@@ -66,7 +73,8 @@ struct MonthGrid: View {
         .accessibilityHidden(true)
     }
 
-    private func cell(_ day: String, entries: [CalendarEntry]) -> some View {
+    private func cell(_ day: String, entries: [CalendarEntry], titleLimit: Int?) -> some View {
+        let limit = titleLimit ?? Self.barLimit
         let isSelected = day == selected
         let isToday = day == today
         let inMonth = day.hasPrefix(month)
@@ -86,20 +94,24 @@ struct MonthGrid: View {
                         }
                     }
                 VStack(spacing: 3) {
-                    ForEach(entries.prefix(Self.barLimit), id: \.key) { entry in
-                        Capsule()
-                            .fill(CalendarPalette.tint(folderId: entry.folderId, colors: folderColors))
-                            .opacity(entry.pageStatus.isClosed || !inMonth ? 0.4 : 1)
-                            .frame(height: 4)
+                    ForEach(entries.prefix(limit), id: \.key) { entry in
+                        if titleLimit != nil {
+                            titledBar(entry).opacity(inMonth ? 1 : 0.5)
+                        } else {
+                            Capsule()
+                                .fill(CalendarPalette.tint(folderId: entry.folderId, colors: folderColors))
+                                .opacity(entry.pageStatus.isClosed || !inMonth ? 0.4 : 1)
+                                .frame(height: 4)
+                        }
                     }
-                    if entries.count > Self.barLimit {
-                        Text("+\(entries.count - Self.barLimit)")
+                    if entries.count > limit {
+                        Text("+\(entries.count - limit)")
                             .font(.pkUISm)
                             .monospacedDigit()
                             .foregroundStyle(.textTertiary)
                     }
                 }
-                .padding(.horizontal, 6)
+                .padding(.horizontal, titleLimit == nil ? 6 : 2)
                 Spacer(minLength: 0)
             }
             .padding(.top, 4)
@@ -109,6 +121,15 @@ struct MonthGrid: View {
         .buttonStyle(PressableRowStyle())
         .accessibilityLabel(Self.accessibleLabel(day, count: entries.count, isToday: isToday))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func titledBar(_ entry: CalendarEntry) -> some View {
+        CalendarBlockView(
+            title: entry.title, time: nil,
+            tint: CalendarPalette.tint(folderId: entry.folderId, colors: folderColors),
+            status: entry.pageStatus, height: Self.titleHeight, showsCheckbox: false
+        )
+        .frame(height: Self.titleHeight)
     }
 
     private static func accessibleLabel(_ day: String, count: Int, isToday: Bool) -> String {

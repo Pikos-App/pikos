@@ -479,11 +479,46 @@ final class ScreenTour: PikosUITestCase {
 
     // MARK: - Wide
 
-    /// The sideways phone on a phone, the three panels on an iPad, each turned both ways.
+    /// The sideways phone on a phone, the main screens in three panels on an iPad, each turned both ways.
     func test9Wide() {
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        if isPad { tourThePad() } else { tourTheSidewaysPhone() }
+    }
+
+    private func tourThePad() {
+        // The page ticked off is the last seeded, and a relaunch before it leaves the demo without the rest.
+        if !buttonStarting("Completed (").exists(within: Self.timeout * 2) { missed.append("\(name): the whole demo") }
+        settle(2)
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        padShots("iPad sideways", from: 1)
+        XCUIDevice.shared.orientation = .portrait
+        padShots("iPad upright", from: 21)
+    }
+
+    private func padShots(_ turned: String, from first: Int) {
+        let section = "9 Wide"
+        let screens: [(title: String, environment: [String: String])] = [
+            ("Today", [:]),
+            ("a folder", ["PIKOS_DEMO_SCOPE": "Projects"]),
+            ("a page open", ["PIKOS_DEMO_OPEN": "Order FlexiSpot E7 frame"]),
+            ("a day", ["PIKOS_DEMO_SPAN": "day"]),
+            ("a month", ["PIKOS_DEMO_SPAN": "month"]),
+            ("quick add", ["PIKOS_DEMO_QUICKADD": "Call the dentist tomorrow at 3pm !high #health ~Personal"]),
+            ("search", ["PIKOS_DEMO_SEARCH": "desk"]),
+            ("Settings", ["PIKOS_DEMO_SETTINGS": "1"]),
+            ("the view switcher", ["PIKOS_DEMO_SWITCHER": "1"]),
+        ]
+        for (index, screen) in screens.enumerated() {
+            relaunch(screen.environment)
+            shot(section, first + index, "\(turned): \(screen.title)")
+        }
+    }
+
+    private func tourTheSidewaysPhone() {
         let section = "9 Wide"
         XCUIDevice.shared.orientation = .landscapeLeft
-        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
         relaunch(["PIKOS_DEMO_SCOPE": "inbox"])
         shot(section, 1, "Sideways: the Inbox")
         relaunch()

@@ -245,10 +245,15 @@ class PikosUITestCase: XCTestCase {
     /// Switch the page list to one of its views, through the title's switcher.
     func showView(_ name: String) {
         let switcher = app.buttons["Switch view"].firstMatch
-        XCTAssertTrue(switcher.exists(within: Self.timeout), "the shell is on screen")
-        switcher.tap()
         // A row's label carries its count after the name: "Inbox, 2".
         let row = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, "\(name), ")).firstMatch
+        // A wide iPad's sidebar has the row on screen already, and no switcher.
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        if switcher.exists(within: isPad ? 5 : Self.timeout) {
+            switcher.tap()
+        } else {
+            XCTAssertTrue(isPad, "the shell is on screen")
+        }
         XCTAssertTrue(row.exists(within: Self.timeout), "the switcher lists \(name)")
         row.tap()
     }

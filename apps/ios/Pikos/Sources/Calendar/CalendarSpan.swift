@@ -2,16 +2,21 @@ import Foundation
 import PikosSupport
 
 extension CalendarSpan {
-    /// One day on a phone, where three columns leave a title a few characters wide, and a week
-    /// where there is room for one.
-    static func `default`(in layout: ShellLayout) -> CalendarSpan {
-        layout == .split ? .week : .day
+    /// The hours' gutter and seven columns wide enough for a checkbox and a word.
+    static let readableWeekWidth: CGFloat = 556
+
+    /// One day on a phone, where three columns leave a title a few characters wide. In the split, a
+    /// week where its columns are readable and three days where they aren't.
+    static func `default`(in layout: ShellLayout, fitsWeek: Bool) -> CalendarSpan {
+        guard layout == .split else { return .day }
+
+        return fitsWeek ? .week : .threeDays
     }
 
     /// The reader's choice where this layout offers it, and the layout's default otherwise.
-    static func shown(_ chosen: CalendarSpan?, in layout: ShellLayout) -> CalendarSpan {
+    static func shown(_ chosen: CalendarSpan?, in layout: ShellLayout, fitsWeek: Bool) -> CalendarSpan {
         guard let chosen, offered(in: layout).contains(chosen) else {
-            return .default(in: layout)
+            return .default(in: layout, fitsWeek: fitsWeek)
         }
 
         return chosen

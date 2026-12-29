@@ -25,4 +25,6 @@ enum ShellLayout {
 
 extension EnvironmentValues {
     @Entry var shellLayout: ShellLayout = .single
+    /// Whether every view and folder is on screen beside the list, which leaves the list's menu nothing to open.
+    @Entry var isSidebarShown = false
 }

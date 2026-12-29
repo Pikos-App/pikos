@@ -211,6 +211,8 @@ final class Route {
     /// what it was showing.
     var calendarAnchor = Date()
     var calendarSpan: CalendarSpan?
+    /// Whether the calendar's pane is wide enough to open on a week.
+    var calendarFitsWeek = true
     /// The hour at the top of the calendar's grid when it was last scrolled, so paging to another
     /// day keeps the hours being read. Nil until then, and after Today, the bar's Calendar or the day
     /// turning, all of which open on the hour before now.
@@ -230,7 +232,7 @@ final class Route {
         zone = calendar.timeZone
         guard let turn else { return }
 
-        let movesCalendar = turn.movesCalendar(on: calendarAnchor, showing: .shown(calendarSpan, in: layout))
+        let movesCalendar = turn.movesCalendar(on: calendarAnchor, showing: .shown(calendarSpan, in: layout, fitsWeek: calendarFitsWeek))
         guard movesCalendar else {
             calendarAnchor = turn.carried(calendarAnchor)
             return
@@ -368,7 +370,7 @@ final class Route {
             case .sideBySide: true
             case .split: path.isEmpty
             }
-        let span = CalendarSpan.shown(calendarSpan, in: layout)
+        let span = CalendarSpan.shown(calendarSpan, in: layout, fitsWeek: calendarFitsWeek)
         guard isOnScreen, span != .month else { return false }
 
         return span.days(anchoredOn: calendarAnchor, calendar: calendar).map(WallClockDay.string(from:)).contains(day)
@@ -378,7 +380,7 @@ final class Route {
     func showOnCalendar(_ page: Page, in layout: ShellLayout) {
         guard let start = page.scheduledStart, let day = DayLabel.date(from: String(start.prefix(10))) else { return }
 
-        if CalendarSpan.shown(calendarSpan, in: layout) == .month { calendarSpan = .day }
+        if CalendarSpan.shown(calendarSpan, in: layout, fitsWeek: calendarFitsWeek) == .month { calendarSpan = .day }
         path = []
         showWeek(on: day)
         markedBlock = MarkedBlock(page)

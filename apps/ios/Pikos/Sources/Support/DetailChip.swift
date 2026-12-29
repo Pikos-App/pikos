@@ -142,6 +142,8 @@ struct DateAndTimeChip<DateControl: View, TimeControl: View>: View {
                     time
                 }
             }
+            // The stack offers each half an equal share first, which cuts a short day beside a longer time.
+            .fixedSize(horizontal: true, vertical: false)
             VStack(alignment: .leading, spacing: 0) {
                 date
                 if isSet { time }
