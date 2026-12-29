@@ -1008,6 +1008,7 @@ public final class WorkspaceStore {
     /// over open pages, since finished ones add tags nobody filters by. Errors are swallowed: an
     /// empty suggestion list is no fault worth an alert.
     public func allTags() async -> [String] {
+        await ensureStarted()
         guard let workspace else { return [] }
         let pages: [PageSummary]
         do {
@@ -1720,9 +1721,10 @@ public final class WorkspaceStore {
     /// join table the writer keeps in step, so "remove one" would be a read-modify-write two quick
     /// edits could interleave and lose.
     ///
-    /// Blank entries are dropped and the leading `#` is optional, as in quick add.
-    public func setTags(pageId: String, to tags: [String]) async {
-        guard let workspace else { return }
+    /// Blank entries are dropped and the leading `#` is optional, as in quick add. Returns whether it took.
+    @discardableResult
+    public func setTags(pageId: String, to tags: [String]) async -> Bool {
+        guard let workspace else { return false }
         let cleaned =
             tags
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -1731,8 +1733,10 @@ public final class WorkspaceStore {
         do {
             _ = try await workspace.updatePage(id: pageId, edit: PageEdit(tags: cleaned))
             await refresh()
+            return true
         } catch {
             fail("change the tags", error, id: pageId)
+            return false
         }
     }
 

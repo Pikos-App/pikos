@@ -818,6 +818,141 @@ final class ScreenTour: PikosUITestCase {
         shot(section, 9, "A very long page, writing")
     }
 
+    func test18CaptureStates() {
+        let section = "18 Capture states"
+        tourQuickAddStates(section)
+        tourAPageOnEachKindOfDate(section)
+        tourSheetsThatFail(section)
+    }
+
+    private static let manyTags = (1...30).map { "errand-\($0)" } + ["a-tag-somebody-wrote-as-a-whole-sentence-about-the-kitchen"]
+    private static let longLine = "Ask the contractor whether the kitchen can wait until the week after the wedding, "
+        + "and what moving the date costs us if the countertops have already been cut to size "
+
+    private func tourQuickAddStates(_ section: String) {
+        startOver()
+        relaunch(["PIKOS_DEMO_QUICKADD": Self.longLine + "tomorrow at 3pm !high every week #home"])
+        shot(section, 1, "Quick add, a long sentence")
+        relaunch(["PIKOS_DEMO_QUICKADD": "Call the dentist ~Nowhere on the 45th of Marchuary !soon"])
+        shot(section, 2, "Quick add, words it can't read")
+        relaunch(["PIKOS_DEMO_QUICKADD": "Pay rent tomorrow 9am remind 10m // from the joint account"])
+        shot(section, 3, "Quick add, a reminder and a note")
+        relaunch(["PIKOS_DEMO_QUICKADD": "Pack " + Self.manyTags.prefix(12).map { "#\($0)" }.joined(separator: " ")])
+        shot(section, 4, "Quick add, many tags")
+
+        relaunch(["PIKOS_DEMO_QUICKADD": "Order the paint today"])
+        alterWorkspace("CREATE TRIGGER refuse BEFORE INSERT ON pages BEGIN SELECT RAISE(ABORT, 'refused'); END")
+        if tap(button("Add"), "add") {
+            shot(section, 5, "Quick add, a save that fails")
+            dismissTheFailure()
+            shot(section, 6, "Quick add, after a save that failed")
+        }
+        alterWorkspace("DROP TRIGGER refuse")
+
+        app.terminate()
+        do {
+            try Data("20000".utf8).write(to: workspaceDirectory.appendingPathComponent("open-delay-ms.txt"))
+        } catch {
+            missed.append("\(name): quick add while opening: \(error)")
+        }
+        relaunch()
+        if tap(button("New page"), "new page while the workspace opens") {
+            shot(section, 26, "Quick add, while the workspace opens")
+        }
+    }
+
+    private func tourAPageOnEachKindOfDate(_ section: String) {
+        startOver()
+        app.launchEnvironment["PIKOS_START_PAGES"] =
+            #"{"pages": ["Order the paint", "Pay rent today", "Call mom today 3pm-4pm", "Standup every weekday 9am"], "folders": {}}"#
+        relaunch()
+        wait(until: { self.pageId(titled: "Standup") != nil })
+
+        openDetail("Order the paint", "Tags:")
+        shot(section, 7, "Tags, with none anywhere")
+        openDetail("Order the paint", "Repeat:")
+        shot(section, 8, "Repeat, on a page with no date")
+        openDetail("Pay rent", "When:")
+        shot(section, 9, "When, an all-day page")
+        openDetail("Pay rent", "Add time")
+        shot(section, 10, "Time, an all-day page")
+        openDetail("Call mom", "When:")
+        shot(section, 11, "When, a timed page")
+        let line = app.textFields["Type a date"].firstMatch
+        if tap(line, "the date line") {
+            line.typeText("nonsense")
+            shot(section, 12, "When, words that aren't a date")
+        }
+        openDetail("Call mom", "Time:")
+        shot(section, 13, "Time, a timed page")
+        openDetail("Standup", "Repeat:")
+        shot(section, 14, "Repeat, a weekday repeat")
+        if tap(scrolledTo(button("Custom…")), "custom repeat") {
+            app.collectionViews.firstMatch.swipeUp()
+            shot(section, 15, "Repeat, custom")
+        }
+        openDetail("Call mom", "Reminders:")
+        shot(section, 16, "Reminders, a timed page")
+        openDetail("Pay rent", "Reminders:")
+        shot(section, 17, "Reminders, an all-day page")
+
+        app.terminate()
+        let tags = Self.manyTags.map { "\"\($0)\"" }.joined(separator: ",")
+        alterWorkspace("UPDATE pages SET tags = '[\(tags)]' WHERE title IN ('Pay rent', 'Call mom')")
+        openDetail("Pay rent", "Tags:")
+        shot(section, 18, "Tags, on a page with many")
+        openDetail("Order the paint", "Tags:")
+        shot(section, 19, "Tags, with many to choose from")
+    }
+
+    private func tourSheetsThatFail(_ section: String) {
+        openDetail("Order the paint", "Tags:")
+        alterWorkspace("CREATE TRIGGER refuse BEFORE UPDATE ON pages BEGIN SELECT RAISE(ABORT, 'refused'); END")
+        if tap(buttonStarting("Add errand-"), "a tag to add") {
+            shot(section, 20, "Tags, a tag that can't be saved")
+            dismissTheFailure()
+            shot(section, 21, "Tags, after a tag that couldn't be saved")
+        }
+        alterWorkspace("DROP TRIGGER refuse")
+
+        relaunch(["PIKOS_DEMO_OPEN": "Standup"])
+        unfoldByline()
+        alterWorkspace("ALTER TABLE page_recurrence_rules RENAME TO rules_away")
+        if tap(buttonStarting("Repeat:"), "repeat chip") {
+            shot(section, 22, "Repeat, that can't be read")
+            dismissTheFailure()
+            shot(section, 23, "Repeat, after it couldn't be read")
+        }
+        alterWorkspace("ALTER TABLE rules_away RENAME TO page_recurrence_rules")
+
+        relaunch(["PIKOS_DEMO_OPEN": "Call mom"])
+        unfoldByline()
+        alterWorkspace("ALTER TABLE page_schedules RENAME TO page_schedules_away")
+        if tap(buttonStarting("Time:"), "time chip") {
+            shot(section, 24, "Time, over a day that can't be read")
+            dismissTheFailure()
+            shot(section, 25, "Time, after its day couldn't be read")
+        }
+        alterWorkspace("ALTER TABLE page_schedules_away RENAME TO page_schedules")
+    }
+
+    /// Opens the page afresh and taps the detail whose chip starts with `chip`.
+    private func openDetail(_ page: String, _ chip: String) {
+        relaunch(["PIKOS_DEMO_OPEN": page])
+        unfoldByline()
+        let detail = buttonStarting(chip)
+        let first = buttonStarting("Folder:").frame
+        // At the largest text the details scroll in a box of their own.
+        for _ in 0..<5 where !(detail.exists && detail.isHittable) {
+            TouchPath(stops: [
+                .init(point: CGPoint(x: first.midX, y: first.midY + 60), hold: 0),
+                .init(point: CGPoint(x: first.midX, y: first.midY - 60), hold: 0.1),
+            ]).perform()
+            settle(0.6)
+        }
+        _ = tap(detail, "\(chip) of \(page)")
+    }
+
     /// An empty workspace directory, for the next launch to fill.
     private func startOver() {
         app.terminate()

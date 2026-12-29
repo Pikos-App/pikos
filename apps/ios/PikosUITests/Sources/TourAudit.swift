@@ -51,6 +51,12 @@ struct KnownAuditIssue {
         "Quick add", "Quick add opened from Today", "Quick add opened from a folder", "Quick add, a sentence read",
         "Folder, from a swipe", "Repeat", "Tags", "When sheet",
         "Time, on one date of a series", "Time, on the page's day",
+        "Time, an all-day page", "Time, a timed page",
+        "Time, after its day couldn't be read",
+        "When, an all-day page", "When, a timed page", "When, words that aren't a date",
+        "Repeat, on a page with no date", "Repeat, a weekday repeat",
+        "Repeat, after it couldn't be read",
+        "Tags, with none anywhere", "Tags, on a page with many", "Tags, with many to choose from",
     ]
 
     private static func isSmallControl(_ finding: AuditFinding) -> Bool {
@@ -104,8 +110,10 @@ struct KnownAuditIssue {
             let showsUnspokenText = surfacesWithUnspokenText.contains($0.surface) || $0.surface.hasPrefix("iPad ")
             return $0.type == .elementDetection && $0.element == nil && showsUnspokenText
         },
-        KnownAuditIssue(why: "The iPad keyboard's three suggestions while it has none") {
-            let isSearching = $0.surface.hasPrefix("iPad ") && $0.surface.hasSuffix(": search")
+        KnownAuditIssue(why: "The keyboard's three suggestions while it has none") {
+            let isSearching =
+                $0.surface.hasPrefix("iPad ") && $0.surface.hasSuffix(": search")
+                || $0.surface == "When, words that aren't a date"
             return isUnnamed($0) && isSearching && $0.element?.elementType == .other
         },
         KnownAuditIssue(why: "The system's share sheet") {

@@ -526,6 +526,37 @@ final class RepeatTests: PikosUITestCase {
             titled: "Water the plants")
     }
 
+    // qa: IOS-305
+    func testARepeatThatCantBeReadSaysSoAndTriesAgain() {
+        launch(with: ["Water the plants today every day"])
+        openPage("Water the plants")
+        XCTAssertTrue(app.buttons["Repeat: Every day"].exists(within: 5))
+        alterWorkspace("ALTER TABLE page_recurrence_rules RENAME TO rules_away")
+
+        app.buttons["Repeat: Every day"].firstMatch.tap()
+        dismissTheFailure()
+        XCTAssertTrue(app.staticTexts["Couldn’t load this repeat"].exists(within: 5), "the sheet stays and says so")
+        XCTAssertFalse(app.buttons["Does not repeat"].exists, "and doesn't offer a rule over one it can't see")
+
+        alterWorkspace("ALTER TABLE rules_away RENAME TO page_recurrence_rules")
+        app.buttons["Try again"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Every weekday"].exists(within: 5), "the rules are back once it can be read")
+    }
+
+    // qa: IOS-306
+    func testRepeatOnAPageWithNoDateSaysWhatItNeedsFirst() {
+        launch(with: ["Order the paint"])
+        showView("Inbox")
+        openPage("Order the paint")
+
+        app.buttons["Repeat: Does not repeat"].firstMatch.tap()
+
+        let reason = app.staticTexts["Give the page a date first. A repeat needs somewhere to start."].firstMatch
+        XCTAssertTrue(reason.exists(within: 5), "the reason is on screen without scrolling")
+        XCTAssertTrue(reason.isHittable)
+        XCTAssertFalse(app.buttons["Every day"].firstMatch.isEnabled)
+    }
+
     private func openRepeat(_ title: String) {
         holdForMenu(app.collectionViews.staticTexts[title].firstMatch)
         XCTAssertTrue(repeatItem.exists(within: Self.timeout))

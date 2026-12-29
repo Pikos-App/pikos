@@ -32,6 +32,8 @@ struct PageTimeSheet: View {
     @State private var start: String
     @State private var end: String?
     @State private var entries: [CalendarEntry] = []
+    /// The day's other pages couldn't be read. The page can still be given a time.
+    @State private var isUnread = false
     @State private var typed = ""
     @State private var isUnderstood = false
     /// Nil once a touch has set the time, which typing must not then undo.
@@ -92,8 +94,11 @@ struct PageTimeSheet: View {
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 10) {
                     typedLine
-                    if isTimed { lengths }
+                    if isTimed && !noteTakesTheLengthsRoom { lengths }
+                    if isUnread { unreadNote }
                 }
+                // The hours give way, not these: squeezed, the field's words spill over the title.
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 12)
                 Rectangle().fill(.borderSecondary).frame(height: 1 / displayScale)
@@ -109,9 +114,7 @@ struct PageTimeSheet: View {
                 }
             }
         }
-        .task(id: store.dataVersion) {
-            if let loaded = await store.calendarRange(from: day, to: day) { entries = loaded }
-        }
+        .task(id: store.dataVersion) { await loadDay() }
         .onDisappear {
             let hasChanged = schedule != opened
             if hasChanged { onChange(schedule) }
@@ -122,6 +125,35 @@ struct PageTimeSheet: View {
         .presentationContentInteraction(.scrolls)
         .presentationDragIndicator(.visible)
         .presentationBackground(.surfaceElevated)
+    }
+
+    private func loadDay() async {
+        let loaded = await store.calendarRange(from: day, to: day)
+        isUnread = loaded == nil
+        if let loaded { entries = loaded }
+    }
+
+    /// At the largest text both would push the hours off the sheet, and the line still takes a length.
+    private var noteTakesTheLengthsRoom: Bool { isUnread && typeSize.isAccessibilitySize }
+
+    private var unreadNote: some View {
+        let layout =
+            typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 8))
+
+        return layout {
+            Text("Couldn’t load the day’s other pages")
+                .foregroundStyle(.textSecondary)
+            Button {
+                Task { await loadDay() }
+            } label: {
+                Text("Try again").touchTargetLabel()
+            }
+            .touchTargetControl()
+            .buttonStyle(.borderless)
+            .foregroundStyle(.textAction)
+        }
+        .font(.pkUISm)
     }
 
     // MARK: - Typing a time

@@ -2,7 +2,8 @@ import SwiftUI
 
 extension View {
     /// Say what the store couldn't do. SwiftUI closes a sheet to show an alert from the view under
-    /// it, so a sheet that must stay open says it itself, and the root holds its own back meanwhile.
+    /// it, or shows neither while the sheet is still rising, so a sheet says it itself and the view
+    /// under it holds its own back meanwhile.
     func failureAlert(isHeld: Bool) -> some View {
         modifier(FailureAlert(isHeld: isHeld))
     }

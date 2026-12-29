@@ -31,6 +31,7 @@ struct RepeatSheet: View {
     @State private var repeats = false
     @State private var isCustom = false
     @State private var isSaving = false
+    @State private var isUnread = false
     /// The rule's own pattern when it says more than these controls hold, and the frequency it
     /// belongs to.
     @State private var kept: (freq: RepeatFreq, label: String)?
@@ -49,13 +50,44 @@ struct RepeatSheet: View {
 
     var body: some View {
         NavigationStack {
+            form
+                .navigationTitle("Repeat")
+                .navigationBarTitleDisplayMode(.inline)
+                .disabled(isSaving)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                            .keyboardShortcut(.cancelAction)
+                    }
+                }
+                .task { await load() }
+        }
+        .onDisappear {
+            guard isEditable, repeats, start != nil else { return }
+            if isCustom {
+                saveCustom()
+            } else if let pending = pendingEndsSave {
+                pending.cancel()
+                saveEnds()
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    @ViewBuilder
+    private var form: some View {
+        if isUnread {
+            UnreadState(String(localized: "Couldn’t load this repeat")) { await load() }
+                .background(.surfaceTertiary)
+        } else {
             Form {
                 Group {
                     switch current {
                     case .none:
                         // Still reading: drawing defaults and rearranging a beat later reads as the app changing
                         // its mind.
-                        ProgressView().frame(maxWidth: .infinity)
+                        ProgressView().appearsLate().frame(maxWidth: .infinity)
 
                     case .fixed(let label):
                         Section {
@@ -74,29 +106,8 @@ struct RepeatSheet: View {
                 }
                 .pikosFormRows()
             }
-            .navigationTitle("Repeat")
             .pikosFormStyle()
-            .navigationBarTitleDisplayMode(.inline)
-            .disabled(isSaving)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                        .keyboardShortcut(.cancelAction)
-                }
-            }
-            .task { await load() }
         }
-        .onDisappear {
-            guard isEditable, repeats, start != nil else { return }
-            if isCustom {
-                saveCustom()
-            } else if let pending = pendingEndsSave {
-                pending.cancel()
-                saveEnds()
-            }
-        }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
     }
 
     @ViewBuilder
@@ -107,7 +118,8 @@ struct RepeatSheet: View {
                     Task { await choose(preset) }
                 } label: {
                     HStack {
-                        Text(preset.title).foregroundStyle(.textPrimary)
+                        Text(preset.title)
+                            .foregroundStyle(preset.rule != nil && start == nil ? .textDisabled : .textPrimary)
                         Spacer()
                         if !isCustom && current.map(preset.matches) == true {
                             Image(systemName: "checkmark").foregroundStyle(.textAction)
@@ -121,7 +133,7 @@ struct RepeatSheet: View {
                 repeats = true
             } label: {
                 HStack {
-                    Text("Custom…").foregroundStyle(.textPrimary)
+                    Text("Custom…").foregroundStyle(start == nil ? .textDisabled : .textPrimary)
                     Spacer()
                     if isCustom {
                         Image(systemName: "checkmark").foregroundStyle(.textAction)
@@ -129,11 +141,14 @@ struct RepeatSheet: View {
                 }
             }
             .disabled(start == nil)
-        } footer: {
+        } header: {
             if start == nil {
                 // Every occurrence is derived from the page's date, so there is nothing to repeat
                 // from until it has one.
                 Text("Give the page a date first. A repeat needs somewhere to start.")
+                    .font(.pkUISm)
+                    .foregroundStyle(.textSecondary)
+                    .textCase(nil)
             }
         }
 
@@ -326,6 +341,9 @@ struct RepeatSheet: View {
 
     private func load() async {
         let answer = await read()
+        isUnread = answer == nil
+        guard let answer else { return }
+
         current = answer
         if case .editable(let value, let label) = answer {
             repeats = true
@@ -339,11 +357,12 @@ struct RepeatSheet: View {
         }
     }
 
-    private func read() async -> PageRepeat {
+    /// Nil when the page's repeat couldn't be read, which the store has said why.
+    private func read() async -> PageRepeat? {
         switch target {
         case .page(let page):
             if let head = await store.page(id: page.id) { start = head.scheduledStart }
-            return await store.pageRepeat(for: page.id) ?? .never
+            return await store.pageRepeat(for: page.id)
         case .unsaved(let rrule, _):
             return rrule.map { readRepeat(rrule: $0) } ?? .never
         }

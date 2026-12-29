@@ -750,6 +750,42 @@ final class OpenPageTests: PikosUITestCase {
         assertRowExists("Trip notes for Lisbon")
     }
 
+    // qa: IOS-307
+    func testATagThatCantBeSavedLeavesTheSheetOpenWithoutIt() {
+        launch(with: ["Trip notes today"])
+        openPage("Trip notes")
+        app.buttons["Tags: No tags"].firstMatch.tap()
+        let entry = app.textFields["Add a tag"].firstMatch
+        XCTAssertTrue(entry.exists(within: 5))
+
+        entry.tap()
+        failTheSaveOf("tags") { entry.typeText("travel\n") }
+        XCTAssertTrue(app.navigationBars["Tags"].exists, "the sheet is still there to try again")
+        XCTAssertFalse(app.buttons["Remove travel"].exists, "and doesn't show a tag the page hasn't got")
+
+        entry.tap()
+        entry.typeText("travel\n")
+        XCTAssertTrue(app.buttons["Remove travel"].exists(within: 5))
+        wait(until: { self.storedTags(titled: "Trip notes")?.contains("travel") ?? false })
+    }
+
+    // qa: IOS-308
+    func testATimeCanBeSetOverADayThatCantBeRead() {
+        launch(with: ["Trip notes today at 3pm"])
+        openPage("Trip notes")
+        XCTAssertTrue(app.buttons["Time: 3:00pm"].exists(within: 5))
+        alterWorkspace("ALTER TABLE page_schedules RENAME TO page_schedules_away")
+
+        app.buttons["Time: 3:00pm"].firstMatch.tap()
+        dismissTheFailure()
+        let note = app.staticTexts["Couldn’t load the day’s other pages"].firstMatch
+        XCTAssertTrue(note.exists(within: 5), "an empty day isn't taken for a free one")
+
+        alterWorkspace("ALTER TABLE page_schedules_away RENAME TO page_schedules")
+        app.buttons["Try again"].firstMatch.tap()
+        XCTAssertTrue(note.isGone(within: 5))
+    }
+
     /// Refuses every write to a page's column while `typing` is saved, until the app has said so.
     private func failTheSaveOf(_ column: String, typing: () -> Void) {
         alterWorkspace(

@@ -477,6 +477,41 @@ final class LargeTextTests: PikosUITestCase {
         app.launch()
     }
 
+    // qa: IOS-309
+    func testAtTheLargestTextWhatQuickAddReadLeavesTheLineInSight() {
+        launch(arguments: Self.largestText)
+        app.buttons["New page"].firstMatch.tap()
+        let line = textInput("What needs doing?")
+        XCTAssertTrue(line.exists(within: Self.timeout))
+        line.typeText("Pay rent tomorrow 9am remind 10m // joint account")
+
+        let read = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Understood as'")).firstMatch
+        XCTAssertTrue(read.exists(within: 5))
+        let subtitle = textInput("Subtitle")
+        XCTAssertGreaterThanOrEqual(line.frame.minY, app.navigationBars["New page"].frame.maxY - 1, "under the title")
+        XCTAssertLessThanOrEqual(line.frame.maxY, subtitle.frame.minY, "with nothing over it")
+        XCTAssertGreaterThan(read.frame.minY, subtitle.frame.maxY, "what was read is among the details")
+    }
+
+    // qa: IOS-310
+    func testAtTheLargestTextTheTimeSheetsPromptStaysInItsField() {
+        launch(with: ["Call mom today 3pm-4pm"], arguments: Self.largestText)
+        openPage("Call mom")
+        app.buttons["More"].firstMatch.tap()
+        let time = app.buttons["Time: 3–4pm"].firstMatch
+        XCTAssertTrue(time.exists(within: 5))
+        wait(until: { time.isHittable })
+        time.tap()
+
+        let field = app.textFields["Type a time"].firstMatch
+        XCTAssertTrue(field.exists(within: 5))
+        let allDay = app.buttons["All day"].firstMatch
+        let titleBottom = app.navigationBars["Today"].frame.maxY
+        let lineHeight = allDay.frame.height
+        XCTAssertGreaterThan(allDay.frame.minY - titleBottom, lineHeight * 1.8, "the prompt has room for its two lines")
+    }
+
     // qa: IOS-258
     func testAtTheLargestTextTheFindBarFitsUnderThePage() {
         launch(with: ["Trip notes today // Bring the coupon"], arguments: Self.largestText)

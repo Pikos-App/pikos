@@ -605,19 +605,22 @@ private struct PageActionSheets: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(item: $state.sheet) { sheet in
-                switch sheet {
-                case .schedule(let page): SchedulePageSheet(page: page)
-                case .schedulePages(let pages): SchedulePageSheet(pages: pages) { route.leaveSelection() }
-                case .time(let page):
-                    PageTimeSheet(page: page) { chosen in
-                        Task {
-                            await store.move(page, to: chosen.start, end: chosen.end)
+                Group {
+                    switch sheet {
+                    case .schedule(let page): SchedulePageSheet(page: page)
+                    case .schedulePages(let pages): SchedulePageSheet(pages: pages) { route.leaveSelection() }
+                    case .time(let page):
+                        PageTimeSheet(page: page) { chosen in
+                            Task {
+                                await store.move(page, to: chosen.start, end: chosen.end)
+                            }
                         }
+                    case .tags(let page): TagsSheet(page: page)
+                    case .repeatRule(let page): RepeatSheet(page: page)
+                    case .folder(let page): FolderPickerSheet(page: page)
                     }
-                case .tags(let page): TagsSheet(page: page)
-                case .repeatRule(let page): RepeatSheet(page: page)
-                case .folder(let page): FolderPickerSheet(page: page)
                 }
+                .failureAlert(isHeld: state.sheet == nil)
             }
             .sheet(item: $state.sharing, onDismiss: finishSharing) { shared in
                 ShareSheet(url: shared.url) { state.sharing = nil }

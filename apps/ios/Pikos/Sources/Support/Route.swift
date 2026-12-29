@@ -357,6 +357,7 @@ final class Route {
 
     var isSheetPresented: Bool {
         isSettingsPresented || isTrashPresented || isFolderManagerPresented || isQuickAddPresented
+            || pageActions.sheet != nil
     }
 
     /// Take down the root's sheets, which would cover a page or search opened beneath them.

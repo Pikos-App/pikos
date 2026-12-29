@@ -174,7 +174,7 @@ struct QuickAddSheet: View {
         .presentationCornerRadius(20)
         .interactiveDismissDisabled(isSaving)
         // A sheet on its way out leaves the failure to the root, or the alert would go with it.
-        .failureAlert(isHeld: isSaving || isFinished)
+        .failureAlert(isHeld: isSaving || isFinished || sheet != nil)
     }
 
     private var content: some View {
@@ -198,11 +198,8 @@ struct QuickAddSheet: View {
             .padding(.bottom, 8)
             .layoutPriority(1)
 
-            if let parsed, parsed.hasAnything {
-                ExtrasRow(parsed: parsed, unmatchedFolder: unmatchedFolder)
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, parsed.hasExtras || unmatchedFolder != nil ? 8 : 0)
-                    .transition(.opacity)
+            if !typeSize.isAccessibilitySize {
+                extras.padding(.horizontal, 20)
             }
 
             TextField(
@@ -230,7 +227,9 @@ struct QuickAddSheet: View {
         .animation(reduceMotion ? nil : .pkQuick, value: parsed?.hasAnything)
         .animation(reduceMotion ? nil : .snappy, value: isDocumentFocused)
         .linkPrompt(isPresented: $isEditingLink, selection: selection, controller: controller)
-        .sheet(item: $sheet, onDismiss: uncover) { chipSheet($0) }
+        .sheet(item: $sheet, onDismiss: uncover) {
+            chipSheet($0).failureAlert(isHeld: sheet == nil)
+        }
         .photosPicker(isPresented: $isPickingPhoto, selection: $pickedPhoto, matching: .images)
         .onChange(of: pickedPhoto) { _, item in
             guard let item, let assetsURL else { return }
@@ -582,13 +581,26 @@ struct QuickAddSheet: View {
 
     /// Past this the chips scroll: all of them at the largest text would push the title under the
     /// sheet's buttons and the last chip under the keyboard.
-    private static let chipsShareAtLargeText = 0.45
+    private static let chipsShareAtLargeText = 0.38
+
+    @ViewBuilder
+    private var extras: some View {
+        if let parsed, parsed.hasAnything {
+            ExtrasRow(parsed: parsed, unmatchedFolder: unmatchedFolder)
+                .padding(.bottom, parsed.hasExtras || unmatchedFolder != nil ? 8 : 0)
+                .transition(.opacity)
+        }
+    }
 
     /// Wrapped, since a sideways scroll nobody can see the end of hides the last chips.
     private var wrappedChips: some View {
-        FlowLayout(spacing: DetailChip.gap, lineSpacing: DetailChip.gap) { chips }
-            .padding(.horizontal, 20)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 0) {
+            // Under the line, these would take the room its words need at the largest text.
+            if typeSize.isAccessibilitySize { extras }
+            FlowLayout(spacing: DetailChip.gap, lineSpacing: DetailChip.gap) { chips }
+        }
+        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
@@ -608,7 +620,8 @@ struct QuickAddSheet: View {
     /// The desktop's order, so a page is described the same way on both.
     @ViewBuilder
     private var chips: some View {
-        if !store.fileableFolders.isEmpty {
+        // Drawn while the workspace opens too, or it would push the others along as it arrives.
+        if store.isLoading || !store.fileableFolders.isEmpty {
             folderMenu
         }
         DateAndTimeChip(isSet: schedule != nil) {
@@ -1105,7 +1118,11 @@ private struct ExtrasRow: View {
         if let start = parsed.scheduledStart { parts.append(SchedulePageSheet.spoken(start)) }
         if let priority = parsed.priority { parts.append("\(name(priority)) priority") }
         parts.append(contentsOf: parsed.tags.map { "tagged \($0)" })
-        if let folder = parsed.folderQuery { parts.append("in \(folder)") }
+        if let unmatchedFolder {
+            parts.append("no folder called \(unmatchedFolder)")
+        } else if let folder = parsed.folderQuery {
+            parts.append("in \(folder)")
+        }
         if let reminder = parsed.reminderLabel { parts.append(reminder) }
         if parsed.content != nil { parts.append("with a note") }
         return parts.joined(separator: ", ")

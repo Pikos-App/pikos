@@ -14,6 +14,7 @@ struct TagsSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var tags: [String]
+    @State private var savedTags: [String]
     @State private var known: [String] = []
     @State private var entry = ""
     @FocusState private var entryFocused: Bool
@@ -21,6 +22,7 @@ struct TagsSheet: View {
     init(page: PageFacts) {
         self.page = page
         _tags = State(initialValue: page.tags)
+        _savedTags = State(initialValue: page.tags)
     }
 
     var body: some View {
@@ -135,10 +137,17 @@ struct TagsSheet: View {
         saveTags()
     }
 
-    /// The whole list each time, which is what the workspace stores.
+    /// The whole list each time, which is what the workspace stores. One it refuses goes back to what
+    /// the page has, so a chip never stands for a tag that wasn't kept.
     private func saveTags() {
         let snapshot = tags
         let pageId = page.id
-        Task { await store.setTags(pageId: pageId, to: snapshot) }
+        Task {
+            if await store.setTags(pageId: pageId, to: snapshot) {
+                savedTags = snapshot
+            } else {
+                tags = savedTags
+            }
+        }
     }
 }
