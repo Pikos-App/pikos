@@ -22,6 +22,17 @@ export function keepRoomBelowCaret(view: Editor["view"]): boolean {
 }
 
 /**
+ * Keeps the caret on screen as the page gets shorter, which is how the keyboard arrives. A line that
+ * stays in view doesn't move.
+ */
+export function revealCaretWhenCovered({ state, view }: Editor): void {
+  if (!view.hasFocus()) return;
+
+  const below = view.coordsAtPos(state.selection.head).bottom - window.innerHeight;
+  if (below > 0) window.scrollBy(0, below);
+}
+
+/**
  * Ticks a checkbox and nothing else. Tiptap's own handler focuses the document first, which on a
  * phone raises the keyboard over a list someone is only ticking off.
  */

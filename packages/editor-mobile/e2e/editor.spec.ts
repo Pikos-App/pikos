@@ -1245,6 +1245,28 @@ test.describe("writing", () => {
     expect(last.y).toBeGreaterThan(0);
   });
 
+  test("the keyboard arriving moves the page only to clear the line with the caret", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 600, width: 402 });
+    const lines = Array.from({ length: 40 }, () => line("Line"));
+    const endOf = (index: number) => index * "Line".length + index * 2 + 1 + "Line".length;
+    await sendToEditor(page, "load", { doc: docOf(...lines), pageId: "p1" });
+
+    await page.locator(".ProseMirror p").nth(2).click();
+    await caretAt(page, endOf(2));
+    await page.setViewportSize({ height: 300, width: 402 });
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+    await page.setViewportSize({ height: 600, width: 402 });
+    const low = page.locator(".ProseMirror p").nth(12);
+    await low.click();
+    await caretAt(page, endOf(12));
+    await page.setViewportSize({ height: 300, width: 402 });
+
+    await expect(low).toBeInViewport({ ratio: 0.8 });
+  });
+
   test("a tap far below a short page's text writes at its end", async ({ page }) => {
     await sendToEditor(page, "load", { doc: docWithText("Start"), pageId: "p1" });
     const { height, width } = page.viewportSize()!;

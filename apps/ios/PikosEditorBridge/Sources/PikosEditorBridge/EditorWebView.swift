@@ -127,7 +127,7 @@ public struct EditorWebView: UIViewRepresentable {
 
         configuration.allowsInlineMediaPlayback = true
 
-        let webView = WKWebView(frame: .zero, configuration: configuration)
+        let webView = EditorSurface(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
         webView.isOpaque = false
         webView.backgroundColor = .clear
@@ -147,6 +147,7 @@ public struct EditorWebView: UIViewRepresentable {
         #endif
 
         webView.hidesFormAccessory()
+        webView.leavesTheKeyboardToTheHost()
 
         context.coordinator.webView = webView
         controller?.attach(context.coordinator)
@@ -214,7 +215,7 @@ public struct EditorWebView: UIViewRepresentable {
         var parent: EditorWebView
         /// The webview this coordinator drives. Weak because the webview owns
         /// its configuration, which owns this through the message handler.
-        weak var webView: WKWebView?
+        weak var webView: EditorSurface?
         var isReady = false
         var loadedPageId: String?
         var appliedTheme: String?
@@ -224,7 +225,9 @@ public struct EditorWebView: UIViewRepresentable {
         var appliedEditable: Bool?
         var loadStartedAt: Date?
         private var caret = 0
-        private var hasFocus = false
+        private var hasFocus = false {
+            didSet { webView?.documentHasCaret = hasFocus }
+        }
         /// Where the reader was when iOS ended the editor, until the one started in its place is there.
         private var interruptedPlace: EditorBridge.OutgoingRestorePlacePayload?
         private var photoViewer: PhotoViewer?
@@ -460,6 +463,7 @@ public struct EditorWebView: UIViewRepresentable {
             let viewer = PhotoViewer(file: file, title: title, place: place) { [weak self] in
                 self?.photoViewer = nil
             }
+            webView.fieldWithKeyboard?.resignFirstResponder()
             if viewer.open(over: webView) { photoViewer = viewer }
         }
 

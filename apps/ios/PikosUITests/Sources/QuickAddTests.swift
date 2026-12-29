@@ -172,6 +172,35 @@ final class QuickAddTests: PikosUITestCase {
         XCTAssertEqual(textInput("Subtitle").value as? String, "For the weekend", "under its subtitle")
     }
 
+    func testGoingBetweenQuickAddsTitleAndBodyKeepsTheWordsStill() {
+        app.buttons["New page"].firstMatch.tap()
+        let input = textInput("What needs doing?")
+        XCTAssertTrue(input.exists(within: Self.timeout))
+        input.tap()
+        input.typeText("Trip")
+        let body = app.webViews.firstMatch.textViews.firstMatch
+        XCTAssertTrue(body.exists(within: Self.timeout), "the editor has loaded")
+        let top = body.settledFrame().minY
+
+        tapIntoBody()
+        XCTAssertTrue(app.buttons["Hide keyboard"].exists(within: 5), "the body has the caret")
+        XCTAssertEqual(body.settledFrame().minY, top, accuracy: 1, "an empty body stays where it was")
+        app.typeText("Pack the charger")
+        XCTAssertTrue(app.webViews.firstMatch.staticTexts["Pack the charger"].exists(within: 5))
+
+        input.tap()
+        XCTAssertTrue(app.buttons["When: Today"].exists(within: 5), "the title has the caret")
+        app.typeText("notes")
+        XCTAssertTrue((input.value as? String)?.contains("notes") ?? false, "and takes the typing")
+        XCTAssertEqual(body.settledFrame().minY, top, accuracy: 1, "and so does a written one")
+
+        tapIntoBody()
+        XCTAssertTrue(app.buttons["Hide keyboard"].exists(within: 5))
+        XCTAssertEqual(body.settledFrame().minY, top, accuracy: 1)
+        app.typeText(" and the map")
+        XCTAssertTrue(app.webViews.firstMatch.staticTexts["Pack the charger and the map"].exists(within: 5))
+    }
+
     func testABodyWrittenInQuickAddComesBackWhenItsEditorEnds() {
         app.buttons["New page"].firstMatch.tap()
         let input = textInput("What needs doing?")

@@ -14,7 +14,12 @@ import { debounce, hasHost, send } from "./bridge";
 import { photoAt, revealCaretOnceDrawn, TappableImage } from "./image";
 import { createInputTimings } from "./inputTimings";
 import { parseHostMessage, PROTOCOL_VERSION } from "./protocol";
-import { keepRoomBelowCaret, tickWithoutTyping, withoutLinkUnderlines } from "./touch";
+import {
+  keepRoomBelowCaret,
+  revealCaretWhenCovered,
+  tickWithoutTyping,
+  withoutLinkUnderlines,
+} from "./touch";
 
 /**
  * How long to wait after typing stops before sending the document to the host. Every send
@@ -156,6 +161,7 @@ function mount(): Mounted {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") sendDocChanged.flush();
   });
+  window.addEventListener("resize", () => revealCaretWhenCovered(editor));
   window.addEventListener("pagehide", () => sendDocChanged.flush());
 
   return { editor, flushChange: sendDocChanged.flush, hasUnsentChange: sendDocChanged.isPending };

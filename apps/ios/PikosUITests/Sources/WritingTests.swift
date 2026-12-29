@@ -48,6 +48,25 @@ final class WritingTests: PikosUITestCase {
         XCTAssertFalse(app.buttons["Hide keyboard"].exists)
     }
 
+    func testTappingALineInViewLeavesThePageWhereItWasUnderIt() {
+        launch(with: ["Trip notes today"])
+        openPage("Trip notes")
+        tapIntoBody()
+        app.typeText((1...14).map { "Item \($0)" }.joined(separator: "\n"))
+        app.buttons["Hide keyboard"].tap()
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
+        let web = app.webViews.firstMatch
+        let body = web.textViews.firstMatch
+        func scrolled() -> CGFloat { web.settledFrame().minY - body.settledFrame().minY }
+        let before = scrolled()
+
+        web.staticTexts["Item 7"].tap()
+        XCTAssertTrue(app.buttons["Hide keyboard"].exists(within: Self.timeout))
+        app.typeText("s")
+
+        XCTAssertEqual(scrolled(), before, accuracy: 1)
+    }
+
     // qa: IOS-242
     func testAListItemIsIndentedAndBroughtBackFromTheFormattingMenu() {
         launch(with: ["Shopping today"])
