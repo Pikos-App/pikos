@@ -179,6 +179,7 @@ struct ScopeSwitcher: View {
                 .foregroundStyle(.textSecondary)
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .contentShape(Rectangle())
+                .pointerHighlight(in: RoundedRectangle(cornerRadius: 10, style: .continuous).inset(by: 4))
         }
         .buttonStyle(PressableRowStyle())
     }

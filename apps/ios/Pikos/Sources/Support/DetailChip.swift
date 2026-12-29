@@ -90,7 +90,8 @@ struct DetailChip: View {
     }
 
     var touchLabel: some View {
-        touchTargetLabel(vertical: Self.touchInset, horizontal: Self.touchInset)
+        touchTargetLabel(
+            vertical: Self.touchInset, horizontal: Self.touchInset, highlightInset: Self.touchInset)
     }
 
     private func chip(_ face: Face) -> some View {

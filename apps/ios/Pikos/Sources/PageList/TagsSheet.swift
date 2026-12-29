@@ -59,6 +59,7 @@ struct TagsSheet: View {
                                     .padding(.horizontal, 12)
                                     .frame(minHeight: 34)
                                     .background(Capsule().fill(.textAction))
+                                    .pointerHighlight(in: Capsule())
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel("Remove \(tag)")

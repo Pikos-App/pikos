@@ -136,6 +136,7 @@ struct PageListScreen: View {
                 scopeTitle
             }
             .contentShape(Rectangle())
+            .pointerHighlight(sideRoom: 8)
         }
         .buttonStyle(.plain)
         .springLoadingBehavior(.enabled)
@@ -482,6 +483,7 @@ struct PageListScreen: View {
             Text("Connect your calendar")
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
+                .pointerHighlight(sideRoom: 8)
         }
         .foregroundStyle(.textAction)
         .buttonStyle(.plain)
@@ -616,6 +618,7 @@ struct PageListScreen: View {
                     route.quickAddPrefill = example
                 } label: {
                     ExampleSentence(text: example)
+                        .pointerHighlight(sideRoom: 8)
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal, 32)
@@ -791,6 +794,7 @@ struct PageListScreen: View {
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
+        .pointerHighlight(in: Capsule())
     }
 
     private var canSelect: Bool {

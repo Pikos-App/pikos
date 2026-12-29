@@ -242,5 +242,6 @@ struct Pill: View {
         .frame(minHeight: 34)
         .background(Capsule().fill(isOn ? Color.textAction : Color.surfaceHover))
         .contentShape(Capsule())
+        .pointerHighlight(in: Capsule())
     }
 }

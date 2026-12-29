@@ -64,6 +64,7 @@ struct FindBar: View {
             Image(systemName: systemImage)
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
+                .pointerHighlight()
         }
         .buttonStyle(.plain)
         .foregroundStyle(.textSecondary)

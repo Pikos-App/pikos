@@ -97,6 +97,7 @@ struct ShellBar: View {
                 }
             }
             .contentShape(Capsule())
+            .pointerHighlight(in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -151,6 +152,7 @@ struct ShellBar: View {
 private struct CaptureButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .pointerHighlight(in: Circle())
             .scaleEffect(configuration.isPressed ? 0.92 : 1)
             .animation(.snappy(duration: 0.18), value: configuration.isPressed)
     }

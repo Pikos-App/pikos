@@ -358,6 +358,7 @@ struct CalendarScreen: View {
                     .foregroundStyle(.textAction)
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
+                    .pointerHighlight(sideRoom: 8)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Back to Month")
@@ -383,6 +384,7 @@ struct CalendarScreen: View {
                         .lineLimit(1)
                 }
                 .contentShape(Rectangle())
+                .pointerHighlight(sideRoom: 8)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Visible days, \(title)")

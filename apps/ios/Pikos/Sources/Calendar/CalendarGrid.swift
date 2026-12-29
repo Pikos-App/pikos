@@ -353,6 +353,7 @@ struct CalendarGrid: View {
         }
         .clipShape(shape)
         .opacity(status.isClosed ? 0.5 : 1)
+        .pointerHighlight(in: shape)
         // Before the offset, or the ring is drawn around the first row's first day.
         .modifier(MarkRing(mark: entry.flatMap { mark(on: $0) }))
         .offset(
@@ -467,6 +468,7 @@ struct CalendarGrid: View {
                 .foregroundStyle(.textTertiary)
                 .frame(width: Self.foldButtonSize, height: Self.foldButtonSize)
                 .contentShape(Rectangle())
+                .pointerHighlight()
         }
         .buttonStyle(.plain)
         .accessibilityLabel(
@@ -636,6 +638,7 @@ struct CalendarGrid: View {
                     // Without it VoiceOver and the UI tests see the block as the column under it.
                     .contentShape(.accessibility, Rectangle())
                     .contentShape(.interaction, BlockTouchShape(reach: block.touchReach))
+                    .pointerHighlight(in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                     .onTapGesture { onOpen(entry.pageId) }
                     .modifier(
                         heldBlock(entry, id: "\(day)-\(entry.key)") { point in

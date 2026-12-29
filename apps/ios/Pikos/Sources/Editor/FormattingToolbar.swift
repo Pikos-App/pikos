@@ -33,6 +33,7 @@ struct FormattingToolbar: View {
             Button(action: onInsertImage) {
                 Image(systemName: "photo")
                     .frame(minWidth: 44, minHeight: 44)
+                    .pointerHighlight()
             }
             .buttonStyle(.plain)
             .foregroundStyle(Color.textSecondary)
@@ -49,6 +50,7 @@ struct FormattingToolbar: View {
             Button(action: onDismissKeyboard) {
                 Image(systemName: "keyboard.chevron.compact.down")
                     .frame(minWidth: 44, minHeight: 44)
+                    .pointerHighlight()
             }
             .buttonStyle(.plain)
             .foregroundStyle(Color.textSecondary)
@@ -91,6 +93,7 @@ struct FormattingToolbar: View {
         } label: {
             Image(systemName: "textformat")
                 .frame(minWidth: 44, minHeight: 44)
+                .pointerHighlight()
                 .background(
                     hasActiveExtra ? Color.surfaceSelected : Color.clear,
                     in: RoundedRectangle(cornerRadius: 8))
@@ -120,6 +123,7 @@ struct FormattingToolbar: View {
         return Button(action: action) {
             Image(systemName: "link")
                 .frame(minWidth: 44, minHeight: 44)
+                .pointerHighlight()
                 .background(
                     active ? Color.surfaceSelected : Color.clear,
                     in: RoundedRectangle(cornerRadius: 8))
@@ -138,6 +142,7 @@ struct FormattingToolbar: View {
         } label: {
             Image(systemName: systemImage)
                 .frame(minWidth: 44, minHeight: 44)
+                .pointerHighlight()
                 .background(
                     active ? Color.surfaceSelected : Color.clear,
                     in: RoundedRectangle(cornerRadius: 8))
@@ -158,6 +163,7 @@ struct FormattingToolbar: View {
         } label: {
             Image(systemName: systemImage)
                 .frame(minWidth: 44, minHeight: 44)
+                .pointerHighlight()
                 .background(
                     active ? Color.surfaceSelected : Color.clear,
                     in: RoundedRectangle(cornerRadius: 8))

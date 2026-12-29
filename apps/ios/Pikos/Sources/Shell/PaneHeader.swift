@@ -63,6 +63,7 @@ struct HeaderIconStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(isEnabled ? Color.textSecondary : Color.textDisabled)
+            .pointerHighlight(in: Circle())
             .background {
                 Circle()
                     .fill(.surfaceHover)

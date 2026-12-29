@@ -18,6 +18,7 @@ struct CompletionToggle: View {
         } label: {
             TaskCheckboxMark(status: status, stroke: stroke, size: 19, beside: .callout)
                 .modifier(CheckboxSlot())
+                .pointerHighlight()
         }
         .buttonStyle(.plain)
         // `contentShape` must follow the frame, or the hit area stays the size of the glyph.

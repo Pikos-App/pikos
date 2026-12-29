@@ -284,6 +284,60 @@ final class ScreenShapeTests: PikosUITestCase {
         XCTAssertGreaterThan(visibleDays.settledFrame().minX - windowFrame.minX, dots.width, "as the calendar's title does")
     }
 
+    // qa: IOS-281
+    func testARowDraggedOntoAnHourOfTheIPadsCalendarIsScheduledThere() throws {
+        try requirePad()
+        launch(with: ["Plan the offsite"], animated: true)
+        showView("Inbox")
+        let title = app.collectionViews.staticTexts["Plan the offsite"].firstMatch
+        XCTAssertTrue(title.exists(within: Self.timeout))
+        let row = title.settledFrame()
+        let hour = CGPoint(x: visibleDays.settledFrame().minX + 100, y: windowFrame.height * 0.5)
+
+        TouchPath(stops: [
+            .init(point: CGPoint(x: row.midX, y: row.midY), hold: 1.2),
+            .init(point: hour, hold: 0.8),
+        ]).perform()
+
+        XCTAssertTrue(app.buttons["Undo"].firstMatch.exists(within: 5), "the drop offers itself back")
+        let hasAnHour = scheduledStart(titled: "Plan the offsite")?.contains("T") == true
+        XCTAssertTrue(hasAnHour, "and the page took a time")
+        let blocks = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Plan the offsite'"))
+        let isWhereItWasLetGo = blocks.allElementsBoundByIndex.contains {
+            $0.frame.height < 100 && $0.frame.insetBy(dx: 0, dy: -16).contains(hour)
+        }
+        XCTAssertTrue(isWhereItWasLetGo, "where it was let go")
+    }
+
+    // qa: IOS-282
+    func testHoldingADraggedRowOverTheFoldedSidebarsButtonOpensItToDropOnAFolder() throws {
+        try requirePad()
+        launch(with: ["Plan the offsite"], inFolders: ["Work": ["Send the invoice"]], animated: true)
+        showView("Inbox")
+        let title = app.collectionViews.staticTexts["Plan the offsite"].firstMatch
+        XCTAssertTrue(title.exists(within: Self.timeout))
+        let row = title.settledFrame()
+        let switcher = app.buttons["Switch view"].firstMatch
+        XCTAssertTrue(switcher.isHittable, "the sidebar is folded")
+        let button = switcher.settledFrame()
+
+        switcher.tap()
+        let work = app.buttons["Work, 1"].firstMatch
+        XCTAssertTrue(work.waitForHittable())
+        let folder = work.settledFrame()
+        app.buttons["Close menu"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertTrue(work.isGone(within: Self.timeout))
+
+        TouchPath(stops: [
+            .init(point: CGPoint(x: row.midX, y: row.midY), hold: 1.2),
+            .init(point: CGPoint(x: button.midX, y: button.midY), hold: 2.5),
+            .init(point: CGPoint(x: folder.midX, y: folder.midY), hold: 0.8),
+        ]).perform()
+
+        wait(until: { self.folderName(titled: "Plan the offsite") == "Work" })
+        XCTAssertTrue(work.isGone(within: Self.timeout), "and the menu closes behind it")
+    }
+
     private var windowFrame: CGRect { app.windows.firstMatch.frame }
 
     private var visibleDays: XCUIElement {

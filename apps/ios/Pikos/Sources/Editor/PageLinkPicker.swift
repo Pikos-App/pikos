@@ -55,11 +55,13 @@ struct PageLinkPicker: View {
                     .fixedSize()
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
+                    .pointerHighlight(sideRoom: 8)
                 }
                 Button(action: controller.closePageLink) {
                     Image(systemName: "xmark")
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
+                        .pointerHighlight()
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.textSecondary)

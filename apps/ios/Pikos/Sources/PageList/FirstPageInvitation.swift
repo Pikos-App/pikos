@@ -37,6 +37,7 @@ struct FirstPageInvitation: View {
                 .frame(minHeight: 44)
                 .background(.textAction, in: Capsule())
                 .contentShape(Capsule())
+                .pointerHighlight(in: Capsule())
         }
         .buttonStyle(.plain)
     }
@@ -52,6 +53,7 @@ struct FirstPageInvitation: View {
                 .padding(.horizontal, 16)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
+                .pointerHighlight(in: Capsule())
         }
         .buttonStyle(.plain)
         .padding(.bottom, 8)

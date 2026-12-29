@@ -114,16 +114,32 @@ extension View {
     /// with `touchTargetControl`, given the same insets, so a compact byline or header keeps its
     /// spacing. Taking it back inside the label instead shrinks the control to its words, and only
     /// the words answer a finger, since a control is hit only within its own frame.
-    func touchTargetLabel(vertical: CGFloat = 14, horizontal: CGFloat = 6) -> some View {
+    ///
+    /// `highlightInset` is how far inside the target its drawn edge sits, for a control with a fill.
+    func touchTargetLabel(vertical: CGFloat = 14, horizontal: CGFloat = 6, highlightInset: CGFloat = 0) -> some View {
         self.padding(.vertical, vertical)
             .padding(.horizontal, horizontal)
             .contentShape(Rectangle())
+            .pointerHighlight(in: RoundedRectangle(cornerRadius: 8, style: .continuous).inset(by: highlightInset))
     }
 
     /// The outer half of `touchTargetLabel`, on the `Button` or `Menu` around that label.
     func touchTargetControl(vertical: CGFloat = 14, horizontal: CGFloat = 6) -> some View {
         self.padding(.vertical, -vertical)
             .padding(.horizontal, -horizontal)
+    }
+
+    /// What an iPad's pointer lights up over a control drawn here, which only the system's own button
+    /// styles do unasked. Not for a plain row, where it would light the whole list as the pointer crosses.
+    ///
+    /// `sideRoom` widens the highlight past words that would otherwise touch its edges, moving nothing.
+    func pointerHighlight(
+        in shape: some Shape = RoundedRectangle(cornerRadius: 8, style: .continuous), sideRoom: CGFloat = 0
+    ) -> some View {
+        self.padding(.horizontal, sideRoom)
+            .contentShape(.hoverEffect, shape)
+            .modifier(PointerHighlight())
+            .padding(.horizontal, -sideRoom)
     }
 
     /// A symbol drawn at its own size at the default text size, growing as the `beside` style does.
@@ -138,6 +154,14 @@ extension View {
     /// content rather than the form, because a row background is read off each row.
     func pikosFormRows() -> some View {
         self.listRowBackground(Color.surfaceElevated)
+    }
+}
+
+private struct PointerHighlight: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content.hoverEffect(.highlight, isEnabled: isEnabled)
     }
 }
 

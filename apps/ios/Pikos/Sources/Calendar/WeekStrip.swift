@@ -67,6 +67,7 @@ struct WeekStrip: View {
             .frame(maxWidth: .infinity)
             .frame(minHeight: 44)
             .contentShape(Rectangle())
+            .pointerHighlight()
         }
         .buttonStyle(.plain)
         .animation(reduceMotion ? nil : .pkQuick, value: selected)
