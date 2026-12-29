@@ -878,7 +878,8 @@ struct CalendarGrid: View {
 
     // MARK: - Constants and labels
 
-    static let space = NamedCoordinateSpace.named("Calendar grid")
+    /// Computed, since measuring reads it off the main actor and the type can't be shared between threads.
+    nonisolated static var space: NamedCoordinateSpace { .named("Calendar grid") }
 
     /// From the finger up to the middle of the card, so the fingertip doesn't cover it.
     private static let cardLift: CGFloat = 48

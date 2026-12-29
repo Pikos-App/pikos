@@ -112,7 +112,8 @@ final class PinchZoom {
 /// nothing shows through at the edges.
 struct PinchedLayer: ViewModifier {
     /// A layer's own space: what is measured in it ignores the zoom.
-    static let space = NamedCoordinateSpace.named("Calendar layer")
+    /// Computed for the same reason as `CalendarGrid.space`.
+    nonisolated static var space: NamedCoordinateSpace { .named("Calendar layer") }
 
     let pinch: CalendarPinch?
     let shown: AnchoredSpan
