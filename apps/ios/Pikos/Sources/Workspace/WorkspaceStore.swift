@@ -310,6 +310,35 @@ public final class WorkspaceStore {
     /// alone: those rows replace or extend the list rather than change it.
     public private(set) var rowChanges = 0
 
+    public enum ListState {
+        /// `sections` still holds the last view's rows, kept so a switch doesn't blink empty.
+        case reading
+        case read
+        case failed
+    }
+
+    /// Where the view last chosen stands. A read that fails once it's `read` keeps the rows it has.
+    public private(set) var listState = ListState.reading
+
+    /// Open pages in the view past the last window read.
+    private var openPagesNotRead = 0
+
+    /// Every open page in the view, read or not. Nil until the view has been read.
+    public var openCount: Int? {
+        listState == .read ? pages.count + openPagesNotRead : nil
+    }
+
+    /// The pages under a section's heading, read or not.
+    public func count(of section: Section) -> Int {
+        section.pages.count + (section.id == windowedSection ? openPagesNotRead : 0)
+    }
+
+    private func noteWindow(_ window: PageWindow) {
+        nextWindow = window.next
+        loadedRows = window.pages.count
+        openPagesNotRead = max(0, Int(window.total ?? 0) - window.pages.count)
+    }
+
     /// True until the view and order last chosen have their first rows.
     private var isNewList = true
 
@@ -345,6 +374,8 @@ public final class WorkspaceStore {
             hasLoadedCompleted = false
             loadedRows = 0
             nextWindow = nil
+            openPagesNotRead = 0
+            listState = .reading
             isNewList = true
             lastTickOnToday = nil
             Waiting.started(.switchView)
@@ -572,12 +603,18 @@ public final class WorkspaceStore {
             sections = loaded
             comingBack = nil
             isNewList = false
+            listState = .read
             try await refreshAroundTheList(workspace)
             Waiting.ended(.openPikos)
             Waiting.ended(.switchView)
         } catch is StaleRead {
             // The view or its order changed while this read was out; the change's own read follows.
         } catch {
+            let leavesNothingToShow = listState != .read && refreshes == generation
+            if leavesNothingToShow {
+                sections = []
+                listState = .failed
+            }
             isLoading = false
             Waiting.gaveUp()
             fail("load the list", error)
@@ -684,8 +721,7 @@ public final class WorkspaceStore {
             let window = try await workspace.listTodayWindow(
                 after: nil, limit: UInt32(max(Self.windowSize, loadedRows)))
             guard self.scope == scope, refreshes == generation else { throw StaleRead() }
-            nextWindow = window.earlier.next
-            loadedRows = window.earlier.pages.count
+            noteWindow(window.earlier)
             let todayPages = window.slippedToday + window.today
             // A heading only when there is something under it, and none at all
             // when nothing has slipped: a lone "Scheduled" over the only list on screen labels nothing.
@@ -717,8 +753,7 @@ public final class WorkspaceStore {
             guard self.scope == scope, listSort == sort, refreshes == generation else {
                 throw StaleRead()
             }
-            nextWindow = window.next
-            loadedRows = window.pages.count
+            noteWindow(window)
             return [Section(id: "all", title: nil, pages: window.pages)]
         }
     }
@@ -800,6 +835,7 @@ public final class WorkspaceStore {
                 ? Section(id: section.id, title: section.title, pages: section.pages + more) : section
         }
         nextWindow = after
+        openPagesNotRead = max(0, openPagesNotRead - more.count)
         loadedRows = sections.first { $0.id == windowed }?.pages.count ?? loadedRows
     }
 
@@ -852,8 +888,12 @@ public final class WorkspaceStore {
         guard isCompletedExpanded, !hasLoadedCompleted else { return }
         let asked = scope
         Task {
-            await fetchCompleted(offset: 0, replacing: true)
-            if scope == asked { hasLoadedCompleted = true }
+            let isRead = await fetchCompleted(offset: 0, replacing: true)
+            guard scope == asked else { return }
+
+            hasLoadedCompleted = isRead
+            // Closed again, or the open section would say nothing is finished.
+            if !isRead { isCompletedExpanded = false }
         }
     }
 
@@ -886,10 +926,12 @@ public final class WorkspaceStore {
         await fetchCompleted(offset: 0, replacing: false, limit: 0)
     }
 
+    /// Whether the read worked.
+    @discardableResult
     private func fetchCompleted(
         offset: UInt32, replacing: Bool, limit: UInt32? = nil
-    ) async {
-        guard let workspace else { return }
+    ) async -> Bool {
+        guard let workspace else { return false }
         let asked = scope
         do {
             let result = try await workspace.listCompleted(
@@ -897,7 +939,7 @@ public final class WorkspaceStore {
                 limit: limit ?? Self.completedPageSize,
                 offset: offset)
             // A view switch while the read was out: these rows are the old view's.
-            guard scope == asked else { return }
+            guard scope == asked else { return true }
             completedTotal = result.total
             completedDone = result.done
             if replacing {
@@ -906,8 +948,10 @@ public final class WorkspaceStore {
             } else {
                 completedPages.append(contentsOf: result.pages)
             }
+            return true
         } catch {
             fail("load the completed pages", error)
+            return false
         }
     }
 
@@ -1640,23 +1684,21 @@ public final class WorkspaceStore {
         public var folders: [String: Int] = [:]
     }
 
-    /// Open pages per view, for the switcher. Read when it opens rather than on every refresh.
-    public func viewCounts() async -> ViewCounts {
-        guard let workspace else { return ViewCounts() }
-        let counted: PikosCore.ViewCounts
+    /// Open pages per view, for the switcher, as last read: it opens on these rather than on none.
+    public private(set) var viewCounts = ViewCounts()
+
+    /// Read when the switcher opens rather than on every refresh.
+    public func readViewCounts() async {
+        guard let workspace else { return }
         do {
-            counted = try await workspace.viewCounts()
+            let counted = try await workspace.viewCounts()
+            viewCounts = ViewCounts(
+                today: Int(counted.today), upcoming: Int(counted.upcoming), inbox: Int(counted.inbox),
+                folders: counted.folders.mapValues(Int.init))
         } catch {
-            // Logged, not shown: the switcher still works without its counts.
+            // Logged, not shown: the switcher still works on the counts it has.
             logQuietly("count the pages in each view", error)
-            return ViewCounts()
         }
-        var counts = ViewCounts()
-        counts.today = Int(counted.today)
-        counts.upcoming = Int(counted.upcoming)
-        counts.inbox = Int(counted.inbox)
-        counts.folders = counted.folders.mapValues(Int.init)
-        return counts
     }
 
     /// Replace a page's tags. Whole-list rather than add/remove: tags are one JSON column plus a

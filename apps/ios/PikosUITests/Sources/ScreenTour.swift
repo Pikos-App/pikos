@@ -588,6 +588,89 @@ final class ScreenTour: PikosUITestCase {
         }
     }
 
+    func test14ListStates() {
+        let section = "14 List states"
+        tourAListLoadingAndFailing(section)
+        tourAListOfOne(section)
+        tourFullLists(section)
+    }
+
+    private func tourAListLoadingAndFailing(_ section: String) {
+        startOver()
+        app.launchEnvironment["PIKOS_START_PAGES"] = #"{"pages": ["Order the paint today"], "folders": {"Garden": []}}"#
+        relaunch(["PIKOS_DEMO_SCOPE": "Garden"])
+        shot(section, 1, "An empty folder")
+
+        app.terminate()
+        do {
+            try Data("20000".utf8).write(to: workspaceDirectory.appendingPathComponent("open-delay-ms.txt"))
+        } catch {
+            missed.append("\(name): a list loading: \(error)")
+        }
+        relaunch()
+        shot(section, 2, "Today, while the workspace opens")
+
+        _ = row(titled: "Order the paint").exists(within: Self.timeout)
+        relaunch()
+        alterWorkspace("ALTER TABLE pages RENAME TO pages_away")
+        showView("Inbox")
+        dismissTheFailure()
+        shot(section, 3, "An Inbox that couldn't be read")
+    }
+
+    private func tourAListOfOne(_ section: String) {
+        startOver()
+        app.launchEnvironment["PIKOS_START_PAGES"] = #"{"pages": ["Order the paint"], "folders": {}}"#
+        relaunch(["PIKOS_DEMO_SCOPE": "inbox"])
+        shot(section, 4, "An Inbox of one page")
+        if tap(app.buttons["Mark as done"].firstMatch, "the only page's checkbox"),
+            tap(app.buttons["Completed (1)"].firstMatch, "completed")
+        {
+            shot(section, 5, "An Inbox with its only page finished")
+        }
+    }
+
+    private func tourFullLists(_ section: String) {
+        startOver()
+        app.launchEnvironment["PIKOS_PERF_PAGES"] = "600"
+        app.launchEnvironment["PIKOS_WINDOW_SIZE"] = "50"
+        relaunch()
+        wait(until: { self.pageId(titled: "Long page") != nil })
+        app.terminate()
+        let long = "Ask the contractor whether the kitchen can wait until the week after the wedding, and what moving "
+            + "the date costs us if the countertops have already been cut to size"
+        alterWorkspace("UPDATE pages SET title = '\(long)', subtitle = '\(long)' WHERE title IN ('Page 1', 'Page 2')")
+        alterWorkspace("UPDATE pages SET scheduled_start = '\(storedDay(-2))' WHERE title = '\(long)' AND scheduled_start IS NOT NULL")
+        alterWorkspace("UPDATE pages SET scheduled_start = '\(storedDay(-1))' WHERE scheduled_start IS NOT NULL AND title LIKE 'Page %1'")
+        alterWorkspace("UPDATE pages SET scheduled_start = '\(storedDay(0))' WHERE scheduled_start IS NOT NULL AND title LIKE 'Page %3'")
+        alterWorkspace("UPDATE folders SET name = '\(long)' WHERE name = 'Projects'")
+
+        relaunch(["PIKOS_DEMO_SCOPE": "inbox"])
+        shot(section, 6, "An Inbox of a hundred pages")
+        relaunch()
+        shot(section, 7, "Today, with a long way to catch up")
+        relaunch(["PIKOS_DEMO_SCOPE": "upcoming"])
+        shot(section, 8, "A full Upcoming")
+        relaunch(["PIKOS_DEMO_SCOPE": long])
+        shot(section, 9, "A folder with a very long name")
+        relaunch(["PIKOS_DEMO_SWITCHER": "1"])
+        shot(section, 10, "The switcher over full lists")
+    }
+
+    /// An empty workspace directory, for the next launch to fill.
+    private func startOver() {
+        app.terminate()
+        for key in ["PIKOS_DEMO", "PIKOS_START_PAGES", "PIKOS_PERF_PAGES"] { app.launchEnvironment[key] = nil }
+        app.launchEnvironment["PIKOS_WORKSPACE_DIRECTORY"] = workspaceDirectory.path
+        do {
+            for file in try FileManager.default.contentsOfDirectory(at: workspaceDirectory, includingPropertiesForKeys: nil) {
+                try FileManager.default.removeItem(at: file)
+            }
+        } catch {
+            missed.append("\(name): an empty workspace: \(error)")
+        }
+    }
+
     // MARK: - The main screens, for a second appearance or text size
 
     /// One shot of each screen a person spends time on. Run on its own after switching the

@@ -164,18 +164,21 @@ struct PageListScreen: View {
     }
 
     private func subline(day: Date.FormatStyle) -> String {
-        let open = store.pages.count
-        let count = open == 0 ? String(localized: "Nothing open") : String(localized: "\(open) open")
-        let note = deviceSync.syncingNote
-        let syncing = note.isShown ? " · " + note.progress.text : ""
-        switch store.scope {
-        case .today:
-            return route.today.formatted(day) + " · " + count + syncing
-        case .upcoming:
-            return String(localized: "Next seven days") + " · " + count + syncing
-        case .inbox, .folder:
-            return count + syncing
+        let count = store.openCount.map { open in
+            open == 0 ? String(localized: "Nothing open") : String(localized: "\(open) open")
         }
+        let note = deviceSync.syncingNote
+        let syncing = note.isShown ? note.progress.text : nil
+        let place: String? =
+            switch store.scope {
+            case .today: route.today.formatted(day)
+            case .upcoming: String(localized: "Next seven days")
+            case .inbox, .folder: nil
+            }
+        let parts = [place, count, syncing].compactMap { $0 }
+
+        // A space holds the line's height until there's a count, so the list under it doesn't move.
+        return parts.isEmpty ? " " : parts.joined(separator: " · ")
     }
 
     /// Today and Upcoming leave it out: they are ordered by time, which is what makes them those views.
@@ -209,9 +212,13 @@ struct PageListScreen: View {
 
     @ViewBuilder
     private var content: some View {
-        if store.isLoading {
+        let isWaiting = store.isLoading || (store.listState == .reading && store.pages.isEmpty)
+        if isWaiting {
             ProgressView()
+                .appearsLate()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if store.listState == .failed {
+            unreadList
         } else if store.pages.isEmpty && store.completedTotal == 0 {
             // Nothing open *and* nothing finished; a view of finished work still has a section to reach.
             emptyState
@@ -221,6 +228,21 @@ struct PageListScreen: View {
                 list(now: context.date)
             }
         }
+    }
+
+    private var unreadList: some View {
+        EmptyState(String(localized: "Couldn’t load this list"), systemImage: "exclamationmark.triangle") {
+            Button {
+                Task { await store.refresh() }
+            } label: {
+                Text("Try again").touchTargetLabel()
+            }
+            .touchTargetControl()
+            .buttonStyle(.borderless)
+            .foregroundStyle(.textAction)
+            .padding(.top, 8)
+        }
+        .modifier(FillsAndScrolls())
     }
 
     private func list(now: Date) -> some View {
@@ -361,18 +383,20 @@ struct PageListScreen: View {
 
     private func sectionHeader(_ title: String, section: WorkspaceStore.Section) -> some View {
         let isOverdue = section.id == "overdue"
+        let count = store.count(of: section)
+
         return HStack(spacing: 6) {
             HStack(spacing: 4) {
                 Text(title)
                     .sectionLabelStyle()
-                Text(verbatim: "· \(section.pages.count)")
+                Text(verbatim: "· \(count)")
                     .font(.footnote)
                     .monospacedDigit()
-                    .modifier(RollingCount(value: section.pages.count))
+                    .modifier(RollingCount(value: count))
                     .foregroundStyle(.textTertiary)
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: "\(title), \(section.pages.count)"))
+            .accessibilityLabel(Text(verbatim: "\(title), \(count)"))
             .accessibilityAddTraits(.isHeader)
             Spacer()
             if isOverdue && !isSelecting {
@@ -441,12 +465,18 @@ struct PageListScreen: View {
 
         if store.isCompletedExpanded {
             if store.completedPages.isEmpty {
-                Text(store.hasLoadedCompleted ? "No completed pages" : "Loading…")
-                    .font(.pkBodySm)
-                    .foregroundStyle(.textTertiary)
-                    .padding(.leading, 38)
-                    .listRowBackground(Color.surfacePrimary)
-                    .listRowSeparator(.hidden)
+                Group {
+                    if store.hasLoadedCompleted {
+                        Text("No completed pages")
+                    } else {
+                        Text("Loading…").appearsLate()
+                    }
+                }
+                .font(.pkBodySm)
+                .foregroundStyle(.textTertiary)
+                .padding(.leading, 38)
+                .listRowBackground(Color.surfacePrimary)
+                .listRowSeparator(.hidden)
             } else {
                 ForEach(store.completedPages, id: \.id) { page in
                     row(page, dateTone: .quiet)
@@ -589,23 +619,19 @@ struct PageListScreen: View {
 
     // MARK: - Empty state
 
-    private var isInboxHolding: Bool { store.scope == .inbox && !store.pages.isEmpty }
+    private var isInboxHolding: Bool { store.scope == .inbox && store.listState == .read && !store.pages.isEmpty }
 
     /// The one place the app teaches capture: a sentence the parser reads, opening quick add with it.
     private var emptyState: some View {
-        GeometryReader { pane in
-            ScrollView {
-                Group {
-                    if store.scope == .today && store.invitesFirstPage {
-                        FirstPageInvitation(offersCalendar: !hasConnectedCalendar)
-                    } else {
-                        emptyMessage
-                    }
-                }
-                .frame(maxWidth: .infinity, minHeight: pane.size.height)
+        Group {
+            if store.scope == .today && store.invitesFirstPage {
+                FirstPageInvitation(offersCalendar: !hasConnectedCalendar)
+            } else {
+                emptyMessage
             }
-            .refreshable { await fetchEverything() }
         }
+        .modifier(FillsAndScrolls())
+        .refreshable { await fetchEverything() }
     }
 
     private var emptyMessage: some View {
@@ -848,6 +874,17 @@ struct PageListScreen: View {
         Task {
             await store.movePages(pages, toFolder: folderId)
             route.leaveSelection()
+        }
+    }
+}
+
+/// A message centred in the list's room, which scrolls once large text makes it taller than that.
+private struct FillsAndScrolls: ViewModifier {
+    func body(content: Content) -> some View {
+        GeometryReader { pane in
+            ScrollView {
+                content.frame(maxWidth: .infinity, minHeight: pane.size.height)
+            }
         }
     }
 }

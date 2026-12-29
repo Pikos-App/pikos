@@ -118,6 +118,11 @@ extension AnyLayout {
     }
 }
 
+extension Int {
+    /// Lines a page's or folder's name may take in a list. At accessibility sizes two hold only two or three words.
+    static func titleLines(at typeSize: DynamicTypeSize) -> Int { typeSize.isAccessibilitySize ? 4 : 2 }
+}
+
 /// One page in the list, without its checkbox — see `CompletionToggle`.
 struct PageRow: View {
     let page: PageSummary
@@ -147,7 +152,7 @@ struct PageRow: View {
                     PriorityWithoutColor(page.priority, isClosed: isClosed)
                     Text(displayTitle)
                         .foregroundStyle(isClosed ? Color.textTertiary : Color.textPrimary)
-                        .lineLimit(2)
+                        .lineLimit(.titleLines(at: typeSize))
                 }
                 .font(.pkBodyMedium)
                 if !stacksDate {
@@ -185,7 +190,7 @@ struct PageRow: View {
                         Text(subtitle)
                             .font(.pkBodySm)
                             .foregroundStyle(.textTertiary)
-                            .lineLimit(1)
+                            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                     }
                     Spacer(minLength: 4)
                     markers

@@ -35,4 +35,17 @@ final class TierOneLongListTests: PikosUITestCase {
         XCTAssertTrue(
             app.staticTexts["21 selected"].exists(within: 10), "every page in the Inbox, read or not")
     }
+
+    // qa: IOS-293
+    func testAHeadingCountsThePagesNotYetRead() {
+        app.buttons["Switch view"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Inbox, 21"].firstMatch.exists(within: Self.timeout), "the seed has finished")
+        app.buttons["Today"].firstMatch.tap()
+
+        alterWhileAway("UPDATE pages SET scheduled_start = '\(storedDay(-1))' WHERE scheduled_start IS NOT NULL")
+
+        XCTAssertTrue(app.staticTexts["Overdue, 80"].firstMatch.exists(within: Self.timeout), "every late page, read or not")
+        app.buttons["Mark as done"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Overdue, 79"].firstMatch.exists(within: Self.timeout))
+    }
 }

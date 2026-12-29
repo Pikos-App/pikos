@@ -19,7 +19,6 @@ struct ScopeSwitcher: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var hoveredFolderId: String?
-    @State private var counts = WorkspaceStore.ViewCounts()
     @State private var isNamingFolder = false
     @State private var newFolderName = ""
     @State private var renaming: Folder?
@@ -42,6 +41,8 @@ struct ScopeSwitcher: View {
                 .background(ground)
         }
     }
+
+    private var counts: WorkspaceStore.ViewCounts { store.viewCounts }
 
     private let ground = Color.surfaceTertiary
 
@@ -122,7 +123,7 @@ struct ScopeSwitcher: View {
         .clearsWindowControls(.top)
         .safeAreaInset(edge: .bottom, spacing: 0) { footer }
         // Keyed on the workspace's version so a sidebar, which never closes, keeps its counts true.
-        .task(id: store.dataVersion) { counts = await store.viewCounts() }
+        .task(id: store.dataVersion) { await store.readViewCounts() }
         .alert("Rename folder", isPresented: isRenaming, presenting: renaming) { folder in
             TextField("Name", text: $renameText)
             Button("Cancel", role: .cancel) {}
@@ -257,14 +258,21 @@ struct ScopeSwitcher: View {
         @ViewBuilder icon: () -> Icon, @ViewBuilder title: () -> Title,
         @ViewBuilder trailing: () -> Trailing
     ) -> some View {
-        HStack(spacing: 12) {
+        // Beside a name at accessibility sizes, a count leaves too little room for "Upcoming" on one line.
+        let titleAndCount =
+            typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 12))
+
+        return HStack(spacing: 12) {
             icon().frame(width: iconColumn)
-            title()
-                .font(.pkBody)
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            trailing()
+            titleAndCount {
+                title()
+                    .font(.pkBody)
+                    .lineLimit(.titleLines(at: typeSize))
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                trailing()
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)

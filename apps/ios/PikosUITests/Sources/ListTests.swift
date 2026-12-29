@@ -221,6 +221,42 @@ final class ListTests: PikosUITestCase {
         XCTAssertFalse(app.staticTexts["Loading…"].exists)
     }
 
+    // qa: IOS-291
+    func testAListThatCannotBeReadSaysSoAndTriesAgain() {
+        launch(with: ["Call the plumber today", "Order the paint"])
+        assertRowExists("Call the plumber")
+        alterWorkspace("ALTER TABLE pages RENAME TO pages_away")
+
+        showView("Inbox")
+        dismissTheFailure()
+
+        XCTAssertTrue(app.staticTexts["Couldn’t load this list"].exists(within: Self.timeout))
+        XCTAssertFalse(row(titled: "Call the plumber").exists, "Today's pages aren't shown as the Inbox's")
+        alterWorkspace("ALTER TABLE pages_away RENAME TO pages")
+        app.buttons["Try again"].firstMatch.tap()
+        assertRowExists("Order the paint")
+    }
+
+    // qa: IOS-292
+    func testFinishedPagesThatCannotBeReadAreNotSaidToBeNone() {
+        launch(with: ["Order the paint"])
+        showView("Inbox")
+        assertRowExists("Order the paint")
+        app.buttons["Mark as done"].firstMatch.tap()
+        let completed = app.buttons["Completed (1)"]
+        XCTAssertTrue(completed.exists(within: Self.timeout))
+        alterWorkspace("ALTER TABLE pages RENAME TO pages_away")
+
+        completed.tap()
+        dismissTheFailure()
+
+        XCTAssertFalse(app.staticTexts["No completed pages"].exists)
+        XCTAssertEqual(completed.value as? String, "Collapsed", "closed, so a tap tries again")
+        alterWorkspace("ALTER TABLE pages_away RENAME TO pages")
+        completed.tap()
+        assertRowExists("Order the paint")
+    }
+
     func testStartHereOffersToConnectACalendarAndOpensCalendarAccounts() {
         launch(with: ["Buy milk"])
         showView("Inbox")

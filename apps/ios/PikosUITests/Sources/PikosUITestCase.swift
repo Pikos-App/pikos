@@ -385,6 +385,13 @@ class PikosUITestCase: XCTestCase {
         app.windows.firstMatch.settledFrame()
     }
 
+    func dismissTheFailure(file: StaticString = #filePath, line: UInt = #line) {
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.exists(within: Self.timeout), "the failure is said", file: file, line: line)
+        alert.buttons["OK"].tap()
+        XCTAssertTrue(alert.isGone(within: 5), file: file, line: line)
+    }
+
     /// A photo in the page's body whose file never reached this device.
     func showMissingPhoto(inPage title: String) {
         let path = "assets/\(UUID().uuidString.lowercased()).png"

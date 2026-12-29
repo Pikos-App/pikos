@@ -69,7 +69,8 @@ final class LargeTextTests: PikosUITestCase {
         XCTAssertTrue(date.exists(within: Self.timeout))
 
         XCTAssertGreaterThan(date.frame.midY, title.frame.maxY, "the date is under the title")
-        XCTAssertEqual(date.frame.minX, title.frame.minX, accuracy: 4, "and starts where it does")
+        let touchRoom: CGFloat = 6
+        XCTAssertEqual(date.frame.minX + touchRoom, title.frame.minX, accuracy: 1, "and its words start where it does")
     }
 
     // qa: IOS-201
@@ -186,6 +187,23 @@ final class LargeTextTests: PikosUITestCase {
         let trash = app.buttons["Trash"].firstMatch
         XCTAssertGreaterThanOrEqual(
             app.buttons["Settings"].firstMatch.frame.minY, trash.frame.maxY, "Trash and Settings each get a line")
+    }
+
+    // qa: IOS-294
+    func testAtTheLargestTextALongNameTakesMoreLinesAndUpcomingStaysOnOne() {
+        launch(
+            with: ["Errand today", "Ask the contractor whether the kitchen can wait today", "Gym tomorrow"],
+            arguments: Self.largestText)
+        let long = app.staticTexts["Ask the contractor whether the kitchen can wait"].firstMatch
+        XCTAssertTrue(long.exists(within: Self.timeout))
+        let oneLine = app.staticTexts["Errand"].firstMatch.frame.height
+        XCTAssertGreaterThan(long.frame.height, oneLine * 2.5, "the title runs past two lines")
+
+        app.buttons["Switch view"].firstMatch.tap()
+        let upcoming = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Upcoming, '")).firstMatch
+        XCTAssertTrue(upcoming.exists(within: Self.timeout))
+        let today = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today, '")).firstMatch
+        XCTAssertEqual(upcoming.frame.height, today.frame.height, accuracy: 2, "Upcoming isn't split over two lines")
     }
 
     // qa: IOS-156

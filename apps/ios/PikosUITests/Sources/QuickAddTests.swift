@@ -289,7 +289,7 @@ final class QuickAddTests: PikosUITestCase {
         alterWorkspace("CREATE TRIGGER refuse BEFORE INSERT ON pages BEGIN SELECT RAISE(ABORT, 'refused'); END")
 
         app.buttons["Add"].firstMatch.tap()
-        dismissTheFailure()
+        dismissTheFailureOverQuickAdd()
         XCTAssertEqual(textInput("What needs doing?").value as? String, "Trip notes today")
         XCTAssertEqual(textInput("Subtitle").value as? String, "For the weekend")
         XCTAssertTrue(app.webViews.firstMatch.staticTexts["Pack the charger"].exists)
@@ -299,7 +299,7 @@ final class QuickAddTests: PikosUITestCase {
         app.buttons["Tomorrow"].firstMatch.tap()
         XCTAssertTrue(app.buttons["When: Tomorrow"].exists(within: 5))
         app.buttons["Add"].firstMatch.tap()
-        dismissTheFailure()
+        dismissTheFailureOverQuickAdd()
         XCTAssertTrue(app.buttons["When: Tomorrow"].exists, "a day picked by hand is kept too")
         XCTAssertEqual(playedFeedback(), ["error", "error"], "no success is felt for a page that wasn't saved")
 
@@ -328,7 +328,7 @@ final class QuickAddTests: PikosUITestCase {
             """)
 
         app.buttons["Add"].firstMatch.tap()
-        dismissTheFailure()
+        dismissTheFailureOverQuickAdd()
         XCTAssertEqual(textInput("Subtitle").value as? String, "For the weekend")
 
         alterWorkspace("DROP TRIGGER refuse")
@@ -362,10 +362,8 @@ final class QuickAddTests: PikosUITestCase {
         XCTAssertFalse(app.buttons["Cancel"].exists, "the page is saved, so it isn't offered to add again")
     }
 
-    private func dismissTheFailure(file: StaticString = #filePath, line: UInt = #line) {
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.exists(within: Self.timeout), "the failure is said", file: file, line: line)
-        alert.buttons["OK"].tap()
+    private func dismissTheFailureOverQuickAdd(file: StaticString = #filePath, line: UInt = #line) {
+        dismissTheFailure(file: file, line: line)
         XCTAssertTrue(
             textInput("What needs doing?").exists(within: 5), "the page is still being written", file: file, line: line)
     }

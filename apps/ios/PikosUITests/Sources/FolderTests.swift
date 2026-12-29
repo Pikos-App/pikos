@@ -260,13 +260,6 @@ final class FolderTests: PikosUITestCase {
         XCTAssertTrue(app.navigationBars["Trash"].isHittable, "the trash is still open")
     }
 
-    private func dismissTheFailure(file: StaticString = #filePath, line: UInt = #line) {
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.exists(within: Self.timeout), "the failure is said", file: file, line: line)
-        alert.buttons["OK"].tap()
-        XCTAssertTrue(alert.isGone(within: 5), file: file, line: line)
-    }
-
     // qa: IOS-09:2
     func testFoldersRearrangedOnThePhoneKeepTheirOrderAfterARelaunch() {
         launch(animated: true)
