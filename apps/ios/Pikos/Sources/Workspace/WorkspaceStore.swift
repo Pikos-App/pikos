@@ -397,10 +397,7 @@ public final class WorkspaceStore {
 
     private func open() async {
         #if DEBUG
-            // A slow open on demand, so a test can act in the moment before the workspace opens.
-            if let delay = ProcessInfo.processInfo.environment["PIKOS_OPEN_DELAY_MS"].flatMap(Int.init) {
-                try? await Task.sleep(for: .milliseconds(delay))
-            }
+            await SlowOpen.wait()
         #endif
         do {
             let url = try WorkspaceLocation.databaseURL()
@@ -518,6 +515,16 @@ public final class WorkspaceStore {
         opening = task
         await task.value
         opening = nil
+    }
+
+    /// Wait for the open under way to finish its first read too, when the folders are known.
+    /// `ensureStarted` returns sooner, as soon as there is a workspace to write to.
+    func ensureLoaded() async {
+        if let opening {
+            await opening.value
+        } else {
+            await ensureStarted()
+        }
     }
 
     private var opening: Task<Void, Never>?

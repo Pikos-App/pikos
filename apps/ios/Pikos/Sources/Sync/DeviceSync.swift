@@ -52,6 +52,10 @@ final class DeviceSync {
                 show(pretended)
                 return
             }
+            if let count = PretendedSync.pageCount {
+                await pretendToFetch(count)
+                return
+            }
         #endif
 
         guard Self.isAvailable, let workspace = workspace() else { return }
@@ -285,6 +289,18 @@ final class DeviceSync {
     }
 
     #if DEBUG
+        private func pretendToFetch(_ count: Int) async {
+            guard let workspace = workspace() else { return }
+
+            show(.syncing())
+            do {
+                try await PretendedSync.arrive(count, in: workspace) { [weak self] in await self?.applied() }
+                show(.upToDate)
+            } catch {
+                fail("the pretended sync failed", error)
+            }
+        }
+
         /// A UI test's `PIKOS_UNSENT`, such as "sending 1284", since no simulator reaches iCloud.
         private static let pretendedGuard: UnsentGuard? = {
             let words = ProcessInfo.processInfo.environment["PIKOS_UNSENT"]?.split(separator: " ") ?? []

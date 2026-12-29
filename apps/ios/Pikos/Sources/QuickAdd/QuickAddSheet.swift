@@ -259,21 +259,11 @@ struct QuickAddSheet: View {
                 )
                 store.failure = FailureNotice(doing: "open the page editor", error: error)
             }
-            let isFolderGone = folderId.map { id in !store.fileableFolders.contains { $0.id == id } } ?? false
-            if isFolderGone && !store.isLoading {
-                folderId = nil
-                folderIsManual = false
-            }
-            // Applied through `appliedFolderId` so "~work" in the line still wins over the view's folder.
-            if !folderIsManual, let preferred = preferredFolderId,
-                store.fileableFolders.contains(where: { $0.id == preferred })
-            {
-                folderId = preferred
-                appliedFolderId = preferred
-            }
+            fileInPreferredFolder()
             // A prefill never fired `onChange`, so it has not been read yet.
             if !line.isEmpty { reparse() }
         }
+        .onChange(of: store.isLoading) { settleFolder() }
         .task { knownTags = await store.allTags() }
         .saveWhileTyping(draft) {
             // Until the page is written, the draft on disk is the only copy a kill leaves.
@@ -826,6 +816,28 @@ struct QuickAddSheet: View {
         }
     }
 
+    private func fileInPreferredFolder() {
+        let isFolderGone = folderId.map { id in !store.fileableFolders.contains { $0.id == id } } ?? false
+        if isFolderGone && !store.isLoading {
+            folderId = nil
+            folderIsManual = false
+        }
+        // Applied through `appliedFolderId` so "~work" in the line still wins over the view's folder.
+        if !folderIsManual, let preferred = preferredFolderId,
+            store.fileableFolders.contains(where: { $0.id == preferred })
+        {
+            folderId = preferred
+            appliedFolderId = preferred
+        }
+    }
+
+    /// Choose the folder again once the workspace has opened: a sheet opened before then had no
+    /// folders to look in.
+    private func settleFolder() {
+        fileInPreferredFolder()
+        applyToControls()
+    }
+
     private func sayNothingWasSaved() {
         if store.errorMessage == nil {
             store.errorMessage = String(localized: "Pikos couldn’t save that page. Try again in a moment.")
@@ -838,6 +850,10 @@ struct QuickAddSheet: View {
         defer { isSaving = false }
         Waiting.started(.quickAdd)
         await controller.flush()
+        if store.isLoading {
+            await store.ensureLoaded()
+            settleFolder()
+        }
 
         if usesParse {
             // A folder picked by hand is still honoured: the parser only reports a folder name, and
