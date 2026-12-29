@@ -8,7 +8,8 @@ final class RandomMovesTests: PikosUITestCase {
     // A slow simulator would otherwise take Undo away before the move that uses it.
     override class var launchEnvironment: [String: String] { ["PIKOS_NOTICE_WAITS": "1"] }
 
-    private var progress: String?
+    /// Read in `record`, which XCTest declares outside the main actor.
+    private nonisolated(unsafe) var progress: String?
     private var expected = ExpectedPages()
     private var firstDays: [String: Date] = [:]
     private var pagesAtStart = 0
