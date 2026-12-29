@@ -41,9 +41,9 @@ final class ScreenShapeTests: PikosUITestCase {
         app.buttons["Next"].firstMatch.tap()
         quickAdd("Water the plants")
 
-        let tomorrow = Calendar.current.dateComponents(
-            [.year, .month, .day], from: Calendar.current.date(byAdding: .day, value: 1, to: Date())!)
-        let expected = String(format: "%04d-%02d-%02d", tomorrow.year!, tomorrow.month!, tomorrow.day!)
+        let nextWeek = Calendar.current.dateComponents(
+            [.year, .month, .day], from: Calendar.current.date(byAdding: .day, value: 7, to: Date())!)
+        let expected = String(format: "%04d-%02d-%02d", nextWeek.year!, nextWeek.month!, nextWeek.day!)
 
         let isScheduled = NSPredicate { _, _ in self.scheduledStart(titled: "Water the plants") != nil }
         expectation(for: isScheduled, evaluatedWith: nil)
