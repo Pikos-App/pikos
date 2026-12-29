@@ -1179,14 +1179,14 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      * Returns the created pages: one for a single or recurring line, several
      * for one that named specific days ("run m/w/f").
      *
-     * **Not atomic.** A page and its recurrence rule are two writes, and
-     * SQLite is not holding a transaction across them. If the rule fails the
-     * page is trashed again rather than left behind as a silent one-off, but a
-     * multi-page line that fails partway leaves the pages it already made —
-     * they are real pages the user asked for, and deleting them would be the
-     * more surprising outcome.
+     * `subtitle` and `content` are what was written beside the line, and every page gets them.
+     * `content` replaces the body the line's `//` gave, so it must already hold that.
+     *
+     * All or nothing for one page or several, so an error means trying again adds nothing twice.
+     * A recurrence rule is a write of its own: when it fails the page is trashed again rather
+     * than left behind as a silent one-off.
      */
-    func createFromQuickAdd(input: String, reference: String, folderId: String?, timezone: String) async throws  -> [Page]
+    func createFromQuickAdd(input: String, reference: String, folderId: String?, timezone: String, subtitle: String?, content: String?) async throws  -> [Page]
     
     /**
      * Create a page.
@@ -1199,6 +1199,11 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      * what makes the date real.
      */
     func createPage(page: NewPage) async throws  -> Page
+    
+    /**
+     * Create several pages, or none of them if one can't be written.
+     */
+    func createPages(pages: [NewPage]) async throws  -> [Page]
     
     /**
      * Delete everything in the workspace.
@@ -2756,19 +2761,19 @@ open func createFolder(name: String, color: String?)async throws  -> Folder  {
      * Returns the created pages: one for a single or recurring line, several
      * for one that named specific days ("run m/w/f").
      *
-     * **Not atomic.** A page and its recurrence rule are two writes, and
-     * SQLite is not holding a transaction across them. If the rule fails the
-     * page is trashed again rather than left behind as a silent one-off, but a
-     * multi-page line that fails partway leaves the pages it already made —
-     * they are real pages the user asked for, and deleting them would be the
-     * more surprising outcome.
+     * `subtitle` and `content` are what was written beside the line, and every page gets them.
+     * `content` replaces the body the line's `//` gave, so it must already hold that.
+     *
+     * All or nothing for one page or several, so an error means trying again adds nothing twice.
+     * A recurrence rule is a write of its own: when it fails the page is trashed again rather
+     * than left behind as a silent one-off.
      */
-open func createFromQuickAdd(input: String, reference: String, folderId: String?, timezone: String)async throws  -> [Page]  {
+open func createFromQuickAdd(input: String, reference: String, folderId: String?, timezone: String, subtitle: String?, content: String?)async throws  -> [Page]  {
     return
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
                 uniffi_pikos_ffi_fn_method_workspace_create_from_quick_add(
-                        self.uniffiCloneHandle(),FfiConverterString.lower(input),FfiConverterString.lower(reference),FfiConverterOptionString.lower(folderId),FfiConverterString.lower(timezone)
+                        self.uniffiCloneHandle(),FfiConverterString.lower(input),FfiConverterString.lower(reference),FfiConverterOptionString.lower(folderId),FfiConverterString.lower(timezone),FfiConverterOptionString.lower(subtitle),FfiConverterOptionString.lower(content)
                 )
             },
             pollFunc: ffi_pikos_ffi_rust_future_poll_rust_buffer,
@@ -2801,6 +2806,25 @@ open func createPage(page: NewPage)async throws  -> Page  {
             completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
             freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
             liftFunc: FfiConverterTypePage_lift,
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * Create several pages, or none of them if one can't be written.
+     */
+open func createPages(pages: [NewPage])async throws  -> [Page]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_create_pages(
+                        self.uniffiCloneHandle(),FfiConverterSequenceTypeNewPage.lower(pages)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypePage.lift,
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -11577,6 +11601,31 @@ fileprivate struct FfiConverterSequenceTypeMovedPage: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeNewPage: FfiConverterRustBuffer {
+    typealias SwiftType = [NewPage]
+
+    public static func write(_ value: [NewPage], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeNewPage.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [NewPage] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [NewPage]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeNewPage.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeNowPage: FfiConverterRustBuffer {
     typealias SwiftType = [NowPage]
 
@@ -12762,10 +12811,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_create_folder() != 527) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pikos_ffi_checksum_method_workspace_create_from_quick_add() != 35946) {
+    if (uniffi_pikos_ffi_checksum_method_workspace_create_from_quick_add() != 62630) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_create_page() != 13844) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_create_pages() != 58429) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_delete_all_data() != 8094) {

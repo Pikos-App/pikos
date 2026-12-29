@@ -495,12 +495,17 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_create_folder(uint64_t ptr, RustBu
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CREATE_FROM_QUICK_ADD
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CREATE_FROM_QUICK_ADD
-uint64_t uniffi_pikos_ffi_fn_method_workspace_create_from_quick_add(uint64_t ptr, RustBuffer input, RustBuffer reference, RustBuffer folder_id, RustBuffer timezone
+uint64_t uniffi_pikos_ffi_fn_method_workspace_create_from_quick_add(uint64_t ptr, RustBuffer input, RustBuffer reference, RustBuffer folder_id, RustBuffer timezone, RustBuffer subtitle, RustBuffer content
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CREATE_PAGE
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CREATE_PAGE
 uint64_t uniffi_pikos_ffi_fn_method_workspace_create_page(uint64_t ptr, RustBuffer page
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CREATE_PAGES
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CREATE_PAGES
+uint64_t uniffi_pikos_ffi_fn_method_workspace_create_pages(uint64_t ptr, RustBuffer pages
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_DELETE_ALL_DATA
@@ -1677,6 +1682,12 @@ uint16_t uniffi_pikos_ffi_checksum_method_workspace_create_from_quick_add(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_CREATE_PAGE
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_CREATE_PAGE
 uint16_t uniffi_pikos_ffi_checksum_method_workspace_create_page(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_CREATE_PAGES
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_CREATE_PAGES
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_create_pages(void
     
 );
 #endif

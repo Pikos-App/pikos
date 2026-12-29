@@ -282,7 +282,7 @@ final class QuickAddTests: PikosUITestCase {
         wait(until: { !self.app.buttons["Cancel"].exists })
     }
 
-    func testAPageSavedWithoutItsSubtitleSaysSoOnceTheSheetHasClosed() {
+    func testAPageIsNotSavedWithoutItsSubtitle() {
         app.buttons["New page"].firstMatch.tap()
         let input = textInput("What needs doing?")
         XCTAssertTrue(input.exists(within: Self.timeout))
@@ -294,6 +294,32 @@ final class QuickAddTests: PikosUITestCase {
         alterWorkspace(
             """
             CREATE TRIGGER refuse BEFORE UPDATE ON pages WHEN NEW.subtitle = 'For the weekend'
+                BEGIN SELECT RAISE(ABORT, 'refused'); END
+            """)
+
+        app.buttons["Add"].firstMatch.tap()
+        dismissTheFailure()
+        XCTAssertEqual(textInput("Subtitle").value as? String, "For the weekend")
+
+        alterWorkspace("DROP TRIGGER refuse")
+        app.buttons["Add"].firstMatch.tap()
+        assertRowExists("Trip notes")
+        XCTAssertEqual(pageColumn("subtitle", titled: "Trip notes"), "For the weekend")
+        XCTAssertEqual(pageColumn("(SELECT count(*) FROM pages p WHERE p.title = pages.title)", titled: "Trip notes"), "1")
+    }
+
+    func testAPageSavedWithoutItsPrioritySaysSoOnceTheSheetHasClosed() {
+        app.buttons["New page"].firstMatch.tap()
+        let input = textInput("What needs doing?")
+        XCTAssertTrue(input.exists(within: Self.timeout))
+        input.tap()
+        input.typeText("Trip notes today")
+        app.buttons["Priority: No priority"].firstMatch.tap()
+        app.buttons["High"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Priority: High"].exists(within: 5))
+        alterWorkspace(
+            """
+            CREATE TRIGGER refuse BEFORE UPDATE ON pages WHEN NEW.priority <> OLD.priority
                 BEGIN SELECT RAISE(ABORT, 'refused'); END
             """)
 

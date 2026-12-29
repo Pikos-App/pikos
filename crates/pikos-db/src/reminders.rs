@@ -52,50 +52,61 @@ pub async fn create_page_reminder(
 ) -> AppResult<PageReminder> {
     crate::tx::retry_on_busy(|| async {
         let mut tx = pool.begin().await?;
-        let replaced = if minutes_before == NO_REMINDERS {
-            "DELETE FROM page_reminders WHERE page_id = ? AND minutes_before <> ?"
-        } else {
-            "DELETE FROM page_reminders WHERE page_id = ? AND minutes_before = ?"
-        };
-        sqlx::query(replaced)
-            .bind(page_id)
-            .bind(NO_REMINDERS)
-            .execute(&mut *tx)
-            .await?;
-
-        let existing = sqlx::query_as::<_, PageReminderRow>(
-            "SELECT * FROM page_reminders WHERE page_id = ? AND minutes_before = ?",
-        )
-        .bind(page_id)
-        .bind(minutes_before)
-        .fetch_optional(&mut *tx)
-        .await?;
-        let reminder = match existing {
-            Some(row) => PageReminder::from(row),
-            None => {
-                let reminder = PageReminder {
-                    id: crate::fresh::id(),
-                    page_id: page_id.to_string(),
-                    minutes_before,
-                    created_at: now_iso(),
-                };
-                sqlx::query(
-                    "INSERT INTO page_reminders (id, page_id, minutes_before, created_at)
-                     VALUES (?, ?, ?, ?)",
-                )
-                .bind(&reminder.id)
-                .bind(page_id)
-                .bind(minutes_before)
-                .bind(&reminder.created_at)
-                .execute(&mut *tx)
-                .await?;
-                reminder
-            }
-        };
+        let reminder = create_page_reminder_tx(&mut tx, page_id, minutes_before).await?;
         tx.commit().await?;
         Ok(reminder)
     })
     .await
+}
+
+/// Transaction form of [`create_page_reminder`].
+pub(crate) async fn create_page_reminder_tx(
+    conn: &mut sqlx::SqliteConnection,
+    page_id: &str,
+    minutes_before: i64,
+) -> AppResult<PageReminder> {
+    let replaced = if minutes_before == NO_REMINDERS {
+        "DELETE FROM page_reminders WHERE page_id = ? AND minutes_before <> ?"
+    } else {
+        "DELETE FROM page_reminders WHERE page_id = ? AND minutes_before = ?"
+    };
+    sqlx::query(replaced)
+        .bind(page_id)
+        .bind(NO_REMINDERS)
+        .execute(&mut *conn)
+        .await?;
+
+    let existing = sqlx::query_as::<_, PageReminderRow>(
+        "SELECT * FROM page_reminders WHERE page_id = ? AND minutes_before = ?",
+    )
+    .bind(page_id)
+    .bind(minutes_before)
+    .fetch_optional(&mut *conn)
+    .await?;
+    let reminder = match existing {
+        Some(row) => PageReminder::from(row),
+        None => {
+            let reminder = PageReminder {
+                id: crate::fresh::id(),
+                page_id: page_id.to_string(),
+                minutes_before,
+                created_at: now_iso(),
+            };
+            sqlx::query(
+                "INSERT INTO page_reminders (id, page_id, minutes_before, created_at)
+                 VALUES (?, ?, ?, ?)",
+            )
+            .bind(&reminder.id)
+            .bind(page_id)
+            .bind(minutes_before)
+            .bind(&reminder.created_at)
+            .execute(&mut *conn)
+            .await?;
+            reminder
+        }
+    };
+
+    Ok(reminder)
 }
 
 /// Reminders for a page, soonest-first (smallest `minutes_before`).

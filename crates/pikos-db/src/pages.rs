@@ -589,13 +589,16 @@ async fn fetch_page_with_body(pool: &sqlx::SqlitePool, id: &str, body: String) -
         .map(Page::from)
 }
 
-async fn next_sort_order(pool: &sqlx::SqlitePool, folder_id: Option<&str>) -> AppResult<i64> {
+async fn next_sort_order(
+    executor: impl sqlx::SqliteExecutor<'_>,
+    folder_id: Option<&str>,
+) -> AppResult<i64> {
     Ok(sqlx::query_scalar(
         "SELECT COALESCE(MAX(sort_order) + ?, 0) FROM pages WHERE folder_id IS ?",
     )
     .bind(crate::moves::ORDER_SPACING)
     .bind(folder_id)
-    .fetch_one(pool)
+    .fetch_one(executor)
     .await?)
 }
 
@@ -635,75 +638,154 @@ pub(crate) fn links_of(content: &str) -> String {
 
 pub async fn create_page_impl(pool: &sqlx::SqlitePool, data: NewPage) -> AppResult<Page> {
     ensure_known_status(&data.status)?;
-
-    // Only the reconciler seeds a calendar folder; a page created there would be trapped by
-    // the placement lock in `update_page_impl`.
-    if let Some(folder_id) = data.folder_id.as_deref() {
-        let target_external: bool = sqlx::query_scalar(
-            "SELECT EXISTS(SELECT 1 FROM folders WHERE id = ? AND is_external_calendar = 1)",
-        )
-        .bind(folder_id)
-        .fetch_one(pool)
-        .await?;
-        if target_external {
-            return Err(AppError::Conflict(
-                "Pages cannot be created in an external calendar folder".to_string(),
-            ));
-        }
-    }
+    ensure_not_calendar_folder(pool, data.folder_id.as_deref()).await?;
 
     let id = data.id.clone().unwrap_or_else(crate::fresh::id);
-    let now = now_iso();
-    let created_at = data.created_at.as_deref().unwrap_or(&now);
-    let updated_at = data.updated_at.as_deref().unwrap_or(&now);
     let sort_order = next_sort_order(pool, data.folder_id.as_deref()).await?;
-    let tags_json = serde_json::to_string(&data.tags).unwrap_or_else(|_| "[]".to_string());
-    let links_json = links_of(&data.content);
 
-    // One transaction, so a crash can't leave search (driven by `pages.tags`) disagreeing
-    // with the join table.
     crate::tx::retry_on_busy(|| async {
         let mut tx = pool.begin().await?;
-
-        sqlx::query(
-            "INSERT INTO pages (id, folder_id, title, subtitle, content_text, status,
-             priority, tags, sort_order, scheduled_start, scheduled_end, completed_at,
-             links, parent_id, last_opened_at, created_at, updated_at,
-             import_path, content_schema_version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        )
-        .bind(&id)
-        .bind(&data.folder_id)
-        .bind(&data.title)
-        .bind(&data.subtitle)
-        .bind(crate::pool::extract_text_from_tiptap(&data.content))
-        .bind(&data.status)
-        .bind(data.priority)
-        .bind(&tags_json)
-        .bind(sort_order)
-        .bind(&data.scheduled_start)
-        .bind(&data.scheduled_end)
-        .bind(&data.completed_at)
-        .bind(&links_json)
-        .bind(&data.parent_id)
-        .bind(&data.last_opened_at)
-        .bind(created_at)
-        .bind(updated_at)
-        .bind(&data.import_path)
-        // Stamped explicitly so the version follows the writer that produced the content.
-        .bind(crate::CONTENT_SCHEMA_VERSION)
-        .execute(&mut *tx)
-        .await?;
-        crate::page_chunks::write_body(&mut *tx, &id, &data.content).await?;
-
-        upsert_page_tags_tx(&mut tx, &id, &data.tags).await?;
-
+        insert_page_tx(&mut tx, &id, &data, sort_order).await?;
         tx.commit().await?;
         Ok::<(), AppError>(())
     })
     .await?;
 
     fetch_page(pool, &id).await
+}
+
+/// A new page with the date and reminders it starts with.
+#[derive(Debug)]
+pub struct DatedPage {
+    /// Its own `scheduled_start` and `scheduled_end` are left empty: the date is `date`.
+    pub page: NewPage,
+    pub date: Option<PageDate>,
+    /// Minutes before the start, as [`crate::reminders::create_page_reminder`] takes them.
+    pub reminders: Vec<i64>,
+}
+
+#[derive(Debug)]
+pub struct PageDate {
+    pub start: String,
+    pub end: Option<String>,
+}
+
+/// Creates every page in one transaction with its date and reminders, so a failure leaves none of
+/// them and trying again can't add one twice.
+pub async fn create_dated_pages_impl(
+    pool: &sqlx::SqlitePool,
+    pages: Vec<DatedPage>,
+) -> AppResult<Vec<Page>> {
+    for new in &pages {
+        ensure_known_status(&new.page.status)?;
+        ensure_not_calendar_folder(pool, new.page.folder_id.as_deref()).await?;
+    }
+
+    let ids = crate::tx::retry_on_busy(|| async {
+        let mut tx = pool.begin().await?;
+        let mut ids = Vec::with_capacity(pages.len());
+
+        for new in &pages {
+            let id = new.page.id.clone().unwrap_or_else(crate::fresh::id);
+            let sort_order = next_sort_order(&mut *tx, new.page.folder_id.as_deref()).await?;
+            insert_page_tx(&mut tx, &id, &new.page, sort_order).await?;
+
+            if let Some(date) = &new.date {
+                crate::schedules::insert_first_schedule_tx(&mut tx, &id, date).await?;
+            }
+
+            for minutes_before in &new.reminders {
+                crate::reminders::create_page_reminder_tx(&mut tx, &id, *minutes_before).await?;
+            }
+
+            ids.push(id);
+        }
+
+        tx.commit().await?;
+        Ok(ids)
+    })
+    .await?;
+
+    let mut created = Vec::with_capacity(ids.len());
+    for id in &ids {
+        created.push(fetch_page(pool, id).await?);
+    }
+
+    Ok(created)
+}
+
+/// Only the reconciler seeds a calendar folder; a page created there would be trapped by the
+/// placement lock in [`update_page_impl`].
+async fn ensure_not_calendar_folder(
+    pool: &sqlx::SqlitePool,
+    folder_id: Option<&str>,
+) -> AppResult<()> {
+    let Some(folder_id) = folder_id else {
+        return Ok(());
+    };
+
+    let is_calendar_folder: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM folders WHERE id = ? AND is_external_calendar = 1)",
+    )
+    .bind(folder_id)
+    .fetch_one(pool)
+    .await?;
+    if is_calendar_folder {
+        return Err(AppError::Conflict(
+            "Pages cannot be created in an external calendar folder".to_string(),
+        ));
+    }
+
+    Ok(())
+}
+
+/// Takes a transaction, so a crash can't leave search (driven by `pages.tags`) disagreeing with
+/// the join table.
+async fn insert_page_tx(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    id: &str,
+    data: &NewPage,
+    sort_order: i64,
+) -> AppResult<()> {
+    let now = now_iso();
+    let created_at = data.created_at.as_deref().unwrap_or(&now);
+    let updated_at = data.updated_at.as_deref().unwrap_or(&now);
+    let tags_json = serde_json::to_string(&data.tags).unwrap_or_else(|_| "[]".to_string());
+
+    sqlx::query(
+        "INSERT INTO pages (id, folder_id, title, subtitle, content_text, status,
+         priority, tags, sort_order, scheduled_start, scheduled_end, completed_at,
+         links, parent_id, last_opened_at, created_at, updated_at,
+         import_path, content_schema_version)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(id)
+    .bind(&data.folder_id)
+    .bind(&data.title)
+    .bind(&data.subtitle)
+    .bind(crate::pool::extract_text_from_tiptap(&data.content))
+    .bind(&data.status)
+    .bind(data.priority)
+    .bind(&tags_json)
+    .bind(sort_order)
+    .bind(&data.scheduled_start)
+    .bind(&data.scheduled_end)
+    .bind(&data.completed_at)
+    .bind(links_of(&data.content))
+    .bind(&data.parent_id)
+    .bind(&data.last_opened_at)
+    .bind(created_at)
+    .bind(updated_at)
+    .bind(&data.import_path)
+    // Stamped explicitly so the version follows the writer that produced the content.
+    .bind(crate::CONTENT_SCHEMA_VERSION)
+    .execute(&mut **tx)
+    .await?;
+    crate::page_chunks::write_body(&mut **tx, id, &data.content).await?;
+
+    upsert_page_tags_tx(tx, id, &data.tags).await?;
+
+    Ok(())
 }
 
 /// How many times a body typed over an older one is merged and tried again. Each retry means

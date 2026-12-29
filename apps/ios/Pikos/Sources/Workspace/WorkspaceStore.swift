@@ -1063,18 +1063,23 @@ public final class WorkspaceStore {
 
     @discardableResult
     public func createPage(_ page: NewPage) async -> Page? {
+        await createPages([page]).first
+    }
+
+    /// Creates every page or none of them, so what comes back is empty only when nothing was saved.
+    public func createPages(_ pages: [NewPage]) async -> [Page] {
         await ensureStarted()
-        guard let workspace else { return nil }
+        guard let workspace else { return [] }
         do {
-            let created = try await workspace.createPage(page: page)
+            let created = try await workspace.createPages(pages: pages)
             invitesFirstPage = false
-            countTime(created.scheduledStart)
+            countTime(created.first?.scheduledStart)
             await refresh()
-            noticeIfOutOfView([created])
+            noticeIfOutOfView(created)
             return created
         } catch {
-            fail("create the page", error)
-            return nil
+            fail(pages.count == 1 ? "create the page" : "create the pages", error)
+            return []
         }
     }
 
@@ -1798,11 +1803,14 @@ public final class WorkspaceStore {
     /// Create whatever a quick-add line asks for, one page, several or a recurring one. Parsed in
     /// Rust by the code the desktop's parser is graded against. `reference` is passed explicitly
     /// rather than read from the clock, so a line typed at 23:59 cannot resolve against a different
-    /// day than the one shown.
+    /// day than the one shown. `content` replaces the body the line's `//` gave, so it must already
+    /// hold that.
     public func createFromQuickAdd(
         _ line: String,
         reference: Date = Date(),
-        folderId: String? = nil
+        folderId: String? = nil,
+        subtitle: String? = nil,
+        content: String? = nil
     ) async -> [Page] {
         // A line typed in the moment after launch, before the workspace has opened, waits for it
         // rather than being dropped.
@@ -1813,7 +1821,9 @@ public final class WorkspaceStore {
                 input: line,
                 reference: Self.wallClock(reference),
                 folderId: folderId,
-                timezone: TimeZone.current.identifier
+                timezone: TimeZone.current.identifier,
+                subtitle: subtitle,
+                content: content
             )
             invitesFirstPage = false
             await countReminder(addedWith: created)
@@ -1823,21 +1833,6 @@ public final class WorkspaceStore {
         } catch {
             fail("add the page", error)
             return []
-        }
-    }
-
-    /// Give a page quick add just created the subtitle and body written beside its line, which
-    /// the parser has no words for. `body` replaces the content the line gave it, so it must
-    /// already hold that content.
-    public func fillInAdded(page: Page, subtitle: String?, body: String?) async {
-        guard let workspace else { return }
-        let edit = PageEdit(subtitle: subtitle, content: body, baseContent: body.map { _ in page.content })
-        do {
-            _ = try await workspace.updatePage(id: page.id, edit: edit)
-            await refresh()
-        } catch {
-            holdUnsaved(edit, pageId: page.id)
-            fail("save the new page’s subtitle and body", error, id: page.id)
         }
     }
 

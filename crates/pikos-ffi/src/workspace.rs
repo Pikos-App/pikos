@@ -24,7 +24,8 @@ use pikos_core::nlp::quick_add::ParseResult as QuickAddParse;
 
 use crate::{CalendarEntry, Occurrence, RecurringCompletion};
 use pikos_db::{
-    AppError, NewPage as DbNewPage, PageFilter as DbPageFilter, PageUpdate as DbPageUpdate,
+    AppError, DatedPage, NewPage as DbNewPage, PageDate, PageFilter as DbPageFilter,
+    PageUpdate as DbPageUpdate,
 };
 /// What can go wrong, in terms Swift can act on.
 ///
@@ -1066,55 +1067,56 @@ impl From<pikos_db::SearchResult> for SearchHit {
     }
 }
 
-/// One page from one parsed line. `schedule` is false for the head of a
-/// recurring series, whose date the rule writes instead.
-async fn create_quick_add_page(
-    workspace: &Workspace,
+/// One page from one parsed line, with what was written beside it.
+fn quick_add_page(
     input: pikos_core::nlp::quick_add::ParsedInput,
     folder_id: Option<String>,
-    schedule: bool,
-) -> Result<Page, WorkspaceError> {
-    let priority = quick_add_priority(&input.priority);
-    // The body typed after "//", written as the page's document. `create_page` derives the
-    // searchable text from it.
-    let content = input.content.as_deref().map(pikos_db::build_tiptap_doc);
-    let page = workspace
-        .create_page(NewPage {
-            title: input.title,
-            subtitle: None,
-            folder_id,
-            content,
-            tags: Some(input.tags),
-            scheduled_start: if schedule {
-                input.scheduled_start
-            } else {
-                None
-            },
-            scheduled_end: if schedule { input.scheduled_end } else { None },
-        })
-        .await?;
+    subtitle: Option<String>,
+    content: Option<String>,
+) -> DatedPage {
+    let priority = quick_add_priority(&input.priority).unwrap_or_default();
+    let content = content.or_else(|| input.content.as_deref().map(pikos_db::build_tiptap_doc));
+    let mut new = dated_page(NewPage {
+        title: input.title,
+        subtitle,
+        folder_id,
+        content,
+        tags: Some(input.tags),
+        scheduled_start: input.scheduled_start,
+        scheduled_end: input.scheduled_end,
+    });
+    new.page.priority = priority;
+    // The parser has resolved these against the schedule's shape, as the desktop does.
+    new.reminders = input.reminder_minutes.unwrap_or_default();
 
-    // Reminder leads are rows of their own, written once the page exists. The parser has
-    // resolved them against the schedule's shape, as the desktop does.
-    for minutes_before in input.reminder_minutes.iter().flatten() {
-        pikos_db::create_page_reminder(&workspace.pool, &page.id, *minutes_before).await?;
-    }
+    new
+}
 
-    // Priority is not a `NewPage` field, so it takes a second write, only when the line said
-    // something: "unchanged" on a new page already is the default.
-    let Some(priority) = priority else {
-        return Ok(page);
-    };
-    let updated = pikos_db::update_page_impl(
-        &workspace.pool,
-        page.id.clone(),
-        DbPageUpdate {
-            priority: Some(priority),
-            ..Default::default()
+fn dated_page(page: NewPage) -> DatedPage {
+    let end = page.scheduled_end;
+
+    DatedPage {
+        page: DbNewPage {
+            id: None,
+            folder_id: page.folder_id,
+            title: page.title,
+            subtitle: page.subtitle.filter(|s| !s.trim().is_empty()),
+            content: page.content.unwrap_or_else(|| EMPTY_DOCUMENT.to_string()),
+            status: "not_started".to_string(),
+            priority: 0,
+            tags: page.tags.unwrap_or_default(),
+            scheduled_start: None,
+            scheduled_end: None,
+            completed_at: None,
+            parent_id: None,
+            last_opened_at: None,
+            created_at: None,
+            updated_at: None,
+            import_path: None,
         },
-    )
-    .await?;
-    Ok(updated.into())
+        date: page.scheduled_start.map(|start| PageDate { start, end }),
+        reminders: Vec::new(),
+    }
 }
 
 /// The stored priority for what a quick-add line said, or `None` when it said
@@ -1563,37 +1565,16 @@ impl Workspace {
     /// until the first reschedule, then silently vanishes. Writing the row is
     /// what makes the date real.
     pub async fn create_page(&self, page: NewPage) -> Result<Page, WorkspaceError> {
-        let scheduled_start = page.scheduled_start;
-        let scheduled_end = page.scheduled_end;
-        let created = pikos_db::create_page_impl(
-            &self.pool,
-            DbNewPage {
-                id: None,
-                folder_id: page.folder_id,
-                title: page.title,
-                subtitle: page.subtitle.filter(|s| !s.trim().is_empty()),
-                content: page.content.unwrap_or_else(|| EMPTY_DOCUMENT.to_string()),
-                status: "not_started".to_string(),
-                priority: 0,
-                tags: page.tags.unwrap_or_default(),
-                scheduled_start: None,
-                scheduled_end: None,
-                completed_at: None,
-                parent_id: None,
-                last_opened_at: None,
-                created_at: None,
-                updated_at: None,
-                import_path: None,
-            },
-        )
-        .await?;
+        let mut created = self.create_pages(vec![page]).await?;
+        Ok(created.swap_remove(0))
+    }
 
-        let Some(start) = scheduled_start else {
-            return Ok(created.into());
-        };
-        self.schedule_page(created.id.clone(), start, scheduled_end)
-            .await?;
-        self.get_page(created.id).await
+    /// Create several pages, or none of them if one can't be written.
+    pub async fn create_pages(&self, pages: Vec<NewPage>) -> Result<Vec<Page>, WorkspaceError> {
+        let new = pages.into_iter().map(dated_page).collect();
+        let created = pikos_db::create_dated_pages_impl(&self.pool, new).await?;
+
+        Ok(created.into_iter().map(Page::from).collect())
     }
 
     /// Give a page a date, or another one.
@@ -2234,18 +2215,20 @@ impl Workspace {
     /// Returns the created pages: one for a single or recurring line, several
     /// for one that named specific days ("run m/w/f").
     ///
-    /// **Not atomic.** A page and its recurrence rule are two writes, and
-    /// SQLite is not holding a transaction across them. If the rule fails the
-    /// page is trashed again rather than left behind as a silent one-off, but a
-    /// multi-page line that fails partway leaves the pages it already made —
-    /// they are real pages the user asked for, and deleting them would be the
-    /// more surprising outcome.
+    /// `subtitle` and `content` are what was written beside the line, and every page gets them.
+    /// `content` replaces the body the line's `//` gave, so it must already hold that.
+    ///
+    /// All or nothing for one page or several, so an error means trying again adds nothing twice.
+    /// A recurrence rule is a write of its own: when it fails the page is trashed again rather
+    /// than left behind as a silent one-off.
     pub async fn create_from_quick_add(
         &self,
         input: String,
         reference: String,
         folder_id: Option<String>,
         timezone: String,
+        subtitle: Option<String>,
+        content: Option<String>,
     ) -> Result<Vec<Page>, WorkspaceError> {
         let now = pikos_core::dates::parse_local_iso(&reference).ok_or_else(|| {
             WorkspaceError::InvalidInput {
@@ -2255,15 +2238,19 @@ impl Workspace {
 
         match pikos_core::nlp::quick_add::parse_input(&input, now) {
             QuickAddParse::Single { input } => {
-                let page = create_quick_add_page(self, input, folder_id, true).await?;
-                Ok(vec![page])
+                let page = quick_add_page(input, folder_id, subtitle, content);
+                let created = pikos_db::create_dated_pages_impl(&self.pool, vec![page]).await?;
+                Ok(created.into_iter().map(Page::from).collect())
             }
             QuickAddParse::Finite { inputs } => {
-                let mut pages = Vec::with_capacity(inputs.len());
-                for input in inputs {
-                    pages.push(create_quick_add_page(self, input, folder_id.clone(), true).await?);
-                }
-                Ok(pages)
+                let pages = inputs
+                    .into_iter()
+                    .map(|input| {
+                        quick_add_page(input, folder_id.clone(), subtitle.clone(), content.clone())
+                    })
+                    .collect();
+                let created = pikos_db::create_dated_pages_impl(&self.pool, pages).await?;
+                Ok(created.into_iter().map(Page::from).collect())
             }
             QuickAddParse::Recurring { input, rrule } => {
                 // The rule owns the date: a non-rule schedule row would linger at the anchor and
@@ -2273,7 +2260,10 @@ impl Workspace {
                     .clone()
                     .unwrap_or_else(|| pikos_core::dates::format_date_only(&now));
                 let scheduled_end = input.scheduled_end.clone();
-                let page = create_quick_add_page(self, input, folder_id, false).await?;
+                let mut head = quick_add_page(input, folder_id, subtitle, content);
+                head.date = None;
+                let mut created = pikos_db::create_dated_pages_impl(&self.pool, vec![head]).await?;
+                let page = created.swap_remove(0);
 
                 if let Err(error) = self
                     .set_recurrence(page.id.clone(), rrule, anchor, scheduled_end, timezone)

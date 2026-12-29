@@ -587,6 +587,8 @@ async fn a_quick_add_line_becomes_a_page_with_everything_it_named() {
             "2099-03-15T12:00:00".to_string(),
             None,
             "UTC".to_string(),
+            None,
+            None,
         )
         .await
         .unwrap();
@@ -610,6 +612,8 @@ async fn a_quick_add_line_naming_days_becomes_one_page_each() {
             "2099-03-15T12:00:00".to_string(),
             None,
             "UTC".to_string(),
+            None,
+            None,
         )
         .await
         .unwrap();
@@ -630,6 +634,108 @@ async fn a_quick_add_line_naming_days_becomes_one_page_each() {
 }
 
 #[tokio::test]
+async fn what_was_written_beside_a_quick_add_line_is_on_every_page_it_makes() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let body = pikos_db::build_tiptap_doc("Bring water");
+
+    for line in ["run m/w/f at 7am", "run tomorrow", "run every day"] {
+        let pages = ws
+            .create_from_quick_add(
+                format!("{line} // the line's own note"),
+                "2099-03-15T12:00:00".to_string(),
+                None,
+                "UTC".to_string(),
+                Some("With Sam".to_string()),
+                Some(body.clone()),
+            )
+            .await
+            .unwrap();
+
+        assert!(!pages.is_empty(), "{line}");
+        for page in pages {
+            assert_eq!(page.subtitle.as_deref(), Some("With Sam"), "{line}");
+            assert!(page.content.contains("Bring water"), "{line}");
+            assert!(!page.content.contains("the line's own note"), "{line}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_quick_add_line_that_fails_partway_leaves_no_page_behind() {
+    let refusals = [
+        (
+            "a later day",
+            "BEFORE INSERT ON page_schedules WHEN NEW.scheduled_start LIKE '2099-03-20%'",
+        ),
+        ("a reminder", "BEFORE INSERT ON page_reminders"),
+    ];
+
+    for (refused, refusal) in refusals {
+        let tmp = TempWorkspace::new();
+        let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+        refuse_writes(&tmp.path, refusal).await;
+
+        let result = ws
+            .create_from_quick_add(
+                "run m/w/f at 7am remind me 10 minutes before".to_string(),
+                "2099-03-15T12:00:00".to_string(),
+                None,
+                "UTC".to_string(),
+                None,
+                None,
+            )
+            .await;
+
+        assert!(result.is_err(), "{refused} is refused");
+        let pages = ws.list_pages(PageQuery::default()).await.unwrap();
+        assert!(pages.is_empty(), "{refused}: trying again would add twice");
+    }
+}
+
+#[tokio::test]
+async fn several_pages_are_created_together_or_not_at_all() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let on = |day: &str| NewPage {
+        scheduled_start: Some(day.to_string()),
+        ..new_page("Run")
+    };
+
+    let created = ws
+        .create_pages(vec![on("2099-03-16"), on("2099-03-18")])
+        .await
+        .unwrap();
+    let days: Vec<_> = created
+        .iter()
+        .map(|page| page.scheduled_start.as_deref())
+        .collect();
+    assert_eq!(days, [Some("2099-03-16"), Some("2099-03-18")]);
+
+    refuse_writes(
+        &tmp.path,
+        "BEFORE INSERT ON page_schedules WHEN NEW.scheduled_start = '2099-03-25'",
+    )
+    .await;
+    let refused = ws
+        .create_pages(vec![on("2099-03-23"), on("2099-03-25")])
+        .await;
+
+    assert!(refused.is_err());
+    let pages = ws.list_pages(PageQuery::default()).await.unwrap();
+    assert_eq!(pages.len(), 2, "only the first two");
+}
+
+async fn refuse_writes(path: &str, when: &'static str) {
+    let pool = pikos_db::open_pool(path).await.unwrap();
+    let trigger = format!("CREATE TRIGGER refuse {when} BEGIN SELECT RAISE(ABORT, 'refused'); END");
+    sqlx::query(sqlx::AssertSqlSafe(trigger))
+        .execute(&pool)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
 async fn a_recurring_quick_add_line_gets_a_rule_and_a_snapped_head() {
     let tmp = TempWorkspace::new();
     let ws = Workspace::open(tmp.path.clone()).await.unwrap();
@@ -641,6 +747,8 @@ async fn a_recurring_quick_add_line_gets_a_rule_and_a_snapped_head() {
             "2099-03-15T12:00:00".to_string(),
             None,
             "UTC".to_string(),
+            None,
+            None,
         )
         .await
         .unwrap();
@@ -664,6 +772,8 @@ async fn a_quick_add_line_with_a_malformed_reference_is_refused() {
             "not-a-datetime".to_string(),
             None,
             "UTC".to_string(),
+            None,
+            None,
         )
         .await
         .unwrap_err();

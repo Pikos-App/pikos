@@ -348,6 +348,25 @@ pub async fn replace_page_schedule_impl(
     fetch_schedule(pool, &id).await
 }
 
+/// The date a page is created with, in the transaction that creates it.
+pub(crate) async fn insert_first_schedule_tx(
+    tx: &mut sqlx::SqliteConnection,
+    page_id: &str,
+    date: &crate::pages::PageDate,
+) -> AppResult<()> {
+    let schedule = NewPageSchedule {
+        page_id: page_id.to_string(),
+        scheduled_start: date.start.clone(),
+        scheduled_end: date.end.clone(),
+        timezone: None,
+        rule_id: None,
+        original_date: None,
+    };
+    insert_schedule_tx(tx, &crate::fresh::id(), &schedule, &now_iso()).await?;
+
+    refresh_schedule_denorm_conn(tx, page_id).await
+}
+
 async fn insert_schedule_tx(
     tx: &mut sqlx::SqliteConnection,
     id: &str,

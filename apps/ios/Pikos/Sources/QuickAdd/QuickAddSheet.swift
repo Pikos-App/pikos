@@ -468,13 +468,14 @@ struct QuickAddSheet: View {
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    /// The editor's body after `base`, the body a `//` in the line gave the page, so neither is
-    /// lost. Only a body that fails to parse can't be joined; the editor's is kept then.
-    private func body(after base: String?) -> String? {
-        guard let document else { return base }
-        guard let base else { return document }
+    /// The editor's body after the body a `//` in the line gave the page, so neither is lost. Only
+    /// a body that fails to parse can't be joined; the editor's is kept then.
+    private var writtenBody: String? {
+        let note = parsed?.content.map { plainTextToDocument(text: $0) }
+        guard let document else { return note }
+        guard let note else { return document }
 
-        if let joined = PageDocument.appending(document, to: base) { return joined }
+        if let joined = PageDocument.appending(document, to: note) { return joined }
         Self.log.fault("quick add couldn't join the line's note to the body, so the note was left off")
         return document
     }
@@ -756,7 +757,8 @@ struct QuickAddSheet: View {
             // The same reference the summary was computed from, not the clock when Add was tapped,
             // or a line typed at 23:59 could land on a different day than the one shown.
             let created = await store.createFromQuickAdd(
-                line, reference: parsed?.reference ?? Date(), folderId: folderId)
+                line, reference: parsed?.reference ?? Date(), folderId: folderId,
+                subtitle: typedSubtitle, content: writtenBody)
             // The chip overrules the line, as a picked date does: a priority chosen by hand after
             // typing "!high" is the later decision, and "None" is a real one.
             if priorityIsManual, let first = created.first, priority != parsed?.priority {
@@ -770,27 +772,14 @@ struct QuickAddSheet: View {
                         to: Self.unique(page.tags.filter { !droppedTags.contains($0) } + manualTags))
                 }
             }
-            // Every page of a series, as a `//` note reaches every one.
-            if typedSubtitle != nil || document != nil {
-                for page in created {
-                    await store.fillInAdded(
-                        page: page, subtitle: typedSubtitle,
-                        body: document == nil ? nil : body(after: page.content))
-                }
-            }
             finish(adding: created)
             return
         }
 
         let schedules: [PageSchedule?] = series.isEmpty ? [schedule] : series
-        var created: [Page] = []
-        for schedule in schedules {
-            guard let page = await build(on: schedule) else {
-                sayNothingWasSaved()
-                break
-            }
-
-            created.append(page)
+        let created = await store.createPages(schedules.map(newPage(on:)))
+        for (page, schedule) in zip(created, schedules) {
+            await addWhatTheChipsSay(to: page, on: schedule)
         }
         finish(adding: created)
     }
@@ -840,33 +829,31 @@ struct QuickAddSheet: View {
             })
     }
 
-    /// Make the page from what the chips show. The body after "//" becomes the document through the
-    /// builder the workspace uses.
-    private func build(on schedule: PageSchedule?) async -> Page? {
-        let created = await store.createPage(
-            NewPage(
-                title: savedTitle,
-                subtitle: typedSubtitle,
-                folderId: folderId,
-                content: body(after: parsed?.content.map { plainTextToDocument(text: $0) }),
-                tags: tags,
-                scheduledStart: schedule?.start,
-                scheduledEnd: schedule?.end
-            ))
-        guard let created else { return nil }
+    /// The page the chips show, with everything written in the sheet.
+    private func newPage(on schedule: PageSchedule?) -> NewPage {
+        NewPage(
+            title: savedTitle,
+            subtitle: typedSubtitle,
+            folderId: folderId,
+            content: writtenBody,
+            tags: tags,
+            scheduledStart: schedule?.start,
+            scheduledEnd: schedule?.end
+        )
+    }
 
-        // Priority is not a field on a new page, so it takes a second write, or "!urgent" is
-        // dropped on any line whose date was picked by hand.
+    /// The chips a new page has no field for, or "!urgent" would be dropped on any line whose date
+    /// was picked by hand.
+    private func addWhatTheChipsSay(to page: Page, on schedule: PageSchedule?) async {
         if let priority {
-            await store.setPriority(pageId: created.id, priority: priority)
+            await store.setPriority(pageId: page.id, priority: priority)
         }
         if let rrule, let schedule {
-            await store.startRepeating(pageId: created.id, rrule: rrule, schedule: schedule)
+            await store.startRepeating(pageId: page.id, rrule: rrule, schedule: schedule)
         }
         for minutes in manualReminders {
-            await store.addReminder(pageId: created.id, minutesBefore: minutes)
+            await store.addReminder(pageId: page.id, minutesBefore: minutes)
         }
-        return created
     }
 
     /// Reminders were resolved against the shape the line had, and the chips may have chosen the
