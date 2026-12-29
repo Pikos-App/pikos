@@ -3,7 +3,8 @@ use pikos_replica::{Entity, RecordName};
 
 use super::{build, pending, sent};
 use crate::replica::start;
-use crate::{insert_test_page, insert_test_page_sync, test_pool, TestPage};
+use crate::replica::two_devices::new_page;
+use crate::{create_page_impl, insert_test_page, insert_test_page_sync, test_pool, TestPage};
 
 async fn started() -> sqlx::SqlitePool {
     let pool = test_pool().await;
@@ -172,4 +173,44 @@ async fn the_transports_metadata_is_kept_and_built_with_the_record() {
     let built = build(&pool, &[page("p1")]).await.unwrap();
 
     assert_eq!(built[0].system_fields.as_deref(), Some(&b"change tag"[..]));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_record_built_while_the_row_is_written_never_pairs_an_old_value_with_a_new_clock() {
+    let db = crate::pool::wal_test_pool().await;
+    let pool = db.pool.clone();
+    start(&pool).await.unwrap();
+    let page = create_page_impl(&pool, new_page("Groceries"))
+        .await
+        .unwrap();
+    let name = RecordName::live(Entity::Page, page.id.clone());
+
+    let typing = tokio::spawn({
+        let pool = pool.clone();
+        async move {
+            for n in 0..3000 {
+                sqlx::query("UPDATE pages SET title = ? WHERE id = ?")
+                    .bind(format!("Groceries {n}"))
+                    .bind(&page.id)
+                    .execute(&pool)
+                    .await
+                    .unwrap();
+            }
+        }
+    });
+    let mut title_at_clock = std::collections::BTreeMap::new();
+    while !typing.is_finished() {
+        for record in build(&pool, std::slice::from_ref(&name)).await.unwrap() {
+            let clock = format!("{:?}", record.fields["title_at"]);
+            let title = record.fields["title_0"].clone();
+            let first = title_at_clock.entry(clock).or_insert_with(|| title.clone());
+            assert_eq!(*first, title, "one clock, one value");
+        }
+    }
+
+    typing.await.unwrap();
+    assert!(
+        title_at_clock.len() > 1,
+        "records were built during the writes"
+    );
 }

@@ -100,6 +100,19 @@ pub enum Scope {
     OwnFolder,
 }
 
+impl EntityMap {
+    /// The column naming the page, when deleting one of `owner`'s rows deletes this entity's rows
+    /// with it. A page takes its repeat rule's moved occurrences too, through the rule.
+    pub fn cascades_from(&self, owner: &EntityMap) -> Option<&'static str> {
+        let (Scope::Page(column), Some(parent)) = (self.scope, &self.parent) else {
+            return None;
+        };
+        let goes_along = owner.entity == Entity::Page || parent.table == owner.table;
+
+        goes_along.then_some(column)
+    }
+}
+
 impl Scope {
     /// SQL true when the row, written `{row}`, is in scope.
     pub fn sql(self) -> String {

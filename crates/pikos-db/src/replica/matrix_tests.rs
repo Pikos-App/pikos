@@ -2175,3 +2175,170 @@ async fn a_deleted_record_with_no_live_row_here_is_left_deleted() {
 
     assert_eq!(pending(&mac, 100).await.unwrap(), []);
 }
+
+/// Long enough that the next write's clock is later on any device.
+async fn a_moment_later() {
+    tokio::time::sleep(std::time::Duration::from_millis(3)).await;
+}
+
+async fn repeat_again(pool: &SqlitePool, page: &str) {
+    create_recurrence_rule_impl(
+        pool,
+        NewRecurrenceRule {
+            page_id: page.to_owned(),
+            rrule: "FREQ=DAILY".into(),
+            rrule_exdates: vec![],
+            scheduled_start: "2030-01-07T09:00:00".into(),
+            scheduled_end: None,
+            timezone: "UTC".into(),
+        },
+    )
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn a_copy_ticked_before_its_series_detached_arrives_with_its_tags_and_time() {
+    let (mac, phone) = (device().await, device().await);
+    let (id, _) = repeating(&mac, "Standup", "2030-01-07", "FREQ=DAILY").await;
+    edit(
+        &mac,
+        &id,
+        PageUpdate {
+            tags: Some(vec!["work".into()]),
+            ..Default::default()
+        },
+    )
+    .await;
+    insert_test_page_sync(&mac, &id, "active").await.unwrap();
+    let copy = complete_occurrence(&mac, &id, "2030-01-09", "2030-01-09T09:00:00").await;
+    converge(&mac, &phone).await;
+
+    link_state(&mac, &id, "detached").await;
+    converge(&mac, &phone).await;
+
+    let there = page(&phone, &copy).await;
+    assert_eq!(there.tags, ["work"]);
+    assert_eq!(
+        there.scheduled_start.as_deref(),
+        Some("2030-01-09T09:00:00")
+    );
+    assert_converged(&mac, &phone).await;
+}
+
+#[tokio::test]
+async fn typing_in_a_page_after_another_device_purged_it_brings_it_back_everywhere() {
+    let (mac, phone) = (device().await, device().await);
+    let id = created(&mac, new_page("Groceries")).await;
+    create_page_reminder(&mac, &id, 15).await.unwrap();
+    converge(&mac, &phone).await;
+
+    hard_delete_page_impl(&mac, &id).await.unwrap();
+    a_moment_later().await;
+    let typed = r#"{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"oat milk"}]}]}"#;
+    edit(
+        &phone,
+        &id,
+        PageUpdate {
+            content: Some(typed.into()),
+            ..Default::default()
+        },
+    )
+    .await;
+    converge(&mac, &phone).await;
+
+    for device in [&mac, &phone] {
+        assert!(page(device, &id).await.content.contains("oat milk"));
+        assert_eq!(leads(device, &id).await, [15]);
+    }
+    assert_converged(&mac, &phone).await;
+}
+
+#[tokio::test]
+async fn one_occurrence_ticked_on_both_devices_leaves_one_done_copy_and_the_other_in_the_trash() {
+    let (mac, phone, tablet) = (device().await, device().await, device().await);
+    let (id, _) = repeating(&mac, "Swim", &day(-2), "FREQ=DAILY").await;
+    converge(&mac, &phone).await;
+
+    complete_head(&mac, &id).await;
+    a_moment_later().await;
+    complete_head(&phone, &id).await;
+    converge(&mac, &phone).await;
+    adopt_everything(&mac, &tablet).await;
+
+    for device in [&mac, &phone, &tablet] {
+        let done = "SELECT COUNT(*) FROM pages WHERE status = 'done' AND deleted_at IS NULL";
+        let binned = "SELECT COUNT(*) FROM pages WHERE deleted_at IS NOT NULL";
+        assert_eq!(count(device, done).await, 1);
+        assert_eq!(count(device, binned).await, 1);
+    }
+    assert_converged(&mac, &phone).await;
+}
+
+/// Everything `from` holds arrives on `to`, as a device joining an account's zone fetches it.
+async fn adopt_everything(from: &SqlitePool, to: &SqlitePool) {
+    let workspace = crate::replica::meta(from).await.unwrap().workspace_id;
+    crate::replica::adopt_workspace_id(from, &workspace)
+        .await
+        .unwrap();
+    send(from, to).await;
+}
+
+#[tokio::test]
+async fn a_repeat_stopped_and_started_again_loses_its_old_pinned_occurrences_everywhere() {
+    let (mac, phone) = (device().await, device().await);
+    let pins = [("2030-01-09", "2030-01-09T15:00:00")];
+    let (id, rule) = detached_series(&mac, "Review", "2030-01-07", &pins).await;
+    converge(&mac, &phone).await;
+    let stale = {
+        let pin = text(
+            &mac,
+            "SELECT page_id || '/' || original_date FROM page_schedules WHERE rule_id IS NOT NULL",
+        )
+        .await
+        .unwrap();
+        let name = RecordName::live(Entity::Override, pin);
+        let mut conn = mac.acquire().await.unwrap();
+        crate::replica::apply::queue_whole(&mut conn, &name)
+            .await
+            .unwrap();
+        drop(conn);
+        build(&mac, &[name]).await.unwrap().remove(0)
+    };
+
+    a_moment_later().await;
+    delete_recurrence_rule_impl(&mac, &rule).await.unwrap();
+    repeat_again(&mac, &id).await;
+    converge(&mac, &phone).await;
+
+    assert!(pinned_at(&phone, &id, "2030-01-09").await.is_empty());
+    assert_converged(&mac, &phone).await;
+
+    apply(&phone, &[(stale.name, stale.fields)]).await.unwrap();
+    assert!(
+        pinned_at(&phone, &id, "2030-01-09").await.is_empty(),
+        "the pin's record, still in the zone, belongs to the repeat that was stopped"
+    );
+}
+
+#[tokio::test]
+async fn a_repeat_edited_after_another_device_stopped_it_comes_back_with_its_pinned_occurrences() {
+    let (mac, phone) = (device().await, device().await);
+    let pins = [("2030-01-09", "2030-01-09T15:00:00")];
+    let (id, rule) = detached_series(&mac, "Review", "2030-01-07", &pins).await;
+    converge(&mac, &phone).await;
+
+    delete_recurrence_rule_impl(&mac, &rule).await.unwrap();
+    a_moment_later().await;
+    sqlx::query("UPDATE page_recurrence_rules SET rrule = 'FREQ=WEEKLY'")
+        .execute(&phone)
+        .await
+        .unwrap();
+    converge(&mac, &phone).await;
+
+    assert_eq!(
+        pinned_at(&mac, &id, "2030-01-09").await,
+        ["2030-01-09T15:00:00"]
+    );
+    assert_converged(&mac, &phone).await;
+}

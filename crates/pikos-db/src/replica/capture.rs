@@ -26,7 +26,7 @@
 use super::manifest::{watched_column, EntityMap, Lifecycle, Scope, ENTITIES, PURGE_NULLED};
 
 /// Where the generated triggers are checked in, relative to the crate.
-pub const MIGRATION: &str = "migrations/047_replica_capture_import_path.sql";
+pub const MIGRATION: &str = "migrations/050_replica_capture_done_copies.sql";
 
 /// Triggers an earlier capture migration made that the manifest no longer generates.
 const RETIRED: &[&str] = &["replica_page_delete", "replica_folder_delete"];
@@ -123,7 +123,8 @@ fn tomb_written_triggers() -> [(String, String); 2] {
 }
 
 /// A calendar page detaching from its calendar enters scope: it, everything hanging off it and the
-/// done copies made by ticking its occurrences are sent whole as a fresh write, re-stamped at now.
+/// done copies made by ticking its occurrences, with what hangs off those, are sent whole as a
+/// fresh write, re-stamped at now.
 /// Re-stamped because a page that left scope before carries the tombstone that removed its copy
 /// elsewhere, and its older clocks would read as gone.
 fn scope_enter_trigger() -> String {
@@ -132,12 +133,10 @@ fn scope_enter_trigger() -> String {
         let Scope::Page(column) = entity.scope else {
             continue;
         };
-        let mut rows = format!("t.{column} = NEW.page_id");
-        if column == "id" {
-            rows.push_str(
-                " OR t.id IN (SELECT clone_id FROM completed_set WHERE page_id = NEW.page_id)",
-            );
-        }
+        let rows = format!(
+            "t.{column} = NEW.page_id OR t.{column} IN \
+             (SELECT clone_id FROM completed_set WHERE page_id = NEW.page_id)"
+        );
         let covers = entity.covers.map_or("1".to_owned(), |c| on_row(c, "t"));
         statements.push(format!(
             "INSERT INTO replica_ops (entity, key, fields, deleted, clock)\n  \

@@ -57,6 +57,10 @@ pub struct Built {
 
 /// Builds each named record from the live row and its clocks. A row that's gone builds its
 /// tombstone; one that's out of scope is dropped from the op-log and not built.
+///
+/// Each row is read with its clocks in one snapshot. A write landing between the two would send the
+/// old value under the new clock, and the new value, sent next under that same clock, would lose to
+/// it on any device where the old one sorts higher.
 pub async fn build(pool: &SqlitePool, names: &[RecordName]) -> AppResult<Vec<Built>> {
     let mut built = Vec::new();
     for name in names {
@@ -94,8 +98,8 @@ pub async fn build(pool: &SqlitePool, names: &[RecordName]) -> AppResult<Vec<Bui
         };
 
         let read = {
-            let mut conn = pool.acquire().await?;
-            read(&mut conn, entity, &name.key, deleted).await?
+            let mut snapshot = pool.begin().await?;
+            read(&mut snapshot, entity, &name.key, deleted).await?
         };
         match read {
             Read::OutOfScope | Read::Missing => {

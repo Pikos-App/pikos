@@ -344,6 +344,8 @@ struct Touched {
     tags: BTreeSet<String>,
     reminders: BTreeSet<String>,
     schedules: BTreeSet<String>,
+    /// Done copies a tick here made that lost to another device's tick of the same occurrence.
+    lost_copies: BTreeSet<String>,
     /// The newest clock that won on each page or folder row, for its `updated_at`.
     stamped: BTreeMap<(&'static str, String), Hlc>,
 }
@@ -401,6 +403,13 @@ impl Touched {
             }
             tx.uncapture().await?;
         }
+        if !self.lost_copies.is_empty() {
+            tx.capture().await?;
+            for copy in &self.lost_copies {
+                trash_lost_copy(tx.conn(), copy).await?;
+            }
+            tx.uncapture().await?;
+        }
         for page in &self.schedules {
             crate::schedules::refresh_schedule_denorm_conn(tx.conn(), page).await?;
             // A series that runs out marks its page done, a value every device works out for
@@ -442,6 +451,27 @@ async fn settle_reminders(conn: &mut SqliteConnection, page: &str) -> AppResult<
            (SELECT MIN(id) FROM page_reminders WHERE page_id = ?1 GROUP BY minutes_before)",
     )
     .bind(page)
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
+/// Two devices that each ticked one occurrence made a done copy each, and the tick keeps only one.
+/// The other goes to the trash rather than for good, since notes may have been typed in it. Captured,
+/// so every device agrees, whichever of the two it saw first.
+async fn trash_lost_copy(conn: &mut SqliteConnection, copy: &str) -> AppResult<()> {
+    let clock: String = sqlx::query_scalar("SELECT hlc FROM replica_meta WHERE id = 1")
+        .fetch_one(&mut *conn)
+        .await?;
+    let now = crate::now_iso();
+    let trashed_at = wall_time(stored_clock("this device", &clock)?).max(now.clone());
+
+    sqlx::query(
+        "UPDATE pages SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
+    )
+    .bind(trashed_at)
+    .bind(now)
+    .bind(copy)
     .execute(&mut *conn)
     .await?;
     Ok(())
@@ -686,6 +716,17 @@ fn page_of(record: &Record) -> Option<String> {
     }
 }
 
+/// The done copy a tick named here before another device's tick of the same occurrence won.
+fn replaced_copy(merged: &merge::Merged, before: Option<&[Vec<Value>]>) -> Option<String> {
+    let Value::Text(copy) = before?.first()?.first()? else {
+        return None;
+    };
+    let kept = merged.row.fields.first()?.values.first()?;
+    let is_replaced = merged.row.is_live() && *kept != Value::Text(copy.clone());
+
+    is_replaced.then(|| copy.clone())
+}
+
 fn page_in_row(entity: &EntityMap, row: &[Vec<Value>]) -> Option<String> {
     let (field, column) = locate(entity, "page_id")?;
     match row.get(field)?.get(column)? {
@@ -724,21 +765,29 @@ async fn known(
     .bind(id)
     .fetch_one(&mut *conn)
     .await?;
-    let tomb: Option<String> = sqlx::query_scalar(
-        "SELECT tomb FROM replica_clocks WHERE entity = ? AND key = ? AND tomb IS NOT NULL",
-    )
-    .bind(entity.prefix())
-    .bind(id)
-    .fetch_optional(&mut *conn)
-    .await?;
-    let tomb = tomb
-        .map(|t| stored_clock(&shown(entity, id), &t))
-        .transpose()?;
+    let tomb = purged_at(conn, entity, id).await?;
     Ok(match (present, tomb) {
         (true, tomb) => Known::Present(tomb),
         (false, Some(tomb)) => Known::Tombstoned(tomb),
         (false, None) => Known::Unknown,
     })
+}
+
+async fn purged_at(
+    conn: &mut SqliteConnection,
+    entity: Entity,
+    key: &str,
+) -> AppResult<Option<Hlc>> {
+    let tomb: Option<String> = sqlx::query_scalar(
+        "SELECT tomb FROM replica_clocks WHERE entity = ? AND key = ? AND tomb IS NOT NULL",
+    )
+    .bind(entity.prefix())
+    .bind(key)
+    .fetch_optional(&mut *conn)
+    .await?;
+
+    tomb.map(|t| stored_clock(&shown(entity, key), &t))
+        .transpose()
 }
 
 /// What a purge of `target`'s row `id`, heard of from a tombstone, does to the rows pointing at it
@@ -929,13 +978,19 @@ async fn apply_record(
                 }
             }
         }
-        if record.name.entity == Entity::Override
-            && local_rule(tx.conn(), &page_of(record).unwrap_or_default())
-                .await?
-                .is_none()
-        {
+        if record.name.entity == Entity::Override {
             let page = page_of(record).unwrap_or_default();
-            return Ok(Outcome::Held(Hold::UnknownParent(format!("rule:{page}"))));
+            let has_rule = local_rule(tx.conn(), &page).await?.is_some();
+            if !has_rule {
+                return Ok(Outcome::Held(Hold::UnknownParent(format!("rule:{page}"))));
+            }
+
+            let went_with_an_older_rule = purged_at(tx.conn(), Entity::Rule, &page)
+                .await?
+                .is_some_and(|tomb| remote.newest() <= tomb);
+            if went_with_an_older_rule {
+                return Ok(Outcome::Dropped);
+            }
         }
     }
 
@@ -1013,25 +1068,32 @@ async fn apply_record(
             }
         }
     } else if was_live && !now_live {
-        if let (true, Some(tomb)) = (super::capture::is_purge_target(entity), merged.row.tomb) {
-            detach_references(tx.conn(), entity, &record.name.key).await?;
-            if entity.entity == Entity::Page {
-                hold_newer_children(tx.conn(), &record.name.key, tomb).await?;
+        if let Some(tomb) = merged.row.tomb {
+            let typed_in_since = entity.entity == Entity::Page
+                && body_outlived(tx.conn(), &record.name.key, tomb).await?;
+            if typed_in_since {
+                write_clocks(tx.conn(), entity, &record.name.key, &merged.row).await?;
+                applied.resent.insert(record.name.to_string());
+                return Ok(Outcome::Unchanged);
             }
+
+            if super::capture::is_purge_target(entity) {
+                detach_references(tx.conn(), entity, &record.name.key).await?;
+            }
+            hold_newer_children(tx.conn(), entity, &record.name.key, tomb).await?;
         }
         delete_row(tx.conn(), entity, &record.name.key).await?;
     }
     let purge_news = remote.tomb.filter(|t| Some(*t) > own_tomb);
-    if let (true, true, Some(tomb)) = (
-        now_live,
-        super::capture::is_purge_target(entity),
-        purge_news,
-    ) {
+    if let (true, Some(tomb)) = (now_live, purge_news) {
         // Unless the write that outlived the purge was this device's own: then its children are
         // what it sends again, re-stamped.
         let died_here = local.as_ref().is_some_and(|l| l.newest() <= tomb);
+        if died_here {
+            prune_purged_children(tx.conn(), entity, &record.name.key, tomb).await?;
+        }
         if entity.entity == Entity::Page && died_here {
-            prune_purged_children(tx.conn(), &record.name.key, tomb).await?;
+            reset_purged_body(tx.conn(), &record.name.key, tomb).await?;
             touched.tags.insert(record.name.key.clone());
             touched.schedules.insert(record.name.key.clone());
         }
@@ -1117,11 +1179,11 @@ fn note_touched(
         Entity::Reminder => {
             touched.reminders.extend(page.clone());
         }
-        Entity::Rule
-        | Entity::Schedule
-        | Entity::Override
-        | Entity::Completed
-        | Entity::Skipped => {
+        Entity::Completed => {
+            touched.lost_copies.extend(replaced_copy(merged, before));
+            touched.schedules.extend(page.clone());
+        }
+        Entity::Rule | Entity::Schedule | Entity::Override | Entity::Skipped => {
             touched.schedules.extend(page.clone());
         }
         _ => {}
@@ -1177,16 +1239,17 @@ async fn unstamp_parts(
     Ok(())
 }
 
-/// A purge this device hears of only once a later write elsewhere has brought the page back still
-/// removed what hung off the page then, everywhere: the rows here written no later than the purge
-/// go, as the cascade took them on the devices that purged it.
+/// A purge this device hears of only once a later write elsewhere has brought the row back still
+/// removed what hung off it then, everywhere: the rows here written no later than the purge go, as
+/// the cascade took them on the devices that purged it. `page` is the page the row is or belongs to.
 async fn prune_purged_children(
     conn: &mut SqliteConnection,
+    owner: &EntityMap,
     page: &str,
     tomb: Hlc,
 ) -> AppResult<()> {
     for entity in super::manifest::ENTITIES {
-        let (super::manifest::Scope::Page(column), Some(_)) = (entity.scope, &entity.parent) else {
+        let Some(column) = entity.cascades_from(owner) else {
             continue;
         };
         let covers = entity.covers.unwrap_or("1");
@@ -1210,8 +1273,19 @@ async fn prune_purged_children(
             }
         }
     }
+    Ok(())
+}
 
-    reset_purged_body(conn, page, tomb).await
+/// Whether the page's body was written after its purge at `tomb`. The body's clock is its own, so
+/// typing leaves the page record's clocks behind, yet it's an edit to the page and brings it back
+/// as any other does.
+async fn body_outlived(conn: &mut SqliteConnection, page: &str, tomb: Hlc) -> AppResult<bool> {
+    let Some(body) = entity_map(Entity::Body) else {
+        return Ok(false);
+    };
+    let read = super::build::read(conn, body, page, false).await?;
+
+    Ok(matches!(read, super::build::Read::Row(row) if row.newest() > tomb))
 }
 
 /// `pages.content_schema_version`'s column default, which a page row an apply creates holds until
@@ -1283,20 +1357,20 @@ async fn advance_clock(conn: &mut SqliteConnection) -> AppResult<Hlc> {
         .map_err(|e| AppError::Invalid(format!("replica clock: {e}")))
 }
 
-/// Before a page goes in a purge another device made, keeps what hung off it that was written after
-/// the purge. The purge didn't remove those, and if a later write elsewhere brings the page back,
-/// they come back with it; the cascade would otherwise lose them for good here.
-async fn hold_newer_children(conn: &mut SqliteConnection, page: &str, tomb: Hlc) -> AppResult<()> {
+/// Before a row goes in a purge another device made, keeps what hung off it that was written after
+/// the purge. The purge didn't remove those, and if a later write elsewhere brings the row back,
+/// they come back with it; the cascade would otherwise lose them for good here. A page's body isn't
+/// among them, since one written after the purge keeps the page ([`body_outlived`]).
+async fn hold_newer_children(
+    conn: &mut SqliteConnection,
+    owner: &EntityMap,
+    page: &str,
+    tomb: Hlc,
+) -> AppResult<()> {
     for entity in super::manifest::ENTITIES {
-        let super::manifest::Scope::Page(column) = entity.scope else {
+        let Some(column) = entity.cascades_from(owner) else {
             continue;
         };
-        // Only what the cascade deletes: a row whose reference is set NULL stays, and its NULL is
-        // handled with the other purge NULLs.
-        let deleted_with_page = entity.parent.is_some() || entity.lifecycle == Lifecycle::Part;
-        if entity.entity == Entity::Page || !deleted_with_page {
-            continue;
-        }
         let covers = entity.covers.unwrap_or("1");
         let sql = format!(
             "SELECT {} FROM {} AS t WHERE ({covers}) AND t.{column} = ?",
@@ -1322,7 +1396,7 @@ async fn hold_newer_children(conn: &mut SqliteConnection, page: &str, tomb: Hlc)
                 row,
             };
             let map = codec::encode(&record, &shape(entity));
-            let hold = Hold::DeletedParent(format!("page:{page}"));
+            let hold = Hold::DeletedParent(format!("{}:{page}", owner.entity.prefix()));
             hold_record(conn, &name, &map, &hold, None).await?;
         }
     }
@@ -1700,19 +1774,21 @@ async fn revive(conn: &mut SqliteConnection, name: &RecordName) -> AppResult<()>
     Ok(())
 }
 
-/// The record's own row, if it's here, and for a page everything that hangs off it.
+/// The record's own row, if it's here, and everything that hangs off it.
 pub(super) async fn with_parts(
     conn: &mut SqliteConnection,
     name: &RecordName,
 ) -> AppResult<Vec<RecordName>> {
+    let Some(owner) = entity_map(name.entity) else {
+        return Ok(Vec::new());
+    };
     let is_page = name.entity == Entity::Page;
     let mut rows = Vec::new();
     for entity in super::manifest::ENTITIES {
-        let rows_sql = match (entity.entity == name.entity, entity.scope) {
-            (true, _) => format!("{} = ?", entity.key),
-            (false, super::manifest::Scope::Page(column)) if is_page => {
-                format!("t.{column} = ?")
-            }
+        let rows_sql = match (entity.scope, entity.cascades_from(owner)) {
+            _ if entity.entity == name.entity => format!("{} = ?", entity.key),
+            (super::manifest::Scope::Page(column), _) if is_page => format!("t.{column} = ?"),
+            (_, Some(column)) => format!("t.{column} = ?"),
             _ => continue,
         };
         let covers = entity.covers.unwrap_or("1");
