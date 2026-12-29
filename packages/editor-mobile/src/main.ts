@@ -1,6 +1,6 @@
 // The editor the iOS app loads into a WKWebView. The document comes from @pikos/editor-schema,
 // so a page written here is byte-identical to one written on desktop; behaviour is local and
-// differs on purpose (no Tab key, a keyboard covering half the screen).
+// differs on purpose (touch, a keyboard covering half the screen).
 //
 // The webview never talks to the database. It reports what changed; Swift decides what to store.
 

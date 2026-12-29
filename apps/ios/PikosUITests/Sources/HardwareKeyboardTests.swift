@@ -34,6 +34,8 @@ final class HardwareKeyboardTests: PikosUITestCase {
         let body = app.webViews.firstMatch
         tapIntoBody()
         XCTAssertTrue(app.buttons["Bold"].firstMatch.exists(within: Self.timeout), "the body has the keyboard")
+        app.typeKey("b", modifierFlags: .command)
+        wait(until: { self.app.buttons["Bold"].firstMatch.isSelected })
         body.typeText("Pack the tent")
         pressCommandReturn()
 
@@ -90,6 +92,77 @@ final class HardwareKeyboardTests: PikosUITestCase {
         pressEscape()
         XCTAssertTrue(settings.isGone(within: Self.timeout), "Escape closes it")
         XCTAssertFalse(app.searchFields.firstMatch.exists, "with no search opened under it")
+    }
+
+    // qa: IOS-279
+    func testTabNestsAListItemAndCommandBAndIFormatWhatIsTypedInAPage() {
+        launch(with: ["Trip notes"])
+        attachKeyboard()
+        showView("Inbox")
+        app.collectionViews.staticTexts["Trip notes"].firstMatch.tap()
+        tapIntoBody()
+        let bold = app.buttons["Bold"].firstMatch
+        let italic = app.buttons["Italic"].firstMatch
+        XCTAssertTrue(bold.exists(within: Self.timeout), "the body has the keyboard")
+
+        app.typeText("- Tent\nPegs")
+        let item = app.webViews.firstMatch.staticTexts["Pegs"].firstMatch
+        XCTAssertTrue(item.exists(within: Self.timeout))
+        let margin = item.frame.minX
+        app.typeKey(.tab, modifierFlags: [])
+        wait(until: { item.frame.minX > margin + 10 })
+        app.typeKey(.tab, modifierFlags: .shift)
+        wait(until: { abs(item.frame.minX - margin) < 1 })
+
+        for (key, button) in [("b", bold), ("i", italic)] {
+            app.typeKey(key, modifierFlags: .command)
+            wait(until: { button.isSelected })
+            app.typeKey(key, modifierFlags: .command)
+            wait(until: { !button.isSelected })
+        }
+    }
+
+    // qa: IOS-280
+    /// The list shown while ⌘ is held and the menu bar are built from the same commands, and only the
+    /// menu bar opens in a simulator.
+    func testTheMenuBarNamesTheMainActionsAndTheirKeys() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "an iPad's menu bar")
+        guard #available(iOS 26.0, *) else { throw XCTSkip("no menu bar before iPadOS 26") }
+        launch(with: ["Trip notes"])
+        attachKeyboard()
+        showView("Inbox")
+        app.collectionViews.staticTexts["Trip notes"].firstMatch.tap()
+        tapIntoBody()
+        let bold = app.buttons["Bold"].firstMatch
+        XCTAssertTrue(bold.exists(within: Self.timeout), "the body has the keyboard")
+
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.001))
+        top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 60)))
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let menus = [
+            ("Pikos Dev", [("Settings…", ",")]),
+            ("File", [("New Page", "n"), ("Close Page", "w")]),
+            ("View", [("Search…", "k"), ("Back", "[")]),
+            ("Format", [("Bold", "b"), ("Italic", "i"), ("Underline", "u"), ("Strikethrough", "s"), ("Inline Code", "e")]),
+        ]
+        for (menu, items) in menus {
+            let title = system.buttons[menu].firstMatch
+            XCTAssertTrue(title.exists(within: Self.timeout), "the menu bar has \(menu)")
+            title.tap()
+            for (name, key) in items {
+                XCTAssertTrue(
+                    menuItem(name, key: key, in: system).exists(within: Self.timeout), "\(menu) lists \(name) with its key")
+            }
+        }
+
+        menuItem("Bold", key: "b", in: system).tap()
+        wait(until: { bold.isSelected })
+    }
+
+    private func menuItem(_ name: String, key: String, in system: XCUIApplication) -> XCUIElement {
+        let isNamedWithKey = NSPredicate(
+            format: "label BEGINSWITH %@ AND label ENDSWITH[c] %@ AND enabled == true", "\(name),", " \(key)")
+        return system.buttons.matching(isNamedWithKey).firstMatch
     }
 
     // qa: IOS-197

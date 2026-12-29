@@ -61,6 +61,7 @@ struct FormattingToolbar: View {
         // Eight icons share the screen's width: past this size they overlap and push the last one off
         // it, so a hold on a button shows it large instead.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .focusedSceneValue(\.writingEditor, controller)
     }
 
     /// The rest of the formatting, with the current state ticked. A menu, not a second row, which

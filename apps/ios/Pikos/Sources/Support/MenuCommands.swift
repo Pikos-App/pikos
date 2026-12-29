@@ -1,3 +1,4 @@
+import PikosEditorBridge
 import SwiftUI
 import UIKit
 
@@ -13,6 +14,7 @@ enum MenuCommand {
 /// app's own, from its `menu.rs`.
 struct MenuCommands: Commands {
     let route: Route
+    @FocusedValue(\.writingEditor) private var writingEditor
 
     var body: some Commands {
         CommandGroup(replacing: .appSettings) {
@@ -33,7 +35,27 @@ struct MenuCommands: Commands {
                 .keyboardShortcut("[")
                 .disabled(route.path.isEmpty)
         }
+        CommandMenu("Format") {
+            Group {
+                Button("Bold") { writingEditor?.toggleMark(.bold) }
+                    .keyboardShortcut("b")
+                Button("Italic") { writingEditor?.toggleMark(.italic) }
+                    .keyboardShortcut("i")
+                Button("Underline") { writingEditor?.toggleMark(.underline) }
+                    .keyboardShortcut("u")
+                Button("Strikethrough") { writingEditor?.toggleMark(.strike) }
+                    .keyboardShortcut("s", modifiers: [.command, .shift])
+                Button("Inline Code") { writingEditor?.toggleMark(.code) }
+                    .keyboardShortcut("e")
+            }
+            .disabled(writingEditor == nil)
+        }
     }
+}
+
+extension FocusedValues {
+    /// The editor being typed in, a page's or quick add's, for the Format menu to act on.
+    @Entry var writingEditor: EditorController?
 }
 
 extension UIApplication {
