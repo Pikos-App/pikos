@@ -124,6 +124,14 @@ final class WorkspaceReplicaStore: ReplicaStore, @unchecked Sendable {
         return applied.refetch.map(Self.address)
     }
 
+    func missingImages() async throws -> [PikosSync.RecordAddress] {
+        try await call("missingImages") { try await workspace.missingImages() }.map(Self.address)
+    }
+
+    func imagesAsked(_ names: [String]) async throws {
+        try await call("imagesAsked") { try await workspace.imagesAsked(names: names) }
+    }
+
     func saveSystemFields(_ fields: [(name: String, data: Data)]) async throws {
         try await call("saveSystemFields") {
             try await workspace.saveSystemFields(

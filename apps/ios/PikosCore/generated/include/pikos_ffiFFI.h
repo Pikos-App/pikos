@@ -358,9 +358,19 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_forget_sync(uint64_t ptr
 uint64_t uniffi_pikos_ffi_fn_method_workspace_hold_sync(uint64_t ptr, RustBuffer reason
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_IMAGES_ASKED
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_IMAGES_ASKED
+uint64_t uniffi_pikos_ffi_fn_method_workspace_images_asked(uint64_t ptr, RustBuffer names
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_JOIN_SYNC
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_JOIN_SYNC
 uint64_t uniffi_pikos_ffi_fn_method_workspace_join_sync(uint64_t ptr, RustBuffer zones
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_MISSING_IMAGES
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_MISSING_IMAGES
+uint64_t uniffi_pikos_ffi_fn_method_workspace_missing_images(uint64_t ptr
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_PENDING_RECORDS
@@ -1511,9 +1521,21 @@ uint16_t uniffi_pikos_ffi_checksum_method_workspace_hold_sync(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_IMAGES_ASKED
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_IMAGES_ASKED
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_images_asked(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_JOIN_SYNC
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_JOIN_SYNC
 uint16_t uniffi_pikos_ffi_checksum_method_workspace_join_sync(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_MISSING_IMAGES
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_MISSING_IMAGES
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_missing_images(void
     
 );
 #endif

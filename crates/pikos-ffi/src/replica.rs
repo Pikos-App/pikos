@@ -353,6 +353,22 @@ impl Workspace {
         Ok(forgotten.iter().map(address).collect())
     }
 
+    /// Images pages here show whose file this device lacks, to ask CloudKit for by name.
+    pub async fn missing_images(&self) -> Result<Vec<RecordAddress>, WorkspaceError> {
+        let missing = pikos_db::replica::images::missing(&self.pool).await?;
+        Ok(missing.iter().map(address).collect())
+    }
+
+    /// CloudKit answered for these images, with the file or without it: none is missing again for a
+    /// day.
+    pub async fn images_asked(&self, names: Vec<String>) -> Result<(), WorkspaceError> {
+        let names = names
+            .iter()
+            .map(|n| parse_name(n))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(pikos_db::replica::images::asked(&self.pool, &names).await?)
+    }
+
     /// CloudKit no longer has these records, by store name: queues the ones still live here again.
     pub async fn requeue_deleted(&self, store_names: Vec<String>) -> Result<(), WorkspaceError> {
         Ok(pikos_db::replica::requeue_deleted(&self.pool, &store_names).await?)

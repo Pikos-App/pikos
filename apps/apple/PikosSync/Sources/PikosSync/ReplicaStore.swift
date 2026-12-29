@@ -91,6 +91,11 @@ public protocol ReplicaStore: Sendable {
     /// Applies every held record this build can now read. Returns the held images whose download
     /// is gone, to fetch again: only a fresh download can land them.
     func retryHeld() async throws -> [RecordAddress]
+    /// Images pages here show whose file this device lacks, to ask CloudKit for by id.
+    func missingImages() async throws -> [RecordAddress]
+    /// CloudKit answered for these images, by record name, with the file or without it: none is
+    /// returned as missing again for a day.
+    func imagesAsked(_ names: [String]) async throws
     /// Keeps CloudKit's metadata for records it saved or sent, by record name.
     func saveSystemFields(_ fields: [(name: String, data: Data)]) async throws
     /// The zone to sync in, given every zone the account holds. When another device's zone wins,

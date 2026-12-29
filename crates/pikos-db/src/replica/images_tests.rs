@@ -416,6 +416,112 @@ async fn a_restore_queues_again_the_images_its_backup_had_only_queued() {
     assert_eq!(images_pending(&mac).await, vec![name]);
 }
 
+async fn save_body(pool: &SqlitePool, id: &str, content: &str) {
+    update_page_impl(
+        pool,
+        id.to_owned(),
+        PageUpdate {
+            content: Some(content.into()),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+}
+
+async fn missing_names(pool: &SqlitePool) -> Vec<String> {
+    let missing = super::missing(pool).await.unwrap();
+    missing.into_iter().map(|name| name.key).collect()
+}
+
+/// A phone and a Mac sharing a page with a photo, after the Mac removed the photo from the page and
+/// its cleanup deleted the file. The phone was offline, and its later edit still shows the photo.
+async fn a_late_edit_shows_an_image_the_mac_deleted() -> (SqlitePool, PathBuf, String) {
+    let (phone, phone_images) = with_images().await;
+    let (mac, mac_images) = with_images().await;
+    let name = saved_image(&phone_images, b"harbour");
+    let id = page_showing(&phone, "Lisbon", &name).await;
+    converge(&phone, &mac).await;
+    assert!(missing_names(&mac).await.is_empty());
+
+    let empty = r#"{"type":"doc","content":[]}"#;
+    save_body(&mac, &id, empty).await;
+    std::fs::remove_file(mac_images.join(&name)).unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(3)).await;
+    let late_edit = serde_json::json!({
+        "type": "doc",
+        "content": [
+            { "type": "image", "attrs": { "src": format!("assets/{name}") } },
+            { "type": "paragraph", "content": [{ "type": "text", "text": "Taken at dusk" }] }
+        ]
+    });
+    save_body(&phone, &id, &late_edit.to_string()).await;
+    send(&phone, &mac).await;
+
+    assert!(!mac_images.join(&name).exists());
+    (mac, mac_images, name)
+}
+
+#[tokio::test]
+async fn an_image_deleted_here_that_a_late_edit_still_shows_is_asked_for_and_arrives() {
+    let (mac, mac_images, name) = a_late_edit_shows_an_image_the_mac_deleted().await;
+
+    let missing = super::missing(&mac).await.unwrap();
+    assert_eq!(missing, vec![RecordName::live(Entity::Asset, name.clone())]);
+    let download = std::env::temp_dir().join(format!("pkos_download_{}", uuid::Uuid::new_v4()));
+    std::fs::write(&download, b"harbour").unwrap();
+    let applied = crate::replica::apply::apply(&mac, &[image_record(&name, &download)])
+        .await
+        .unwrap();
+
+    assert_eq!(applied.changed, 1);
+    assert_eq!(std::fs::read(mac_images.join(&name)).unwrap(), b"harbour");
+    assert!(missing_names(&mac).await.is_empty());
+}
+
+#[tokio::test]
+async fn an_image_icloud_does_not_have_is_asked_for_once_a_day() {
+    let (mac, _, name) = a_late_edit_shows_an_image_the_mac_deleted().await;
+    let missing = super::missing(&mac).await.unwrap();
+
+    super::asked(&mac, &missing).await.unwrap();
+
+    assert!(missing_names(&mac).await.is_empty());
+    sqlx::query("UPDATE replica_missing_images SET asked_at = asked_at - ?")
+        .bind(super::ASK_AGAIN_AFTER_MS)
+        .execute(&mac)
+        .await
+        .unwrap();
+    assert_eq!(missing_names(&mac).await, vec![name]);
+}
+
+#[tokio::test]
+async fn a_file_lost_with_no_edit_arriving_is_found_by_the_daily_check() {
+    let (mac, mac_images) = with_images().await;
+    let name = saved_image(&mac_images, b"harbour");
+    let id = page_showing(&mac, "Lisbon", &name).await;
+    assert!(missing_names(&mac).await.is_empty());
+    std::fs::remove_file(mac_images.join(&name)).unwrap();
+
+    let within_the_day = missing_names(&mac).await;
+    let a_day_passes = || async {
+        sqlx::query("UPDATE replica_meta SET images_checked_at = images_checked_at - ?")
+            .bind(super::ASK_AGAIN_AFTER_MS)
+            .execute(&mac)
+            .await
+            .unwrap();
+    };
+    a_day_passes().await;
+    let next_day = missing_names(&mac).await;
+    save_body(&mac, &id, r#"{"type":"doc","content":[]}"#).await;
+    a_day_passes().await;
+    let once_removed = missing_names(&mac).await;
+
+    assert!(within_the_day.is_empty());
+    assert_eq!(next_day, vec![name]);
+    assert!(once_removed.is_empty());
+}
+
 /// A volume of its own with almost no room left, so a write there meets a real full disk.
 #[cfg(target_os = "macos")]
 struct FullDisk {

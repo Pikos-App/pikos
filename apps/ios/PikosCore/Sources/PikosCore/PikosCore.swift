@@ -967,10 +967,21 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
     func holdSync(reason: String) async throws 
     
     /**
+     * CloudKit answered for these images, with the file or without it: none is missing again for a
+     * day.
+     */
+    func imagesAsked(names: [String]) async throws 
+    
+    /**
      * The zone to sync in, given every zone the account holds; moves this workspace into it when
      * another device's zone wins.
      */
     func joinSync(zones: [String]) async throws  -> String
+    
+    /**
+     * Images pages here show whose file this device lacks, to ask CloudKit for by name.
+     */
+    func missingImages() async throws  -> [RecordAddress]
     
     /**
      * The records waiting to send, oldest change first.
@@ -2178,6 +2189,26 @@ open func holdSync(reason: String)async throws   {
 }
     
     /**
+     * CloudKit answered for these images, with the file or without it: none is missing again for a
+     * day.
+     */
+open func imagesAsked(names: [String])async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_images_asked(
+                        self.uniffiCloneHandle(),FfiConverterSequenceString.lower(names)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
+            freeFunc: ffi_pikos_ffi_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
      * The zone to sync in, given every zone the account holds; moves this workspace into it when
      * another device's zone wins.
      */
@@ -2193,6 +2224,25 @@ open func joinSync(zones: [String])async throws  -> String  {
             completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
             freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
             liftFunc: FfiConverterString.lift,
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * Images pages here show whose file this device lacks, to ask CloudKit for by name.
+     */
+open func missingImages()async throws  -> [RecordAddress]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_missing_images(
+                        self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypeRecordAddress.lift,
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -12730,7 +12780,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_hold_sync() != 27147) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_pikos_ffi_checksum_method_workspace_images_asked() != 15783) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_pikos_ffi_checksum_method_workspace_join_sync() != 64877) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_missing_images() != 53581) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_pending_records() != 10248) {

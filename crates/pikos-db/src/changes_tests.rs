@@ -14,6 +14,7 @@ const UNCOUNTED: &[&str] = &[
     "replica_clocks",
     "replica_detached",
     "replica_meta",
+    "replica_missing_images",
     "replica_ops",
     "replica_pen",
     "search_index_definition",

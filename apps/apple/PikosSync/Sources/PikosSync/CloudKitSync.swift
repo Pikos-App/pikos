@@ -266,6 +266,7 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
 
         await retryUnapplied()
         await upkeep()
+        await fetchMissingImages()
         // A fetch can queue rows to send again, which no local write announces.
         await send(retryingFull: true)
     }
@@ -455,6 +456,17 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
         } catch {
             Self.log.error("\(SyncFailure.logLine("upkeep", error), privacy: .public)")
             onStatus(SyncFailure.status(for: error))
+        }
+    }
+
+    private func fetchMissingImages() async {
+        do {
+            try await coordinator.fetchMissingImages { try await self.recordsByID($0) }
+        } catch {
+            Self.log.error("\(SyncFailure.logLine("fetching missing images", error), privacy: .public)")
+            let status = SyncFailure.status(for: error)
+            fetchRetryAfter.failed(with: status, at: .now)
+            onStatus(status)
         }
     }
 

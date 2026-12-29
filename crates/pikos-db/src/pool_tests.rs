@@ -146,6 +146,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "048",
         include_str!("../migrations/048_page_status_skipped.sql"),
     ),
+    (
+        "049",
+        include_str!("../migrations/049_replica_missing_images.sql"),
+    ),
 ];
 
 /// `include_str!` needs a literal path, so the list above is hand-written while the migrator

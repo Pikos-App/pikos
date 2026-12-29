@@ -100,6 +100,17 @@ actor FakeStore: ReplicaStore {
         return downloadsGone
     }
 
+    var missing: [RecordAddress] = []
+    private(set) var asked: [String] = []
+
+    func loseImage(_ name: String) { missing.append(RecordAddress(name: name, storeName: name)) }
+
+    func missingImages() async throws -> [RecordAddress] {
+        missing.filter { !asked.contains($0.name) }
+    }
+
+    func imagesAsked(_ names: [String]) async throws { asked.append(contentsOf: names) }
+
     private(set) var systemFields: [String: Data] = [:]
 
     func saveSystemFields(_ fields: [(name: String, data: Data)]) async throws {
@@ -476,6 +487,53 @@ final class SyncCoordinatorTests: XCTestCase {
 
         let fetchesFinished = await store.fetchesFinished
         XCTAssertEqual(fetchesFinished, 1)
+    }
+
+    func testAMissingImageIsAskedForByIdAndArrives() async throws {
+        let store = FakeStore()
+        await store.loseImage("asset:harbour.png")
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let image = SyncRecord(name: "asset:harbour.png", fields: ["born": .text("0001")])
+
+        try await coordinator.fetchMissingImages { ids in
+            XCTAssertEqual(ids, [CKRecord.ID(recordName: "asset:harbour.png", zoneID: workspaceZone)])
+            return .init(records: [
+                RecordCodec.encode(
+                    OutgoingRecord(record: image, storeName: image.name, builtAt: ""), zone: workspaceZone)
+            ])
+        }
+
+        let applied = await store.applied
+        XCTAssertEqual(applied.map(\.name), ["asset:harbour.png"])
+    }
+
+    func testOnlyAMissingImageICloudAnsweredForCountsAsAsked() async throws {
+        let store = FakeStore()
+        await store.loseImage("asset:gone.png")
+        await store.loseImage("asset:unreachable.png")
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+
+        try await coordinator.fetchMissingImages { ids in
+            .init(gone: ids.filter { $0.recordName == "asset:gone.png" })
+        }
+
+        let asked = await store.asked
+        XCTAssertEqual(asked, ["asset:gone.png"])
+    }
+
+    func testMissingImagesAreAskedForInRequestsCloudKitAccepts() async throws {
+        let store = FakeStore()
+        let count = SyncCoordinator.refetchLimit + 1
+        for i in 0..<count { await store.loseImage("asset:\(i).png") }
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+
+        try await coordinator.fetchMissingImages { ids in
+            XCTAssertLessThanOrEqual(ids.count, SyncCoordinator.refetchLimit)
+            return .init(gone: ids)
+        }
+
+        let asked = await store.asked
+        XCTAssertEqual(asked.count, count)
     }
 
     func testExpiredTombstonesBecomeCloudKitDeletions() async throws {

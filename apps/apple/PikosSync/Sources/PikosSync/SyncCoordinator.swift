@@ -331,6 +331,27 @@ public actor SyncCoordinator {
         try await fetchFinished()
     }
 
+    /// Asks for the images pages here show that this device lacks. One that `fetch` doesn't account
+    /// for is asked for again after the next fetch. Waits for a fetch that applied in full, since
+    /// one still arriving would be downloaded twice.
+    public func fetchMissingImages(
+        fetch: @Sendable ([CKRecord.ID]) async throws -> Refetched
+    ) async throws {
+        guard savesState else { return }
+
+        let missing = try await store.missingImages()
+        for start in stride(from: 0, to: missing.count, by: Self.refetchLimit) {
+            let asked = missing[start..<min(start + Self.refetchLimit, missing.count)]
+            let refetched = try await fetch(asked.map { CKRecord.ID(recordName: $0.storeName, zoneID: zone) })
+            guard paused == nil else { return }
+
+            try await fetched(refetched.records)
+            let answered = Set((refetched.records.map(\.recordID) + refetched.gone).map(\.recordName))
+            try await store.imagesAsked(asked.filter { answered.contains($0.storeName) }.map(\.name))
+            Self.log.info("asked for \(asked.count) missing images, \(refetched.records.count) came")
+        }
+    }
+
     private func take(_ records: [CKRecord]) async throws {
         var decoded: [SyncRecord] = []
         var decodedIDs: [CKRecord.ID] = []

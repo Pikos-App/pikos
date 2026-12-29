@@ -318,6 +318,10 @@ enum Request {
         store_names: Vec<String>,
     },
     RetryHeld {},
+    MissingImages {},
+    ImagesAsked {
+        names: Vec<String>,
+    },
     SaveSystemFields {
         records: Vec<NamedData>,
     },
@@ -474,6 +478,22 @@ async fn dispatch(op: &str, input: &[u8]) -> Result<serde_json::Value, Failed> {
                 let _ = app.emit(super::sync_loop::SYNC_APPLIED_EVENT, ());
             }
             Ok(applied_reply(&applied))
+        }
+        Request::MissingImages {} => {
+            let missing = pikos_db::replica::images::missing(pool)
+                .await
+                .map_err(failed)?;
+            json(&missing.iter().map(address).collect::<Vec<_>>())
+        }
+        Request::ImagesAsked { names } => {
+            let names = names
+                .iter()
+                .map(|n| parse_name(n))
+                .collect::<Result<Vec<_>, String>>()?;
+            pikos_db::replica::images::asked(pool, &names)
+                .await
+                .map_err(failed)?;
+            Ok(serde_json::Value::Null)
         }
         Request::SaveSystemFields { records } => {
             let records = records

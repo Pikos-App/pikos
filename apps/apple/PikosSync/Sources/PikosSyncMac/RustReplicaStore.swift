@@ -79,6 +79,15 @@
             return applied.refetch.map(\.address)
         }
 
+        func missingImages() async throws -> [RecordAddress] {
+            let addresses: [WireAddress] = try call("missing_images", [String: Int]())
+            return addresses.map(\.address)
+        }
+
+        func imagesAsked(_ names: [String]) async throws {
+            let _: Empty? = try call("images_asked", ["names": names])
+        }
+
         func saveSystemFields(_ fields: [(name: String, data: Data)]) async throws {
             let records = fields.map { WireNamedData(name: $0.name, data: [UInt8]($0.data)) }
             let _: Empty? = try call("save_system_fields", ["records": records])
