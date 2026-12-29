@@ -153,6 +153,7 @@ final class KilledTests: PikosUITestCase {
         XCTAssertTrue(photosNamed(inPage: "Trip notes").isSubset(of: photosOnDisk()), "the page names no missing photo")
     }
 
+    // qa: IOS-327
     func testAFocusSessionCutOffByAKillStopsCountingOnceTheAppOpensAgain() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let counting = springboard.descendants(matching: .any)
@@ -166,7 +167,9 @@ final class KilledTests: PikosUITestCase {
         XCTAssertTrue(counting.exists(within: Self.timeout), "the system goes on counting for an app that is gone")
 
         app.launch()
-        XCTAssertTrue(app.buttons["Switch view"].firstMatch.exists(within: Self.timeout))
+        XCTAssertTrue(
+            app.staticTexts["Pikos closed during a focus session, so it wasn’t recorded."].exists(within: Self.timeout),
+            "the lost session isn't passed over in silence")
         openTheLockScreen(on: springboard)
 
         XCTAssertTrue(counting.isGone(within: Self.timeout), "nothing counts once Pikos has opened again")

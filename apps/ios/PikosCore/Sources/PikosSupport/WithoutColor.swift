@@ -50,7 +50,7 @@ public struct LateWithoutColor: View {
 }
 
 /// Whether the system's Differentiate Without Colour setting is on, or a widget is on a clear or tinted home
-/// screen, which paints everything one colour. A debug build also takes
+/// screen or the lock screen, which paint everything one colour. A debug build also takes
 /// `PIKOS_WITHOUT_COLOR`, since neither a UI test nor the screen tour can reach the setting.
 @propertyWrapper
 private struct DifferentiatesWithoutColor: DynamicProperty {
@@ -62,6 +62,6 @@ private struct DifferentiatesWithoutColor: DynamicProperty {
             if ProcessInfo.processInfo.environment["PIKOS_WITHOUT_COLOR"] == "1" { return true }
         #endif
 
-        return isSettingOn || renderingMode == .accented
+        return isSettingOn || renderingMode != .fullColor
     }
 }

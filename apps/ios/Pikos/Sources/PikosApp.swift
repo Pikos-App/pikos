@@ -77,7 +77,7 @@ struct PikosApp: App {
             await device.resume()
         }
 
-        FocusTimer.endActivitiesLeftByAKill()
+        if let lost = FocusTimer.endActivitiesLeftByAKill() { pages.notice = lost }
         PikosTips.configure()
 
         #if DEBUG

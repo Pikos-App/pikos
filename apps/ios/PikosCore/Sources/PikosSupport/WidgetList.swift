@@ -52,10 +52,15 @@ public enum WidgetList: Equatable, Sendable {
     }
 
     /// What a widget shows in place of its pages when it couldn't read them. A read is refused only
-    /// for a workspace this build would migrate, which the app does the next time it opens.
+    /// for a workspace this build would migrate, which the app does the next time it opens. A phone where
+    /// Pikos has never been opened has no workspace file yet.
     public static func failureNote(_ error: Error) -> String {
         if case WorkspaceError.Refused = error {
             return String(localized: "Open Pikos to finish updating")
+        }
+
+        if case WorkspaceError.Open(_, "no workspace file", _) = error {
+            return String(localized: "Open Pikos to get started")
         }
 
         return String(localized: "Can’t read your pages")

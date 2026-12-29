@@ -141,6 +141,13 @@ struct ListEntry: TimelineEntry {
     /// a broken one look identical otherwise, and the usual cause is an App Group not configured.
     let failure: String?
 
+    func tone(_ page: PageSummary, nextDueId: String? = nil) -> RowDateTone {
+        guard let start = page.scheduledStart else { return .quiet }
+        return .row(
+            start: start, end: page.scheduledEnd, isClosed: page.pageStatus.isClosed, isNextDue: page.id == nextDueId,
+            now: WidgetClock.now(date))
+    }
+
     static var placeholder: ListEntry {
         ListEntry(date: .now, list: .today, pages: WidgetSample.pages(), today: DayLabel.today(), failure: nil)
     }
@@ -239,19 +246,12 @@ private struct HomeScreenView: View {
         return dueLabel(page, today: entry.today)
     }
 
-    private func tone(_ page: PageSummary, nextDueId: String?) -> RowDateTone {
-        guard let start = page.scheduledStart else { return .quiet }
-        return .row(
-            start: start, end: page.scheduledEnd, isClosed: page.pageStatus.isClosed, isNextDue: page.id == nextDueId,
-            now: WidgetClock.now(entry.date))
-    }
-
     private func rows(_ count: Int) -> some View {
         let nextDueId = RowDateTone.nextDueTodayId(in: entry.pages, now: WidgetClock.now(entry.date))
 
         return VStack(alignment: .leading, spacing: 4) {
             ForEach(entry.pages.prefix(count), id: \.id) { page in
-                let tone = tone(page, nextDueId: nextDueId)
+                let tone = entry.tone(page, nextDueId: nextDueId)
                 WidgetPageRow(
                     page: page,
                     linksToPage: family != .systemSmall,
@@ -304,17 +304,38 @@ private struct HomeScreenView: View {
 
 // MARK: Lock screen
 
-/// One line beside the clock: what is next, or how much is left.
+/// When a page is, in the one word or two the lock screen has room for: "Now", its time today, or its day.
+private func shortWhen(_ page: PageSummary, in entry: ListEntry) -> String? {
+    guard let start = page.scheduledStart, let day = CalendarGeometry.day(of: start) else { return nil }
+    if entry.tone(page) == .now { return String(localized: "Now") }
+
+    return day == entry.today ? ClockTime.string(of: start) : DayLabel.relative(day, today: entry.today)
+}
+
+/// A failure in the one line beside the clock, where the note is cut at larger text.
+struct InlineFailure: View {
+    let note: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Text(note)
+            Text("Open Pikos")
+        }
+    }
+}
+
+/// One line beside the clock: what is next, or that nothing is. Its time comes first, since the end is what
+/// a long title cuts.
 private struct InlineView: View {
     let entry: ListEntry
 
     var body: some View {
         Group {
             if let failure = entry.failure {
-                Text(failure)
+                InlineFailure(note: failure)
             } else if let next = entry.pages.first {
-                if let time = timeOfDay(next) {
-                    Text("\(displayTitle(next)) · \(ClockTime.string(time))")
+                if let when = shortWhen(next, in: entry) {
+                    Text("\(when) · \(displayTitle(next))")
                 } else {
                     Text(displayTitle(next))
                 }
@@ -338,13 +359,14 @@ private struct CircularView: View {
                     .font(.title2.weight(.semibold).monospacedDigit())
                 Text(entry.list.name)
                     .font(.caption2)
-                    .textCase(.uppercase)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }
+            // The circle is narrower where the name sits than across its middle.
+            .padding(.horizontal, 8)
         }
         .widgetURL(entry.list.source?.link)
-        .accessibilityLabel(entry.failure ?? String(localized: "\(entry.pages.count) pages open in \(entry.list.name)"))
+        .accessibilityLabel(entry.failure ?? String(localized: "\(entry.list.name), \(entry.pages.count) open"))
     }
 }
 
@@ -371,10 +393,15 @@ private struct RectangularView: View {
             } else {
                 ForEach(entry.pages.prefix(2), id: \.id) { page in
                     HStack(spacing: 4) {
-                        if let time = timeOfDay(page) {
-                            Text(ClockTime.string(time))
-                                .font(.caption2.monospacedDigit())
-                                .foregroundStyle(.secondary)
+                        if let when = shortWhen(page, in: entry) {
+                            HStack(spacing: 2) {
+                                LateWithoutColor(tone: entry.tone(page))
+                                Text(when)
+                                    .lineLimit(1)
+                                    .fixedSize()
+                            }
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(.secondary)
                         }
                         Text(displayTitle(page))
                             .font(.caption2)

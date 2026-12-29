@@ -280,15 +280,19 @@ private struct NowHeadline: View {
     }
 }
 
-/// What's coming, for the medium size's right half.
+/// `NowHeadline` in the one line beside the clock.
 private struct NowInline: View {
     let entry: NowEntry
 
     var body: some View {
+        line.widgetURL(URL(string: "pikos://today"))
+    }
+
+    @ViewBuilder private var line: some View {
         if let failure = entry.failure {
-            Text(failure)
+            InlineFailure(note: failure)
         } else if let current = entry.page(entry.plan.current?.id), let end = entry.plan.current?.end {
-            Text("\(displayTitle(current)) · ends \(ClockTime.string(end))")
+            Text("Until \(ClockTime.string(end)) · \(displayTitle(current))")
         } else if let until = entry.plan.freeUntil {
             Text("Free until \(ClockTime.string(until))")
         } else if let page = entry.page(entry.plan.suggestion?.id) {

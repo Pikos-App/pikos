@@ -558,6 +558,10 @@ final class ScreenTour: PikosUITestCase {
         }
         relaunch(arguments: ["-PikosWidgetGallery", "lock"])
         shot(section, 21, "Gallery: lock screen")
+        relaunch(arguments: ["-PikosWidgetGallery", "lock-edge"])
+        shot(section, 23, "Gallery: lock screen, long titles and failures")
+        relaunch(arguments: ["-PikosWidgetGallery", "lock-edge"] + Self.largestText)
+        shot(section, 24, "Gallery: lock screen, long titles and failures, largest text")
         relaunch(["PIKOS_WITHOUT_COLOR": "1"], arguments: ["-PikosWidgetGallery", "list"])
         shot(section, 22, "Gallery: list, with Differentiate Without Colour on")
     }

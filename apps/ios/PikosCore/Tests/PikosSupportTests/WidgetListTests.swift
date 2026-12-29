@@ -77,6 +77,15 @@ final class WidgetListTests: XCTestCase {
         XCTAssertEqual(page.scheduledStart, tomorrow)
     }
 
+    func testAWidgetAddedBeforePikosHasEverOpenedSaysToOpenIt() async {
+        do {
+            _ = try await ReadOnlyWorkspace.openExisting(path: path)
+            XCTFail("there is no workspace to open")
+        } catch {
+            XCTAssertEqual(WidgetList.failureNote(error), "Open Pikos to get started")
+        }
+    }
+
     func testAWidgetAfterAnUpdateSaysToOpenPikosAndAnyOtherFailureSaysItCantRead() async {
         XCTAssertEqual(
             WidgetList.failureNote(WorkspaceError.Refused(message: "Pikos has updated.")),

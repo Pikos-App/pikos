@@ -11,26 +11,8 @@ import WidgetKit
 struct FocusLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FocusActivityAttributes.self) { context in
-            // The lock screen and the banner.
-            HStack(spacing: 12) {
-                Image(systemName: "timer")
-                    .font(.title2)
-                    .foregroundStyle(Brand.accent)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Focusing")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text(context.attributes.title)
-                        .font(.headline)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 8)
-                Text(timerInterval: context.state.startedAt...Date.distantFuture, countsDown: false)
-                    .font(.title2.weight(.semibold).monospacedDigit())
-                    .multilineTextAlignment(.trailing)
-            }
-            .padding(16)
-            .widgetURL(Self.pageURL(context.attributes.pageId))
+            FocusBanner(title: context.attributes.title, startedAt: context.state.startedAt)
+                .widgetURL(Self.pageURL(context.attributes.pageId))
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
@@ -70,5 +52,45 @@ struct FocusLiveActivity: Widget {
 
     private static func pageURL(_ pageId: String) -> URL? {
         URL(string: "pikos://page/\(pageId)")
+    }
+}
+
+/// A session on the lock screen, and in the banner on a phone with no Dynamic Island.
+struct FocusBanner: View {
+    let title: String
+    let startedAt: Date
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "timer")
+                .font(.title2)
+                .foregroundStyle(Brand.accent)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Focusing")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text(title)
+                    .font(.headline)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 0)
+            clock
+        }
+        .padding(16)
+        // The system cuts an activity off at 160 points tall, and past this size the clock leaves no title.
+        .dynamicTypeSize(...WidgetText.largest)
+    }
+
+    /// A timer takes all the width it's offered, which cuts the title to a few letters, so it's drawn over the
+    /// longest time it can show: the system ends an activity after eight hours.
+    private var clock: some View {
+        Text(verbatim: "0:00:00")
+            .hidden()
+            .overlay(alignment: .trailing) {
+                Text(timerInterval: startedAt...Date.distantFuture, countsDown: false)
+                    .multilineTextAlignment(.trailing)
+            }
+            .font(.title2.weight(.semibold).monospacedDigit())
+            .fixedSize()
     }
 }

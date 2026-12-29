@@ -185,6 +185,43 @@ final class WidgetGalleryTests: PikosUITestCase {
         }
     }
 
+    // qa: IOS-324
+    func testALockScreenLineSaysWhenBeforeATitleTooLongToFit() {
+        openGallery("lock-edge")
+
+        let lines = app.otherElements.matching(identifier: "accessoryInline tile")
+        let upcoming = lines.element(boundBy: 0).staticTexts.firstMatch
+        XCTAssertTrue(upcoming.exists(within: Self.timeout))
+        XCTAssertEqual(upcoming.label, "Tomorrow · Gym: legs day")
+        let current = lines.element(boundBy: 1).staticTexts.firstMatch
+
+        XCTAssertTrue(current.label.hasPrefix("Until "), current.label)
+    }
+
+    // qa: IOS-325
+    func testALockScreenListNamesTheDayOfAPageThatIsNotToday() {
+        openGallery("lock-edge")
+
+        let list = app.otherElements.matching(identifier: "accessoryRectangular tile").element(boundBy: 0)
+        XCTAssertTrue(list.exists(within: Self.timeout))
+
+        XCTAssertEqual(list.staticTexts.matching(identifier: "Tomorrow").count, 2)
+    }
+
+    // qa: IOS-326
+    func testTheFocusActivityGivesALongTitleTwoLinesBesideItsClock() {
+        for arguments in [[], Self.largestText] {
+            openGallery("lock-edge", arguments: arguments)
+
+            let activity = app.otherElements["focus activity"].firstMatch
+            let title = activity.staticTexts["Quarterly planning with the whole design and engineering group"].firstMatch
+            XCTAssertTrue(title.exists(within: Self.timeout), "at \(arguments)")
+            let heading = activity.staticTexts["Focusing"].firstMatch
+
+            XCTAssertGreaterThan(title.frame.height, heading.frame.height * 2, "at \(arguments)")
+        }
+    }
+
     private static let clearLook = ["-PikosWidgetGalleryTinted", "YES"]
 
     /// The gallery's small and medium widgets. An element's own frame won't do, since what overflows a widget

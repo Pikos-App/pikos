@@ -6,7 +6,7 @@
 
     /// Every widget's own view at its family's size over sample entries, for the screen tour: no test
     /// can photograph a home screen. Launched with `-PikosWidgetGallery <board>`, one of `list`, `now`,
-    /// `lock`, `list-edge`, `list-long`, `now-edge`, `now-tight`, `now-started`, `empty` and
+    /// `lock`, `lock-edge`, `list-edge`, `list-long`, `now-edge`, `now-tight`, `now-started`, `empty` and
     /// `placeholder`, and with `-PikosWidgetGalleryDark YES` for the dark theme or
     /// `-PikosWidgetGalleryTinted YES` for the home screen's clear and tinted looks.
     ///
@@ -27,6 +27,7 @@
                 switch board {
                 case "now": nowBoard
                 case "lock": lockBoard
+                case "lock-edge": lockEdgeBoard
                 case "list-edge": listEdgeBoard
                 case "list-long": listLongBoard
                 case "now-edge": nowEdgeBoard
@@ -43,11 +44,13 @@
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             // access-ok: stands in for a wallpaper.
             .background(Color(white: ground))
-            .preferredColorScheme(Self.isDark || board == "lock" ? .dark : .light)
+            .preferredColorScheme(Self.isDark || isLock ? .dark : .light)
         }
 
+        private var isLock: Bool { board.hasPrefix("lock") }
+
         private var ground: Double {
-            if board == "lock" { return 0.12 }
+            if isLock { return 0.12 }
             if Self.isTinted { return 0.35 }
 
             return Self.isDark ? 0.2 : 0.82
@@ -100,6 +103,50 @@
                         NowWidgetView(entry: sample.nowBusy, family: .accessoryRectangular)
                     }
                 }
+            }
+        }
+
+        /// Long titles, pages on other days, a failure in each shape, and the focus timer's activity.
+        private var lockEdgeBoard: some View {
+            VStack(alignment: .leading, spacing: 12) {
+                LockTile(.accessoryInline) { ListWidgetView(entry: sample.upcoming, family: .accessoryInline) }
+                LockTile(.accessoryInline) { NowWidgetView(entry: sample.nowLong, family: .accessoryInline) }
+                HStack(spacing: 12) {
+                    LockTile(.accessoryCircular) { ListWidgetView(entry: sample.longFolder, family: .accessoryCircular) }
+                    LockTile(.accessoryCircular) { ListWidgetView(entry: sample.listFailure, family: .accessoryCircular) }
+                }
+                HStack(spacing: 12) {
+                    LockTile(.accessoryRectangular) {
+                        ListWidgetView(entry: sample.upcoming, family: .accessoryRectangular)
+                    }
+                    LockTile(.accessoryRectangular) {
+                        ListWidgetView(entry: sample.longTitles, family: .accessoryRectangular)
+                    }
+                }
+                HStack(spacing: 12) {
+                    LockTile(.accessoryRectangular) {
+                        ListWidgetView(entry: sample.listFailure, family: .accessoryRectangular)
+                    }
+                    LockTile(.accessoryRectangular) {
+                        NowWidgetView(entry: sample.nowFailure, family: .accessoryRectangular)
+                    }
+                }
+                HStack(spacing: 12) {
+                    LockTile(.accessoryRectangular) {
+                        NowWidgetView(entry: sample.nowLong, family: .accessoryRectangular)
+                    }
+                    LockTile(.accessoryRectangular) {
+                        NowWidgetView(entry: sample.nowEmpty, family: .accessoryRectangular)
+                    }
+                }
+                FocusBanner(
+                    title: "Quarterly planning with the whole design and engineering group",
+                    startedAt: .now.addingTimeInterval(-3753)
+                )
+                // access-ok: stands in for the lock screen's own ground.
+                .background(.black, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("focus activity")
             }
         }
 
@@ -253,7 +300,9 @@
             content
                 .environment(\.widgetRenderingMode, .vibrant)
                 .saturation(0)
-                .frame(width: size.width, height: size.height, alignment: family == .accessoryInline ? .center : .leading)
+                .frame(width: size.width, height: size.height, alignment: family == .accessoryRectangular ? .leading : .center)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("\(family) tile")
                 .overlay {
                     RoundedRectangle(cornerRadius: family == .accessoryCircular ? size.width / 2 : 10)
                         // access-ok: an outline on the lock board, which is always dark.

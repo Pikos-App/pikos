@@ -144,10 +144,16 @@ struct FocusTimer: ViewModifier {
 
     /// A session lives in the app's memory, so an activity found at launch belongs to an app that was
     /// killed, and the system would keep it counting for hours. Call before a session can start.
-    static func endActivitiesLeftByAKill() {
-        for id in Activity<FocusActivityAttributes>.activities.map(\.id) {
+    /// Returns what to say about the session that was lost, or nil when none was.
+    static func endActivitiesLeftByAKill() -> WorkspaceStore.Notice? {
+        let leftover = Activity<FocusActivityAttributes>.activities.map(\.id)
+        for id in leftover {
             Task { await endActivity(id: id) }
         }
+        guard !leftover.isEmpty else { return nil }
+
+        return WorkspaceStore.Notice(
+            String(localized: "Pikos closed during a focus session, so it wasn’t recorded."))
     }
 
     /// Off the main actor deliberately, so the activity is looked up and ended
