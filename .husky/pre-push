@@ -19,6 +19,11 @@ if [ -n "$push_range" ]; then
   fi
 fi
 
+# CI's Verify runs this and nothing else here does. With no range it runs rather than guess.
+if [ -z "$push_range" ] || printf '%s\n' "$pushing" | grep -q '^apps/ios/'; then
+  pnpm --silent check:ios-ffi || exit 1
+fi
+
 # A branch whose pull request's CI runs the unit suite, Rust tests and e2e gets the quick checks and
 # formatting here, and a red CI result costs a fix commit (PKOS-0259). Anything else falls through.
 if printf '%s\n' "$pushed_refs" | pr_branches_only; then
