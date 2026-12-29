@@ -566,6 +566,15 @@ final class ScreenTour: PikosUITestCase {
         shot(section, 22, "Gallery: list, with Differentiate Without Colour on")
     }
 
+    /// Save to Pikos over each kind of share, from the app's debug share gallery.
+    func test21SaveToPikos() {
+        let section = "21 Save to Pikos"
+        for (index, share) in ["link", "text", "mixed", "long", "unreadable"].enumerated() {
+            relaunch(arguments: ["-PikosShareGallery", share])
+            shot(section, index + 1, "Save to Pikos: \(share)")
+        }
+    }
+
     // MARK: - Empty and error states
 
     func test11States() throws {

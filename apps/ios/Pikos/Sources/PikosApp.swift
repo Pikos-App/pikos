@@ -151,6 +151,8 @@ struct PikosApp: App {
             #if DEBUG
                 if let board = WidgetGallery.requestedBoard {
                     WidgetGallery(board: board)
+                } else if let share = ShareGallery.requestedShare {
+                    ShareGallery(share: share)
                 } else if DetailGallery.isRequested {
                     DetailGallery()
                 } else {

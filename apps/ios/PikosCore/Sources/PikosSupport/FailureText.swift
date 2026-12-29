@@ -66,7 +66,7 @@ public enum FailureText {
         return error.localizedDescription
     }
 
-    private static func isOutOfSpace(_ error: Error) -> Bool {
+    public static func isOutOfSpace(_ error: Error) -> Bool {
         if (error as? CocoaError)?.code == .fileWriteOutOfSpace || (error as? POSIXError)?.code == .ENOSPC { return true }
 
         let underlying = (error as NSError).userInfo[NSUnderlyingErrorKey] as? Error

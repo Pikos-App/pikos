@@ -77,7 +77,7 @@ final class StartingAPageTests: PikosUITestCase {
         launch()
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         let link = try XCTUnwrap(URL(string: "http://localhost:47113/bread"))
-        let title = safari.collectionViews.textFields.firstMatch
+        let title = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Title'")).firstMatch
 
         hold("Save to Pikos in the share sheet", to: 400, recordedAs: "open Save to Pikos") {
             // Its share sheet stays up after Save to Pikos closes.
