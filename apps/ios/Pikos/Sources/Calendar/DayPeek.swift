@@ -187,14 +187,17 @@ struct DayPeek: View {
         return GeometryReader { geometry in
             let columnWidth = geometry.size.width - Self.gutter - 12
             ZStack(alignment: .topLeading) {
+                // The tap is the hours' own: on the whole grid it gives every block the grid's bounds,
+                // so VoiceOver outlines the wrong place.
                 hourRules(firstHour: firstHour, hours: hours)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .contentShape(Rectangle())
+                    .onTapGesture { route.showWeek(on: Date()) }
                 blocks(day: day, firstHour: firstHour, height: height, columnWidth: columnWidth)
                 nowLine(day: day, firstHour: firstHour, height: height)
                 dropGhost(firstHour: firstHour, columnWidth: columnWidth)
             }
             .padding(.top, Self.gridTopInset)
-            .contentShape(Rectangle())
-            .onTapGesture { route.showWeek(on: Date()) }
         }
         .frame(height: height + Self.gridTopInset)
         .clipped()
@@ -273,6 +276,7 @@ struct DayPeek: View {
             }
             .padding(.leading, Self.gutter)
             .offset(y: y - 0.5)
+            .allowsHitTesting(false)
             .accessibilityHidden(true)
         }
     }
