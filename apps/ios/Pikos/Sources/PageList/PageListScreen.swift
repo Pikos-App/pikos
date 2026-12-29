@@ -462,16 +462,22 @@ struct PageListScreen: View {
     /// text no longer fits it on one.
     private var connectCalendarOffer: some View {
         let question = Text("Keep your events in another app?").foregroundStyle(.textTertiary)
-        let action = Button("Connect your calendar") { route.openCalendarAccountSettings() }
-            .foregroundStyle(.textAction)
-            .buttonStyle(.plain)
+        let action = Button {
+            route.openCalendarAccountSettings()
+        } label: {
+            Text("Connect your calendar")
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .foregroundStyle(.textAction)
+        .buttonStyle(.plain)
 
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: 4) { question; action }
-            VStack(alignment: .leading, spacing: 4) { question; action }
+            VStack(alignment: .leading, spacing: 0) { question; action }
         }
         .font(.pkBodySm)
-        .padding(.top, 24)
+        .padding(.top, 12)
         .listRowBackground(Color.surfacePrimary)
         .listRowSeparator(.hidden)
     }

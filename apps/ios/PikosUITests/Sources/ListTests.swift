@@ -230,6 +230,7 @@ final class ListTests: PikosUITestCase {
 
         showView("Start here")
         XCTAssertTrue(connect.exists(within: Self.timeout), "Start here offers to connect a calendar")
+        XCTAssertGreaterThanOrEqual(connect.frame.height, 44, "a finger's height")
         connect.tap()
 
         XCTAssertTrue(
