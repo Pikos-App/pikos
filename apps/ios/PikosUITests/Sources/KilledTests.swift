@@ -185,7 +185,11 @@ final class KilledTests: PikosUITestCase {
     private func addAPhoto(to title: String) {
         openPage(title)
         tapIntoBody()
-        app.buttons["Insert photo"].firstMatch.tap()
+        let insertPhoto = app.buttons["Insert photo"].firstMatch
+        XCTAssertTrue(insertPhoto.exists(within: Self.timeout), "the formatting bar is up")
+        // The bar slides up as the page takes the caret, and a tap on the way lands under the button.
+        insertPhoto.settledFrame()
+        insertPhoto.tap()
         let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
         // A simulator Xcode has just copied indexes its photos before the picker shows any.
         XCTAssertTrue(photo.exists(within: 60), "the picker has a photo")
