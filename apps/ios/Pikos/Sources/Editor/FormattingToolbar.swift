@@ -113,7 +113,10 @@ struct FormattingToolbar: View {
 
     private var linkButton: some View {
         let active = selection.marks.contains("link")
-        return Button(action: onEditLink) {
+        let isCode = selection.isInside(.codeBlock) || selection.marks.contains("code")
+        // A link to a page can't sit in code, and one to an address is edited where it is.
+        let action = active || isCode ? onEditLink : controller.beginPageLink
+        return Button(action: action) {
             Image(systemName: "link")
                 .frame(minWidth: 44, minHeight: 44)
                 .background(

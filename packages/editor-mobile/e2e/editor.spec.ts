@@ -569,6 +569,84 @@ test.describe("setting a link", () => {
   });
 });
 
+test.describe("linking to another page", () => {
+  const typed = async (page: Page) =>
+    (await messagesOfType(page, "pageLinkTyped")).at(-1)?.payload ?? null;
+
+  async function writeIn(page: Page, text: string): Promise<void> {
+    await sendToEditor(page, "load", { doc: docWithText(text), pageId: "p1" });
+    await page.locator(".ProseMirror").click();
+    await page.keyboard.press("End");
+  }
+
+  test("typing [[ asks for pages, and the one chosen takes its place", async ({ page }) => {
+    await writeIn(page, "Notes for");
+
+    await page.keyboard.type(" [[Trip pl");
+    await expect
+      .poll(() => typed(page))
+      .toEqual({ isBegun: false, isTyping: true, query: "Trip pl" });
+
+    await sendToEditor(page, "insertPageLink", { pageId: "p2", title: "Trip plan" });
+    await page.keyboard.type("today");
+
+    await expect(page.locator("[data-page-link]")).toHaveAttribute("data-page-id", "p2");
+    await expect(page.locator(".ProseMirror p")).toHaveText("Notes for Trip plan today");
+    expect(await typed(page)).toEqual({ isBegun: false, isTyping: false, query: "" });
+  });
+
+  test("[[ in code is only text", async ({ page }) => {
+    await writeIn(page, "Code");
+    await sendToEditor(page, "toggleBlock", { headingLevel: 0, nodeType: "codeBlock" });
+
+    await page.keyboard.type(" a[[1");
+
+    await expect(page.locator(".ProseMirror pre")).toHaveText("Code a[[1");
+    expect(await typed(page)).toBeNull();
+  });
+
+  test("closing leaves a typed [[ as text, and the next one asks again", async ({ page }) => {
+    await writeIn(page, "See");
+    await page.keyboard.type(" [[a");
+
+    await sendToEditor(page, "closePageLink", {});
+    await page.keyboard.type("b");
+    expect(await typed(page)).toEqual({ isBegun: false, isTyping: false, query: "" });
+    await expect(page.locator(".ProseMirror p")).toHaveText("See [[ab");
+
+    await page.keyboard.type(" [[c");
+    await expect.poll(() => typed(page)).toEqual({ isBegun: false, isTyping: true, query: "c" });
+  });
+
+  test("a link begun from the bar looks for the selected words, and closing selects them again", async ({
+    page,
+  }) => {
+    await sendToEditor(page, "load", { doc: docWithText("Trip"), pageId: "p1" });
+    await page.locator(".ProseMirror p").first().click({ clickCount: 3 });
+
+    await sendToEditor(page, "beginPageLink", {});
+    await expect.poll(() => typed(page)).toEqual({ isBegun: true, isTyping: true, query: "Trip" });
+
+    await sendToEditor(page, "closePageLink", {});
+    await expect(page.locator(".ProseMirror p")).toHaveText("Trip");
+    expect(await typed(page)).toEqual({ isBegun: false, isTyping: false, query: "" });
+
+    await sendToEditor(page, "setLink", { href: "example.com" });
+    await expect(page.locator(".ProseMirror a")).toHaveText("Trip");
+  });
+
+  test("a page chosen after the caret has left the link changes nothing", async ({ page }) => {
+    await writeIn(page, "See");
+    await page.keyboard.type(" [[a");
+    for (let i = 0; i < "[[a".length; i += 1) await page.keyboard.press("ArrowLeft");
+    await expect.poll(() => typed(page)).toEqual({ isBegun: false, isTyping: false, query: "" });
+
+    await sendToEditor(page, "insertPageLink", { pageId: "p2", title: "Trip plan" });
+
+    await expect(page.locator(".ProseMirror p")).toHaveText("See [[a");
+  });
+});
+
 test.describe("headings and counts", () => {
   test("reports the heading level under the caret", async ({ page }) => {
     await sendToEditor(page, "load", { doc: docWithText("a heading"), pageId: "p1" });

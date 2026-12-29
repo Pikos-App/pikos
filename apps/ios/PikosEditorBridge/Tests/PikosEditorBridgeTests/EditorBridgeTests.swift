@@ -194,12 +194,15 @@ final class EditorControllerTests: XCTestCase {
         controller.find("coupon")
         controller.stepFind(back: true)
         controller.closeFind()
+        controller.beginPageLink()
+        controller.insertPageLink(pageId: "p2", title: "Trip plan")
+        controller.closePageLink()
 
         XCTAssertEqual(
             sink.types,
             [
                 "toggleMark", "toggleBlock", "focus", "blur", "insertImage", "setLink", "find", "stepFind",
-                "closeFind",
+                "closeFind", "beginPageLink", "insertPageLink", "closePageLink",
             ])
     }
 

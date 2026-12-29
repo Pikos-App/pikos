@@ -18,6 +18,7 @@ import { debounce, hasHost, send } from "./bridge";
 import { createPageFind, type PageFind } from "./find";
 import { photoAt, revealCaretOnceDrawn, TappableImage } from "./image";
 import { createInputTimings } from "./inputTimings";
+import { createPageLinkPicker, type PageLinkPicker } from "./pageLinkPicker";
 import { parseHostMessage, PROTOCOL_VERSION } from "./protocol";
 import {
   keepRoomBelowCaret,
@@ -53,6 +54,7 @@ const PLACEHOLDER = "Start writing";
 interface Mounted {
   editor: Editor;
   find: PageFind;
+  pageLinks: PageLinkPicker;
   /** Typing still inside the debounce, which no docChanged has carried yet. */
   hasUnsentChange: () => boolean;
   /** Sends that typing now, so it reaches the host before this evaluation's reply does. */
@@ -176,6 +178,7 @@ function mount(): Mounted {
     find: createPageFind(editor),
     flushChange: sendDocChanged.flush,
     hasUnsentChange: sendDocChanged.isPending,
+    pageLinks: createPageLinkPicker(editor),
   };
 }
 
@@ -311,7 +314,7 @@ function parseDocument(editor: Editor, doc: string): ReturnType<typeof createDoc
 }
 
 function handleHostMessage(
-  { editor, find, flushChange, hasUnsentChange }: Mounted,
+  { editor, find, flushChange, hasUnsentChange, pageLinks }: Mounted,
   raw: unknown
 ): void {
   const parsed = parseHostMessage(raw);
@@ -421,6 +424,17 @@ function handleHostMessage(
     case "closeFind":
       find.close();
       return;
+    case "beginPageLink":
+      pageLinks.begin();
+      return;
+    case "closePageLink":
+      pageLinks.close();
+      return;
+    case "insertPageLink": {
+      const { pageId, title } = parsed.payload as { pageId: string; title: string };
+      pageLinks.insert(pageId, title);
+      return;
+    }
     case "flush":
       flushChange();
       return;

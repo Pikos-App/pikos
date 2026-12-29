@@ -28,12 +28,20 @@ export interface MessageSpec {
 
 /** Host to webview. Swift owns persistence, so these only say what to show and where focus goes. */
 export const HOST_TO_WEBVIEW = {
+  beginPageLink: {
+    doc: "Start a link to another page at the caret, as typing [[ does. Text selected in one line becomes the title looked for. Answered with pageLinkTyped.",
+    fields: {},
+  },
   blur: {
     doc: "Release focus and dismiss the keyboard.",
     fields: {},
   },
   closeFind: {
     doc: "Take the marks find drew back out of the page.",
+    fields: {},
+  },
+  closePageLink: {
+    doc: "Stop asking for the page being linked. A [[ the writer typed stays as text; one beginPageLink typed comes back out, and the text that was selected is selected again.",
     fields: {},
   },
   find: {
@@ -55,6 +63,10 @@ export const HOST_TO_WEBVIEW = {
   insertImage: {
     doc: "Insert an image the host has already saved into the workspace. `assetPath` is the durable reference stored in the document; the webview resolves it for display.",
     fields: { assetPath: "string" },
+  },
+  insertPageLink: {
+    doc: "The page chosen for the link being typed: put a link to it in place of the [[ and what follows. `title` is its title now, kept as the fallback the link shows. Ignored once the caret has left that link.",
+    fields: { pageId: "string", title: "string" },
   },
   load: {
     doc: "Replace the editor's contents with a page's document.",
@@ -142,6 +154,10 @@ export const WEBVIEW_TO_HOST = {
   linkTapped: {
     doc: "A link was tapped. The webview does not navigate — the host decides whether to open it.",
     fields: { url: "string" },
+  },
+  pageLinkTyped: {
+    doc: "A link to another page is being typed, and `query` is what follows the [[ so far, or `isTyping` is false because it has ended. `isBegun` says beginPageLink started it, not the writer's own [[. The host lists the pages that match and answers with insertPageLink or closePageLink. Sent only when one of them changes.",
+    fields: { isBegun: "boolean", isTyping: "boolean", query: "string" },
   },
   photoAdded: {
     doc: "A photo was pasted or dropped into the page. WebKit gives it a `url` that stops working when the page closes, so the host stores the bytes, base64 in `data`, and answers with photoStored.",

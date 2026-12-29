@@ -99,7 +99,8 @@ public enum StarterPages {
                     after: String(localized: ". Tap it to go to that page, then go back to return here.")),
                 .paragraph(
                     String(
-                        localized: "You make a link in Pikos for Mac: type [[ in a page and pick another. With iCloud sync on, it opens here with a tap.")),
+                        localized: "To make one of your own, tap the line below, type [[ and pick a page.")),
+                .blankLine,
             ])
     }
 
@@ -163,6 +164,7 @@ public enum StarterPages {
 
     enum Block {
         case paragraph(String)
+        case blankLine
         case heading(String)
         case bullets([String])
         case linkToWelcome(before: String, after: String)
@@ -171,6 +173,9 @@ public enum StarterPages {
             switch self {
             case .paragraph(let words):
                 return Self.paragraph([Self.text(words)])
+
+            case .blankLine:
+                return Self.paragraph([])
 
             case .heading(let words):
                 return ["type": "heading", "attrs": ["level": 3], "content": [Self.text(words)]]

@@ -53,6 +53,8 @@ struct QuickAddSheet: View {
     @FocusState private var isSubtitleFocused: Bool
     @State private var isPickingPhoto = false
     @State private var isEditingLink = false
+    /// The link to another page being typed, nil when none is.
+    @State private var typedPageLink: EditorBridge.IncomingPageLinkTypedPayload?
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var folderId: String?
     /// The date and time chips' pick, nil for No date. Read only once `scheduleIsManual`.
@@ -366,7 +368,12 @@ struct QuickAddSheet: View {
             colorScheme: colorScheme,
             accentColor: Brand.linkHex(dark: colorScheme == .dark),
             bodyTextSize: bodyTextSize,
-            onRestarted: { MainActor.assumeIsolated { document ?? plainTextToDocument(text: "") } },
+            onRestarted: {
+                MainActor.assumeIsolated {
+                    typedPageLink = nil
+                    return document ?? plainTextToDocument(text: "")
+                }
+            },
             // In place rather than through a Task, so the body is current once a flush returns.
             onDocumentChanged: { _, json, _ in
                 MainActor.assumeIsolated { document = PageDocument.isBlank(json) ? nil : json }
@@ -377,28 +384,51 @@ struct QuickAddSheet: View {
             onFocusChanged: { focused in
                 Task { @MainActor in documentHasCaret = focused }
             },
-            onLinkTapped: { url in Task { @MainActor in openURL(url) } },
+            onLinkTapped: { url in Task { @MainActor in open(url) } },
             onImageRequested: { Task { @MainActor in isPickingPhoto = true } },
             onPhotoAdded: { url, data in
                 Task { @MainActor in
                     let path = PhotoInsert.store(data, into: assetsURL, pageId: Self.draftPageId, store: store)
                     controller.photoStored(url: url, assetPath: path)
                 }
+            },
+            onPageLinkTyped: { link in
+                Task { @MainActor in typedPageLink = link }
             }
         )
+    }
+
+    /// A page linked in the body opens in place of this sheet, whose words are kept as a draft. Handed
+    /// to the system it could open another build of Pikos.
+    private func open(_ url: URL) {
+        guard case .page? = parseDeepLink(url: url.absoluteString) else {
+            openURL(url)
+            return
+        }
+
+        dismiss()
+        route.handle(url, store: store)
     }
 
     /// The formatting bar while the body has the keyboard, as on an open page; the chips otherwise.
     @ViewBuilder
     private var footer: some View {
         if isDocumentFocused {
-            FormattingToolbar(
-                selection: selection,
-                controller: controller,
-                onInsertImage: { isPickingPhoto = true },
-                onEditLink: { isEditingLink = true },
-                onDismissKeyboard: { controller.blur() }
-            )
+            Group {
+                if let typedPageLink {
+                    PageLinkPicker(
+                        link: typedPageLink, openPageId: nil, controller: controller,
+                        onWebAddress: { isEditingLink = true })
+                } else {
+                    FormattingToolbar(
+                        selection: selection,
+                        controller: controller,
+                        onInsertImage: { isPickingPhoto = true },
+                        onEditLink: { isEditingLink = true },
+                        onDismissKeyboard: { controller.blur() }
+                    )
+                }
+            }
             .background(.surfaceSecondary)
             .overlay(alignment: .top) {
                 Rectangle().fill(.borderSecondary).frame(height: 1)

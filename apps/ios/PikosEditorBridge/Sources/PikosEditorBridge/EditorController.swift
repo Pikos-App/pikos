@@ -65,6 +65,21 @@ public final class EditorController {
         send(.setLink(.init(href: href)))
     }
 
+    /// Start a link to another page at the caret, as typing `[[` does. What is typed comes back through
+    /// `EditorWebView.onPageLinkTyped`.
+    public func beginPageLink() {
+        send(.beginPageLink(.init()))
+    }
+
+    /// Link the page chosen, in place of the `[[` being typed.
+    public func insertPageLink(pageId: String, title: String) {
+        send(.insertPageLink(.init(pageId: pageId, title: title)))
+    }
+
+    public func closePageLink() {
+        send(.closePageLink(.init()))
+    }
+
     public func focus() {
         send(.focus(.init()))
     }

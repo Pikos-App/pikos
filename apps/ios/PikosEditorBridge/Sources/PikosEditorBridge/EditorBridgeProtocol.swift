@@ -21,6 +21,12 @@ public enum EditorBridge {
 
     // MARK: - Host → webview
 
+    /// Start a link to another page at the caret, as typing [[ does. Text selected
+    /// in one line becomes the title looked for. Answered with pageLinkTyped.
+    public struct OutgoingBeginPageLinkPayload: Codable, Equatable {
+        public init() {}
+    }
+
     /// Release focus and dismiss the keyboard.
     public struct OutgoingBlurPayload: Codable, Equatable {
         public init() {}
@@ -28,6 +34,13 @@ public enum EditorBridge {
 
     /// Take the marks find drew back out of the page.
     public struct OutgoingCloseFindPayload: Codable, Equatable {
+        public init() {}
+    }
+
+    /// Stop asking for the page being linked. A [[ the writer typed stays as text;
+    /// one beginPageLink typed comes back out, and the text that was selected is
+    /// selected again.
+    public struct OutgoingClosePageLinkPayload: Codable, Equatable {
         public init() {}
     }
 
@@ -74,6 +87,19 @@ public enum EditorBridge {
 
         public init(assetPath: String) {
             self.assetPath = assetPath
+        }
+    }
+
+    /// The page chosen for the link being typed: put a link to it in place of the
+    /// [[ and what follows. `title` is its title now, kept as the fallback the link
+    /// shows. Ignored once the caret has left that link.
+    public struct OutgoingInsertPageLinkPayload: Codable, Equatable {
+        public let pageId: String
+        public let title: String
+
+        public init(pageId: String, title: String) {
+            self.pageId = pageId
+            self.title = title
         }
     }
 
@@ -228,13 +254,16 @@ public enum EditorBridge {
     ///
     /// Encodes to `{ "v": 1, "type": "...", "payload": { ... } }`.
     public enum Outgoing {
+        case beginPageLink(OutgoingBeginPageLinkPayload)
         case blur(OutgoingBlurPayload)
         case closeFind(OutgoingCloseFindPayload)
+        case closePageLink(OutgoingClosePageLinkPayload)
         case find(OutgoingFindPayload)
         case flush(OutgoingFlushPayload)
         case focus(OutgoingFocusPayload)
         case indent(OutgoingIndentPayload)
         case insertImage(OutgoingInsertImagePayload)
+        case insertPageLink(OutgoingInsertPageLinkPayload)
         case load(OutgoingLoadPayload)
         case photoStored(OutgoingPhotoStoredPayload)
         case reload(OutgoingReloadPayload)
@@ -250,13 +279,16 @@ public enum EditorBridge {
 
         var messageType: String {
             switch self {
+            case .beginPageLink: return "beginPageLink"
             case .blur: return "blur"
             case .closeFind: return "closeFind"
+            case .closePageLink: return "closePageLink"
             case .find: return "find"
             case .flush: return "flush"
             case .focus: return "focus"
             case .indent: return "indent"
             case .insertImage: return "insertImage"
+            case .insertPageLink: return "insertPageLink"
             case .load: return "load"
             case .photoStored: return "photoStored"
             case .reload: return "reload"
@@ -281,13 +313,16 @@ public enum EditorBridge {
 
             let payloadData: Data
             switch self {
+            case .beginPageLink(let p): payloadData = try encoder.encode(p)
             case .blur(let p): payloadData = try encoder.encode(p)
             case .closeFind(let p): payloadData = try encoder.encode(p)
+            case .closePageLink(let p): payloadData = try encoder.encode(p)
             case .find(let p): payloadData = try encoder.encode(p)
             case .flush(let p): payloadData = try encoder.encode(p)
             case .focus(let p): payloadData = try encoder.encode(p)
             case .indent(let p): payloadData = try encoder.encode(p)
             case .insertImage(let p): payloadData = try encoder.encode(p)
+            case .insertPageLink(let p): payloadData = try encoder.encode(p)
             case .load(let p): payloadData = try encoder.encode(p)
             case .photoStored(let p): payloadData = try encoder.encode(p)
             case .reload(let p): payloadData = try encoder.encode(p)
@@ -408,6 +443,23 @@ public enum EditorBridge {
         }
     }
 
+    /// A link to another page is being typed, and `query` is what follows the [[ so
+    /// far, or `isTyping` is false because it has ended. `isBegun` says
+    /// beginPageLink started it, not the writer's own [[. The host lists the pages
+    /// that match and answers with insertPageLink or closePageLink. Sent only when
+    /// one of them changes.
+    public struct IncomingPageLinkTypedPayload: Codable, Equatable {
+        public let isBegun: Bool
+        public let isTyping: Bool
+        public let query: String
+
+        public init(isBegun: Bool, isTyping: Bool, query: String) {
+            self.isBegun = isBegun
+            self.isTyping = isTyping
+            self.query = query
+        }
+    }
+
     /// A photo was pasted or dropped into the page. WebKit gives it a `url` that
     /// stops working when the page closes, so the host stores the bytes, base64 in
     /// `data`, and answers with photoStored.
@@ -493,6 +545,7 @@ public enum EditorBridge {
         case imageTapped(IncomingImageTappedPayload)
         case inputTiming(IncomingInputTimingPayload)
         case linkTapped(IncomingLinkTappedPayload)
+        case pageLinkTyped(IncomingPageLinkTypedPayload)
         case photoAdded(IncomingPhotoAddedPayload)
         case ready(IncomingReadyPayload)
         case reloadResult(IncomingReloadResultPayload)
@@ -535,6 +588,8 @@ public enum EditorBridge {
                 self = .inputTiming(try container.decode(IncomingInputTimingPayload.self, forKey: .payload))
             case "linkTapped":
                 self = .linkTapped(try container.decode(IncomingLinkTappedPayload.self, forKey: .payload))
+            case "pageLinkTyped":
+                self = .pageLinkTyped(try container.decode(IncomingPageLinkTypedPayload.self, forKey: .payload))
             case "photoAdded":
                 self = .photoAdded(try container.decode(IncomingPhotoAddedPayload.self, forKey: .payload))
             case "ready":

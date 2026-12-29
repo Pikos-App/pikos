@@ -38,6 +38,8 @@ struct EditorScreen: View {
     @State private var focusStartedAt: Date?
     @State private var isPickingPhoto = false
     @State private var isEditingLink = false
+    /// The link to another page being typed, nil when none is.
+    @State private var typedPageLink: EditorBridge.IncomingPageLinkTypedPayload?
     @State private var wordCount: Int?
     @State private var reminders = PageReminders([])
     @State private var pickedPhoto: PhotosPickerItem?
@@ -151,6 +153,7 @@ struct EditorScreen: View {
                 onRestarted: {
                     MainActor.assumeIsolated {
                         found = nil
+                        typedPageLink = nil
                         return openBody?.editorRestarted() ?? page.content
                     }
                 },
@@ -202,6 +205,9 @@ struct EditorScreen: View {
                 },
                 onFindResult: { result in
                     Task { @MainActor in found = result.total > 0 ? result : nil }
+                },
+                onPageLinkTyped: { link in
+                    Task { @MainActor in typedPageLink = link }
                 }
             )
         }
@@ -212,13 +218,21 @@ struct EditorScreen: View {
         // field's input accessory, and the webview brings its own responder and accessory view.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if editable && isDocumentFocused {
-                FormattingToolbar(
-                    selection: selection,
-                    controller: controller,
-                    onInsertImage: { isPickingPhoto = true },
-                    onEditLink: { isEditingLink = true },
-                    onDismissKeyboard: { controller.blur() }
-                )
+                Group {
+                    if let typedPageLink {
+                        PageLinkPicker(
+                            link: typedPageLink, openPageId: page.id, controller: controller,
+                            onWebAddress: { isEditingLink = true })
+                    } else {
+                        FormattingToolbar(
+                            selection: selection,
+                            controller: controller,
+                            onInsertImage: { isPickingPhoto = true },
+                            onEditLink: { isEditingLink = true },
+                            onDismissKeyboard: { controller.blur() }
+                        )
+                    }
+                }
                 .background(.surfaceSecondary)
                 .overlay(alignment: .top) {
                     Rectangle().fill(.borderSecondary).frame(height: 1)

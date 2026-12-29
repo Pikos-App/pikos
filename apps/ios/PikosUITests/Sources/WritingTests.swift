@@ -102,6 +102,84 @@ final class WritingTests: PikosUITestCase {
         XCTAssertGreaterThan(clearSpace, 80)
     }
 
+    // qa: IOS-263
+    func testTypingTwoBracketsLinksThePagePickedAndATapOpensIt() {
+        launch(with: ["Trip plan today", "Trip budget", "Shopping today"])
+        openPage("Shopping")
+        tapIntoBody()
+
+        app.typeText("See [[trip")
+        XCTAssertTrue(offered("Trip budget").exists(within: Self.timeout))
+        app.typeText(" pl")
+        XCTAssertTrue(offered("Trip budget").isGone(within: Self.timeout), "typing on narrows the list")
+        offered("Trip plan").tap()
+
+        XCTAssertTrue(app.buttons["Bold"].exists(within: Self.timeout), "the formatting bar is back")
+        app.typeText("first")
+        app.buttons["Hide keyboard"].tap()
+        let body = app.webViews.firstMatch
+        XCTAssertTrue(body.staticTexts["Trip plan"].exists(within: Self.timeout))
+        wait(until: { self.storedBody(titled: "Shopping")?.contains("pageLink") == true })
+
+        body.staticTexts["Trip plan"].tap()
+        let onTripPlan = NSPredicate(format: "value == 'Trip plan'")
+        wait(for: [expectation(for: onTripPlan, evaluatedWith: textInput("Title"))], timeout: Self.timeout)
+    }
+
+    // qa: IOS-264
+    func testTheLinkButtonLinksAPageFromQuickAddAndClosingTheListLeavesNoBrackets() {
+        launch(with: ["Trip plan today"])
+        openPage("Trip plan")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["New page"].firstMatch.tap()
+        let line = textInput("What needs doing?")
+        XCTAssertTrue(line.exists(within: Self.timeout))
+        line.typeText("Shopping today")
+        tapIntoBody()
+        app.typeText("See ")
+
+        tapOnceStill(app.buttons["Link"].firstMatch)
+        XCTAssertTrue(offered("Trip plan").exists(within: Self.timeout), "the pages opened last come first")
+        app.buttons["Close page links"].tap()
+        XCTAssertTrue(app.buttons["Bold"].exists(within: Self.timeout))
+
+        tapOnceStill(app.buttons["Link"].firstMatch)
+        tapOnceStill(offered("Trip plan"))
+        XCTAssertTrue(app.buttons["Bold"].exists(within: Self.timeout))
+        app.buttons["Add"].firstMatch.tap()
+
+        assertRowExists("Shopping")
+        let body = storedBody(titled: "Shopping") ?? ""
+        XCTAssertTrue(body.contains("pageLink"), body)
+        XCTAssertFalse(body.contains("[["), body)
+    }
+
+    // qa: IOS-265
+    func testTheLinkButtonTakesAWebAddressForTheSelectedWords() {
+        launch(with: ["Shopping today"])
+        openPage("Shopping")
+        tapIntoBody()
+        app.typeText("Recipe")
+        app.webViews.firstMatch.staticTexts["Recipe"].doubleTap()
+
+        tapOnceStill(app.buttons["Link"].firstMatch)
+        tapOnceStill(app.buttons["Web address"].firstMatch)
+        let address = app.alerts.textFields.firstMatch
+        XCTAssertTrue(address.exists(within: Self.timeout))
+        address.typeText("example.com")
+        app.alerts.buttons["Done"].tap()
+
+        wait(until: { self.storedBody(titled: "Shopping")?.contains("https://example.com") == true })
+        let body = storedBody(titled: "Shopping") ?? ""
+        XCTAssertTrue(body.contains(#""text":"Recipe""#), body)
+        XCTAssertFalse(body.contains("[["), body)
+    }
+
+    /// A page in the list over the keyboard, read with its date after its title.
+    private func offered(_ title: String) -> XCUIElement {
+        app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+    }
+
     /// The header and the formatting bar slide as the keyboard comes and goes, and a tap aimed mid-slide
     /// lands beside its target.
     private func tapOnceStill(_ element: XCUIElement) {

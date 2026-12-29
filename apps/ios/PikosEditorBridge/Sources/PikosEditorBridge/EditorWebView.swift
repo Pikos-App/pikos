@@ -67,6 +67,9 @@ public struct EditorWebView: UIViewRepresentable {
     /// Fired with what `EditorController.find` marked, and as stepping or an edit changes it.
     public var onFindResult: (EditorBridge.IncomingFindResultPayload) -> Void
 
+    /// Fired as a link to another page is typed, and with nil once it ends.
+    public var onPageLinkTyped: (EditorBridge.IncomingPageLinkTypedPayload?) -> Void
+
     /// Called when a new editor is ready in place of one iOS ended, for the body it should load.
     /// `documentJSON` can be older than what was on screen.
     public var onRestarted: () -> String
@@ -91,7 +94,8 @@ public struct EditorWebView: UIViewRepresentable {
         onReady: @escaping (TimeInterval) -> Void = { _ in },
         onInputTiming: @escaping (Int, Double, Double) -> Void = { _, _, _ in },
         onReloadAnswered: @escaping (String, Bool) -> Void = { _, _ in },
-        onFindResult: @escaping (EditorBridge.IncomingFindResultPayload) -> Void = { _ in }
+        onFindResult: @escaping (EditorBridge.IncomingFindResultPayload) -> Void = { _ in },
+        onPageLinkTyped: @escaping (EditorBridge.IncomingPageLinkTypedPayload?) -> Void
     ) {
         self.pageId = pageId
         self.documentJSON = documentJSON
@@ -112,6 +116,7 @@ public struct EditorWebView: UIViewRepresentable {
         self.onInputTiming = onInputTiming
         self.onReloadAnswered = onReloadAnswered
         self.onFindResult = onFindResult
+        self.onPageLinkTyped = onPageLinkTyped
         self.onRestarted = onRestarted
     }
 
@@ -450,6 +455,9 @@ public struct EditorWebView: UIViewRepresentable {
 
             case .findResult(let payload):
                 parent.onFindResult(payload)
+
+            case .pageLinkTyped(let payload):
+                parent.onPageLinkTyped(payload.isTyping ? payload : nil)
 
             case .heightChanged:
                 // Ignored: this host lets the webview scroll itself rather than sizing it inline.
