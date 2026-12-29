@@ -425,7 +425,8 @@ final class LargeTextTests: PikosUITestCase {
         let message = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label != %@", title, title)).firstMatch
         XCTAssertTrue(message.exists)
         XCTAssertGreaterThanOrEqual(undo.frame.minY, message.frame.maxY, "Undo is under the message")
-        XCTAssertGreaterThan(message.frame.height, undo.frame.height * 3, "which runs past two lines")
+        // Undo's frame is its touch target, half as tall again as its words.
+        XCTAssertGreaterThan(message.frame.height, undo.frame.height * 2, "which runs past two lines")
         XCTAssertTrue(undo.isHittable)
     }
 

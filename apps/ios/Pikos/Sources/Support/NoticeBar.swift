@@ -14,7 +14,8 @@ struct NoticeBar: View {
         let stacksUndo = typeSize.isAccessibilitySize
         let layout =
             stacksUndo
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))
+            // The room Undo's touch target reaches up by, so it stays off the message's last line.
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(spacing: 12))
 
         layout {
             Text(notice.message)
