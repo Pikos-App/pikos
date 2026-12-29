@@ -95,6 +95,35 @@ it("opens a page holding a page link without React refusing a flushSync mid-comm
   expect(flushSyncWarnings).toEqual([]);
 });
 
+it("opens a page without React finding two parts of the pane under one key", async () => {
+  let latest: App | null = null;
+  renderWithProviders(
+    <EditorSettingsProvider>
+      <TooltipProvider>
+        <EditorPane />
+        <Probe onApp={(app) => (latest = app)} />
+      </TooltipProvider>
+    </EditorSettingsProvider>
+  );
+  const app = () => latest!;
+  await act(async () => {
+    await app().workspace.selectWorkspace();
+  });
+  let id = "";
+  await act(async () => {
+    id = (await app().pages.createPage({ title: "Draft" })).id;
+  });
+  const consoleError = vi.spyOn(console, "error");
+
+  act(() => app().ui.openPage(id));
+  await screen.findByRole("textbox", { name: "Page content" });
+
+  const sameKeyErrors = consoleError.mock.calls.filter((args) =>
+    String(args[0]).includes("same key")
+  );
+  expect(sameKeyErrors).toEqual([]);
+});
+
 it("writes words typed just before a delete ahead of it, and Undo restores after both", async () => {
   let latest: App | null = null;
   renderWithProviders(

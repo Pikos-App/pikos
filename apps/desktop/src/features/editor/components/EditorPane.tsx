@@ -453,7 +453,7 @@ export function EditorPane() {
         />
       )}
       {editor && <TableToolbar editor={editor} />}
-      {editor && <PhotoViewer editor={editor} key={page.id} />}
+      {editor && <PhotoViewer editor={editor} key={`photo-${page.id}`} />}
       {editor && (
         <LinkPopover
           editor={editor}
