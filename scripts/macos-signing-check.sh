@@ -13,9 +13,10 @@
 # exits 0. Users then get "Pikos is damaged and can't be opened", with no fix short of a new
 # release.
 #
-# Three questions, in the order they fail:
+# Four questions, in the order they fail:
 #
 #   codesign --verify   the signature exists and the bundle has not been altered
+#   mac_profile.py      its iCloud profile, if it has one, keeps it opening for years
 #   stapler validate    a notarization ticket is attached, so first launch works offline
 #   spctl --assess      Gatekeeper would actually let it run
 #
@@ -55,6 +56,9 @@ case "$authority" in
   # delivers neither notifications nor Gatekeeper acceptance.
   *) fail "not a Developer ID signature: ${authority:-<none>}" ;;
 esac
+
+python3 -I "$(dirname "$0")/lib/mac_profile.py" "$app" || fail "$(basename "$app") would stop opening"
+pass "iCloud profile and certificate dates"
 
 if [ "$SIGNATURE_ONLY" = "--signature-only" ]; then
   printf "\n${GREEN}Signed with a Developer ID.${RESET}${DIM} Notarization is the pipeline's half.${RESET}\n"
