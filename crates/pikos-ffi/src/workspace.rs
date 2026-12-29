@@ -22,6 +22,7 @@ use pikos_core::calendar::occurrences::{
 use pikos_core::dates::{next_day, parse_local_iso};
 use pikos_core::nlp::quick_add::ParseResult as QuickAddParse;
 
+use crate::series_catch_up::unreadable_repeat;
 use crate::{CalendarEntry, Occurrence, RecurringCompletion};
 use pikos_db::{
     AppError, DatedPage, NewPage as DbNewPage, PageDate, PageFilter as DbPageFilter,
@@ -375,7 +376,7 @@ impl From<pikos_db::PageSummary> for PageSummary {
 }
 
 /// A page with its document.
-#[derive(Debug, uniffi::Record)]
+#[derive(Debug, Clone, uniffi::Record)]
 pub struct Page {
     pub id: String,
     pub folder_id: Option<String>,
@@ -870,10 +871,9 @@ pub struct OverdueMoveResult {
     /// One sentence for the user, written once and shared with the desktop —
     /// this is the only place they are told that something stayed behind.
     pub label: String,
-    /// Every page that moved, with the date it came from. Hand this straight
-    /// back to `undo_overdue_move`. A repeating page's date moved to today is
-    /// not in it: that date became a page of its own, which putting back would
-    /// delete.
+    /// Every page that can be put back, with the date it came from. Hand this
+    /// straight back to `undo_overdue_move`. A series that keeps a moved date
+    /// as its own, as one that came from a calendar does, is not in it.
     pub moved: Vec<MovedPage>,
     /// Left where they were because a calendar owns the schedule.
     pub synced_kept: u32,
@@ -885,6 +885,17 @@ pub struct MovedPage {
     pub page_id: String,
     pub previous_start: String,
     pub previous_end: Option<String>,
+    /// Set on a repeating page, whose date is its series' and is never written back.
+    pub series: Option<CaughtUpSeries>,
+}
+
+/// How a repeating page came along to today, for the undo.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct CaughtUpSeries {
+    /// The missed dates taken out of the series.
+    pub skipped_dates: Vec<String>,
+    /// The copy the overdue date became, as it was made, when the series had no date today.
+    pub copy: Option<Page>,
 }
 
 /// Narrows a page listing. Every field is optional; an all-default filter lists
@@ -2028,72 +2039,22 @@ impl Workspace {
         };
 
         let (today, _) = pikos_db::now_local_parts();
-        let Some(head_day) =
-            pikos_core::dates::parse_local_iso(pikos_core::views::day_key(head_start))
-        else {
-            return Ok(Vec::new());
-        };
-        let Some(today_start) = pikos_core::dates::parse_local_iso(&today) else {
-            return Ok(Vec::new());
-        };
-        if today_start <= head_day {
-            return Ok(Vec::new());
-        }
-        // A millisecond before the head's midnight: the window is exclusive at both ends and the
-        // head is itself part of the backlog when the gesture pointed elsewhere.
-        let from = head_day - chrono::Duration::milliseconds(1);
-
-        // Day-keyed: a synced timed exdate is a full wall clock, occurrences match on the day.
-        let mut excluded: Vec<String> = rule
-            .rrule_exdates
-            .iter()
-            .map(|d| pikos_core::views::day_key(d).to_string())
-            .collect();
-        if let Some(completed) = &page.completed_occurrences {
-            excluded.extend(
-                completed
-                    .keys()
-                    .map(|d| pikos_core::views::day_key(d).to_string()),
-            );
-        }
-        if let Some(skipped) = &page.skipped_occurrences {
-            excluded.extend(
-                skipped
-                    .iter()
-                    .map(|d| pikos_core::views::day_key(d).to_string()),
-            );
-        }
-
-        let dates = pikos_recurrence::missed_occurrences_between(
-            &rule.rrule,
-            &rule.scheduled_start,
-            &pikos_core::dates::format_local_iso(&from),
-            &pikos_core::dates::format_local_iso(&today_start),
-            &excluded,
+        let excluded = self.dates_out_of_series(&page, &rule).await?;
+        let open = pikos_core::open_series_dates(
+            &pikos_core::OpenSeries {
+                head_start,
+                rrule: &rule.rrule,
+                rule_start: &rule.scheduled_start,
+                excluded: &excluded,
+                synced_since: page.synced_since.as_deref(),
+            },
+            &today,
         )
-        .map_err(|e| WorkspaceError::InvalidInput {
-            message: format!("this page's repeat could not be read: {e}"),
-        })?;
+        .map_err(unreadable_repeat)?;
 
-        let moved: std::collections::HashSet<String> =
-            pikos_db::list_page_schedules_for_rules_impl(
-                &self.pool,
-                std::slice::from_ref(&rule.id),
-            )
-            .await?
-            .into_iter()
-            .filter_map(|row| row.original_date)
-            .map(|d| pikos_core::views::day_key(&d).to_string())
-            .collect();
-        let floor = page.synced_since.as_deref();
-
-        Ok(dates
+        Ok(open
             .into_iter()
             .filter(|date| date != &occurrence_date)
-            .filter(|date| !moved.contains(date))
-            .filter(|date| {
-                floor.is_none_or(|since| date.as_str() >= pikos_core::views::day_key(since))
-            })
             .collect())
     }
 
@@ -2535,8 +2496,7 @@ impl Workspace {
     /// reading. Every page keeps its wall-clock shape — a 9:00–10:00 from last
     /// week is 9:00–10:00 today, a two-day all-day span is still two days —
     /// because what slipped is the day, not the appointment. A repeating page
-    /// moves its overdue date alone, as `move_page_date` does, written in
-    /// `timezone`, the phone's own.
+    /// comes along as `move_series_to_today` takes it.
     ///
     /// A page a calendar owns is left alone and *counted*, never silently
     /// skipped, because that schedule is not ours. The result's `label` says so
@@ -2592,20 +2552,12 @@ impl Workspace {
             // Serial: each write reads the schedule rows back, and concurrent readers are the
             // WAL contention the desktop's bulk toggle serialises away.
             if m.is_recurring {
-                let written = self
-                    .move_page_date(
-                        m.page_id.clone(),
-                        pikos_core::views::day_key(&m.previous_start).to_string(),
-                        m.start.clone(),
-                        m.end.clone(),
-                        timezone.clone(),
-                    )
-                    .await;
-                if let Err(error) = written {
-                    log::warn!(
-                        "move_overdue_to_today: moving one date of page {} failed: {error}",
+                match self.catch_up_series(m, &today, &timezone).await {
+                    Ok(undo) => moved.extend(undo),
+                    Err(error) => log::warn!(
+                        "move_overdue_to_today: catching up the series of page {} failed: {error}",
                         m.page_id
-                    );
+                    ),
                 }
                 continue;
             }
@@ -2618,6 +2570,7 @@ impl Workspace {
                     page_id: m.page_id.clone(),
                     previous_start: m.previous_start.clone(),
                     previous_end: m.previous_end.clone(),
+                    series: None,
                 }),
                 // One page unwritable since the plan was made must not strand the rest.
                 Err(_) => continue,
@@ -2631,6 +2584,37 @@ impl Workspace {
         })
     }
 
+    /// Move one overdue repeating page to today, with its series caught up: every date it missed
+    /// leaves the series, so today shows it once and it goes on from its next date. A series with
+    /// no date today has its overdue one moved there as a copy, written in `timezone`, the phone's
+    /// own.
+    ///
+    /// Returns what `undo_overdue_move` takes to put it back, or nothing when it can't be.
+    pub async fn move_series_to_today(
+        &self,
+        page_id: String,
+        timezone: String,
+    ) -> Result<Option<MovedPage>, WorkspaceError> {
+        let page = self.stored_page(&page_id).await?;
+
+        let (today, _) = pikos_db::now_local_parts();
+        let row = pikos_core::OverdueRow {
+            id: &page.id,
+            scheduled_start: page.scheduled_start.as_deref(),
+            scheduled_end: page.scheduled_end.as_deref(),
+            is_recurring: page.is_recurring,
+            schedule_locked: page.schedule_locked,
+        };
+        let plan = pikos_core::plan_move_overdue_to_today(&[row], &today);
+        let series = plan.moves.iter().find(|m| m.is_recurring).ok_or_else(|| {
+            WorkspaceError::InvalidInput {
+                message: "only an overdue repeating page can be caught up to today".to_string(),
+            }
+        })?;
+
+        self.catch_up_series(series, &today, &timezone).await
+    }
+
     /// Put a bulk move back, from the result it returned.
     ///
     /// The reason the move needs no confirmation: it is reversible, cheap and
@@ -2641,6 +2625,20 @@ impl Workspace {
     pub async fn undo_overdue_move(&self, moved: Vec<MovedPage>) -> Result<u32, WorkspaceError> {
         let mut restored = 0u32;
         for page in moved {
+            if let Some(series) = page.series {
+                match self
+                    .put_series_back(&page.page_id, &page.previous_start, series)
+                    .await
+                {
+                    Ok(()) => restored += 1,
+                    Err(error) => log::warn!(
+                        "undo_overdue_move: putting the series of page {} back failed: {error}",
+                        page.page_id
+                    ),
+                }
+                continue;
+            }
+
             if self
                 .set_page_schedule(page.page_id, page.previous_start, page.previous_end)
                 .await

@@ -325,6 +325,151 @@
       "ref": "year_end"
     }
   ],
+  "catchUps": [
+    {
+      "excluded": [],
+      "plan": {
+        "landsOnSeriesDate": true,
+        "skipDates": [
+          "2026-03-21",
+          "2026-03-22",
+          "2026-03-23",
+          "2026-03-24"
+        ]
+      },
+      "series": {
+        "headStart": "2026-03-21",
+        "id": "daily",
+        "rrule": "FREQ=DAILY",
+        "ruleStart": "2026-03-01",
+        "today": "2026-03-25"
+      }
+    },
+    {
+      "excluded": [],
+      "plan": {
+        "landsOnSeriesDate": true,
+        "skipDates": [
+          "2026-03-23",
+          "2026-03-24"
+        ]
+      },
+      "series": {
+        "headStart": "2026-03-23T09:00:00",
+        "id": "daily_timed",
+        "rrule": "FREQ=DAILY",
+        "ruleStart": "2026-03-01T09:00:00",
+        "today": "2026-03-25"
+      }
+    },
+    {
+      "excluded": [
+        "2026-03-24T09:00:00",
+        "2026-03-22",
+        "2026-03-23",
+        "2026-03-21T09:00:00"
+      ],
+      "plan": {
+        "landsOnSeriesDate": true,
+        "skipDates": [
+          "2026-03-20"
+        ]
+      },
+      "series": {
+        "completed": [
+          "2026-03-22"
+        ],
+        "exdates": [
+          "2026-03-24T09:00:00"
+        ],
+        "headStart": "2026-03-20T09:00:00",
+        "id": "dates_already_out",
+        "moved": [
+          "2026-03-21T09:00:00"
+        ],
+        "rrule": "FREQ=DAILY",
+        "ruleStart": "2026-03-01T09:00:00",
+        "skipped": [
+          "2026-03-23"
+        ],
+        "today": "2026-03-25"
+      }
+    },
+    {
+      "excluded": [
+        "2026-03-25"
+      ],
+      "plan": {
+        "landsOnSeriesDate": false,
+        "skipDates": [
+          "2026-03-24"
+        ]
+      },
+      "series": {
+        "completed": [
+          "2026-03-25"
+        ],
+        "headStart": "2026-03-23",
+        "id": "today_already_done",
+        "rrule": "FREQ=DAILY",
+        "ruleStart": "2026-03-01",
+        "today": "2026-03-25"
+      }
+    },
+    {
+      "excluded": [],
+      "plan": {
+        "landsOnSeriesDate": false,
+        "skipDates": [
+          "2026-03-18",
+          "2026-03-20",
+          "2026-03-23"
+        ]
+      },
+      "series": {
+        "headStart": "2026-03-16",
+        "id": "no_date_today",
+        "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
+        "ruleStart": "2026-03-02",
+        "today": "2026-03-24"
+      }
+    },
+    {
+      "excluded": [],
+      "plan": {
+        "landsOnSeriesDate": true,
+        "skipDates": [
+          "2026-03-22",
+          "2026-03-23",
+          "2026-03-24"
+        ]
+      },
+      "series": {
+        "headStart": "2026-03-21",
+        "id": "synced_since",
+        "rrule": "FREQ=DAILY",
+        "ruleStart": "2026-03-01",
+        "syncedSince": "2026-03-22T08:00:00",
+        "today": "2026-03-25"
+      }
+    },
+    {
+      "excluded": [],
+      "plan": {
+        "landsOnSeriesDate": false,
+        "skipDates": [
+          "2026-03-22"
+        ]
+      },
+      "series": {
+        "headStart": "2026-03-21",
+        "id": "ended",
+        "rrule": "FREQ=DAILY;COUNT=3",
+        "ruleStart": "2026-03-20",
+        "today": "2026-03-25"
+      }
+    }
+  ],
   "meta": {
     "generatedBy": "packages/core/scripts/gen-parity-corpus.ts",
     "note": "Golden output of the TypeScript reference implementation. Regenerate with `pnpm --filter @pikos/core gen:parity` after any intentional behaviour change, and review the diff — an unexpected line here is a regression, not a rebase.",

@@ -668,6 +668,11 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_move_page_date(uint64_t ptr, RustB
 uint64_t uniffi_pikos_ffi_fn_method_workspace_move_pages(uint64_t ptr, RustBuffer ids, RustBuffer after, RustBuffer before
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_MOVE_SERIES_TO_TODAY
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_MOVE_SERIES_TO_TODAY
+uint64_t uniffi_pikos_ffi_fn_method_workspace_move_series_to_today(uint64_t ptr, RustBuffer page_id, RustBuffer timezone
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_OCCURRENCE_BACKLOG
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_OCCURRENCE_BACKLOG
 uint64_t uniffi_pikos_ffi_fn_method_workspace_occurrence_backlog(uint64_t ptr, RustBuffer page_id, RustBuffer occurrence_date
@@ -1895,6 +1900,12 @@ uint16_t uniffi_pikos_ffi_checksum_method_workspace_move_page_date(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_MOVE_PAGES
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_MOVE_PAGES
 uint16_t uniffi_pikos_ffi_checksum_method_workspace_move_pages(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_MOVE_SERIES_TO_TODAY
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_MOVE_SERIES_TO_TODAY
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_move_series_to_today(void
     
 );
 #endif

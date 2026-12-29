@@ -4820,10 +4820,10 @@ async fn the_bulk_move_lands_every_overdue_page_on_today_and_keeps_its_shape() {
     );
 }
 
-/// A repeating page's overdue date comes along as a page of its own; a calendar's page stays,
-/// and the sentence says so.
+/// A weekly series has no date today, so its overdue one comes along as a page of its own; a
+/// calendar's page stays, and the sentence says so.
 #[tokio::test]
-async fn a_repeating_pages_date_moves_alone_and_a_calendars_page_stays() {
+async fn a_repeating_page_comes_along_and_a_calendars_page_stays() {
     let tmp = TempWorkspace::new();
     let ws = Workspace::open(tmp.path.clone()).await.unwrap();
 
@@ -4848,8 +4848,8 @@ async fn a_repeating_pages_date_moves_alone_and_a_calendars_page_stays() {
 
     assert_eq!(
         result.moved.iter().map(|m| &m.page_id).collect::<Vec<_>>(),
-        vec![&plain],
-        "only the plain page can be put back"
+        vec![&plain, &series.id],
+        "both can be put back"
     );
     assert_eq!(result.synced_kept, 1);
     assert_eq!(
@@ -4890,6 +4890,157 @@ async fn a_repeating_pages_date_moves_alone_and_a_calendars_page_stays() {
         before_mirror,
         "and a calendar's times are not ours"
     );
+}
+
+/// Where a title's pages and open dates sit, from ten days back to ten ahead, as the calendar
+/// draws them.
+async fn drawn_days(ws: &Workspace, title: &str) -> Vec<String> {
+    let mut days: Vec<String> = ws
+        .calendar_range(days_ago(10), days_ago(-10))
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|entry| entry.title == title)
+        .map(|entry| entry.scheduled_start[..10].to_string())
+        .collect();
+    days.sort();
+    days
+}
+
+async fn today_sections(ws: &Workspace) -> (Vec<String>, Vec<String>) {
+    let sections = ws.list_today_sections().await.unwrap();
+    let titles = |pages: Vec<pikos_ffi::workspace::PageSummary>| {
+        pages.into_iter().map(|p| p.title).collect::<Vec<_>>()
+    };
+    (titles(sections.overdue), titles(sections.today))
+}
+
+#[tokio::test]
+async fn a_daily_series_lands_on_today_once_and_undo_puts_its_missed_dates_back() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let id = overdue_series(&ws, "Standup", 3).await;
+    let before = drawn_days(&ws, "Standup").await;
+
+    let result = ws.move_overdue_to_today("UTC".to_string()).await.unwrap();
+
+    assert_eq!(result.label, "Moved 1 repeating page to today");
+    assert_eq!(
+        today_sections(&ws).await,
+        (vec![], vec!["Standup".to_string()])
+    );
+    let after = drawn_days(&ws, "Standup").await;
+    assert_eq!(after[..2], [days_ago(0), days_ago(-1)]);
+
+    assert_eq!(ws.undo_overdue_move(result.moved).await.unwrap(), 1);
+
+    assert_eq!(drawn_days(&ws, "Standup").await, before);
+    assert_eq!(
+        ws.get_page(id).await.unwrap().scheduled_start,
+        Some(format!("{}T09:00:00", days_ago(3)))
+    );
+}
+
+/// A series on two weekdays, neither of them today: three days ago and yesterday.
+async fn series_with_no_date_today(ws: &Workspace, title: &str) -> String {
+    let weekday = |days: i64| {
+        let day = pikos_core::dates::parse_local_iso(&days_ago(days)).unwrap();
+        day.format("%a").to_string()[..2].to_uppercase()
+    };
+    let page = ws.create_page(new_page(title)).await.unwrap();
+    ws.set_recurrence(
+        page.id.clone(),
+        format!("FREQ=WEEKLY;BYDAY={},{}", weekday(3), weekday(1)),
+        format!("{}T09:00:00", days_ago(3)),
+        Some(format!("{}T10:00:00", days_ago(3))),
+        "UTC".to_string(),
+    )
+    .await
+    .unwrap();
+    page.id
+}
+
+#[tokio::test]
+async fn a_series_with_no_date_today_lands_a_copy_and_undo_folds_it_back_in() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let id = series_with_no_date_today(&ws, "Review").await;
+    let before = drawn_days(&ws, "Review").await;
+
+    let moved = ws
+        .move_series_to_today(id.clone(), "UTC".to_string())
+        .await
+        .unwrap()
+        .expect("a series made in Pikos can be put back");
+
+    assert_eq!(
+        today_sections(&ws).await,
+        (vec![], vec!["Review".to_string()])
+    );
+    assert_eq!(
+        drawn_days(&ws, "Review").await,
+        [days_ago(0), days_ago(-4), days_ago(-6)],
+        "today, then the series' own next dates"
+    );
+
+    let copy = moved.series.as_ref().unwrap().copy.clone().unwrap();
+    ws.update_page(
+        copy.id.clone(),
+        PageEdit {
+            title: Some("Review with Sam".to_string()),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    ws.add_page_reminder(copy.id.clone(), 15).await.unwrap();
+
+    assert_eq!(ws.undo_overdue_move(vec![moved]).await.unwrap(), 1);
+
+    assert_eq!(drawn_days(&ws, "Review with Sam").await, before);
+    let head = ws.get_page(id.clone()).await.unwrap();
+    assert_eq!(
+        (head.scheduled_start, head.scheduled_end),
+        (
+            Some(format!("{}T09:00:00", days_ago(3))),
+            Some(format!("{}T10:00:00", days_ago(3)))
+        )
+    );
+    assert_eq!(ws.list_page_reminders(id).await.unwrap().len(), 1);
+    assert!(ws.get_page(copy.id).await.unwrap().is_trashed);
+}
+
+#[tokio::test]
+async fn undo_keeps_a_tick_made_on_the_copy() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let id = series_with_no_date_today(&ws, "Review").await;
+    let moved = ws
+        .move_series_to_today(id.clone(), "UTC".to_string())
+        .await
+        .unwrap()
+        .unwrap();
+    let copy = moved.series.as_ref().unwrap().copy.clone().unwrap();
+    ws.set_page_status(copy.id, true).await.unwrap();
+
+    assert_eq!(ws.undo_overdue_move(vec![moved]).await.unwrap(), 1);
+
+    assert_eq!(
+        ws.get_page(id).await.unwrap().scheduled_start,
+        Some(format!("{}T09:00:00", days_ago(1))),
+        "the date three days ago is done, so yesterday's is the open one"
+    );
+}
+
+#[tokio::test]
+async fn only_an_overdue_series_can_be_caught_up() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let id = overdue_series(&ws, "Standup", 0).await;
+
+    let refused = ws.move_series_to_today(id, "UTC".to_string()).await;
+
+    assert!(matches!(refused, Err(WorkspaceError::InvalidInput { .. })));
 }
 
 /// Nothing overdue is a sentence, not an empty result the caller has to

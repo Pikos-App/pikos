@@ -17,7 +17,10 @@
 use std::fs;
 use std::path::PathBuf;
 
-use pikos_core::overdue::{move_overdue_to_today_label, plan_move_overdue_to_today, OverdueRow};
+use pikos_core::overdue::{
+    move_overdue_to_today_label, plan_move_overdue_to_today, plan_series_catch_up, OpenSeries,
+    OverdueRow, SeriesCatchUp,
+};
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize, Clone)]
@@ -72,8 +75,36 @@ struct Meta {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CorpusSeries {
+    id: String,
+    head_start: String,
+    rrule: String,
+    rule_start: String,
+    #[serde(default)]
+    synced_since: Option<String>,
+    today: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CorpusCatchUp {
+    lands_on_series_date: bool,
+    skip_dates: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct CatchUpCase {
+    excluded: Vec<String>,
+    plan: CorpusCatchUp,
+    series: CorpusSeries,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Corpus {
     cases: Vec<Case>,
+    catch_ups: Vec<CatchUpCase>,
     meta: Meta,
     pages: Vec<CorpusPage>,
 }
@@ -158,6 +189,32 @@ fn the_plan_matches_the_reference_at_every_hour_it_was_taken() {
             move_overdue_to_today_label(&plan),
             case.label,
             "{context}: the sentence shown afterwards"
+        );
+    }
+}
+
+#[test]
+fn a_series_catches_up_as_the_reference_does() {
+    let corpus = corpus();
+    assert!(!corpus.catch_ups.is_empty());
+
+    for case in &corpus.catch_ups {
+        let series = OpenSeries {
+            head_start: &case.series.head_start,
+            rrule: &case.series.rrule,
+            rule_start: &case.series.rule_start,
+            excluded: &case.excluded,
+            synced_since: case.series.synced_since.as_deref(),
+        };
+
+        assert_eq!(
+            plan_series_catch_up(&series, &case.series.today).unwrap(),
+            SeriesCatchUp {
+                lands_on_series_date: case.plan.lands_on_series_date,
+                skip_dates: case.plan.skip_dates.clone(),
+            },
+            "{}",
+            case.series.id
         );
     }
 }

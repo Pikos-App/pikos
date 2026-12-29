@@ -1480,8 +1480,7 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      * reading. Every page keeps its wall-clock shape — a 9:00–10:00 from last
      * week is 9:00–10:00 today, a two-day all-day span is still two days —
      * because what slipped is the day, not the appointment. A repeating page
-     * moves its overdue date alone, as `move_page_date` does, written in
-     * `timezone`, the phone's own.
+     * comes along as `move_series_to_today` takes it.
      *
      * A page a calendar owns is left alone and *counted*, never silently
      * skipped, because that schedule is not ours. The result's `label` says so
@@ -1513,6 +1512,16 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      * bottom. A neighbour that has moved since is a conflict, and the caller re-reads.
      */
     func movePages(ids: [String], after: String?, before: String?) async throws 
+    
+    /**
+     * Move one overdue repeating page to today, with its series caught up: every date it missed
+     * leaves the series, so today shows it once and it goes on from its next date. A series with
+     * no date today has its overdue one moved there as a copy, written in `timezone`, the phone's
+     * own.
+     *
+     * Returns what `undo_overdue_move` takes to put it back, or nothing when it can't be.
+     */
+    func moveSeriesToToday(pageId: String, timezone: String) async throws  -> MovedPage?
     
     /**
      * The earlier occurrences of a series that are still open, oldest first.
@@ -3501,8 +3510,7 @@ open func moveOccurrence(ruleId: String, originalDate: String, scheduledStart: S
      * reading. Every page keeps its wall-clock shape — a 9:00–10:00 from last
      * week is 9:00–10:00 today, a two-day all-day span is still two days —
      * because what slipped is the day, not the appointment. A repeating page
-     * moves its overdue date alone, as `move_page_date` does, written in
-     * `timezone`, the phone's own.
+     * comes along as `move_series_to_today` takes it.
      *
      * A page a calendar owns is left alone and *counted*, never silently
      * skipped, because that schedule is not ours. The result's `label` says so
@@ -3573,6 +3581,30 @@ open func movePages(ids: [String], after: String?, before: String?)async throws 
             completeFunc: ffi_pikos_ffi_rust_future_complete_void,
             freeFunc: ffi_pikos_ffi_rust_future_free_void,
             liftFunc: { $0 },
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * Move one overdue repeating page to today, with its series caught up: every date it missed
+     * leaves the series, so today shows it once and it goes on from its next date. A series with
+     * no date today has its overdue one moved there as a copy, written in `timezone`, the phone's
+     * own.
+     *
+     * Returns what `undo_overdue_move` takes to put it back, or nothing when it can't be.
+     */
+open func moveSeriesToToday(pageId: String, timezone: String)async throws  -> MovedPage?  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_move_series_to_today(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(pageId),FfiConverterString.lower(timezone)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterOptionTypeMovedPage.lift,
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -5079,6 +5111,75 @@ public func FfiConverterTypeCalendarSyncResult_lower(_ value: CalendarSyncResult
 
 
 /**
+ * How a repeating page came along to today, for the undo.
+ */
+public struct CaughtUpSeries: Equatable, Hashable {
+    /**
+     * The missed dates taken out of the series.
+     */
+    public var skippedDates: [String]
+    /**
+     * The copy the overdue date became, as it was made, when the series had no date today.
+     */
+    public var copy: Page?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * The missed dates taken out of the series.
+         */skippedDates: [String], 
+        /**
+         * The copy the overdue date became, as it was made, when the series had no date today.
+         */copy: Page?) {
+        self.skippedDates = skippedDates
+        self.copy = copy
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CaughtUpSeries: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCaughtUpSeries: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CaughtUpSeries {
+        return
+            try CaughtUpSeries(
+                skippedDates: FfiConverterSequenceString.read(from: &buf), 
+                copy: FfiConverterOptionTypePage.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CaughtUpSeries, into buf: inout [UInt8]) {
+        FfiConverterSequenceString.write(value.skippedDates, into: &buf)
+        FfiConverterOptionTypePage.write(value.copy, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCaughtUpSeries_lift(_ buf: RustBuffer) throws -> CaughtUpSeries {
+    return try FfiConverterTypeCaughtUpSeries.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCaughtUpSeries_lower(_ value: CaughtUpSeries) -> RustBuffer {
+    return FfiConverterTypeCaughtUpSeries.lower(value)
+}
+
+
+/**
  * One page of done and skipped pages, plus how many the scope holds.
  */
 public struct CompletedPages: Equatable, Hashable {
@@ -5646,13 +5747,21 @@ public struct MovedPage: Equatable, Hashable {
     public var pageId: String
     public var previousStart: String
     public var previousEnd: String?
+    /**
+     * Set on a repeating page, whose date is its series' and is never written back.
+     */
+    public var series: CaughtUpSeries?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(pageId: String, previousStart: String, previousEnd: String?) {
+    public init(pageId: String, previousStart: String, previousEnd: String?, 
+        /**
+         * Set on a repeating page, whose date is its series' and is never written back.
+         */series: CaughtUpSeries?) {
         self.pageId = pageId
         self.previousStart = previousStart
         self.previousEnd = previousEnd
+        self.series = series
     }
 
     
@@ -5673,7 +5782,8 @@ public struct FfiConverterTypeMovedPage: FfiConverterRustBuffer {
             try MovedPage(
                 pageId: FfiConverterString.read(from: &buf), 
                 previousStart: FfiConverterString.read(from: &buf), 
-                previousEnd: FfiConverterOptionString.read(from: &buf)
+                previousEnd: FfiConverterOptionString.read(from: &buf), 
+                series: FfiConverterOptionTypeCaughtUpSeries.read(from: &buf)
         )
     }
 
@@ -5681,6 +5791,7 @@ public struct FfiConverterTypeMovedPage: FfiConverterRustBuffer {
         FfiConverterString.write(value.pageId, into: &buf)
         FfiConverterString.write(value.previousStart, into: &buf)
         FfiConverterOptionString.write(value.previousEnd, into: &buf)
+        FfiConverterOptionTypeCaughtUpSeries.write(value.series, into: &buf)
     }
 }
 
@@ -6064,10 +6175,9 @@ public struct OverdueMoveResult: Equatable, Hashable {
      */
     public var label: String
     /**
-     * Every page that moved, with the date it came from. Hand this straight
-     * back to `undo_overdue_move`. A repeating page's date moved to today is
-     * not in it: that date became a page of its own, which putting back would
-     * delete.
+     * Every page that can be put back, with the date it came from. Hand this
+     * straight back to `undo_overdue_move`. A series that keeps a moved date
+     * as its own, as one that came from a calendar does, is not in it.
      */
     public var moved: [MovedPage]
     /**
@@ -6083,10 +6193,9 @@ public struct OverdueMoveResult: Equatable, Hashable {
          * this is the only place they are told that something stayed behind.
          */label: String, 
         /**
-         * Every page that moved, with the date it came from. Hand this straight
-         * back to `undo_overdue_move`. A repeating page's date moved to today is
-         * not in it: that date became a page of its own, which putting back would
-         * delete.
+         * Every page that can be put back, with the date it came from. Hand this
+         * straight back to `undo_overdue_move`. A series that keeps a moved date
+         * as its own, as one that came from a calendar does, is not in it.
          */moved: [MovedPage], 
         /**
          * Left where they were because a calendar owns the schedule.
@@ -11209,6 +11318,30 @@ fileprivate struct FfiConverterOptionData: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeCaughtUpSeries: FfiConverterRustBuffer {
+    typealias SwiftType = CaughtUpSeries?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeCaughtUpSeries.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeCaughtUpSeries.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeIndexMark: FfiConverterRustBuffer {
     typealias SwiftType = IndexMark?
 
@@ -11225,6 +11358,30 @@ fileprivate struct FfiConverterOptionTypeIndexMark: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeIndexMark.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeMovedPage: FfiConverterRustBuffer {
+    typealias SwiftType = MovedPage?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeMovedPage.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeMovedPage.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -11273,6 +11430,30 @@ fileprivate struct FfiConverterOptionTypeOccurrence: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeOccurrence.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypePage: FfiConverterRustBuffer {
+    typealias SwiftType = Page?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypePage.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypePage.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -12981,13 +13162,16 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_move_occurrence() != 25049) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pikos_ffi_checksum_method_workspace_move_overdue_to_today() != 5831) {
+    if (uniffi_pikos_ffi_checksum_method_workspace_move_overdue_to_today() != 34817) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_move_page_date() != 45651) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_move_pages() != 15170) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_move_series_to_today() != 49302) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_occurrence_backlog() != 40564) {

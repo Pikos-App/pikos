@@ -286,6 +286,26 @@ final class RepeatTests: PikosUITestCase {
         XCTAssertEqual(storedRule(titled: "Water the plants"), "FREQ=DAILY;INTERVAL=1")
     }
 
+    // qa: IOS-251
+    func testMoveToTodayTakesADailySeriesAlongOnceAndUndoPutsItsMissedDatesBack() {
+        launch(with: ["Floss \(day(-3)) every day"])
+        assertRowExists("Floss")
+
+        app.buttons["Move to today"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Moved 1 repeating page to today"].exists(within: Self.timeout))
+        wait(until: { self.scheduledStart(titled: "Floss") == self.day(0) })
+        XCTAssertTrue(app.buttons["Move to today"].firstMatch.isGone(within: Self.timeout), "Overdue is empty")
+        XCTAssertEqual(app.collectionViews.staticTexts.matching(identifier: "Floss").count, 1)
+
+        app.buttons["Undo"].firstMatch.tap()
+        wait(until: { self.scheduledStart(titled: "Floss") == self.day(-3) })
+
+        holdForMenu(row(titled: "Floss"))
+        tapInMenu(app.buttons["Today"].firstMatch)
+        XCTAssertTrue(app.staticTexts["“Floss” moved to today"].exists(within: Self.timeout), "a row's Today asks nothing")
+        wait(until: { self.scheduledStart(titled: "Floss") == self.day(0) })
+    }
+
     // qa: IOS-105
     func testNoDateOnARepeatingPageEndsTheRepeatAndUndoBringsItBack() {
         launch(with: ["Stretch every day"])

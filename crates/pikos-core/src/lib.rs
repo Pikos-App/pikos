@@ -42,8 +42,8 @@ pub use nlp::{
     parse as parse_dates, parse_first as parse_first_date, DateMatch, Granularity, MatchedDate,
 };
 pub use overdue::{
-    move_overdue_to_today_label, plan_move_overdue_to_today, OverdueMove, OverdueMovePlan,
-    OverdueRow,
+    move_overdue_to_today_label, open_series_dates, plan_move_overdue_to_today,
+    plan_series_catch_up, OpenSeries, OverdueMove, OverdueMovePlan, OverdueRow, SeriesCatchUp,
 };
 pub use page::{is_done, is_open, PageStatus};
 pub use schedule::{compute_schedule_transition, normalize_end_input, ScheduleTransition};

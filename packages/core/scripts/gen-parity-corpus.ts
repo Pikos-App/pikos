@@ -20,7 +20,11 @@ import { setClockIs24Hour } from "../src/format/formatTime";
 import { morningSummary } from "../src/format/morningSummary";
 import { parseInput } from "../src/nlp/parser";
 import { parseSearchQuery } from "../src/nlp/searchQuery";
-import { moveOverdueToTodayLabel, planMoveOverdueToToday } from "../src/pages/moveOverdueToToday";
+import {
+  moveOverdueToTodayLabel,
+  planMoveOverdueToToday,
+  planSeriesCatchUp,
+} from "../src/pages/moveOverdueToToday";
 import { belongsToView, groupTodayPages, upcomingWindowEnd } from "../src/pages/pageFilters";
 import { groupUpcomingPages } from "../src/pages/upcoming";
 import type { PageRecurrenceRule, PageSummary } from "../src/types";
@@ -418,7 +422,7 @@ const OVERDUE_PAGES: PageSummary[] = [
     scheduledStart: "2026-03-09",
     sortOrder: 3,
   },
-  // Repeating: its overdue date moves alone, through the one-date write.
+  // Repeating: comes along, its series caught up as CATCH_UP_SERIES pins.
   {
     ...TEMPLATE_PAGE,
     id: "o_recurring",
@@ -449,6 +453,96 @@ const OVERDUE_PAGES: PageSummary[] = [
     sortOrder: 10,
   },
 ];
+
+interface CatchUpSeries {
+  completed?: string[];
+  exdates?: string[];
+  headStart: string;
+  id: string;
+  moved?: string[];
+  rrule: string;
+  ruleStart: string;
+  skipped?: string[];
+  syncedSince?: string;
+  today: string;
+}
+
+const CATCH_UP_SERIES: CatchUpSeries[] = [
+  {
+    headStart: "2026-03-21",
+    id: "daily",
+    rrule: "FREQ=DAILY",
+    ruleStart: "2026-03-01",
+    today: "2026-03-25",
+  },
+  {
+    headStart: "2026-03-23T09:00:00",
+    id: "daily_timed",
+    rrule: "FREQ=DAILY",
+    ruleStart: "2026-03-01T09:00:00",
+    today: "2026-03-25",
+  },
+  // Each way a date is already out of the series.
+  {
+    completed: ["2026-03-22"],
+    exdates: ["2026-03-24T09:00:00"],
+    headStart: "2026-03-20T09:00:00",
+    id: "dates_already_out",
+    moved: ["2026-03-21T09:00:00"],
+    rrule: "FREQ=DAILY",
+    ruleStart: "2026-03-01T09:00:00",
+    skipped: ["2026-03-23"],
+    today: "2026-03-25",
+  },
+  // Today's own date is already done, so the page has none to land on.
+  {
+    completed: ["2026-03-25"],
+    headStart: "2026-03-23",
+    id: "today_already_done",
+    rrule: "FREQ=DAILY",
+    ruleStart: "2026-03-01",
+    today: "2026-03-25",
+  },
+  {
+    headStart: "2026-03-16",
+    id: "no_date_today",
+    rrule: "FREQ=WEEKLY;BYDAY=MO,WE,FR",
+    ruleStart: "2026-03-02",
+    today: "2026-03-24",
+  },
+  {
+    headStart: "2026-03-21",
+    id: "synced_since",
+    rrule: "FREQ=DAILY",
+    ruleStart: "2026-03-01",
+    syncedSince: "2026-03-22T08:00:00",
+    today: "2026-03-25",
+  },
+  {
+    headStart: "2026-03-21",
+    id: "ended",
+    rrule: "FREQ=DAILY;COUNT=3",
+    ruleStart: "2026-03-20",
+    today: "2026-03-25",
+  },
+];
+
+function catchUp(series: CatchUpSeries) {
+  const { completed = [], exdates = [], moved = [], skipped = [] } = series;
+  const plan = planSeriesCatchUp(
+    {
+      completedOccurrences: Object.fromEntries(completed.map((date) => [date, "copy"])),
+      scheduledStart: series.headStart,
+      skippedOccurrences: skipped,
+      syncedSince: series.syncedSince ?? null,
+    },
+    { rrule: series.rrule, rruleExdates: exdates, scheduledStart: series.ruleStart },
+    series.today,
+    moved
+  );
+
+  return { excluded: [...exdates, ...completed, ...skipped, ...moved], plan, series };
+}
 
 // Inputs are JSON strings, matching how pages.content is persisted and how the function is called.
 
@@ -1011,7 +1105,16 @@ function main(): void {
   );
   writeFileSync(
     resolve(OUT_DIR, "overdue.json"),
-    JSON.stringify({ cases: overdueCases, meta, pages: OVERDUE_PAGES }, null, 2) + "\n"
+    JSON.stringify(
+      {
+        cases: overdueCases,
+        catchUps: CATCH_UP_SERIES.map(catchUp),
+        meta,
+        pages: OVERDUE_PAGES,
+      },
+      null,
+      2
+    ) + "\n"
   );
   writeFileSync(
     resolve(OUT_DIR, "search.json"),

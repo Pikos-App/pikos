@@ -1492,10 +1492,49 @@ public final class WorkspaceStore {
     }
 
     /// Send a page to one of the When days, keeping its time and length.
+    /// Today on an overdue repeating page is Move to today, which asks nothing.
     func send(_ page: PageFacts, to choice: WhenChoice) async {
+        if choice == .today, await isOverdueSeries(page) {
+            await catchUpToToday(page)
+            return
+        }
+
         let moved = ScheduleShift.move(
             start: page.scheduledStart, end: page.scheduledEnd, toDay: choice.day())
         await move(page, to: moved.start, end: moved.end)
+    }
+
+    /// False for a calendar block on one of the series' later dates, which isn't the date that
+    /// would move.
+    private func isOverdueSeries(_ page: PageFacts) async -> Bool {
+        guard let workspace, page.isRecurring, !page.scheduleLocked, let date = page.occurrenceDate,
+            date < DayLabel.today()
+        else { return false }
+
+        do {
+            return try await workspace.getPage(id: page.id).scheduledStart?.prefix(10) == date.prefix(10)
+        } catch {
+            logQuietly("read the open date of the series", error, id: page.id)
+            return false
+        }
+    }
+
+    private func catchUpToToday(_ page: PageFacts) async {
+        guard let workspace else { return }
+        do {
+            let moved = try await workspace.moveSeriesToToday(
+                pageId: page.id, timezone: TimeZone.current.identifier)
+            countTime(page.scheduledStart)
+            landings += 1
+            await refresh()
+            let name = page.title.isEmpty ? String(localized: "Untitled") : page.title
+            let today = DayLabel.today()
+            let words = MoveWords.page(from: page.scheduledStart, start: today, end: nil, today: today)
+            notice = Notice(
+                String(localized: "“\(name)” \(words)"), action: moved.map { undoOverdueMoveAction([$0]) })
+        } catch {
+            fail("move the repeating page to today", error, id: page.id)
+        }
     }
 
     /// Put a page on a new date from any gesture that carries one: a drop, When, the swipe's day.
@@ -2295,13 +2334,15 @@ public final class WorkspaceStore {
             await refresh()
             notice = Notice(
                 result.label,
-                action: moved.isEmpty
-                    ? nil
-                    : Notice.Action(title: "Undo") { [weak self] in
-                        await self?.undoOverdueMove(moved)
-                    })
+                action: moved.isEmpty ? nil : undoOverdueMoveAction(moved))
         } catch {
             fail("move the overdue pages to today", error)
+        }
+    }
+
+    private func undoOverdueMoveAction(_ moved: [MovedPage]) -> Notice.Action {
+        Notice.Action(title: String(localized: "Undo")) { [weak self] in
+            await self?.undoOverdueMove(moved)
         }
     }
 
@@ -2309,8 +2350,9 @@ public final class WorkspaceStore {
     public func undoOverdueMove(_ moved: [MovedPage]) async {
         guard let workspace, !moved.isEmpty else { return }
         do {
-            _ = try await workspace.undoOverdueMove(moved: moved)
+            let restored = try await workspace.undoOverdueMove(moved: moved)
             await refresh()
+            if restored < moved.count { fail("undo the move", PagesNotPutBack()) }
         } catch {
             fail("undo the move", error)
         }
@@ -2446,6 +2488,10 @@ public final class WorkspaceStore {
         } catch {
             fail("move this and the following dates", error, id: move.page.id)
         }
+    }
+
+    private struct PagesNotPutBack: LocalizedError {
+        var errorDescription: String? { String(localized: "Some pages couldn’t be put back where they were.") }
     }
 
     private struct SeriesWithoutStart: LocalizedError {
