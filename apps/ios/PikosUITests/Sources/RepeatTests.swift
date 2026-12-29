@@ -81,7 +81,7 @@ final class RepeatTests: PikosUITestCase {
         assertRowExists("Standup")
         app.buttons["Calendar"].firstMatch.tap()
         XCTAssertTrue(app.otherElements["Week"].exists(within: Self.timeout))
-        app.buttons["Previous"].firstMatch.tap()
+        showCalendarDay(-1)
 
         let blocks = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Standup'"))
         XCTAssertTrue(blocks.firstMatch.exists(within: Self.timeout), "yesterday's date of the series")
@@ -479,20 +479,6 @@ final class RepeatTests: PikosUITestCase {
         app.buttons["Calendar"].firstMatch.tap()
         XCTAssertTrue(app.otherElements["Week"].exists(within: Self.timeout))
         showCalendarDay(daysAhead)
-    }
-
-    /// The strip holds one week, and Next moves it a week on, so a day up to a week ahead is on one of the two.
-    private func showCalendarDay(_ offset: Int) {
-        let date = Calendar.current.date(byAdding: .day, value: offset, to: Date()) ?? Date()
-        let label = date.formatted(.dateTime.weekday(.wide).month(.wide).day()) + ", "
-        let cell = app.otherElements["Week"].buttons
-            .matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
-        let isInAnotherWeek = !cell.exists
-        if isInAnotherWeek { app.buttons["Next"].firstMatch.tap() }
-
-        XCTAssertTrue(cell.exists(within: Self.timeout), "the week strip shows the day")
-        cell.tap()
-        wait(until: { cell.isSelected })
     }
 
     private func holdTheBar() {

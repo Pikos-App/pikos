@@ -16,6 +16,7 @@ struct CalendarScreen: View {
     @State private var hasLoaded = false
     @State private var now = WallClockDay.instant(from: Date())
     @State private var actions = PageActionState()
+    @State private var isHoldingBlock = false
     @State private var isJumping = false
     @State private var steppedForward = true
     @State private var nowPing: UUID?
@@ -105,7 +106,8 @@ struct CalendarScreen: View {
                     let dy = value.translation.height
                     guard !isJumping, abs(dx) > 60, abs(dx) > abs(dy) * 1.5 else { return }
                     step(by: dx < 0 ? 1 : -1)
-                }
+                },
+            including: isHoldingBlock ? .subviews : .all
         )
         .background(.surfacePrimary)
         .pageActionSheets($actions)
@@ -240,6 +242,7 @@ struct CalendarScreen: View {
                     hourHeightBase: settings.calendarDensity.hourHeight,
                     folderColors: folderColors,
                     actions: $actions,
+                    isHoldingBlock: $isHoldingBlock,
                     onOpen: { pageId in openPage(pageId) },
                     onCreate: { day, minute, minutes in create(on: day, at: minute, minutes: minutes) },
                     onDrop: { page, day, minute in drop(page, on: day, at: minute) },

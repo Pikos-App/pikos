@@ -440,6 +440,28 @@ class PikosUITestCase: XCTestCase {
         return true
     }
 
+    /// The strip holds one week and the arrows move it by one, so a day up to a week away is one press off at most.
+    func showCalendarDay(_ offset: Int) {
+        let date = Calendar.current.date(byAdding: .day, value: offset, to: Date()) ?? Date()
+        let label = date.formatted(.dateTime.weekday(.wide).month(.wide).day()) + ", "
+        let cell = app.otherElements["Week"].buttons
+            .matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+        let isInAnotherWeek = !cell.exists
+        if isInAnotherWeek { app.buttons[offset < 0 ? "Previous" : "Next"].firstMatch.tap() }
+
+        XCTAssertTrue(cell.exists(within: Self.timeout), "the week strip shows the day")
+        cell.tap()
+        wait(until: { cell.isSelected })
+    }
+
+    func storedDay(_ daysFromToday: Int) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        let day = Calendar.current.date(byAdding: .day, value: daysFromToday, to: Date()) ?? Date()
+        return formatter.string(from: day)
+    }
+
     /// The calendar's menu hangs from a bar near the top, so its last items start out of sight.
     func scrollTheMenuToItsEnd() {
         let tags = app.buttons["Tags…"].firstMatch

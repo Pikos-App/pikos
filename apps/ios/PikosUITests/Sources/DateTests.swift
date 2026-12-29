@@ -204,14 +204,6 @@ final class DateTests: PikosUITestCase {
         openPage("Pay the rent")
     }
 
-    private func storedDay(_ daysFromToday: Int) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        let day = Calendar.current.date(byAdding: .day, value: daysFromToday, to: Date()) ?? Date()
-        return formatter.string(from: day)
-    }
-
     // qa: IOS-255
     func testATypedDateIsReadBackBeforeReturnAndWordsThatAreNoDateLeaveNoneBehind() throws {
         launch(with: ["Pay the rent today"])

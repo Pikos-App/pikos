@@ -34,6 +34,8 @@ struct HoldToDraw: ViewModifier {
 @available(iOS 18.0, *)
 struct HoldAndDrag: UIGestureRecognizerRepresentable {
     var minimumDuration: TimeInterval = 0.5
+    /// Where points are measured, when that isn't the view's own space.
+    var space: NamedCoordinateSpace?
     let onChange: (_ start: CGPoint, _ now: CGPoint) -> Void
     let onEnd: (_ start: CGPoint, _ now: CGPoint) -> Void
     let onCancel: () -> Void
@@ -53,7 +55,7 @@ struct HoldAndDrag: UIGestureRecognizerRepresentable {
     }
 
     func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
-        let point = context.converter.localLocation
+        let point = space.map { context.converter.location(in: $0) } ?? context.converter.localLocation
         switch recognizer.state {
         case .began:
             context.coordinator.start = point

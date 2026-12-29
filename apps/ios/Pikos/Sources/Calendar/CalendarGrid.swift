@@ -14,6 +14,8 @@ struct CalendarGrid: View {
     let hourHeightBase: CGFloat
     let folderColors: [String: Color]
     @Binding var actions: PageActionState
+    /// A block is lifted, so the finger is carrying it and not turning to another day.
+    @Binding var isHoldingBlock: Bool
     let onOpen: (String) -> Void
     /// A press on empty grid, let go: the day, the minute it starts, and how long it was dragged
     /// out to, or nil when the finger never left the quarter hour it pressed.
@@ -25,6 +27,13 @@ struct CalendarGrid: View {
     @State private var allDayExpanded = false
     @State private var hover: DropHover?
     @State private var allDayHover: String?
+    @State private var carry: BlockCarry?
+    @State private var hoursFrame: CGRect = .zero
+    @State private var allDayFrame: CGRect = .zero
+    /// How far the hours are scrolled while a carried block sits at their edge.
+    @State private var edgeScroll: CGFloat?
+    /// The hours' whole height, its top above the screen once they are scrolled.
+    @State private var dayFrame: CGRect = .zero
 
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -56,7 +65,7 @@ struct CalendarGrid: View {
             if days.count > 1 {
                 dayHeader
             }
-            allDaySection
+            if !allDayBars.isEmpty || isSystemDragging { allDaySection }
             Rectangle().fill(.borderSecondary).frame(height: hairline)
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {
@@ -67,11 +76,22 @@ struct CalendarGrid: View {
                 .overlay(alignment: .bottom) {
                     if shellLayout == .single { barFade }
                 }
+                // Over the hours, not above them: they'd move down under the finger as it set off.
+                .overlay(alignment: .top) {
+                    if allDayBars.isEmpty, carry?.hasMoved == true {
+                        allDaySection
+                            .background(.surfacePrimary)
+                            .overlay(alignment: .bottom) {
+                                Rectangle().fill(.borderSecondary).frame(height: hairline)
+                            }
+                    }
+                }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: Self.space) } action: { hoursFrame = $0 }
                 .modifier(RemembersTopHour(metrics: metrics, topInset: Self.timedTopInset))
                 .modifier(
                     OpensAtHour(
                         marked: route.markedBlock?.hour, remembered: route.calendarTopHour, opening: openingHour,
-                        proxy: proxy,
+                        edgeScroll: edgeScroll, proxy: proxy,
                         offset: { hour in
                             max(0, metrics.y(atMinute: Double(hour * 60)) - Self.hourLabelClearance)
                                 + Self.timedTopInset
@@ -79,7 +99,15 @@ struct CalendarGrid: View {
             }
         }
         .background(.surfacePrimary)
-        .modifier(GridFeedback(stretch: stretch, hover: hover))
+        .overlay(alignment: .topLeading) { carriedCard }
+        .coordinateSpace(Self.space)
+        .modifier(GridFeedback(isHeld: carry != nil, stretch: stretch, hover: hover, allDayHover: allDayHover))
+        .onChange(of: carry) { old, new in
+            if (old == nil) != (new == nil) { isHoldingBlock = new != nil }
+            if new != nil || old?.hasMoved == true { aim() }
+        }
+        .onDisappear { isHoldingBlock = false }
+        .task(id: carry?.hasMoved == true) { await scrollAtEdges() }
     }
 
     /// The hours fade out under the floating bar, which only floats over the grid in the single
@@ -96,6 +124,102 @@ struct CalendarGrid: View {
         .ignoresSafeArea(edges: .bottom)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    // MARK: - Carrying a block
+
+    private var isSystemDragging: Bool { drag.page != nil && drag.hasMoved }
+
+    private var carriedPage: PageFacts? { drag.page ?? carry?.page }
+
+    @ViewBuilder
+    private var carriedCard: some View {
+        if let carry, carry.hasMoved {
+            PageDragPreview(title: carry.page.title, status: carry.page.pageStatus)
+                .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
+                .fixedSize()
+                .position(x: carry.now.x, y: carry.now.y - Self.cardLift)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// Marks where the carried block would land: an hour, a day of the all-day strip, or nowhere.
+    private func aim() {
+        let carried = carry.flatMap { $0.hasMoved ? $0 : nil }
+        let overAllDay = carried.flatMap { allDayTarget(at: $0.now) }
+        let overHour = overAllDay == nil ? carried.flatMap(hourTarget) : nil
+
+        if allDayHover != overAllDay { allDayHover = overAllDay }
+        if hover != overHour { hover = overHour }
+    }
+
+    private func allDayTarget(at point: CGPoint) -> String? {
+        allDayFrame.contains(point) ? day(at: point.x, across: allDayFrame) : nil
+    }
+
+    private func hourTarget(_ carry: BlockCarry) -> DropHover? {
+        guard hoursFrame.contains(carry.now), let day = day(at: carry.now.x, across: dayFrame) else { return nil }
+
+        let top = carry.now.y - (carry.grab ?? 0) - dayFrame.minY
+        let isNearest = carry.grab != nil
+        let quarter = metrics.hourHeight / 4
+
+        return DropHover(
+            day: day, minute: CalendarGeometry.dropMinute(atY: isNearest ? top + quarter / 2 : top, metrics: metrics))
+    }
+
+    private func day(at x: CGFloat, across frame: CGRect) -> String? {
+        guard x >= frame.minX, x < frame.maxX else { return nil }
+
+        return days[min(Int((x - frame.minX) / frame.width * CGFloat(days.count)), days.count - 1)]
+    }
+
+    private func land(_ carry: BlockCarry) {
+        let page = carry.page
+        if let day = allDayTarget(at: carry.now) {
+            let dropped = CalendarGeometry.dropAllDay(
+                day: day, previousStart: page.scheduledStart, previousEnd: page.scheduledEnd)
+            if dropped.start != page.scheduledStart { onDropAllDay(page, day) }
+        } else if let target = hourTarget(carry) {
+            let dropped = CalendarGeometry.dropSchedule(
+                day: target.day, minute: target.minute, previousStart: page.scheduledStart,
+                previousEnd: page.scheduledEnd)
+            if dropped.start != page.scheduledStart { onDrop(page, target.day, target.minute) }
+        }
+    }
+
+    /// Scrolls the hours while a carried block is held at their top or foot, faster the nearer the edge.
+    private func scrollAtEdges() async {
+        guard carry?.hasMoved == true else {
+            edgeScroll = nil
+            return
+        }
+
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(16))
+            guard let carry, hover != nil else { continue }
+
+            let step = edgeStep(for: carry)
+            guard step != 0 else { continue }
+
+            let offset = hoursFrame.minY + Self.timedTopInset - dayFrame.minY
+            let furthest = max(0, dayFrame.height + Self.timedTopInset + ShellBar.clearance - hoursFrame.height)
+            edgeScroll = min(max(0, offset + step), furthest)
+            aim()
+        }
+    }
+
+    /// Only once the finger has gone towards the edge, so a block lifted beside it stays put.
+    private func edgeStep(for carry: BlockCarry) -> CGFloat {
+        let topEdge = max(hoursFrame.minY, allDayFrame.maxY)
+        let top = topEdge + Self.edgeZone - carry.now.y
+        let foot = carry.now.y - (hoursFrame.maxY - ShellBar.clearance - Self.edgeZone)
+        let travelled = carry.now.y - carry.start.y
+
+        if top > 0, travelled < -Self.edgeTravel { return -min(top, Self.edgeZone) / Self.edgeZone * Self.fastestScroll }
+        if foot > 0, travelled > Self.edgeTravel { return min(foot, Self.edgeZone) / Self.edgeZone * Self.fastestScroll }
+        return 0
     }
 
     // MARK: - Header
@@ -143,58 +267,55 @@ struct CalendarGrid: View {
     }
 
     /// Shown while a page is carried even with no bars, so a timed page has somewhere to become
-    /// all-day. Not on the press itself, which may only be opening the block's menu.
-    @ViewBuilder
+    /// all-day. Not on the hold itself, which may only be for the block's menu.
     private var allDaySection: some View {
         let bars = allDayBars
-        let isCarrying = drag.page != nil && drag.hasMoved
-        if !bars.isEmpty || isCarrying {
-            let rowCount = Int(bars.map(\.row).max() ?? 0) + 1
-            let shown = allDayExpanded ? rowCount : min(rowCount, Self.collapsedAllDayRows)
-            let hidden = rowCount - shown
+        let rowCount = Int(bars.map(\.row).max() ?? 0) + 1
+        let shown = allDayExpanded ? rowCount : min(rowCount, Self.collapsedAllDayRows)
+        let hidden = rowCount - shown
 
-            HStack(alignment: .top, spacing: 0) {
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("all-day")
-                        .font(.pkUISm)
-                        .foregroundStyle(.textTertiary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                    if hidden > 0 || allDayExpanded {
-                        Button(allDayExpanded ? "less" : "+\(hidden)") {
-                            withAnimation(reduceMotion ? nil : .pkQuick) { allDayExpanded.toggle() }
-                        }
-                        .font(.pkUISm)
-                        .foregroundStyle(.textAction)
+        return HStack(alignment: .top, spacing: 0) {
+            VStack(alignment: .trailing, spacing: 2) {
+                Text("all-day")
+                    .font(.pkUISm)
+                    .foregroundStyle(.textTertiary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                if hidden > 0 || allDayExpanded {
+                    Button(allDayExpanded ? "less" : "+\(hidden)") {
+                        withAnimation(reduceMotion ? nil : .pkQuick) { allDayExpanded.toggle() }
                     }
+                    .font(.pkUISm)
+                    .foregroundStyle(.textAction)
                 }
-                .frame(width: Self.gutterWidth - 8, alignment: .trailing)
-                .padding(.trailing, 8)
-                .padding(.top, 4)
-
-                GeometryReader { geometry in
-                    let columnWidth = geometry.size.width / CGFloat(max(days.count, 1))
-                    ZStack(alignment: .topLeading) {
-                        ForEach(bars.filter { Int($0.row) < shown }, id: \.self) { bar in
-                            allDayBar(bar, columnWidth: columnWidth)
-                        }
-                        if let allDayHover, let index = days.firstIndex(of: allDayHover) {
-                            allDayDropGhost(columnWidth: columnWidth, height: CGFloat(shown) * metrics.allDayRowHeight)
-                                .offset(x: columnWidth * CGFloat(index))
-                        }
-                    }
-                    .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
-                    .contentShape(Rectangle())
-                    .onDrop(
-                        of: [PageDragItem.type],
-                        delegate: AllDayDropDelegate(
-                            drag: drag, days: days, columnWidth: columnWidth, hover: $allDayHover,
-                            onDrop: onDropAllDay))
-                }
-                .frame(height: CGFloat(shown) * metrics.allDayRowHeight)
             }
-            .padding(.vertical, 4)
+            .frame(width: Self.gutterWidth - 8, alignment: .trailing)
+            .padding(.trailing, 8)
+            .padding(.top, 4)
+
+            GeometryReader { geometry in
+                let columnWidth = geometry.size.width / CGFloat(max(days.count, 1))
+                ZStack(alignment: .topLeading) {
+                    ForEach(bars.filter { Int($0.row) < shown }, id: \.self) { bar in
+                        allDayBar(bar, columnWidth: columnWidth)
+                    }
+                    if let allDayHover, let index = days.firstIndex(of: allDayHover) {
+                        allDayDropGhost(columnWidth: columnWidth, height: CGFloat(shown) * metrics.allDayRowHeight)
+                            .offset(x: columnWidth * CGFloat(index))
+                    }
+                }
+                .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
+                .contentShape(Rectangle())
+                .onDrop(
+                    of: [PageDragItem.type],
+                    delegate: AllDayDropDelegate(
+                        drag: drag, days: days, columnWidth: columnWidth, hover: $allDayHover,
+                        onDrop: onDropAllDay))
+            }
+            .frame(height: CGFloat(shown) * metrics.allDayRowHeight)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: Self.space) } action: { allDayFrame = $0 }
         }
+        .padding(.vertical, 4)
     }
 
     private func allDayBar(_ bar: AllDayBar, columnWidth: CGFloat) -> some View {
@@ -239,8 +360,7 @@ struct CalendarGrid: View {
             y: CGFloat(bar.row) * metrics.allDayRowHeight)
         .contentShape(.accessibility, Rectangle())
         .onTapGesture { if let entry { onOpen(entry.pageId) } }
-        .contextMenu { if let entry { PageActionsMenu(page: PageFacts(entry), state: $actions) } }
-        .modifier(LiftableBlock(page: entry.flatMap { canLift($0) ? PageFacts($0) : nil }))
+        .modifier(HeldBar(entry: entry) { entry in heldBlock(entry, id: "\(bar.pageId)-\(bar.startCol)") { _ in nil } })
         .modifier(SpokenAllDayBar(entry: entry, day: spokenDays(covered), actions: $actions))
     }
 
@@ -292,6 +412,7 @@ struct CalendarGrid: View {
                 }
             }
             .frame(height: metrics.dayHeight)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: Self.space) } action: { dayFrame = $0 }
         }
     }
 
@@ -516,8 +637,10 @@ struct CalendarGrid: View {
                     .contentShape(.accessibility, Rectangle())
                     .contentShape(.interaction, BlockTouchShape(reach: block.touchReach))
                     .onTapGesture { onOpen(entry.pageId) }
-                    .contextMenu { PageActionsMenu(page: PageFacts(entry), state: $actions) }
-                    .modifier(LiftableBlock(page: canLift(entry) ? PageFacts(entry) : nil))
+                    .modifier(
+                        heldBlock(entry, id: "\(day)-\(entry.key)") { point in
+                            block.isContinuationBefore ? nil : point.y - dayFrame.minY - block.frame.minY
+                        })
                     .modifier(MarkRing(mark: mark(on: entry)))
                     .modifier(
                         SpokenCalendarBlock(
@@ -532,7 +655,7 @@ struct CalendarGrid: View {
                 nowIndicator.offset(y: offset)
             }
 
-            if let hover, hover.day == day, let page = drag.page {
+            if let hover, hover.day == day, let page = carriedPage {
                 dropGhost(page, day: day, minute: hover.minute, width: columnWidth)
             }
 
@@ -585,6 +708,12 @@ struct CalendarGrid: View {
     /// calendar's page belongs to the calendar.
     private func canLift(_ entry: CalendarEntry) -> Bool {
         !entry.scheduleLocked
+    }
+
+    private func heldBlock(_ entry: CalendarEntry, id: String, grab: @escaping (CGPoint) -> CGFloat?) -> HeldBlock {
+        HeldBlock(
+            page: PageFacts(entry), block: id, canLift: canLift(entry), grab: grab,
+            carry: $carry, actions: $actions, onLetGo: land)
     }
 
     /// A press held on empty grid drops a quarter-hour block there, and the finger then draws it
@@ -667,6 +796,14 @@ struct CalendarGrid: View {
 
     // MARK: - Constants and labels
 
+    static let space = NamedCoordinateSpace.named("Calendar grid")
+
+    /// From the finger up to the middle of the card, so the fingertip doesn't cover it.
+    private static let cardLift: CGFloat = 48
+    private static let edgeZone: CGFloat = 56
+    private static let edgeTravel: CGFloat = 20
+    /// Points a frame at the very edge: about ten hours a second at the standard density.
+    private static let fastestScroll: CGFloat = 10
     private static let gutterWidth: CGFloat = 52
     private static let barFadeLead: CGFloat = 16
     private static let hourLabelClearance: CGFloat = 12
@@ -733,6 +870,20 @@ private struct SpokenColumn: ViewModifier {
     }
 }
 
+/// A bar whose page has gone from the entries can't be held.
+private struct HeldBar: ViewModifier {
+    let entry: CalendarEntry?
+    let held: (CalendarEntry) -> HeldBlock
+
+    func body(content: Content) -> some View {
+        if let entry {
+            content.modifier(held(entry))
+        } else {
+            content
+        }
+    }
+}
+
 /// A bar whose page has gone from the entries says nothing.
 private struct SpokenAllDayBar: ViewModifier {
     let entry: CalendarEntry?
@@ -748,14 +899,18 @@ private struct SpokenAllDayBar: ViewModifier {
     }
 }
 
-/// What the grid's gestures feel like: a thud when a block appears under a held finger, and a tick
-/// for each quarter hour it is drawn across.
+/// What the grid's gestures feel like: a thud when a block appears or lifts under a held finger, and
+/// a tick for each quarter hour it is drawn or carried across.
 private struct GridFeedback: ViewModifier {
+    let isHeld: Bool
     let stretch: Stretch?
     let hover: DropHover?
+    let allDayHover: String?
 
     func body(content: Content) -> some View {
         content
+            .sensoryFeedback(.impact(weight: .medium), trigger: isHeld) { (_: Bool, new: Bool) in new }
+            .sensoryFeedback(.selection, trigger: allDayHover) { (_: String?, new: String?) in new != nil }
             .sensoryFeedback(.impact(weight: .medium), trigger: stretch != nil) { (_: Bool, new: Bool) in new }
             .sensoryFeedback(.selection, trigger: stretch) { (old: Stretch?, new: Stretch?) in old != nil && new != nil }
             .sensoryFeedback(.selection, trigger: hover) { (_: DropHover?, new: DropHover?) in new != nil }
@@ -794,6 +949,8 @@ struct OpensAtHour: ViewModifier {
     var marked: Int? = nil
     let remembered: Int?
     let opening: Int
+    /// Follows a carried block at the edge of the hours. Only iOS 18 lifts one.
+    var edgeScroll: CGFloat? = nil
     let proxy: ScrollViewProxy
     let offset: (Int) -> CGFloat
 
@@ -802,7 +959,9 @@ struct OpensAtHour: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 18, *) {
             content.modifier(
-                PositionsAtHour(beforeMarked: beforeMarked, remembered: remembered, opening: opening, offset: offset))
+                PositionsAtHour(
+                    beforeMarked: beforeMarked, remembered: remembered, opening: opening, edgeScroll: edgeScroll,
+                    offset: offset))
         } else {
             content
                 .onAppear {
@@ -823,6 +982,7 @@ private struct PositionsAtHour: ViewModifier {
     let beforeMarked: Int?
     let remembered: Int?
     let opening: Int
+    let edgeScroll: CGFloat?
     let offset: (Int) -> CGFloat
     @State private var position = ScrollPosition()
 
@@ -832,6 +992,9 @@ private struct PositionsAtHour: ViewModifier {
             .onAppear { position.scrollTo(y: offset(beforeMarked ?? remembered ?? opening)) }
             .onChange(of: beforeMarked) { _, hour in
                 if let hour { position.scrollTo(y: offset(hour)) }
+            }
+            .onChange(of: edgeScroll) { _, y in
+                if let y { position.scrollTo(y: y) }
             }
             .onChange(of: remembered == nil) { _, cleared in
                 if cleared { position.scrollTo(y: offset(opening)) }
@@ -923,26 +1086,6 @@ private struct Stretch: Equatable {
 private struct DropHover: Equatable {
     let day: String
     let minute: Int
-}
-
-/// Holding a block opens its menu; moving the finger instead carries it, as a list row is carried.
-/// A nil page is a block that stays where it is.
-private struct LiftableBlock: ViewModifier {
-    let page: PageFacts?
-
-    @Environment(PageDragSession.self) private var drag
-
-    func body(content: Content) -> some View {
-        if let page {
-            content.onDrag {
-                drag.itemProvider(for: page)
-            } preview: {
-                PageDragPreview(title: page.title, status: page.pageStatus)
-            }
-        } else {
-            content
-        }
-    }
 }
 
 /// One day column as a drop target, in its own coordinates, so the scroll offset never enters into it.

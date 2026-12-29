@@ -307,6 +307,144 @@ final class CalendarTests: PikosUITestCase {
         XCTAssertTrue(swim.isHittable, "still at the far hour after picking a day")
     }
 
+    // qa: IOS-266
+    func testABlockHeldLongEnoughForItsMenuIsCarriedUpAndDown() {
+        openTomorrow(with: "Dentist tomorrow at 1pm for 1h")
+        let block = calendarBlock("Dentist")
+
+        carry(block, by: CGVector(dx: 0, dy: -hourHeight(of: block) * 2))
+        wait { self.scheduledStart(titled: "Dentist") == "\(self.storedDay(1))T11:00:00" }
+        XCTAssertTrue(app.buttons["Undo"].firstMatch.exists(within: 5))
+
+        carry(block, by: CGVector(dx: 0, dy: hourHeight(of: block) * 3))
+        wait { self.scheduledStart(titled: "Dentist") == "\(self.storedDay(1))T14:00:00" }
+    }
+
+    // qa: IOS-267
+    func testABlockHeldAndLetGoOpensItsMenuEachTimeAndNotItsPage() {
+        openTomorrow(with: "Dentist tomorrow at 1pm for 1h")
+
+        for _ in 0..<2 {
+            holdForMenu(calendarBlock("Dentist"))
+            XCTAssertTrue(app.buttons["Tags…"].firstMatch.exists(within: 5), "the menu opens")
+            XCTAssertFalse(app.webViews.firstMatch.exists, "and the page doesn't")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.75)).tap()
+            XCTAssertTrue(app.buttons["Tags…"].firstMatch.isGone(within: 5), "a tap beside it closes it")
+        }
+
+        holdForMenu(calendarBlock("Dentist"))
+        tapInMenu(app.buttons["Open"].firstMatch)
+        XCTAssertTrue(app.webViews.firstMatch.exists(within: Self.timeout), "an item in it works")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(calendarBlock("Dentist").waitForHittable())
+        XCTAssertFalse(app.buttons["Tags…"].firstMatch.exists(within: 2), "coming back doesn't open it again")
+
+        calendarBlock("Dentist").tap()
+        XCTAssertTrue(app.webViews.firstMatch.exists(within: Self.timeout), "and a tap still opens the page")
+    }
+
+    // qa: IOS-270
+    func testASwipeThatStartsOnABlockScrollsTheHoursAndTurnsThePage() {
+        openTomorrow(with: "Dentist tomorrow at 1pm for 1h")
+        let block = calendarBlock("Dentist")
+        let before = block.settledFrame()
+
+        block.swipeUp(velocity: .slow)
+        XCTAssertLessThan(block.settledFrame().minY, before.minY - 20, "the hours scrolled")
+
+        bringIntoView(block)
+        block.swipeLeft()
+        XCTAssertTrue(block.isGone(within: 5), "another week")
+        XCTAssertEqual(scheduledStart(titled: "Dentist"), "\(storedDay(1))T13:00:00", "and the page stayed put")
+    }
+
+    // qa: IOS-82
+    func testABlockIsCarriedToTheAllDayStripAndBackOntoAnHour() {
+        openTomorrow(with: "Dentist tomorrow at 1pm for 1h")
+        let block = calendarBlock("Dentist")
+        let strip = app.otherElements["Week"].frame.maxY + 16
+
+        carry(block, by: CGVector(dx: 0, dy: strip - block.settledFrame().midY))
+        wait { self.scheduledStart(titled: "Dentist") == self.storedDay(1) }
+
+        let bar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dentist, all day'")).firstMatch
+        XCTAssertTrue(bar.exists(within: 5))
+        carry(bar, by: CGVector(dx: 0, dy: 250))
+        wait { self.scheduledStart(titled: "Dentist")?.hasPrefix("\(self.storedDay(1))T") == true }
+    }
+
+    // qa: IOS-268
+    func testABlockHeldAtTheFootOfTheHoursScrollsThemOn() {
+        openTomorrow(with: "Dentist tomorrow at 1pm for 1h")
+        let block = calendarBlock("Dentist")
+        let from = block.settledFrame()
+        let foot = app.frame.maxY - 120
+
+        TouchPath(stops: [
+            .init(point: CGPoint(x: from.midX, y: from.midY), hold: 0.8),
+            .init(point: CGPoint(x: from.midX, y: foot), hold: 4),
+        ]).perform()
+
+        wait { (self.scheduledStart(titled: "Dentist") ?? "") >= "\(self.storedDay(1))T21:00:00" }
+    }
+
+    // qa: IOS-269
+    func testABlockCarriedSidewaysChangesDayWithoutTurningThePage() {
+        launch(with: ["Dentist today at 1pm for 1h"], animated: true)
+        app.buttons["Calendar"].firstMatch.tap()
+        let title = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch
+        XCTAssertTrue(title.exists(within: Self.timeout))
+        title.tap()
+        app.buttons["Three days"].firstMatch.tap()
+        bringIntoView(calendarBlock("Dentist"))
+        let days = title.label
+
+        let block = calendarBlock("Dentist")
+        carry(block, by: CGVector(dx: block.frame.width + 8, dy: 0))
+
+        wait { self.scheduledStart(titled: "Dentist") == "\(self.storedDay(1))T13:00:00" }
+        XCTAssertEqual(title.label, days, "the calendar stays on the days it had")
+    }
+
+    private func openTomorrow(with page: String) {
+        launch(with: [page], animated: true)
+        app.buttons["Calendar"].firstMatch.tap()
+        showCalendarDay(1)
+        bringIntoView(calendarBlock("Dentist"))
+    }
+
+    private func calendarBlock(_ title: String) -> XCUIElement {
+        app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+    }
+
+    /// Clear of both edges, so a carry either way stays on the hours.
+    private func bringIntoView(_ block: XCUIElement) {
+        XCTAssertTrue(block.exists(within: Self.timeout))
+        let grid = app.scrollViews.firstMatch
+        for _ in 0..<4 {
+            let away = block.settledFrame().midY - grid.frame.midY
+            if abs(away) < 60 { return }
+
+            let step = max(-250, min(250, -away))
+            let from = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5))
+            from.press(
+                forDuration: 0.01, thenDragTo: from.withOffset(CGVector(dx: 0, dy: step)), withVelocity: .slow,
+                thenHoldForDuration: 0.2)
+        }
+    }
+
+    /// For a block an hour long.
+    private func hourHeight(of block: XCUIElement) -> CGFloat { block.settledFrame().height }
+
+    /// Held well past the point a menu used to open.
+    private func carry(_ block: XCUIElement, by offset: CGVector) {
+        let from = block.settledFrame()
+        TouchPath(stops: [
+            .init(point: CGPoint(x: from.midX, y: from.midY), hold: 1.2),
+            .init(point: CGPoint(x: from.midX + offset.dx, y: from.midY + offset.dy), hold: 0.5),
+        ]).perform()
+    }
+
     /// An hour the grid doesn't show when it opens on the hour before now: the evening until noon, and
     /// the early morning after, when the evening is already on screen.
     @MainActor
