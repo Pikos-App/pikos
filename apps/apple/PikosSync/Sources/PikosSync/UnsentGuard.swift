@@ -6,10 +6,11 @@ public enum UnsentGuard: Equatable, Sendable {
     /// Wait: this many changes are on their way to iCloud, or none and changes are coming in.
     case sending(Int)
     /// These won't go by themselves soon, so waiting would be a dead end. The person is warned instead.
-    /// Sync turned off counts, which leaves a way through when iCloud stays busy.
+    /// Sync turned off counts, which leaves a way through when iCloud stays busy, and so do edits
+    /// that wait for a newer Pikos.
     case stuck(Int)
 
-    public init(status: SyncStatus?, toSend: Int, isUnderWay: Bool) {
+    public init(status: SyncStatus?, toSend: Int, isUnderWay: Bool, needsUpdate: Bool) {
         let isStopped = status.map(\.isStopped) ?? true
         let onlyRefusedLeft = toSend <= (status?.refused ?? 0)
 
@@ -17,7 +18,7 @@ public enum UnsentGuard: Equatable, Sendable {
             self = .sending(toSend)
         } else if toSend == 0 {
             self = .clear
-        } else if isStopped || onlyRefusedLeft {
+        } else if isStopped || onlyRefusedLeft || needsUpdate {
             self = .stuck(toSend)
         } else {
             self = .sending(toSend)

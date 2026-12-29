@@ -50,7 +50,7 @@ public enum SyncFailure {
             return .accountRestricted
         case .quotaExceeded:
             return .storageFull
-        case .networkUnavailable, .networkFailure:
+        case .networkUnavailable, .networkFailure, .serverResponseLost:
             return isClockWrong(error) ? .failed(wrongClock) : .offline
         case .requestRateLimited, .zoneBusy, .serviceUnavailable:
             return .retrying(after: retryAfter)

@@ -129,7 +129,9 @@ pub async fn state(pool: &SqlitePool) -> AppResult<ICloudSyncState> {
             refused: 0,
         },
     };
-    let to_send = pikos_db::replica::summary(pool).await?.pending;
+    let summary = pikos_db::replica::summary(pool).await?;
+    let to_send = summary.pending;
+    let is_stuck = line.stopped || summary.needs_update;
     Ok(ICloudSyncState {
         on,
         text: line.text,
@@ -137,7 +139,7 @@ pub async fn state(pool: &SqlitePool) -> AppResult<ICloudSyncState> {
         syncing: line.syncing,
         progress: line.progress,
         stopped: on && line.stopped,
-        guard: UnsentGuard::new(to_send, line.syncing, line.stopped, line.refused),
+        guard: UnsentGuard::new(to_send, line.syncing, is_stuck, line.refused),
         to_send,
         sent_percent: line.sent_percent,
     })

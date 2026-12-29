@@ -603,7 +603,11 @@ async fn pen(
 
 /// Two versions of a held record merged into one, or None when either can't be read here, in which
 /// case the newer arrival is kept.
-fn merge_held(name: &RecordName, held: &FieldMap, arrived: &FieldMap) -> Option<FieldMap> {
+pub(super) fn merge_held(
+    name: &RecordName,
+    held: &FieldMap,
+    arrived: &FieldMap,
+) -> Option<FieldMap> {
     let shape = shape(entity_map(name.entity)?);
     let decoded = |side: &str, map: &FieldMap| match codec::decode(name.clone(), map, &shape) {
         Ok(record) => Some(record),
@@ -641,7 +645,7 @@ fn map_to_json(map: &FieldMap) -> String {
 
 /// A held record's fields back from the pen. The error names the record and the field, never a
 /// value, which can be anything the person wrote.
-fn map_from_json(name: &str, text: &str) -> AppResult<FieldMap> {
+pub(super) fn map_from_json(name: &str, text: &str) -> AppResult<FieldMap> {
     let object: serde_json::Map<String, serde_json::Value> =
         serde_json::from_str(text).map_err(|e| {
             AppError::Internal(format!(

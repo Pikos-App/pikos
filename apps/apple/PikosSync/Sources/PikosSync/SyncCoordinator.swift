@@ -56,6 +56,12 @@ public actor SyncCoordinator {
     /// a sign-in or the next record that goes either way. Apple's engine reports a send or fetch
     /// ended even when the account stopped it, so without this the line would say up to date.
     private var accountTrouble: SyncStatus?
+    /// Set when iCloud refused to save the workspace's zone, so nothing can be sent, and cleared by
+    /// the next zone or record saved.
+    private var zoneTrouble: SyncStatus?
+    /// Set when the workspace's zone couldn't be fetched, and cleared by the next fetch to start.
+    /// Apple's engine reports that fetch ended all the same.
+    private var fetchTrouble: SyncStatus?
     /// Set when this device had no room to get a record ready, and cleared by the next one built.
     private var deviceFull = false
     /// Records whose last send failed, by store name. A record that keeps failing is left to Apple's
@@ -69,6 +75,7 @@ public actor SyncCoordinator {
     static let transientFailures: Set<CKError.Code> = [
         .networkFailure, .networkUnavailable, .zoneBusy, .serviceUnavailable, .requestRateLimited,
         .notAuthenticated, .accountTemporarilyUnavailable, .operationCancelled, .batchRequestFailed,
+        .serverResponseLost,
     ]
 
     static let upkeepEvery: TimeInterval = 24 * 60 * 60
@@ -149,6 +156,7 @@ public actor SyncCoordinator {
         if !records.isEmpty {
             storageFull = false
             accountTrouble = nil
+            zoneTrouble = nil
         }
 
         for record in records {
@@ -222,7 +230,9 @@ public actor SyncCoordinator {
     public var settled: SyncStatus {
         if let accountTrouble { return accountTrouble }
         if storageFull { return .storageFull }
+        if let zoneTrouble { return zoneTrouble }
         if deviceFull { return .deviceFull }
+        if let fetchTrouble { return fetchTrouble }
         if let applyFailure, !unapplied.isEmpty { return applyFailure }
         guard !refusedForGood.isEmpty else { return .upToDate }
 
@@ -445,8 +455,39 @@ public actor SyncCoordinator {
         try await store.setEngineState(state)
     }
 
+    public func fetchStarted() {
+        fetchTrouble = nil
+    }
+
+    /// The engine finished fetching one zone. A fetch it made by itself, as after a push, throws
+    /// nowhere, so this is the only word of one that failed.
+    public func zoneFetched(_ id: CKRecordZone.ID, error: CKError?) async throws {
+        guard id.zoneName == zone.zoneName else { return }
+
+        if let error {
+            fetchTrouble = SyncFailure.status(for: error)
+            return
+        }
+        try await fetchFinished()
+    }
+
+    public func zoneSaved(_ id: CKRecordZone.ID) {
+        guard id.zoneName == zone.zoneName else { return }
+
+        zoneTrouble = nil
+    }
+
+    public func zoneSaveFailed(_ id: CKRecordZone.ID, error: CKError) {
+        guard id.zoneName == zone.zoneName else { return }
+
+        zoneTrouble = SyncFailure.status(for: error)
+    }
+
+    /// Only for a fetch known to have reached iCloud. The engine's own "did fetch" isn't that: it
+    /// follows every fetch started, offline ones included.
     public func fetchFinished() async throws {
-        guard savesState else { return }
+        let reachedICloud = fetchTrouble == nil && accountTrouble == nil
+        guard savesState, reachedICloud else { return }
 
         try await store.fetchFinished()
         hasFetchedSinceUpkeep = true
@@ -459,9 +500,9 @@ public actor SyncCoordinator {
     {
         switch change {
         case .signIn(let user):
-            if let held = try await Self.holdUnlessJoinedAs(user, store: store) {
-                paused = held
-                return held
+            if try await Self.isAnotherUser(user, store: store) {
+                try await pause(.accountChanged)
+                return .accountChanged
             }
             accountTrouble = nil
             failing = []
@@ -489,23 +530,30 @@ public actor SyncCoordinator {
         return status
     }
 
-    /// Keeps the first iCloud user the workspace joins as, and holds sync as an account change for
-    /// any other, returning why. A sign-out then a sign-in as someone else reaches the engine as a
-    /// plain sign-in, and a join lists and adopts whatever zones the account holds, so only this
-    /// check stops one person's pages merging into another's. The person's choice forgets sync,
-    /// which forgets the user too.
+    /// Holds sync as an account change when `user` isn't who the workspace joined as, returning why.
     static func holdUnlessJoinedAs(_ user: CKRecord.ID, store: ReplicaStore) async throws -> SyncStatus? {
-        guard let joined = try await store.accountUser() else {
-            try await store.setAccountUser(user.recordName)
-            return nil
-        }
-        guard joined != user.recordName else { return nil }
+        guard try await isAnotherUser(user, store: store) else { return nil }
 
-        log.notice("iCloud is signed in as another user than the workspace joined as, so sync is held")
         try await hold(.accountChanged, store: store)
         return .accountChanged
     }
 
+    /// Keeps the first iCloud user the workspace joins as, and says whether `user` is any other. A sign-out then a sign-in as someone else reaches the engine as a
+    /// plain sign-in, and a join lists and adopts whatever zones the account holds, so only this
+    /// check stops one person's pages merging into another's. The person's choice forgets sync,
+    /// which forgets the user too.
+    private static func isAnotherUser(_ user: CKRecord.ID, store: ReplicaStore) async throws -> Bool {
+        guard let joined = try await store.accountUser() else {
+            try await store.setAccountUser(user.recordName)
+            return false
+        }
+        guard joined != user.recordName else { return false }
+
+        log.notice("iCloud is signed in as another user than the workspace joined as, so sync is held")
+        return true
+    }
+
+    /// Paused before it's saved, so a write that fails still stops sync for this launch.
     private func pause(_ status: SyncStatus) async throws {
         paused = status
         try await Self.hold(status, store: store)

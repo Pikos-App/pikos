@@ -2342,3 +2342,149 @@ async fn a_repeat_edited_after_another_device_stopped_it_comes_back_with_its_pin
     );
     assert_converged(&mac, &phone).await;
 }
+
+/// `from`'s waiting record for `name`, as a Pikos newer than this one would write it.
+async fn from_a_newer_pikos(from: &SqlitePool, name: &RecordName) -> (RecordName, FieldMap) {
+    let built = build(from, std::slice::from_ref(name)).await.unwrap();
+    let mut fields = built.into_iter().next().unwrap().fields;
+    let newer = Value::Integer(i64::from(FORMAT_VERSION) + 1);
+    fields.insert("fmt".into(), newer);
+
+    (name.clone(), fields)
+}
+
+fn titled(title: &str) -> PageUpdate {
+    PageUpdate {
+        title: Some(title.into()),
+        ..Default::default()
+    }
+}
+
+#[tokio::test]
+async fn an_edit_over_a_copy_from_a_newer_pikos_waits_until_an_update_can_read_it() {
+    let (mac, phone) = (device().await, device().await);
+    let id = created(&mac, new_page("Trip")).await;
+    converge(&mac, &phone).await;
+    let name = RecordName::live(Entity::Page, id.clone());
+
+    edit(&mac, &id, titled("Trip to Lisbon")).await;
+    let newer = from_a_newer_pikos(&mac, &name).await;
+    apply(&phone, &[newer]).await.unwrap();
+    edit(
+        &phone,
+        &id,
+        PageUpdate {
+            priority: Some(3),
+            ..Default::default()
+        },
+    )
+    .await;
+
+    assert!(!pending(&phone, 100).await.unwrap().contains(&name));
+    let sent_anyway = build(&phone, std::slice::from_ref(&name)).await.unwrap();
+    assert!(sent_anyway.is_empty(), "it would replace the newer copy");
+    let summary = crate::replica::summary(&phone).await.unwrap();
+    assert_eq!(summary.pending, 1, "the edit still counts as waiting");
+
+    sqlx::query("UPDATE replica_pen SET record = json_set(record, '$.fmt.i', ?)")
+        .bind(FORMAT_VERSION)
+        .execute(&phone)
+        .await
+        .unwrap();
+    crate::replica::apply::retry_held(&phone).await.unwrap();
+    converge(&phone, &mac).await;
+
+    assert_converged(&mac, &phone).await;
+    let landed = page(&mac, &id).await;
+    assert_eq!(
+        (landed.title.as_str(), landed.priority),
+        ("Trip to Lisbon", 3)
+    );
+}
+
+#[tokio::test]
+async fn an_edit_over_a_copy_that_failed_to_save_here_sends_both() {
+    let (mac, phone) = (device().await, device().await);
+    let id = created(&mac, new_page("Trip")).await;
+    converge(&mac, &phone).await;
+    let name = RecordName::live(Entity::Page, id.clone());
+
+    edit(&mac, &id, titled("Trip to Lisbon")).await;
+    sqlx::query(
+        "CREATE TRIGGER refuse_title BEFORE UPDATE OF title ON pages BEGIN SELECT RAISE(ABORT, 'refused'); END",
+    )
+    .execute(&phone)
+    .await
+    .unwrap();
+    let copy = build(&mac, std::slice::from_ref(&name))
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|b| (b.name, b.fields))
+        .collect::<Vec<_>>();
+    assert_eq!(apply(&phone, &copy).await.unwrap().held, 1);
+    edit(
+        &phone,
+        &id,
+        PageUpdate {
+            priority: Some(3),
+            ..Default::default()
+        },
+    )
+    .await;
+
+    let third = device().await;
+    send(&phone, &third).await;
+
+    let landed = page(&third, &id).await;
+    assert_eq!(
+        (landed.title.as_str(), landed.priority),
+        ("Trip to Lisbon", 3)
+    );
+}
+
+#[tokio::test]
+async fn a_purge_sent_long_after_it_was_made_is_kept_for_the_window_from_when_it_was_sent() {
+    let (mac, phone) = (device().await, device().await);
+    let id = created(&phone, new_page("Old notes")).await;
+    converge(&mac, &phone).await;
+    let name = RecordName::live(Entity::Page, id.clone());
+
+    hard_delete_page_impl(&phone, &id).await.unwrap();
+    let past_retention = chrono::Utc::now().timestamp_millis()
+        - (crate::replica::RETENTION_DAYS + 5) * 24 * 60 * 60 * 1000;
+    sqlx::query("UPDATE replica_clocks SET tomb_at = ? WHERE tomb IS NOT NULL")
+        .bind(past_retention)
+        .execute(&phone)
+        .await
+        .unwrap();
+
+    let while_unsent = crate::replica::expire(&phone).await.unwrap();
+    assert!(!while_unsent.contains(&name));
+    send(&phone, &mac).await;
+    let once_sent = crate::replica::expire(&phone).await.unwrap();
+
+    assert!(!once_sent.contains(&name));
+    assert!(get_page(&mac, &id).await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn a_restore_with_a_record_still_held_fetches_everything_again() {
+    let (mac, phone) = (device().await, device().await);
+    let id = created(&mac, new_page("Trip")).await;
+    let newer = from_a_newer_pikos(&mac, &RecordName::live(Entity::Page, id)).await;
+    crate::replica::set_engine_state(&phone, b"past the held page")
+        .await
+        .unwrap();
+    apply(&phone, &[newer]).await.unwrap();
+
+    let displaced = crate::replica::before_restore(&phone)
+        .await
+        .unwrap()
+        .unwrap();
+    crate::replica::after_restore(&phone, displaced)
+        .await
+        .unwrap();
+
+    assert_eq!(crate::replica::engine_state(&phone).await.unwrap(), None);
+}

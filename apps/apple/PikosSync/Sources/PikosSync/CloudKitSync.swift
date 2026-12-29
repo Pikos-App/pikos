@@ -139,7 +139,7 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
     }
 
     private static let unreachable: Set<CKError.Code> = [
-        .networkUnavailable, .networkFailure, .serviceUnavailable, .requestRateLimited,
+        .networkUnavailable, .networkFailure, .serviceUnavailable, .requestRateLimited, .serverResponseLost,
     ]
 
     /// The account's zones, or none when iCloud can't be reached and this device has synced before:
@@ -241,7 +241,7 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
     /// Skipped while a busy iCloud's retry-after runs.
     public func fetchNow() async {
         let asked = ContinuousClock.now
-        guard await coordinator.paused == nil else { return }
+        guard let engine, await coordinator.paused == nil else { return }
 
         let isICloudBusy = fetchRetryAfter.isWaiting(at: asked)
         if isICloudBusy {
@@ -252,7 +252,7 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
         await queuePending(retryingFull: true)
         let started = ContinuousClock.now
         do {
-            try await engine?.fetchChanges()
+            try await engine.fetchChanges()
             Self.log.info(
                 "fetch started \(Self.elapsed(since: asked), privacy: .public) after asked, done \(Self.elapsed(since: started), privacy: .public) later"
             )
@@ -264,11 +264,21 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
             return
         }
 
+        await markFetched()
         await retryUnapplied()
         await upkeep()
         await fetchMissingImages()
         // A fetch can queue rows to send again, which no local write announces.
         await send(retryingFull: true)
+    }
+
+    private func markFetched() async {
+        do {
+            try await coordinator.fetchFinished()
+        } catch {
+            Self.log.error("\(SyncFailure.logLine("marking the fetch", error), privacy: .public)")
+            onStatus(SyncFailure.status(for: error))
+        }
     }
 
     /// Runs whether or not this fetch brought anything, since the failed one may have been the
@@ -317,9 +327,13 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
                 }
             case .sentDatabaseChanges(let sent):
                 // A zone that couldn't be saved means nothing in it can be sent either.
+                for zone in sent.savedZones {
+                    await coordinator.zoneSaved(zone.zoneID)
+                }
                 for failure in sent.failedZoneSaves {
                     let phase = "saving zone \(failure.zone.zoneID.zoneName)"
                     Self.log.error("\(SyncFailure.logLine(phase, failure.error), privacy: .public)")
+                    await coordinator.zoneSaveFailed(failure.zone.zoneID, error: failure.error)
                     onStatus(SyncFailure.status(for: failure.error))
                 }
                 for (id, error) in sent.failedZoneDeletes {
@@ -340,12 +354,18 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
                 }
             case .willFetchChanges:
                 received = 0
+                await coordinator.fetchStarted()
                 onStatus(.syncing())
+            case .didFetchRecordZoneChanges(let fetched):
+                if let error = fetched.error {
+                    let phase = "fetching zone \(fetched.zoneID.zoneName)"
+                    Self.log.error("\(SyncFailure.logLine(phase, error), privacy: .public)")
+                }
+                try await coordinator.zoneFetched(fetched.zoneID, error: fetched.error)
             case .willSendChanges:
                 onStatus(.syncing(received: received))
             case .didFetchChanges:
                 received = 0
-                try await coordinator.fetchFinished()
                 onStatus(await coordinator.settled)
             case .didSendChanges:
                 onStatus(await coordinator.settled)
@@ -354,7 +374,7 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
             }
         } catch {
             Self.log.error("\(SyncFailure.logLine("handling \(Self.kind(of: event))", error), privacy: .public)")
-            onStatus(SyncFailure.status(for: error))
+            onStatus(await coordinator.paused ?? SyncFailure.status(for: error))
         }
     }
 

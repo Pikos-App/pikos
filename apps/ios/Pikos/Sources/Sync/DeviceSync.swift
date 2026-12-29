@@ -277,7 +277,8 @@ final class DeviceSync {
         notSyncingBanner.update(status, line: line)
         if let summary {
             unsentGuard = UnsentGuard(
-                status: status, toSend: Int(summary.pending), isUnderWay: syncingNote.progress.isUnderWay)
+                status: status, toSend: Int(summary.pending), isUnderWay: syncingNote.progress.isUnderWay,
+                needsUpdate: summary.needsUpdate)
             counts =
                 "\(summary.pending) to send · \(summary.held) held · \(batchesApplied) batches in · fetched \(summary.lastFetchAt ?? "never")"
         }

@@ -15,12 +15,19 @@ use super::apply::shape;
 use super::manifest::{entity as entity_map, EntityMap};
 use crate::error::{AppError, AppResult};
 
+/// Whether a newer Pikos wrote the copy of an op's record that's held here. Sending this device's row
+/// would replace that copy in the store with one missing what this build can't read, so the op waits
+/// for the update that lands the held copy.
+const AWAITS_UPDATE: &str = "EXISTS (SELECT 1 FROM replica_pen WHERE reason = 'newer_format' \
+     AND name = replica_ops.entity || ':' || replica_ops.key)";
+
 /// Records waiting to send, oldest change first.
 pub async fn pending(pool: &SqlitePool, limit: i64) -> AppResult<Vec<RecordName>> {
     let rows: Vec<(String, String)> =
-        // sql-ok: apply_rank is built from entity prefixes, which are constants
+        // sql-ok: apply_rank is built from entity prefixes, and both are constants
         sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "SELECT entity, key FROM replica_ops ORDER BY clock, {}, key LIMIT ?",
+            "SELECT entity, key FROM replica_ops WHERE NOT {AWAITS_UPDATE}
+             ORDER BY clock, {}, key LIMIT ?",
             apply_rank()
         )))
             .bind(limit)
@@ -64,12 +71,15 @@ pub struct Built {
 pub async fn build(pool: &SqlitePool, names: &[RecordName]) -> AppResult<Vec<Built>> {
     let mut built = Vec::new();
     for name in names {
-        let op: Option<(String, bool)> =
-            sqlx::query_as("SELECT clock, deleted FROM replica_ops WHERE entity = ? AND key = ?")
-                .bind(name.entity.prefix())
-                .bind(&name.key)
-                .fetch_optional(pool)
-                .await?;
+        // sql-ok: AWAITS_UPDATE is a constant
+        let op: Option<(String, bool)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT clock, deleted FROM replica_ops
+             WHERE entity = ? AND key = ? AND NOT {AWAITS_UPDATE}"
+        )))
+        .bind(name.entity.prefix())
+        .bind(&name.key)
+        .fetch_optional(pool)
+        .await?;
         let Some((op_clock, deleted)) = op else {
             continue;
         };
@@ -119,7 +129,8 @@ pub async fn build(pool: &SqlitePool, names: &[RecordName]) -> AppResult<Vec<Bui
                     name: name.clone(),
                     row,
                 };
-                let mut fields = codec::encode(&record, &shape(entity));
+                let fields = codec::encode(&record, &shape(entity));
+                let mut fields = with_failed_copy(pool, name, fields).await?;
                 super::oversize::set_aside(name, op_clock, &mut fields)?;
                 built.push(Built {
                     name: name.clone(),
@@ -131,6 +142,27 @@ pub async fn build(pool: &SqlitePool, names: &[RecordName]) -> AppResult<Vec<Bui
         }
     }
     Ok(built)
+}
+
+/// `fields` merged with the copy held here because writing it failed, so the send that replaces that
+/// copy in the store carries what it changed.
+async fn with_failed_copy(
+    pool: &SqlitePool,
+    name: &RecordName,
+    fields: FieldMap,
+) -> AppResult<FieldMap> {
+    let held: Option<String> =
+        sqlx::query_scalar("SELECT record FROM replica_pen WHERE name = ? AND reason = 'failed'")
+            .bind(name.to_string())
+            .fetch_optional(pool)
+            .await?;
+    let Some(held) = held else {
+        return Ok(fields);
+    };
+
+    let whose = super::apply::shown(name.entity, &name.key);
+    let held = super::apply::map_from_json(&whose, &held)?;
+    Ok(super::apply::merge_held(name, &held, &fields).unwrap_or(fields))
 }
 
 async fn system_fields(pool: &SqlitePool, name: &RecordName) -> AppResult<Option<Vec<u8>>> {
@@ -312,11 +344,20 @@ pub async fn save_system_fields(
 
 /// The transport stored these records. Each leaves the op-log only if nothing was captured for it
 /// since it was built; an edit made while a record was in flight stays pending, and its name is
-/// returned so the transport queues it again.
+/// returned so the transport queues it again. A tombstone's retention starts over here, since the
+/// other devices can hear of the delete only from now.
 pub async fn sent(pool: &SqlitePool, records: &[(RecordName, Hlc)]) -> AppResult<Vec<RecordName>> {
     let mut still_pending = Vec::new();
     for (name, built_at) in records {
         super::oversize::sent(name, *built_at);
+        sqlx::query(
+            "UPDATE replica_clocks SET tomb_at = ? WHERE entity = ? AND key = ? AND tomb IS NOT NULL",
+        )
+        .bind(crate::fresh::now().timestamp_millis())
+        .bind(name.entity.prefix())
+        .bind(&name.key)
+        .execute(pool)
+        .await?;
         let removed =
             sqlx::query("DELETE FROM replica_ops WHERE entity = ? AND key = ? AND clock <= ?")
                 .bind(name.entity.prefix())

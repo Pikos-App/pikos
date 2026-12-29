@@ -251,11 +251,11 @@ pub async fn engine_state(pool: &SqlitePool) -> AppResult<Option<Vec<u8>>> {
 }
 
 /// Saves the transport's state. Called only after the apply that consumed the changes it records
-/// has committed: CloudKit never hands changes back once its state moves past them.
+/// has committed: CloudKit never hands changes back once its state moves past them. It isn't a sign
+/// of a fetch, since CloudKit's state changes with every edit queued, offline too.
 pub async fn set_engine_state(pool: &SqlitePool, state: &[u8]) -> AppResult<()> {
-    sqlx::query("UPDATE replica_meta SET engine_state = ?, last_fetch_at = ? WHERE id = 1")
+    sqlx::query("UPDATE replica_meta SET engine_state = ? WHERE id = 1")
         .bind(state)
-        .bind(crate::pool::now_iso())
         .execute(pool)
         .await?;
     Ok(())
@@ -299,9 +299,9 @@ pub async fn set_account_user(pool: &SqlitePool, user: &str) -> AppResult<()> {
     Ok(())
 }
 
-/// Marks a fetch that finished and applied everything it brought. The transport saves its state
-/// only when that state changes, and a fetch that found nothing may not change it, so a device
-/// online every day in a zone quiet for the retention window would otherwise read as away.
+/// Marks a fetch that reached the store and applied everything it brought, one that found nothing
+/// included. A failed one must not count: [`catch_up_after_absence`] reads this to tell how long the
+/// device was away.
 pub async fn fetch_finished(pool: &SqlitePool) -> AppResult<()> {
     sqlx::query("UPDATE replica_meta SET last_fetch_at = ? WHERE id = 1")
         .bind(crate::pool::now_iso())
@@ -348,6 +348,8 @@ pub const RETENTION_DAYS: i64 = 90;
 /// for the transport to delete from its store too; a link still pointing at one of them now points
 /// at nothing, as it will on every device. A tombstone is kept while a copy from another device is
 /// held for the same record: that copy may be the row added back, and the store's is the only other.
+/// One still waiting to send is kept too: deleting the record instead reads as a lost copy to a
+/// device that never heard of the delete, which would send the row back.
 pub async fn expire(pool: &SqlitePool) -> AppResult<Vec<pikos_replica::RecordName>> {
     let cutoff_ms = crate::fresh::now().timestamp_millis() - RETENTION_DAYS * 24 * 60 * 60 * 1000;
     let cutoff = Hlc::new(cutoff_ms.max(0) as u64, 0).to_string();
@@ -364,6 +366,9 @@ pub async fn expire(pool: &SqlitePool) -> AppResult<Vec<pikos_replica::RecordNam
                AND NOT EXISTS (SELECT 1 FROM {} AS t WHERE ({covers}) AND {} = replica_clocks.key)
                AND NOT EXISTS (SELECT 1 FROM replica_pen
                                WHERE name = replica_clocks.entity || ':' || replica_clocks.key)
+               AND NOT EXISTS (SELECT 1 FROM replica_ops
+                               WHERE replica_ops.entity = replica_clocks.entity
+                                 AND replica_ops.key = replica_clocks.key)
              RETURNING key",
             entity.table, entity.key
         )
@@ -617,6 +622,8 @@ pub struct Displaced {
     paused: bool,
     held_for: Option<String>,
     account_user: Option<String>,
+    /// None when a record was held: the restore empties the pen, and only a fetch from the start
+    /// brings that record back.
     engine_state: Option<Vec<u8>>,
     workspace_id: String,
     names: Vec<pikos_replica::RecordName>,
@@ -637,6 +644,13 @@ pub async fn before_restore(pool: &SqlitePool) -> AppResult<Option<Displaced>> {
     if !current.started {
         return Ok(None);
     }
+    let holds_records = summary(pool).await?.held > 0;
+    let engine_state = if holds_records {
+        None
+    } else {
+        engine_state(pool).await?
+    };
+
     Ok(Some(Displaced {
         device_id: current.device_id,
         hlc: current.hlc,
@@ -644,7 +658,7 @@ pub async fn before_restore(pool: &SqlitePool) -> AppResult<Option<Displaced>> {
         paused: current.paused,
         held_for: held_for(pool).await?,
         account_user: account_user(pool).await?,
-        engine_state: engine_state(pool).await?,
+        engine_state,
         workspace_id: current.workspace_id,
         names: state::synced_rows(pool)
             .await?

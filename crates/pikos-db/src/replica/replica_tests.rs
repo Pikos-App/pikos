@@ -296,7 +296,7 @@ async fn an_uncaptured_transaction_dropped_unfinished_takes_its_marker_with_it()
 }
 
 #[tokio::test]
-async fn the_transport_state_round_trips_and_marks_the_fetch() {
+async fn the_transport_state_round_trips_without_counting_as_a_fetch() {
     let pool = test_pool().await;
     start(&pool).await.unwrap();
 
@@ -313,7 +313,10 @@ async fn the_transport_state_round_trips_and_marks_the_fetch() {
             .fetch_one(&pool)
             .await
             .unwrap();
-    assert!(fetched.is_some());
+    assert_eq!(
+        fetched, None,
+        "the state is saved after every edit, online or not"
+    );
 }
 
 #[tokio::test]

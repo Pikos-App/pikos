@@ -123,7 +123,14 @@ actor FakeStore: ReplicaStore {
 
     func heldFor() async throws -> String? { held }
 
-    func hold(_ reason: String) async throws { held = reason }
+    var holdFails = false
+
+    func failHolding() { holdFails = true }
+
+    func hold(_ reason: String) async throws {
+        if holdFails { throw DeviceFull() }
+        held = reason
+    }
 
     private(set) var user: String?
 
@@ -1070,5 +1077,82 @@ final class SyncCoordinatorTests: XCTestCase {
             let again = try await coordinator.record(for: id)
             XCTAssertNotNil(again, "it goes once the network is back")
         }
+    }
+
+    func testAFetchThatStoppedPartwaySaysWhyAndDoesNotCountAsOne() async throws {
+        let store = FakeStore()
+        await store.expireLater(RecordAddress(name: "page:old", storeName: "page:old"))
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+
+        await coordinator.fetchStarted()
+        try await coordinator.zoneFetched(workspaceZone, error: CKError(.networkFailure))
+        let status = await coordinator.settled
+        try await coordinator.fetchFinished()
+        let upkeep = try await coordinator.upkeepIfDue()
+
+        XCTAssertEqual(status, .offline)
+        XCTAssertEqual(upkeep, SyncCoordinator.Upkeep())
+        let afterFailing = await store.fetchesFinished
+        XCTAssertEqual(afterFailing, 0)
+
+        await coordinator.fetchStarted()
+        try await coordinator.zoneFetched(workspaceZone, error: nil)
+        let settled = await coordinator.settled
+        XCTAssertEqual(settled, .upToDate)
+        let afterWorking = await store.fetchesFinished
+        XCTAssertEqual(afterWorking, 1)
+    }
+
+    func testAFetchWhileSignedOutDoesNotCountAsOne() async throws {
+        let store = FakeStore()
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        _ = try await coordinator.accountChanged(.signOut(previousUser: CKRecord.ID(recordName: "me")))
+
+        try await coordinator.fetchFinished()
+
+        let finished = await store.fetchesFinished
+        XCTAssertEqual(finished, 0)
+    }
+
+    func testAZoneICloudWouldNotSaveKeepsTheLineFromSayingUpToDateUntilItIsSaved() async {
+        let coordinator = SyncCoordinator(store: FakeStore(), zone: workspaceZone)
+
+        await coordinator.zoneSaveFailed(workspaceZone, error: CKError(.quotaExceeded))
+        let whileRefused = await coordinator.settled
+        await coordinator.zoneSaved(workspaceZone)
+        let onceSaved = await coordinator.settled
+
+        XCTAssertEqual(whileRefused, .storageFull)
+        XCTAssertEqual(onceSaved, .upToDate)
+    }
+
+    func testARecordWhoseAnswerWasLostIsSentAgain() async throws {
+        let store = FakeStore()
+        await store.queue(page("p1", title: "Groceries"), storeName: "page:p1")
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let ids = try await coordinator.pending()
+
+        let sendsAgain = await coordinator.failed(ids[0], code: .serverResponseLost)
+
+        XCTAssertTrue(sendsAgain)
+        let settled = await coordinator.settled
+        XCTAssertEqual(settled, .upToDate)
+        let stillPending = try await coordinator.pending()
+        XCTAssertEqual(stillPending, ids)
+    }
+
+    func testAnotherAccountSigningInStopsSyncEvenWhenThatCannotBeSaved() async throws {
+        let store = FakeStore()
+        try await store.setAccountUser("me")
+        await store.queue(page("p1", title: "Groceries"), storeName: "page:p1")
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        await store.failHolding()
+
+        _ = try? await coordinator.accountChanged(.signIn(currentUser: CKRecord.ID(recordName: "someone-else")))
+
+        let paused = await coordinator.paused
+        XCTAssertEqual(paused, .accountChanged)
+        let pending = try await coordinator.pending()
+        XCTAssertEqual(pending, [])
     }
 }
