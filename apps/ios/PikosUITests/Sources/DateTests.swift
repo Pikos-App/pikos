@@ -189,7 +189,7 @@ final class DateTests: PikosUITestCase {
         app.collectionViews.staticTexts["Sort the receipts"].firstMatch.tap()
         XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
 
-        let schedule = app.buttons["Set schedule"].firstMatch
+        let schedule = app.buttons["When: No date"].firstMatch
         XCTAssertTrue(schedule.exists(within: Self.timeout), "a page with no date can be given one")
         schedule.tap()
         app.buttons["Tomorrow"].firstMatch.tap()

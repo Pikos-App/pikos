@@ -30,6 +30,19 @@ public enum DayLabel {
         return day.formatted(.gregorianDay(in: calendar).weekday(.abbreviated).day().month(.abbreviated))
     }
 
+    /// A page's day on a chip: `relative`, or its first and last days when it covers more than one.
+    public static func chip(
+        start: String, end: String?, today: Date, calendar: Calendar = .current
+    ) -> String {
+        let firstDay = String(start.prefix(10))
+        let lastDay = String((end ?? start).prefix(10))
+        guard lastDay > firstDay else {
+            return relative(firstDay, today: self.today(calendar, now: today), calendar: calendar)
+        }
+
+        return RowDate(start: firstDay, end: lastDay, calendar: calendar).text(today: today)
+    }
+
     /// Whether `date` is the day after `today`, both `YYYY-MM-DD`.
     public static func isTomorrow(_ date: String, today: String, calendar: Calendar = .current) -> Bool {
         guard let day = self.date(from: date, in: calendar), let todayDate = self.date(from: today, in: calendar)

@@ -10,14 +10,13 @@ struct CompletionToggle: View {
     let pageTitle: String
     let status: PageStatus
     var priority: PagePriority? = nil
-    var textStyle: Font.TextStyle = .callout
     let onToggle: (Bool) -> Void
 
     var body: some View {
         Button {
             onToggle(!status.isClosed)
         } label: {
-            TaskCheckboxMark(status: status, stroke: stroke, size: 19, beside: textStyle)
+            TaskCheckboxMark(status: status, stroke: stroke, size: 19, beside: .callout)
                 .modifier(CheckboxSlot())
         }
         .buttonStyle(.plain)
@@ -26,18 +25,7 @@ struct CompletionToggle: View {
         // Ahead of the row's hold menu and drag, which made a plain button's tap wait about half a
         // second on a phone. The button stays for VoiceOver, which activates it directly.
         .highPriorityGesture(TapGesture().onEnded { onToggle(!status.isClosed) })
-        .accessibilityLabel(markLabel)
-        .accessibilityInputLabels([spokenCommand, markLabel])
-        .accessibilityValue(spokenValue)
-        .accessibilityAddTraits(status == .done ? .isSelected : [])
-    }
-
-    private var markLabel: String {
-        switch status {
-        case .open: return String(localized: "Mark as done")
-        case .done: return String(localized: "Mark as not done")
-        case .skipped: return String(localized: "Reopen")
-        }
+        .completionSpoken(pageTitle: pageTitle, status: status, value: spokenValue)
     }
 
     private var spokenValue: String {
@@ -46,18 +34,32 @@ struct CompletionToggle: View {
         return [skipped, priority.map { "\($0.name) priority" }].compactMap { $0 }.joined(separator: ", ")
     }
 
-    private var spokenCommand: String {
-        let title = pageTitle.isEmpty ? String(localized: "Untitled") : pageTitle
-
-        return status.isClosed ? String(localized: "Reopen \(title)") : String(localized: "Complete \(title)")
-    }
-
     private var stroke: Color {
         switch priority {
         case .urgent: return .priorityUrgent
         case .high: return .statusDueSoon
         default: return .borderControl
         }
+    }
+}
+
+extension View {
+    /// What VoiceOver and Voice Control call the control that completes or reopens a page.
+    func completionSpoken(pageTitle: String, status: PageStatus, value: String) -> some View {
+        let title = pageTitle.isEmpty ? String(localized: "Untitled") : pageTitle
+        let command =
+            status.isClosed ? String(localized: "Reopen \(title)") : String(localized: "Complete \(title)")
+        let mark =
+            switch status {
+            case .open: String(localized: "Mark as done")
+            case .done: String(localized: "Mark as not done")
+            case .skipped: String(localized: "Reopen")
+            }
+
+        return self.accessibilityLabel(mark)
+            .accessibilityInputLabels([command, mark])
+            .accessibilityValue(value)
+            .accessibilityAddTraits(status == .done ? .isSelected : [])
     }
 }
 
@@ -239,14 +241,11 @@ struct ScheduleLabel: View {
     private let today: Date
 
     private let date: RowDate
-    private let showsEnd: Bool
 
-    /// `showsEnd` draws the end a page on now is spoken with, where there is room for it.
-    init(iso: String, end: String?, tone: RowDateTone, today: Date, showsEnd: Bool = false) {
+    init(iso: String, end: String?, tone: RowDateTone, today: Date) {
         date = RowDate(start: iso, end: end)
         self.tone = tone
         self.today = today
-        self.showsEnd = showsEnd
     }
 
     var body: some View {
@@ -283,8 +282,6 @@ struct ScheduleLabel: View {
     }
 
     private var formatted: String {
-        guard tone == .now else { return date.text(today: today) }
-
-        return showsEnd ? date.untilEnd(today: today) : String(localized: "Now")
+        tone == .now ? String(localized: "Now") : date.text(today: today)
     }
 }

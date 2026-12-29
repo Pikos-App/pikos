@@ -79,19 +79,27 @@ final class LargeTextTests: PikosUITestCase {
         openPage("Errand")
         let more = app.buttons["More"].firstMatch
         XCTAssertTrue(more.exists(within: Self.timeout))
-        XCTAssertTrue(app.buttons["Folder: Inbox"].exists)
-        XCTAssertFalse(app.buttons["Add time"].exists, "only the folder shows at first")
+        XCTAssertTrue(app.buttons.matching(identifier: "Mark as done").allElementsBoundByIndex.contains(where: \.isHittable))
+        XCTAssertFalse(app.buttons["Folder: Inbox"].exists, "only done or open shows at first")
 
         more.tap()
 
         let screen = app.windows.firstMatch.frame
-        for label in ["When: Tomorrow", "Add time", "Repeat: Does not repeat"] {
+        for label in ["Folder: Inbox", "When: Tomorrow", "Add time", "Repeat: Does not repeat"] {
             let chip = app.buttons[label].firstMatch
             XCTAssertTrue(chip.exists(within: 5), label)
             XCTAssertGreaterThanOrEqual(chip.frame.minX, screen.minX, label)
             XCTAssertLessThanOrEqual(chip.frame.maxX, screen.maxX, label)
         }
         XCTAssertFalse(more.exists)
+        XCTAssertGreaterThanOrEqual(
+            textInput("Title").frame.minY, app.navigationBars.firstMatch.frame.maxY - 1, "the title stays clear of the bar")
+
+        app.buttons["Folder: Inbox"].firstMatch.swipeUp()
+        let tags = app.buttons["Tags: No tags"].firstMatch
+        wait(until: { tags.isHittable })
+        tags.tap()
+        XCTAssertTrue(app.navigationBars["Tags"].exists(within: 5), "and the last chip can be reached and opened")
     }
 
     // qa: IOS-213

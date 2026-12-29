@@ -630,7 +630,8 @@ struct QuickAddSheet: View {
 
     /// The label is the current answer, so the closed row reads as a summary.
     private var whenMenu: some View {
-        let detail = PageDetail.date(schedule.map(dayWords), tone: dateTone)
+        let detail = PageDetail.date(
+            schedule.map { DayLabel.chip(start: $0.start, end: $0.end, today: Date()) }, tone: dateTone)
 
         return Menu {
             WhenMenuItems(
@@ -653,15 +654,6 @@ struct QuickAddSheet: View {
 
         return .chip(
             start: schedule.start, end: schedule.end, isClosed: false, now: WallClockDay.instant(from: Date()))
-    }
-
-    private func dayWords(_ schedule: PageSchedule) -> String {
-        let coversDays = schedule.end.map { $0.prefix(10) > schedule.day } ?? false
-        guard coversDays else { return DayLabel.relative(schedule.day, today: DayLabel.today()) }
-
-        return ScheduleLabel(
-            iso: schedule.day, end: schedule.end.map { String($0.prefix(10)) }, tone: .quiet, today: Date()
-        ).spokenLabel
     }
 
     private func timeChip(_ schedule: PageSchedule) -> some View {

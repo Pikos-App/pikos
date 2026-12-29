@@ -46,7 +46,7 @@ struct EditorScreen: View {
     /// recreated on every update and so cannot hold a live reference.
     @State private var controller = EditorController()
     @State private var openBody: OpenPageBody?
-    @State private var pageWidth: CGFloat = 0
+    @State private var pageSize = CGSize.zero
     /// The words a search opened this page at, until its editor is ready for them.
     @State private var wordsToFind: String?
     /// What is marked in the page, nil with nothing to step through.
@@ -130,7 +130,7 @@ struct EditorScreen: View {
             if !isHeaderHidden {
                 EditorHeader(
                     page: page, repeatLabel: store.repeatLabel(of: facts), actions: $actions, reminders: $reminders,
-                    focus: $headerFocus)
+                    focus: $headerFocus, pageHeight: pageSize.height)
                     // Otherwise the webview squeezes it, and at large text its lines overlap.
                     .fixedSize(horizontal: false, vertical: true)
                     .disabled(isTrashed)
@@ -231,7 +231,7 @@ struct EditorScreen: View {
         }
         .background(.surfacePrimary)
         .linkPrompt(isPresented: $isEditingLink, selection: selection, controller: controller)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { pageSize = $0 }
         .animation(reduceMotion ? nil : .snappy, value: isDocumentFocused)
         .animation(reduceMotion ? nil : .snappy, value: isHeaderHidden)
         .animation(reduceMotion ? nil : .snappy, value: isTrashed)
@@ -271,7 +271,7 @@ struct EditorScreen: View {
                     Button(action: editTitle) {
                         Text(page.title.isEmpty ? "Untitled" : page.title)
                             .lineLimit(1)
-                            .frame(maxWidth: max(0, pageWidth - 2 * Self.barSideRoom))
+                            .frame(maxWidth: max(0, pageSize.width - 2 * Self.barSideRoom))
                     }
                     .font(.headline)
                     .foregroundStyle(.textPrimary)

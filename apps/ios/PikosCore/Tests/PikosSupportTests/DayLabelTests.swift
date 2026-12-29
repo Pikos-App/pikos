@@ -40,6 +40,19 @@ final class DayLabelTests: XCTestCase {
         XCTAssertTrue(label.contains("16"), "should name the day of the month, got \(label)")
     }
 
+    func testAChipNamesOneDayOrBothEndsOfASpan() throws {
+        let today = try XCTUnwrap(DayLabel.date(from: "2026-09-13", in: gregorian))
+        func chip(_ start: String, _ end: String?) -> String {
+            DayLabel.chip(start: start, end: end, today: today, calendar: gregorian)
+        }
+
+        XCTAssertEqual(chip("2026-09-13T15:00:00", "2026-09-13T16:00:00"), "Today")
+        XCTAssertEqual(chip("2026-09-14", nil), "Tomorrow")
+        XCTAssertEqual(
+            chip("2026-09-16", nil), DayLabel.relative("2026-09-16", today: "2026-09-13", calendar: gregorian))
+        XCTAssertTrue(chip("2026-09-13", "2026-09-15").contains(" – "), "a span starting today names both days")
+    }
+
     /// An `abs()` in the wrong place would make yesterday "Tomorrow".
     func testTheDayBeforeIsNotTomorrow() {
         let label = DayLabel.relative("2026-09-12", today: "2026-09-13", calendar: gregorian)

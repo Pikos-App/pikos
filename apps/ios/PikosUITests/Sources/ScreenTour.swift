@@ -311,6 +311,7 @@ final class ScreenTour: PikosUITestCase {
         let page = ["PIKOS_DEMO_OPEN": "Order FlexiSpot E7 frame"]
         relaunch(page)
         shot(section, 1, "Page")
+        unfoldByline()
         if tap(buttonStarting("Folder:"), "folder chip") {
             shot(section, 2, "Folder menu")
         }

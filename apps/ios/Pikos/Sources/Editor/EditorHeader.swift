@@ -2,7 +2,7 @@ import PikosCore
 import PikosSupport
 import SwiftUI
 
-/// The desktop's page header on a phone: title, subtitle, and the byline under them.
+/// The desktop's page header on a phone: title, subtitle, and the page's details as chips.
 ///
 /// Title and subtitle are edited in place, saved as they're typed so iCloud carries them while the
 /// field still has the keyboard, and committed when it lets go, which refreshes the list. A page a
@@ -15,6 +15,8 @@ struct EditorHeader: View {
     @Binding var actions: PageActionState
     @Binding var reminders: PageReminders
     var focus: FocusState<Field?>.Binding
+    /// The room the header shares with the document, 0 until it's measured.
+    let pageHeight: CGFloat
 
     enum Field: Hashable {
         case title
@@ -30,60 +32,31 @@ struct EditorHeader: View {
     /// `page` only catches up with a save as typed at the next refresh.
     @State private var title = SavedAsTyped("")
     @State private var subtitle = SavedAsTyped("")
-    @State private var isBylineOpen = false
+    @State private var showsEveryDetail = false
 
-    /// The tick as the box was last set here, ahead of the page being read again. The list holds
-    /// a ticked row for a beat before it re-reads, and the page waited on that re-read, so the box
-    /// took about a second to fill. Cleared when the stored status changes, so a change from sync
+    /// The tick as the status chip last set it, ahead of the page being read again. The list holds
+    /// a ticked row for a beat before it re-reads, and a chip that waited on that would take about a
+    /// second to fill. Cleared when the stored status changes, so a change from sync
     /// still shows.
     @State private var tickedTo: PageStatus?
-
-    @ScaledMetric(relativeTo: .title) private var checkboxSide: CGFloat = 26
-
-    /// Where the checkbox sits to be centred on the title's first line, at the reader's text size.
-    private var checkboxTop: CGFloat {
-        max(0, (UIFont.preferredFont(forTextStyle: .title1).lineHeight - checkboxSide) / 2)
-    }
 
     private var facts: PageFacts { PageFacts(page) }
     private var status: PageStatus { tickedTo ?? facts.pageStatus }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            // The list's checkbox, beside the title as it is beside a row's.
-            // Top-aligned with the box centred on the first line, not on a shared baseline: an empty
-            // field has no baseline of its own, so "Untitled" fell below the box.
-            HStack(alignment: .top, spacing: 10) {
-                CompletionToggle(
-                    pageTitle: title.typed, status: status, priority: PagePriority(stored: page.priority), textStyle: .title
-                ) { done in
-                    // A repeating page advances instead of finishing, so it waits for the write.
-                    if !facts.isRecurring { tickedTo = done ? .done : .open }
-                    Task {
-                        if facts.isRecurring {
-                            await OccurrenceActions.toggleDone(facts, asking: $actions, in: store)
-                        } else {
-                            await store.setStatus(pageId: page.id, done: done)
-                        }
-                        tickedTo = await store.page(id: page.id)?.pageStatus
-                    }
-                }
-                .frame(width: checkboxSide, height: checkboxSide)
-                .padding(.top, checkboxTop)
-                .padding(.leading, -4)
-                TextField(
-                    "Untitled", text: $title.typed.returnSubmits { focus.wrappedValue = .subtitle },
-                    prompt: .placeholder("Untitled"), axis: .vertical
-                )
-                .font(.pkDisplay)
-                .tracking(-0.4)
-                .foregroundStyle(status.isClosed ? Color.textTertiary : Color.textPrimary)
-                .lineLimit(1...4)
-                .focused(focus, equals: .title)
-                .submitLabel(.next)
-                .disabled(page.scheduleLocked)
-                .accessibilityLabel("Title")
-            }
+            TextField(
+                "Untitled", text: $title.typed.returnSubmits { focus.wrappedValue = .subtitle },
+                prompt: .placeholder("Untitled"), axis: .vertical
+            )
+            .font(.pkDisplay)
+            .tracking(-0.4)
+            .foregroundStyle(status.isClosed ? Color.textTertiary : Color.textPrimary)
+            .lineLimit(1...4)
+            .focused(focus, equals: .title)
+            .submitLabel(.next)
+            .disabled(page.scheduleLocked)
+            .accessibilityLabel("Title")
 
             TextField(
                 "Add a subtitle", text: $subtitle.typed.returnSubmits { focus.wrappedValue = nil },
@@ -96,13 +69,16 @@ struct EditorHeader: View {
             .submitLabel(.done)
             .accessibilityLabel("Subtitle")
 
-            byline
-                .padding(.top, 6)
+            details
+                .padding(.top, 8)
         }
         .padding(.horizontal, 20)
         .padding(.top, 4)
-        .padding(.bottom, 10)
+        .padding(.bottom, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(.borderSecondary).frame(height: 1)
+        }
         .background(.surfacePrimary)
         .onAppear {
             title = SavedAsTyped(page.title)
@@ -143,205 +119,173 @@ struct EditorHeader: View {
         }
     }
 
-    // MARK: - Byline
+    // MARK: - Details
 
-    /// Wraps rather than scrolls: a byline cut off at the edge hid its priority and every tag. At
-    /// accessibility sizes it folds to its first chip and More, or it fills the screen before the
-    /// document starts.
+    /// Past this the chips scroll: all of them at the largest text would push the title under the bar
+    /// and the last chip off the screen.
+    private static let chipsShareAtLargeText = 0.45
+
     @ViewBuilder
-    private var byline: some View {
-        let folds = typeSize.isAccessibilitySize && !isBylineOpen
-        FlowLayout(spacing: 12, lineSpacing: 6) {
-            folderChip
+    private var details: some View {
+        if typeSize.isAccessibilitySize {
+            ViewThatFits(in: .vertical) {
+                chips
+                ScrollView { chips.frame(maxWidth: .infinity, alignment: .leading) }
+            }
+            .frame(maxHeight: pageHeight > 0 ? pageHeight * Self.chipsShareAtLargeText : .infinity)
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            chips
+        }
+    }
+
+    /// Wraps rather than scrolls sideways, since chips cut off at the edge hide the priority and every
+    /// tag. At accessibility sizes it folds to its first chip and More, or it fills the screen before
+    /// the document starts.
+    private var chips: some View {
+        let folds = typeSize.isAccessibilitySize && !showsEveryDetail
+
+        return FlowLayout(spacing: DetailChip.gap, lineSpacing: DetailChip.gap) {
+            statusChip
             if folds {
-                Button {
-                    isBylineOpen = true
-                } label: {
-                    Text("More").touchTargetLabel()
-                }
-                .touchTargetControl()
-                .foregroundStyle(.textAction)
+                moreButton
             } else {
+                folderChip
+                whenChip
                 if let start = page.scheduledStart {
-                    // The page on now changes as times pass.
-                    TimelineView(.everyMinute) { context in dateChip(start, now: context.date) }
-                    timeChip(start)
-                    repeatChip
                     ReminderChip(
                         pageId: page.id, isAllDay: CalendarGeometry.isAllDay(start), reminders: $reminders)
-                } else {
-                    scheduleChip
                 }
-                if let priority = PagePriority(stored: page.priority) {
-                    priorityChip(priority)
-                }
+                repeatChip
+                priorityChip
                 tagsChip
             }
         }
-        .font(.pkUISm)
-        .foregroundStyle(.textTertiary)
-        .frame(minHeight: 28)
+    }
+
+    private var moreButton: some View {
+        Button {
+            showsEveryDetail = true
+        } label: {
+            Text("More")
+                .font(.pkChip)
+                .foregroundStyle(.textAction)
+                .padding(.vertical, 9)
+                .padding(.leading, 6)
+                .touchTargetLabel()
+        }
+        .touchTargetControl()
+        .buttonStyle(.plain)
+    }
+
+    private var statusChip: some View {
+        let detail = PageDetail.status(status)
+
+        return Button(action: toggleDone) {
+            DetailChip(detail).touchLabel
+        }
+        .buttonStyle(.plain)
+        .detailControl(detail)
+        .completionSpoken(pageTitle: title.typed, status: status, value: detail.spokenLabel)
     }
 
     @ViewBuilder
     private var folderChip: some View {
-        let folder = page.folderId.flatMap { id in store.folders.first { $0.id == id } }
-        let label = HStack(spacing: 5) {
-            if let folder, folder.isExternalCalendar {
-                Image(systemName: "calendar.badge.clock")
-            } else if let folder {
-                FolderDot(Color(hex: folder.color) ?? .textDisabled, size: 7, beside: .caption)
-            } else {
-                Image(systemName: "tray")
-            }
-            Text(folder?.name ?? String(localized: "Inbox")).lineLimit(1)
-        }
-        .touchTargetLabel()
         if page.scheduleLocked {
-            label.touchTargetControl()
+            lockedChip(folderDetail)
         } else {
-            Button {
-                actions.sheet = .folder(facts)
-            } label: {
-                label
-            }
-            .touchTargetControl()
-            .buttonStyle(.plain)
-            .accessibilityLabel("Folder: \(folder?.name ?? String(localized: "Inbox"))")
+            chip(folderDetail) { actions.sheet = .folder(facts) }
         }
     }
 
-    /// Only the day, since the time has a chip of its own, or a page on now by when it ends.
-    private func dateChip(_ start: String, now: Date) -> some View {
+    private var folderDetail: PageDetail {
+        let folder = page.folderId.flatMap { id in store.folders.first { $0.id == id } }
+        guard let folder else { return .inbox }
+
+        return folder.isExternalCalendar
+            ? .calendar(name: folder.name) : .folder(name: folder.name, color: Color(hex: folder.color))
+    }
+
+    @ViewBuilder
+    private var whenChip: some View {
+        if let start = page.scheduledStart {
+            // The page on now changes as times pass.
+            TimelineView(.everyMinute) { context in dateAndTime(start, now: context.date) }
+        } else if !page.scheduleLocked {
+            chip(.date(nil)) { actions.sheet = .schedule(facts) }
+        }
+    }
+
+    @ViewBuilder
+    private func dateAndTime(_ start: String, now: Date) -> some View {
         let end = page.scheduledEnd
         let tone = RowDateTone.chip(
             start: start, end: end, isClosed: status.isClosed, now: WallClockDay.instant(from: now))
         let isOnNow = tone == .now
-        let date = ScheduleLabel(
-            iso: String(start.prefix(10)), end: isOnNow ? end : end.map { String($0.prefix(10)) }, tone: tone,
-            today: route.today, showsEnd: true)
+        let time = ClockTime.chip(start: start, end: end)
+        let day =
+            isOnNow
+            ? RowDate(start: start, end: end).untilEnd(today: route.today)
+            : DayLabel.chip(start: start, end: end, today: route.today)
 
-        return Button {
-            if page.scheduleLocked { return }
-            actions.sheet = .schedule(facts)
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "calendar")
-                date
+        if page.scheduleLocked {
+            let dayAndTime = [day, time].compactMap { $0 }.joined(separator: ", ")
+            lockedChip(.date(isOnNow ? day : dayAndTime, tone: tone))
+        } else {
+            DateAndTimeChip(isSet: true) {
+                chip(.date(day, tone: tone)) { actions.sheet = .schedule(facts) }
+            } time: {
+                chip(.time(time, tone: tone)) { actions.sheet = .time(facts) }
             }
-            .touchTargetLabel()
-        }
-        .touchTargetControl()
-        .buttonStyle(.plain)
-        .accessibilityLabel("When: \(date.spokenLabel)")
-    }
-
-    @ViewBuilder
-    private func timeChip(_ start: String) -> some View {
-        let time = ClockTime.chip(start: start, end: page.scheduledEnd)
-        let label = HStack(spacing: 5) {
-            Image(systemName: "clock")
-            Text(time ?? String(localized: "Add time")).lineLimit(1)
-        }
-        .touchTargetLabel()
-
-        if !page.scheduleLocked {
-            Button {
-                actions.sheet = .time(facts)
-            } label: {
-                label
-            }
-            .touchTargetControl()
-            .buttonStyle(.plain)
-            .accessibilityLabel(time.map { String(localized: "Time: \($0)") } ?? String(localized: "Add time"))
-        } else if time != nil {
-            label.touchTargetControl()
         }
     }
 
     @ViewBuilder
     private var repeatChip: some View {
-        let label = HStack(spacing: 5) {
-            Image(systemName: "repeat")
-            if let repeatLabel {
-                Text(page.scheduleLocked ? repeatLabel.full : repeatLabel.short).lineLimit(2)
-            }
-        }
-        .touchTargetLabel()
-        let spokenLabel = String(localized: "Repeat: \(repeatLabel?.full ?? String(localized: "Does not repeat"))")
-
         if !page.scheduleLocked {
-            Button {
-                actions.sheet = .repeatRule(facts)
-            } label: {
-                label
-            }
-            .touchTargetControl()
-            .buttonStyle(.plain)
-            .accessibilityLabel(spokenLabel)
-        } else if repeatLabel != nil {
-            label
-                .touchTargetControl()
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(spokenLabel)
+            chip(.repeats(repeatLabel)) { actions.sheet = .repeatRule(facts) }
+        } else if let repeatLabel {
+            lockedChip(.repeats(RepeatLabel(short: repeatLabel.full, full: repeatLabel.full)))
         }
     }
 
-    private var scheduleChip: some View {
-        Button {
-            actions.sheet = .schedule(facts)
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "calendar")
-                Text("Schedule")
-            }
-            .touchTargetLabel()
-        }
-        .touchTargetControl()
-        .buttonStyle(.plain)
-        .accessibilityLabel("Set schedule")
-    }
+    private var priorityChip: some View {
+        let priority = PagePriority(stored: page.priority)
+        let detail = PageDetail.priority(priority)
 
-    private func priorityChip(_ priority: PagePriority) -> some View {
-        Menu {
+        return Menu {
             Picker(
                 "Priority",
                 selection: Binding(
-                    get: { priority.stored },
+                    get: { priority?.stored ?? 0 },
                     set: { setPriority(PagePriority(stored: $0)?.value) })
             ) {
                 PriorityChoices()
             }
             .pickerStyle(.inline)
         } label: {
-            HStack(spacing: 4) {
-                Text(priority.mark).fontWeight(.heavy)
-                Text(priority.name)
-            }
-            .foregroundStyle(priority.textColor)
-            .touchTargetLabel()
+            DetailChip(detail).touchLabel
         }
-        .touchTargetControl()
-        .accessibilityLabel("Priority: \(priority.name)")
+        .detailControl(detail)
     }
 
     private var tagsChip: some View {
-        Button {
-            actions.sheet = .tags(facts)
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "tag")
+        chip(.tags(page.tags)) { actions.sheet = .tags(facts) }
+    }
 
-                if !page.tags.isEmpty {
-                    Text(page.tags.map { "#\($0)" }.joined(separator: " "))
-                        .foregroundStyle(.textTertiary)
-                }
-            }
-            .touchTargetLabel()
+    private func chip(_ detail: PageDetail, onTap: @escaping () -> Void) -> some View {
+        Button(action: onTap) {
+            DetailChip(detail).touchLabel
         }
-        .touchTargetControl()
         .buttonStyle(.plain)
-        .accessibilityLabel(page.tags.isEmpty ? String(localized: "Add tags") : String(localized: "Tags: \(page.tags.joined(separator: ", "))"))
+        .detailControl(detail)
+    }
+
+    /// A detail the page's calendar owns, which reads and doesn't open.
+    private func lockedChip(_ detail: PageDetail) -> some View {
+        DetailChip(detail)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(detail.spokenLabel)
     }
 
     // MARK: - Writes
@@ -396,6 +340,21 @@ struct EditorHeader: View {
             Task { await store.setSubtitle(pageId: page.id, to: trimmed) }
         } else if trimmed != (page.subtitle ?? "") {
             Task { await store.refresh() }
+        }
+    }
+
+    private func toggleDone() {
+        let done = !status.isClosed
+        // A repeating page advances instead of finishing, so it waits for the write.
+        if !facts.isRecurring { tickedTo = done ? .done : .open }
+
+        Task {
+            if facts.isRecurring {
+                await OccurrenceActions.toggleDone(facts, asking: $actions, in: store)
+            } else {
+                await store.setStatus(pageId: page.id, done: done)
+            }
+            tickedTo = await store.page(id: page.id)?.pageStatus
         }
     }
 

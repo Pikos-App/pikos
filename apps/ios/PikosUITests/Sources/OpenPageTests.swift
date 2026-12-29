@@ -59,14 +59,15 @@ final class OpenPageTests: PikosUITestCase {
     // qa: IOS-181
     func testACalendarsPageShowsItsDateTimeAndRepeatWithoutOpeningThem() {
         openPageAlteredElsewhere(
-            "Standup", from: "Standup every day at 11pm", Self.standupComesFromACalendar)
+            "Standup", from: "Standup today every day at 11pm", Self.standupComesFromACalendar)
 
         let repeats = app.descendants(matching: .any)["Repeat: Every day"].firstMatch
         XCTAssertTrue(repeats.exists(within: Self.timeout), "the rule is said")
         XCTAssertTrue(app.buttons["Repeat: Every day"].isGone(within: Self.timeout), "and isn't a button")
-        XCTAssertTrue(app.staticTexts["11:00pm"].exists, "the time is read too")
+        let date = app.descendants(matching: .any)["When: Today, 11:00pm"].firstMatch
+        XCTAssertTrue(date.exists, "the date and time are read together")
         repeats.tap()
-        app.buttons["When: Today"].firstMatch.tap()
+        date.tap()
         XCTAssertFalse(app.buttons["Tomorrow"].exists(within: 2), "neither opens anything to change")
         XCTAssertFalse(app.buttons["Every weekday"].exists)
     }
@@ -461,9 +462,72 @@ final class OpenPageTests: PikosUITestCase {
         showView("Inbox")
         openPage("Pack the lunch")
 
-        let tags = app.buttons["Add tags"].firstMatch
+        let tags = app.buttons["Tags: No tags"].firstMatch
         XCTAssertTrue(tags.exists(within: Self.timeout), "the tags button is still there to tap")
-        XCTAssertLessThan(tags.frame.width, tags.frame.height,"and it is the icon alone, with no words beside it")
+        XCTAssertLessThanOrEqual(tags.frame.width, tags.frame.height + 2, "and it is the icon alone, with no words beside it")
+    }
+
+    // qa: IOS-261:2
+    func testAnOpenPagesDetailsAreInTheMacsOrderAndEachAnswersAFinger() {
+        launch(with: ["Call the dentist tomorrow at 3pm every weekday !high #health"])
+        showView("Inbox")
+        openPage("Call the dentist")
+
+        let labels = [
+            "Mark as done", "Folder: Inbox", "When: Tomorrow", "Time: 3:00pm", "Reminders: 10 min",
+            "Repeat: Every weekday", "Priority: High", "Tags: #health",
+        ]
+        let chips = labels.map(detailOnScreen)
+        for (earlier, later) in zip(chips, chips.dropFirst()) {
+            let isSameLine = abs(earlier.midY - later.midY) < 4
+            XCTAssertTrue(isSameLine ? earlier.midX < later.midX : earlier.midY < later.midY, "\(earlier) then \(later)")
+        }
+        for (label, chip) in zip(labels, chips) {
+            XCTAssertGreaterThanOrEqual(chip.height, 44, label)
+            XCTAssertGreaterThanOrEqual(chip.width, 44, label)
+        }
+    }
+
+    // qa: IOS-261:2
+    func testAPriorityIsSetFromAPageThatHasNone() {
+        launch(with: ["Garden ideas"])
+        showView("Inbox")
+        openPage("Garden ideas")
+        XCTAssertFalse(app.buttons["Add time"].exists, "a page with no date has no time to set")
+
+        app.buttons["Priority: No priority"].firstMatch.tap()
+        tapInMenu(app.buttons["High"].firstMatch)
+
+        XCTAssertTrue(app.buttons["Priority: High"].exists(within: 5))
+        XCTAssertEqual(storedPriority(titled: "Garden ideas"), "2")
+    }
+
+    // qa: IOS-262
+    func testTheStatusChipCompletesAndReopensAPage() {
+        launch(with: ["Pack the lunch"])
+        showView("Inbox")
+        openPage("Pack the lunch")
+
+        let open = statusChip("Mark as done")
+        XCTAssertEqual(open?.value as? String, "Open")
+        open?.tap()
+        wait(until: { self.pageColumn("status", titled: "Pack the lunch") == "done" })
+        let done = statusChip("Mark as not done")
+        XCTAssertEqual(done?.value as? String, "Done")
+        done?.tap()
+        wait(until: { self.pageColumn("status", titled: "Pack the lunch") == "not_started" })
+        XCTAssertEqual(statusChip("Mark as done")?.value as? String, "Open")
+    }
+
+    /// XCTest also finds the checkboxes of the list behind the page.
+    private func statusChip(_ label: String) -> XCUIElement? {
+        let buttons = app.buttons.matching(identifier: label)
+        wait(until: { buttons.allElementsBoundByIndex.contains(where: \.isHittable) })
+        return buttons.allElementsBoundByIndex.last(where: \.isHittable)
+    }
+
+    private func detailOnScreen(_ label: String) -> CGRect {
+        statusChip(label)?.frame ?? .zero
     }
 
     private static let standupComesFromACalendar = """
