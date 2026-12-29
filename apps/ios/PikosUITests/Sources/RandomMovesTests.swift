@@ -222,7 +222,7 @@ final class RandomMovesTests: PikosUITestCase {
         return found + orphans()
     }
 
-    private func problems(of page: ExpectedPages.Page, _ stored: [StoredPage]) -> [String] {
+    private func problems(of page: ExpectedPages.ExpectedPage, _ stored: [StoredPage]) -> [String] {
         guard let only = stored.first, stored.count == 1 else {
             return ["“\(page.title)” is in the workspace \(stored.count) times"]
         }
@@ -237,7 +237,7 @@ final class RandomMovesTests: PikosUITestCase {
     }
 
     /// A repeating page is one page on its next open date, and one finished page for each date ticked.
-    private func problems(ofRepeating page: ExpectedPages.Page, _ stored: [StoredPage]) -> [String] {
+    private func problems(ofRepeating page: ExpectedPages.ExpectedPage, _ stored: [StoredPage]) -> [String] {
         let series = stored.filter { $0.rule != nil }
         guard let next = series.first, series.count == 1 else {
             return [series.isEmpty ? "“\(page.title)” no longer repeats" : "“\(page.title)” repeats \(series.count) times over"]
@@ -265,14 +265,14 @@ final class RandomMovesTests: PikosUITestCase {
         return found
     }
 
-    private func placeProblems(of page: ExpectedPages.Page, _ stored: StoredPage) -> [String] {
+    private func placeProblems(of page: ExpectedPages.ExpectedPage, _ stored: StoredPage) -> [String] {
         let belongsInTrash = page.place == .trash
         if stored.isInTrash == belongsInTrash { return [] }
 
         return ["“\(page.title)” is \(belongsInTrash ? "not " : "")in the trash"]
     }
 
-    private func lostWords(_ words: [String], in stored: StoredPage, of page: ExpectedPages.Page) -> [String] {
+    private func lostWords(_ words: [String], in stored: StoredPage, of page: ExpectedPages.ExpectedPage) -> [String] {
         let lost = words.filter { !stored.body.contains($0) }
         return lost.isEmpty ? [] : ["“\(page.title)” lost its words: \(lost.joined(separator: ", "))"]
     }

@@ -27,7 +27,7 @@ enum RandomMove: Equatable, CustomStringConvertible {
 
 /// What the pages a run has added should be after its moves so far.
 struct ExpectedPages {
-    struct Page {
+    struct ExpectedPage {
         enum Place { case open, done, trash }
 
         let title: String
@@ -38,15 +38,15 @@ struct ExpectedPages {
         var finishedDates: [[String]] = []
     }
 
-    private(set) var pages: [Page] = []
+    private(set) var pages: [ExpectedPage] = []
 
-    var open: [Page] { pages.filter { $0.place == .open } }
-    var inTrash: [Page] { pages.filter { $0.place == .trash } }
+    var open: [ExpectedPage] { pages.filter { $0.place == .open } }
+    var inTrash: [ExpectedPage] { pages.filter { $0.place == .trash } }
 
     mutating func apply(_ move: RandomMove) {
         switch move {
         case .add(let title, let repeatsDaily):
-            pages.append(Page(title: title, repeatsDaily: repeatsDaily))
+            pages.append(ExpectedPage(title: title, repeatsDaily: repeatsDaily))
         case .type(let word, let title):
             change(title) { $0.words.append(word) }
         case .tick(let title):
@@ -62,7 +62,7 @@ struct ExpectedPages {
         }
     }
 
-    private mutating func change(_ title: String, _ change: (inout Page) -> Void) {
+    private mutating func change(_ title: String, _ change: (inout ExpectedPage) -> Void) {
         guard let index = pages.firstIndex(where: { $0.title == title }) else {
             preconditionFailure("a move names a page the run never added: \(title)")
         }
