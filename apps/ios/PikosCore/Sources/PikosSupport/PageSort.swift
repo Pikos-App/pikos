@@ -1,11 +1,9 @@
 import Foundation
+import PikosCore
 
 /// How a folder's list is ordered, and the ordering itself: the desktop's four modes (`SortMode` in
 /// `@pikos/core`), with the same rules. Here rather than in the app so they test on the host; the
 /// two that go wrong quietly are the unscheduled sinking and the all-day placement.
-///
-/// Generic over the page, because the summary type is generated and lives in a package this one
-/// cannot see.
 public enum PageSort {
     public enum Mode: String, CaseIterable, Sendable {
         case manual, date, title, priority
@@ -16,6 +14,21 @@ public enum PageSort {
             case .date: return "Date"
             case .title: return "Title"
             case .priority: return "Priority"
+            }
+        }
+
+        /// The order of a list nobody has sorted: a calendar's folder reads by date, as on the desktop.
+        public static func unsorted(isCalendarFolder: Bool) -> Mode {
+            isCalendarFolder ? .date : .manual
+        }
+
+        /// This order as the workspace's own list read takes it.
+        public var listSort: ListSort {
+            switch self {
+            case .manual: return .manual
+            case .date: return .date
+            case .title: return .title
+            case .priority: return .priority
             }
         }
     }

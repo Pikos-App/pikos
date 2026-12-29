@@ -590,8 +590,8 @@ detached because its event was deleted upstream isn't one. There is no per-calen
 and the off-confirm is what stops the switch reading as one.
 ⁵⁰ An external folder's page list defaults to date order (`useActiveSortMode`). A calendar
 mirror is chronology, not a hand-arranged list. A stored per-view sort choice always wins, and
-native folders keep manual. iOS keeps the same per-view choice in the App Group's defaults and
-orders with the same four rules, ported to `PikosSupport.PageSort` and tested on the host.
+native folders keep manual. iOS keeps the same per-view choice in the App Group's defaults, and its
+lists and widgets read the order from the same Rust query the desktop uses (`list_view`).
 ⁵¹ With calendars from more than one account, the sidebar groups them under per-account
 headings (`useCalendarAccountGroups`); a single account renders headingless, and the heading
 disappears again when a disconnect leaves one. Same-named calendars on different accounts stay

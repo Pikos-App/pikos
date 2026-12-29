@@ -2548,14 +2548,3 @@ public final class WorkspaceStore {
         page.contentSchemaVersion <= contentSchemaVersion
     }
 }
-
-extension PageSort.Mode {
-    var listSort: ListSort {
-        switch self {
-        case .manual: return .manual
-        case .date: return .date
-        case .title: return .title
-        case .priority: return .priority
-        }
-    }
-}

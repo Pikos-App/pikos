@@ -669,6 +669,11 @@ public protocol ReadOnlyWorkspaceProtocol: AnyObject, Sendable {
     func listToday() async throws  -> [PageSummary]
     
     /**
+     * The app's own read of the Inbox or a folder, see [`Workspace::list_window`].
+     */
+    func listWindow(scope: ListScope, sort: ListSort, after: String?, limit: UInt32) async throws  -> PageWindow
+    
+    /**
      * The app's search, for Siri finding a page by name.
      */
     func search(query: String, includeCompleted: Bool, limit: UInt32) async throws  -> SearchResults
@@ -849,6 +854,25 @@ open func listToday()async throws  -> [PageSummary]  {
             completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
             freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
             liftFunc: FfiConverterSequenceTypePageSummary.lift,
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * The app's own read of the Inbox or a folder, see [`Workspace::list_window`].
+     */
+open func listWindow(scope: ListScope, sort: ListSort, after: String?, limit: UInt32)async throws  -> PageWindow  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_readonlyworkspace_list_window(
+                        self.uniffiCloneHandle(),FfiConverterTypeListScope_lower(scope),FfiConverterTypeListSort_lower(sort),FfiConverterOptionString.lower(after),FfiConverterUInt32.lower(limit)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePageWindow_lift,
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -12745,6 +12769,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_readonlyworkspace_list_today() != 33378) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_readonlyworkspace_list_window() != 22902) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_readonlyworkspace_search() != 35518) {

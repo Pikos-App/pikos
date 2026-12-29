@@ -283,6 +283,11 @@ uint64_t uniffi_pikos_ffi_fn_method_readonlyworkspace_list_pages(uint64_t ptr, R
 uint64_t uniffi_pikos_ffi_fn_method_readonlyworkspace_list_today(uint64_t ptr
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_READONLYWORKSPACE_LIST_WINDOW
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_READONLYWORKSPACE_LIST_WINDOW
+uint64_t uniffi_pikos_ffi_fn_method_readonlyworkspace_list_window(uint64_t ptr, RustBuffer scope, RustBuffer sort, RustBuffer after, uint32_t limit
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_READONLYWORKSPACE_SEARCH
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_READONLYWORKSPACE_SEARCH
 uint64_t uniffi_pikos_ffi_fn_method_readonlyworkspace_search(uint64_t ptr, RustBuffer query, int8_t include_completed, uint32_t limit
@@ -1452,6 +1457,12 @@ uint16_t uniffi_pikos_ffi_checksum_method_readonlyworkspace_list_pages(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_READONLYWORKSPACE_LIST_TODAY
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_READONLYWORKSPACE_LIST_TODAY
 uint16_t uniffi_pikos_ffi_checksum_method_readonlyworkspace_list_today(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_READONLYWORKSPACE_LIST_WINDOW
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_READONLYWORKSPACE_LIST_WINDOW
+uint16_t uniffi_pikos_ffi_checksum_method_readonlyworkspace_list_window(void
     
 );
 #endif

@@ -1346,21 +1346,7 @@ impl Workspace {
         after: Option<String>,
         limit: u32,
     ) -> Result<PageWindow, WorkspaceError> {
-        let key = pikos_db::views::ViewKey {
-            scope: match scope {
-                ListScope::Inbox => pikos_db::views::ViewScope::Inbox,
-                ListScope::Folder { id } => pikos_db::views::ViewScope::Folder(id),
-            },
-            sort: match sort {
-                ListSort::Manual => pikos_db::views::ViewSort::Manual,
-                ListSort::Date => pikos_db::views::ViewSort::Date,
-                ListSort::Title => pikos_db::views::ViewSort::Title,
-                ListSort::Priority => pikos_db::views::ViewSort::Priority,
-            },
-            zone: pikos_db::device_zone().name().to_string(),
-            dates: None,
-        };
-        let window = window_of(&self.pool, &key, after, limit).await?;
+        let window = list_window_of(&self.pool, scope, sort, after, limit).await?;
         Ok(self.reads.noted(window, |w| w.pages.len()))
     }
 
@@ -3565,6 +3551,31 @@ fn rule_in_words(rrule: &str) -> String {
 /// broad to run. The desktop palette holds the same floor.
 const MIN_FTS_QUERY_CHARS: usize = 2;
 
+async fn list_window_of(
+    pool: &sqlx::SqlitePool,
+    scope: ListScope,
+    sort: ListSort,
+    after: Option<String>,
+    limit: u32,
+) -> Result<PageWindow, WorkspaceError> {
+    let key = pikos_db::views::ViewKey {
+        scope: match scope {
+            ListScope::Inbox => pikos_db::views::ViewScope::Inbox,
+            ListScope::Folder { id } => pikos_db::views::ViewScope::Folder(id),
+        },
+        sort: match sort {
+            ListSort::Manual => pikos_db::views::ViewSort::Manual,
+            ListSort::Date => pikos_db::views::ViewSort::Date,
+            ListSort::Title => pikos_db::views::ViewSort::Title,
+            ListSort::Priority => pikos_db::views::ViewSort::Priority,
+        },
+        zone: pikos_db::device_zone().name().to_string(),
+        dates: None,
+    };
+
+    window_of(pool, &key, after, limit).await
+}
+
 async fn window_of(
     pool: &sqlx::SqlitePool,
     key: &pikos_db::views::ViewKey,
@@ -3689,6 +3700,17 @@ impl ReadOnlyWorkspace {
     pub async fn list_pages(&self, query: PageQuery) -> Result<Vec<PageSummary>, WorkspaceError> {
         let pages = pikos_db::list_pages_impl(&self.pool, Some(query.into())).await?;
         Ok(pages.into_iter().map(Into::into).collect())
+    }
+
+    /// The app's own read of the Inbox or a folder, see [`Workspace::list_window`].
+    pub async fn list_window(
+        &self,
+        scope: ListScope,
+        sort: ListSort,
+        after: Option<String>,
+        limit: u32,
+    ) -> Result<PageWindow, WorkspaceError> {
+        list_window_of(&self.pool, scope, sort, after, limit).await
     }
 
     pub async fn list_today(&self) -> Result<Vec<PageSummary>, WorkspaceError> {

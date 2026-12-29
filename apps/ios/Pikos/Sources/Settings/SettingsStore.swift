@@ -75,7 +75,7 @@ public final class SettingsStore {
         sortVersion += 1
     }
 
-    private var sortVersion = 0
+    public private(set) var sortVersion = 0
 
     public static func leadLabel(_ minutes: Int64) -> String {
         switch minutes {

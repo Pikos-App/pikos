@@ -230,6 +230,9 @@ public struct Preferences: @unchecked Sendable {
         set { store.set(Int(newValue), forKey: Key.defaultReminderMinutes) }
     }
 
+    /// The Inbox's id in `listSort`; a folder's is its own.
+    public static let inboxViewID = "inbox"
+
     /// How one view's list is ordered, or `fallback` when nobody has chosen.
     ///
     /// Per view, like the desktop. The fallback is the caller's to decide, because whether the view

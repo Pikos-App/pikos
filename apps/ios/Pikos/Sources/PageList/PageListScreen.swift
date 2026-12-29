@@ -551,15 +551,13 @@ struct PageListScreen: View {
         switch store.scope {
         case .today: return "today"
         case .upcoming: return "upcoming"
-        case .inbox: return "inbox"
+        case .inbox: return Preferences.inboxViewID
         case .folder(let id, _): return id
         }
     }
 
-    /// Manual by default and chronological for a calendar's folder, as the desktop picks.
     private var sortMode: PageSort.Mode {
-        let fallback: PageSort.Mode = isCalendarFolder ? .date : .manual
-        return settings.listSort(for: sortViewId, fallback: fallback)
+        settings.listSort(for: sortViewId, fallback: .unsorted(isCalendarFolder: isCalendarFolder))
     }
 
     private var sortBinding: Binding<PageSort.Mode> {

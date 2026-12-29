@@ -23,7 +23,10 @@ public enum WidgetList: Equatable, Sendable {
 
     /// The open pages the widget draws, in its order. Upcoming is the next seven days in time
     /// order; its bounds are inclusive strings, so the upper one is the day after the last day wanted.
-    public func openPages(in workspace: ReadOnlyWorkspace) async throws -> [PageSummary] {
+    /// The Inbox and a folder come in the order picked for them in the app.
+    public func openPages(
+        in workspace: ReadOnlyWorkspace, preferences: Preferences = .shared
+    ) async throws -> [PageSummary] {
         switch self {
         case .today:
             return try await workspace.listToday().sorted(by: Self.inTimeOrder)
@@ -33,9 +36,12 @@ public enum WidgetList: Equatable, Sendable {
                 openOnly: true)
             return try await workspace.listPages(query: query).sorted(by: Self.inTimeOrder)
         case .inbox:
-            return try await workspace.listPages(query: PageQuery(folder: .inbox, openOnly: true))
+            let sort = preferences.listSort(for: Preferences.inboxViewID)
+            return try await Self.wholeList(.inbox, sort: sort, in: workspace)
         case .folder(let id):
-            return try await workspace.listPages(query: PageQuery(folder: .folder(id: id), openOnly: true))
+            let isCalendarFolder = try await workspace.listFolders().contains { $0.id == id && $0.isExternalCalendar }
+            let sort = preferences.listSort(for: id, fallback: .unsorted(isCalendarFolder: isCalendarFolder))
+            return try await Self.wholeList(.folder(id: id), sort: sort, in: workspace)
         }
     }
 
@@ -53,6 +59,12 @@ public enum WidgetList: Equatable, Sendable {
         }
 
         return String(localized: "Can’t read your pages")
+    }
+
+    private static func wholeList(
+        _ scope: ListScope, sort: PageSort.Mode, in workspace: ReadOnlyWorkspace
+    ) async throws -> [PageSummary] {
+        try await workspace.listWindow(scope: scope, sort: sort.listSort, after: nil, limit: .max).pages
     }
 
     /// Both reads come back in stored order, not the app's time order, so the widget sorts them.

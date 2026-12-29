@@ -461,6 +461,8 @@ struct RootView: View {
                 await reminders.sync()
                 WidgetCenter.shared.reloadAllTimelines()
             }
+            // A list's order is a preference, not a write, so `dataVersion` doesn't move with it.
+            .onChange(of: settings.sortVersion) { _, _ in WidgetCenter.shared.reloadAllTimelines() }
             // The home screen's search index follows the same signal, more slowly: nobody is searching
             // Spotlight for a page they typed three seconds ago, and a burst of writes catches up once.
             .task(id: store.dataVersion) {
