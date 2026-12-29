@@ -17,6 +17,8 @@ struct MonthGrid: View {
     let entries: [CalendarEntry]
     let folderColors: [String: Color]
     let calendar: Calendar
+    /// Where the weeks are drawn, in the calendar layer's space.
+    let onPlaced: (CGRect) -> Void
     let onOpenDay: (String) -> Void
 
     private static let barLimit = 3
@@ -51,6 +53,7 @@ struct MonthGrid: View {
                             }
                         }
                     }
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: PinchedLayer.space) } action: { onPlaced($0) }
                 }
                 .scrollDisabled(rowHeight * CGFloat(weeks.count) <= geometry.size.height + 1)
             }

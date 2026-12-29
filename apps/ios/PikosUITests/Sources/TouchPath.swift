@@ -21,18 +21,51 @@ struct TouchPath {
 
     /// `whileDown` runs once the touch has started, for something only on screen while the finger is.
     func perform(whileDown: () -> Void = {}, file: StaticString = #filePath, line: UInt = #line) {
-        guard let first = stops.first,
-            let pathClass = NSClassFromString("XCPointerEventPath") as? NSObject.Type,
+        Self.perform([self], whileDown: whileDown, file: file, line: line)
+    }
+
+    /// Several fingers at once, all down from the start.
+    static func perform(
+        _ fingers: [TouchPath], whileDown: () -> Void = {}, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        guard let pathClass = NSClassFromString("XCPointerEventPath") as? NSObject.Type,
             let recordClass = NSClassFromString("XCSynthesizedEventRecord") as? NSObject.Type
         else {
             XCTFail("XCTest no longer has its event synthesizer", file: file, line: line)
             return
         }
 
+        typealias InitRecord = @convention(c) (AnyObject, Selector, NSString, Int) -> AnyObject
+        let initRecord = NSSelectorFromString("initWithName:interfaceOrientation:")
+        let record = unsafeBitCast(recordClass.instanceMethod(for: initRecord), to: InitRecord.self)(
+            allocate(recordClass), initRecord, "touch path" as NSString, UIInterfaceOrientation.portrait.rawValue)
+        var length: TimeInterval = 0
+        for finger in fingers {
+            guard let (path, end) = finger.eventPath(of: pathClass) else { continue }
+            _ = record.perform(NSSelectorFromString("addPointerEventPath:"), with: path)
+            length = max(length, end)
+        }
+
+        guard let synthesizer = XCUIDevice.shared.value(forKey: "eventSynthesizer") as? NSObject else {
+            XCTFail("XCTest no longer has its event synthesizer", file: file, line: line)
+            return
+        }
+        let done = XCTestExpectation(description: "the touch path played")
+        let completion: @convention(block) (Bool, NSError?) -> Void = { _, _ in done.fulfill() }
+        _ = synthesizer.perform(
+            NSSelectorFromString("synthesizeEvent:completion:"), with: record,
+            with: unsafeBitCast(completion, to: AnyObject.self))
+        whileDown()
+        XCTWaiter().wait(for: [done], timeout: length + 10)
+    }
+
+    /// The finger's path as the synthesizer takes it, and when it lifts.
+    private func eventPath(of pathClass: NSObject.Type) -> (AnyObject, TimeInterval)? {
+        guard let first = stops.first else { return nil }
+
         typealias InitTouch = @convention(c) (AnyObject, Selector, CGPoint, Double) -> AnyObject
         typealias MoveTouch = @convention(c) (AnyObject, Selector, CGPoint, Double) -> Void
         typealias LiftTouch = @convention(c) (AnyObject, Selector, Double) -> Void
-        typealias InitRecord = @convention(c) (AnyObject, Selector, NSString, Int) -> AnyObject
 
         let initTouch = NSSelectorFromString("initForTouchAtPoint:offset:")
         let path = unsafeBitCast(pathClass.instanceMethod(for: initTouch), to: InitTouch.self)(
@@ -51,25 +84,24 @@ struct TouchPath {
         let liftTouch = NSSelectorFromString("liftUpAtOffset:")
         unsafeBitCast(pathClass.instanceMethod(for: liftTouch), to: LiftTouch.self)(path, liftTouch, offset + 0.05)
 
-        let initRecord = NSSelectorFromString("initWithName:interfaceOrientation:")
-        let record = unsafeBitCast(recordClass.instanceMethod(for: initRecord), to: InitRecord.self)(
-            Self.allocate(recordClass), initRecord, "touch path" as NSString, UIInterfaceOrientation.portrait.rawValue)
-        _ = record.perform(NSSelectorFromString("addPointerEventPath:"), with: path)
-
-        guard let synthesizer = XCUIDevice.shared.value(forKey: "eventSynthesizer") as? NSObject else {
-            XCTFail("XCTest no longer has its event synthesizer", file: file, line: line)
-            return
-        }
-        let done = XCTestExpectation(description: "the touch path played")
-        let completion: @convention(block) (Bool, NSError?) -> Void = { _, _ in done.fulfill() }
-        _ = synthesizer.perform(
-            NSSelectorFromString("synthesizeEvent:completion:"), with: record,
-            with: unsafeBitCast(completion, to: AnyObject.self))
-        whileDown()
-        XCTWaiter().wait(for: [done], timeout: offset + 10)
+        return (path, offset + 0.05)
     }
 
     private static func allocate(_ type: NSObject.Type) -> AnyObject {
         (type as AnyObject).perform(NSSelectorFromString("alloc")).takeUnretainedValue()
+    }
+}
+
+/// Two fingers one above the other, moved to each distance `apart` in turn around a point that stays put.
+@MainActor
+struct TwoFingers {
+    let center: CGPoint
+    let apart: [CGFloat]
+
+    func perform(file: StaticString = #filePath, line: UInt = #line) {
+        let fingers = [-0.5, 0.5].map { side in
+            TouchPath(stops: apart.map { .init(point: CGPoint(x: center.x, y: center.y + side * $0), hold: 0.05) })
+        }
+        TouchPath.perform(fingers, file: file, line: line)
     }
 }

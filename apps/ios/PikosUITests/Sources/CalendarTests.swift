@@ -406,6 +406,99 @@ final class CalendarTests: PikosUITestCase {
         XCTAssertEqual(title.label, days, "the calendar stays on the days it had")
     }
 
+    // qa: IOS-286
+    func testPinchingGoesFromADayToThreeDaysToTheMonthAndBackAroundTheDayUnderTheFingers() {
+        launch(with: ["Dentist today at 1pm for 1h"], animated: true)
+        app.buttons["Calendar"].firstMatch.tap()
+        bringIntoView(calendarBlock("Dentist"))
+        let before = calendarBlock("Dentist").settledFrame()
+
+        pinchCalendar(at: CGPoint(x: before.midX, y: before.minY - 20), closing: true)
+        wait { self.calendarTitle.label == "Visible days, \(self.titled(-1, to: 1))" }
+        let block = calendarBlock("Dentist").settledFrame()
+        XCTAssertLessThan(block.width, before.width / 2, "one column of three")
+        XCTAssertTrue((block.minX...block.maxX).contains(before.midX), "today is still under the fingers")
+        XCTAssertEqual(block.minY, before.minY, accuracy: 4, "and so is the hour")
+
+        pinchCalendar(at: CGPoint(x: block.midX, y: block.minY - 20), closing: true)
+        let month = "Visible days, " + Date().formatted(.dateTime.month(.wide))
+        wait { self.calendarTitle.label == month }
+        let todayCell = app.buttons.matching(NSPredicate(format: "label CONTAINS ', today'")).firstMatch
+        XCTAssertTrue(todayCell.isSelected, "the month opens with the pinched day marked")
+        calendarTitle.tap()
+        XCTAssertTrue(app.buttons["Month"].firstMatch.isSelected, "the picker shows the new span")
+        calendarTitle.tap()
+
+        let cell = todayCell.settledFrame()
+        pinchCalendar(at: CGPoint(x: cell.midX, y: cell.midY), closing: false)
+        XCTAssertTrue(calendarBlock("Dentist").exists(within: 5), "three days again, with today in them")
+        let column = calendarBlock("Dentist").settledFrame()
+        XCTAssertTrue((column.minX - 4...column.maxX + 4).contains(max(cell.midX, 60)), "under the fingers")
+
+        pinchCalendar(at: CGPoint(x: column.midX, y: column.minY - 20), closing: false)
+        let today = app.otherElements["Week"].buttons
+            .matching(NSPredicate(format: "label CONTAINS ', today'")).firstMatch
+        XCTAssertTrue(today.exists(within: 5), "and back to one day")
+        XCTAssertTrue(today.isSelected, "which is today")
+    }
+
+    // qa: IOS-287
+    func testAPinchThatTurnsBackOrHasNowhereToGoLeavesTheCalendarScrollingAndPaging() {
+        launch(with: ["Dentist today at 1pm for 1h"], animated: true)
+        app.buttons["Calendar"].firstMatch.tap()
+        bringIntoView(calendarBlock("Dentist"))
+        let day = calendarTitle.label
+        let block = calendarBlock("Dentist").settledFrame()
+        let beside = CGPoint(x: block.midX, y: block.minY - 20)
+
+        TwoFingers(center: beside, apart: [260, 180, 250]).perform()
+        XCTAssertEqual(calendarBlock("Dentist").settledFrame().width, block.width, accuracy: 1, "still one day")
+        pinchCalendar(at: beside, closing: false)
+        XCTAssertEqual(calendarBlock("Dentist").settledFrame().width, block.width, accuracy: 1, "nothing is nearer")
+        XCTAssertEqual(calendarTitle.label, day, "and no finger turned the page")
+        XCTAssertFalse(textInput("What needs doing?").exists, "nor drew a block")
+
+        app.scrollViews.firstMatch.swipeUp(velocity: .slow)
+        XCTAssertLessThan(calendarBlock("Dentist").settledFrame().minY, block.minY - 20, "the hours scroll")
+        app.scrollViews.firstMatch.swipeLeft()
+        wait { self.calendarTitle.label != day }
+    }
+
+    // qa: IOS-288
+    func testABlockIsCarriedAndOpenedAfterAPinch() {
+        launch(with: ["Dentist today at 1pm for 1h"], animated: true)
+        app.buttons["Calendar"].firstMatch.tap()
+        bringIntoView(calendarBlock("Dentist"))
+        let day = calendarBlock("Dentist").settledFrame()
+        pinchCalendar(at: CGPoint(x: day.midX, y: day.minY - 20), closing: true)
+        wait { self.calendarBlock("Dentist").frame.width < day.width / 2 }
+
+        let block = calendarBlock("Dentist")
+        carry(block, by: CGVector(dx: block.settledFrame().width + 8, dy: 0))
+        wait { self.scheduledStart(titled: "Dentist") == "\(self.storedDay(1))T13:00:00" }
+
+        calendarBlock("Dentist").tap()
+        XCTAssertTrue(app.webViews.firstMatch.exists(within: Self.timeout))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(calendarBlock("Dentist").waitForHittable(), "and it comes back to the three days")
+    }
+
+    private var calendarTitle: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch
+    }
+
+    /// The calendar's title over several days, counted from today.
+    private func titled(_ first: Int, to last: Int) -> String {
+        let day = { Calendar.current.date(byAdding: .day, value: $0, to: Date())! }
+        let sameMonth = Calendar.current.isDate(day(first), equalTo: day(last), toGranularity: .month)
+        let end = day(last).formatted(sameMonth ? .dateTime.day() : .dateTime.month(.abbreviated).day())
+        return "\(day(first).formatted(.dateTime.month(.abbreviated).day())) – \(end)"
+    }
+
+    private func pinchCalendar(at point: CGPoint, closing: Bool) {
+        TwoFingers(center: point, apart: closing ? [240, 80] : [60, 200]).perform()
+    }
+
     private func openTomorrow(with page: String) {
         launch(with: [page], animated: true)
         app.buttons["Calendar"].firstMatch.tap()

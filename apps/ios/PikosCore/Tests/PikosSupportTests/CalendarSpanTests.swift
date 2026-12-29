@@ -27,4 +27,28 @@ final class CalendarSpanTests: XCTestCase {
         XCTAssertEqual(CalendarSpan.day.step(today, by: 1), day(7))
         XCTAssertEqual(CalendarSpan.day.step(today, by: -1), day(-7))
     }
+
+    func testAPinchGoesOneStepAndStopsAtEitherEndOfTheSpansOffered() {
+        let phone: [CalendarSpan] = [.day, .threeDays, .month]
+        XCTAssertEqual(CalendarSpan.month.pinched(in: phone, toFewerDays: true), .threeDays)
+        XCTAssertEqual(CalendarSpan.threeDays.pinched(in: phone, toFewerDays: true), .day)
+        XCTAssertNil(CalendarSpan.day.pinched(in: phone, toFewerDays: true))
+
+        XCTAssertEqual(CalendarSpan.day.pinched(in: phone, toFewerDays: false), .threeDays)
+        XCTAssertEqual(CalendarSpan.threeDays.pinched(in: phone, toFewerDays: false), .month)
+        XCTAssertNil(CalendarSpan.month.pinched(in: phone, toFewerDays: false))
+        XCTAssertEqual(CalendarSpan.threeDays.pinched(in: CalendarSpan.allCases, toFewerDays: false), .week)
+    }
+
+    func testThreeDaysOpenWithThePinchedDayInTheColumnUnderTheFingers() {
+        let expected = [0.0: 0, 0.32: 0, 0.5: -1, 0.7: -2, 1.0: -2]
+        for (fraction, offset) in expected {
+            XCTAssertEqual(
+                CalendarSpan.threeDays.anchor(placing: today, at: fraction, calendar: .current), day(offset),
+                "\(fraction) across")
+        }
+
+        XCTAssertEqual(CalendarSpan.day.anchor(placing: today, at: 0.9, calendar: .current), today)
+        XCTAssertEqual(CalendarSpan.month.anchor(placing: today, at: 0.9, calendar: .current), today)
+    }
 }

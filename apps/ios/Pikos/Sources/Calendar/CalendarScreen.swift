@@ -30,6 +30,14 @@ struct CalendarScreen: View {
     /// A dropped block is already where the finger left it, so it doesn't travel there again.
     @State private var hasJustDropped = false
 
+    @State private var pinch: CalendarPinch?
+    @State private var zoom = PinchZoom()
+    /// Goes back to false when iOS takes a pinch away, which ends no gesture.
+    @GestureState private var isPinching = false
+    /// The layer the calendar is on. A pinch brings in the next, which then stays: building the grid again
+    /// in its place would show.
+    @State private var layerID = 0
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
@@ -56,18 +64,52 @@ struct CalendarScreen: View {
     private var calendar: Calendar { settings.calendar }
 
     private var days: [Date] { effectiveSpan.days(anchoredOn: anchor, calendar: calendar) }
-    private var dayStrings: [String] { days.map(WallClockDay.string(from:)) }
+    private var dayStrings: [String] { dayStrings(of: shown) }
+
+    private var shown: AnchoredSpan { AnchoredSpan(span: effectiveSpan, anchor: anchor) }
+
+    private func dayStrings(of shown: AnchoredSpan) -> [String] {
+        shown.span.days(anchoredOn: shown.anchor, calendar: calendar).map(WallClockDay.string(from:))
+    }
+
+    private struct Layer: Identifiable {
+        let id: Int
+        let shown: AnchoredSpan
+    }
+
+    /// What is drawn: the calendar, and the span a pinch is coming from or going to. Going anywhere else
+    /// mid-pinch leaves the pinch behind.
+    private var layers: [Layer] {
+        guard let pinch, shown == (pinch.hasLanded ? pinch.to : pinch.from) else {
+            return [Layer(id: layerID, shown: shown)]
+        }
+
+        let first = pinch.hasLanded ? layerID - 1 : layerID
+        return [Layer(id: first, shown: pinch.from), Layer(id: first + 1, shown: pinch.to)]
+    }
+
+    /// The first and last day drawn, across both spans while a pinch is between them.
+    private var drawnRange: [String] {
+        let drawn = layers.flatMap { dayStrings(of: $0.shown) }
+        return [drawn.min() ?? "", drawn.max() ?? ""]
+    }
 
     /// The week the strip shows, in day view. Empty in other spans, where the header does the job.
     private var stripDayStrings: [String] {
-        guard effectiveSpan == .day else { return [] }
-        return CalendarSpan.week.days(anchoredOn: anchor, calendar: calendar).map(
-            WallClockDay.string(from:))
+        layers.first { $0.shown.span == .day }.map { stripDayStrings(around: $0.shown.anchor) } ?? []
+    }
+
+    private func stripDayStrings(around anchor: Date) -> [String] {
+        CalendarSpan.week.days(anchoredOn: anchor, calendar: calendar).map(WallClockDay.string(from:))
     }
 
     private var reloadKey: String {
-        dayStrings.joined(separator: ",") + "|" + (stripDayStrings.first ?? "")
-            + "#\(store.dataVersion)"
+        drawnRange.joined(separator: ",") + "|" + (stripDayStrings.first ?? "") + "#\(store.dataVersion)"
+    }
+
+    /// Held still through a pinch, whose own animation this would replace.
+    private var turnKey: String? {
+        pinch.map { dayStrings(of: $0.from).first } ?? dayStrings.first
     }
 
     var body: some View {
@@ -81,7 +123,7 @@ struct CalendarScreen: View {
         // The grid's gutter, columns and hour rows are fixed geometry: past this size the hour labels
         // broke a letter to a line and the week strip's dates became ellipses.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .animation(reduceMotion ? .easeInOut(duration: 0.15) : .pkQuick, value: dayStrings.first)
+        .animation(reduceMotion ? .easeInOut(duration: 0.15) : .pkQuick, value: turnKey)
         // The swipe below is a gesture VoiceOver does not pass through; these put the same two
         // moves on the rotor.
         .accessibilityAction(named: "Next \(stepName)") { step(by: 1) }
@@ -103,7 +145,7 @@ struct CalendarScreen: View {
                 .onEnded { value in
                     let dx = value.translation.width
                     let dy = value.translation.height
-                    guard !isJumping, abs(dx) > 60, abs(dx) > abs(dy) * 1.5 else { return }
+                    guard !isJumping, !zoom.hasJustPinched, abs(dx) > 60, abs(dx) > abs(dy) * 1.5 else { return }
                     step(by: dx < 0 ? 1 : -1)
                 },
             including: isHoldingBlock ? .subviews : .all
@@ -142,7 +184,7 @@ struct CalendarScreen: View {
         // editor, since the calendar's data is not `store.pages`.
         .task(id: reloadKey) {
             now = WallClockDay.instant(from: Date())
-            let range = dayStrings
+            let range = drawnRange
             let loaded = await store.calendarRange(from: range.first ?? "", to: range.last ?? "")
             show(loaded, for: range)
             hasLoaded = true
@@ -200,12 +242,30 @@ struct CalendarScreen: View {
         .transition(.opacity)
     }
 
-    @ViewBuilder
     private var calendarBody: some View {
-        VStack(spacing: 0) {
-            if effectiveSpan == .day, !stripDayStrings.isEmpty {
+        ZStack {
+            ForEach(layers) { layer in
+                calendarLayer(layer)
+                    .modifier(PinchedLayer(pinch: pinch, shown: layer.shown, zoom: zoom))
+                    .accessibilityHidden(layer.id != layerID)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .scrollDisabled(pinch != nil)
+        .clipShape(CalendarBounds())
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { zoom.size = $0 }
+        .simultaneousGesture(pinchGesture)
+        .onChange(of: isPinching) { _, isPinching in
+            if !isPinching, let pinch, !pinch.isSettling { goBack(from: pinch) }
+        }
+    }
+
+    private func calendarLayer(_ layer: Layer) -> some View {
+        let dayStrings = dayStrings(of: layer.shown)
+        return VStack(spacing: 0) {
+            if layer.shown.span == .day {
                 WeekStrip(
-                    days: stripDayStrings,
+                    days: stripDayStrings(around: layer.shown.anchor),
                     selected: dayStrings.first ?? "",
                     today: WallClockDay.string(from: Date()),
                     bars: weekBars
@@ -217,17 +277,18 @@ struct CalendarScreen: View {
             }
             if !hasLoaded {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if effectiveSpan == .month {
+            } else if layer.shown.span == .month {
                 MonthGrid(
                     days: dayStrings,
-                    month: String(WallClockDay.string(from: anchor).prefix(7)),
-                    selected: route.calendarDay,
+                    month: String(WallClockDay.string(from: layer.shown.anchor).prefix(7)),
+                    selected: WallClockDay.string(from: layer.shown.anchor),
                     today: WallClockDay.string(from: Date()),
                     entries: entries,
                     folderColors: folderColors,
-                    calendar: calendar
+                    calendar: calendar,
+                    onPlaced: { zoom.weeks = $0 }
                 ) { day in
-                    guard let chosen = DayLabel.date(from: day, in: calendar) else { return }
+                    guard !zoom.hasJustPinched, let chosen = DayLabel.date(from: day, in: calendar) else { return }
                     steppedForward = chosen > anchor
                     anchor = chosen
                     span = .day
@@ -249,7 +310,9 @@ struct CalendarScreen: View {
                     onOpen: openPage,
                     onCreate: { day, minute, minutes in create(on: day, at: minute, minutes: minutes) },
                     onDrop: { page, day, minute in drop(page, on: day, at: minute) },
-                    onDropAllDay: { page, day in dropAllDay(page, on: day) }
+                    onDropAllDay: { page, day in dropAllDay(page, on: day) },
+                    midnight: pinch.flatMap { layer.shown == $0.to ? $0.midnight : nil },
+                    onMidnightMoved: { zoom.midnights[layer.id] = $0 }
                 )
                 .contentMargins(.bottom, ShellBar.clearance, for: .scrollContent)
                 // A new identity per range lets the grid slide rather than redraw in place. A
@@ -259,6 +322,102 @@ struct CalendarScreen: View {
                     reduceMotion ? .opacity : .push(from: steppedForward ? .trailing : .leading))
             }
         }
+    }
+
+    // MARK: - Pinching between spans
+
+    private var pinchGesture: some Gesture {
+        MagnifyGesture()
+            .updating($isPinching) { _, isPinching, _ in isPinching = true }
+            .onChanged(follow)
+            .onEnded { value in
+                follow(value)
+                letGo(value)
+            }
+    }
+
+    private func follow(_ value: MagnifyGesture.Value) {
+        let travel = CalendarPinch.travel(value.magnification)
+        guard !isHoldingBlock, !isJumping, abs(travel) > CalendarPinch.slack else { return }
+
+        zoom.lastMoved = Date()
+        if reduceMotion { return }
+
+        if pinch?.isSettling == true { clearPinch() }
+        if pinch == nil {
+            guard let started = pinchStarting(value) else { return }
+            zoom.progress = 0
+            pinch = started
+            FeedbackRecord.note("zoom", in: .moved)
+        }
+        if let pinch { zoom.progress = pinch.progress(at: value.magnification) }
+    }
+
+    private func pinchStarting(_ value: MagnifyGesture.Value) -> CalendarPinch? {
+        let toFewerDays = value.magnification > 1
+        let finger = value.startLocation
+        guard
+            let next = effectiveSpan.pinched(in: CalendarSpan.offered(in: layout), toFewerDays: toFewerDays),
+            let day = zoom.day(at: finger, in: effectiveSpan, days: dayStrings),
+            let date = DayLabel.date(from: day, in: calendar)
+        else { return nil }
+
+        let to = AnchoredSpan(
+            span: next, anchor: next.anchor(placing: date, at: zoom.fractionAcross(finger), calendar: calendar))
+        return CalendarPinch(
+            from: shown, to: to, toDays: dayStrings(of: to), toFewerDays: toFewerDays, day: day, finger: finger,
+            midnight: effectiveSpan == .month ? nil : zoom.midnights[layerID])
+    }
+
+    private func letGo(_ value: MagnifyGesture.Value) {
+        if reduceMotion {
+            guard zoom.hasJustPinched, let plain = pinchStarting(value),
+                CalendarPinch.lands(value, toFewerDays: plain.toFewerDays)
+            else { return }
+
+            show(plain.to)
+            return
+        }
+        guard let pinch, !pinch.isSettling else { return }
+
+        if CalendarPinch.lands(value, toFewerDays: pinch.toFewerDays) {
+            land(pinch)
+        } else {
+            goBack(from: pinch)
+        }
+    }
+
+    /// The calendar moves as the fingers lift, not when the zoom has settled, so nothing waits on it.
+    private func land(_ pinch: CalendarPinch) {
+        self.pinch?.hasLanded = true
+        layerID += 1
+        show(pinch.to)
+        settle(pinch, at: 1)
+    }
+
+    private func goBack(from pinch: CalendarPinch) {
+        settle(pinch, at: 0)
+    }
+
+    private func settle(_ pinch: CalendarPinch, at progress: Double) {
+        self.pinch?.isSettling = true
+        withAnimation(.pkQuick) {
+            zoom.progress = progress
+        } completion: {
+            if self.pinch?.id == pinch.id { clearPinch() }
+        }
+    }
+
+    private func clearPinch() {
+        withTransaction(\.disablesAnimations, true) { pinch = nil }
+        zoom.midnights = zoom.midnights.filter { $0.key == layerID }
+    }
+
+    private func show(_ next: AnchoredSpan) {
+        steppedForward = next.anchor > anchor
+        anchor = next.anchor
+        span = next.span
+        cameFromMonth = false
     }
 
     // MARK: - Navigation between ranges
@@ -328,6 +487,8 @@ struct CalendarScreen: View {
 
     /// A long press on empty grid: quick add, already set to that slot.
     private func create(on day: String, at minute: Int, minutes: Int?) {
+        guard !zoom.hasJustPinched else { return }
+
         let iso = CalendarGeometry.wallClock(day: day, minute: minute)
         guard let date = StorageTimestamp.wallClock(iso) else { return }
         route.presentQuickAdd(at: date, minutes: minutes, from: store)

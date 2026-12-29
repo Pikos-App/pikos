@@ -18,6 +18,15 @@ public enum CalendarSpan: String, CaseIterable, Identifiable, Hashable, Sendable
         }
     }
 
+    /// The day columns side by side, a month's being its weekdays.
+    public var columns: Int {
+        switch self {
+        case .day: return 1
+        case .threeDays: return 3
+        case .week, .month: return 7
+        }
+    }
+
     /// The days to show. A week starts on the user's first weekday; shorter spans start on the
     /// anchor, so three days from Thursday means Thursday onwards. A month is padded to whole weeks.
     public func days(anchoredOn anchor: Date, calendar: Calendar = .current) -> [Date] {
@@ -74,5 +83,23 @@ public enum CalendarSpan: String, CaseIterable, Identifiable, Hashable, Sendable
             case .month: (.month, 1)
             }
         return calendar.date(byAdding: component, value: spans * size, to: anchor) ?? anchor
+    }
+
+    /// Where a pinch goes from here: one step to fewer days as the fingers spread, one to more as they
+    /// close. Nil past either end of `offered`, which runs from the fewest days to the most.
+    public func pinched(in offered: [CalendarSpan], toFewerDays: Bool) -> CalendarSpan? {
+        guard let index = offered.firstIndex(of: self) else { return nil }
+
+        let next = index + (toFewerDays ? -1 : 1)
+        return offered.indices.contains(next) ? offered[next] : nil
+    }
+
+    /// The anchor that puts `day` under a finger resting `fraction` of the way across the day columns.
+    /// Only three days can start on any day; the others show `day` wherever they already have it.
+    public func anchor(placing day: Date, at fraction: Double, calendar: Calendar) -> Date {
+        guard self == .threeDays else { return day }
+
+        let column = min(max(0, Int(fraction * 3)), 2)
+        return calendar.date(byAdding: .day, value: -column, to: day) ?? day
     }
 }

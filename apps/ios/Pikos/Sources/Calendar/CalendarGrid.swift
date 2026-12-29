@@ -14,7 +14,7 @@ struct CalendarGrid: View {
     let hourHeightBase: CGFloat
     let folderColors: [String: Color]
     @Binding var actions: PageActionState
-    /// A block is lifted, so the finger is carrying it and not turning to another day.
+    /// A block is lifted or being drawn, so the finger is busy with it and not turning to another day.
     @Binding var isHoldingBlock: Bool
     let onOpen: (String, PageSource) -> Void
     /// A press on empty grid, let go: the day, the minute it starts, and how long it was dragged
@@ -22,6 +22,10 @@ struct CalendarGrid: View {
     let onCreate: (String, Int, Int?) -> Void
     let onDrop: (PageFacts, String, Int) -> Void
     let onDropAllDay: (PageFacts, String) -> Void
+    /// Where to draw midnight, in the calendar layer's space, while a pinch brings this grid in over
+    /// another: the hours stay where they were.
+    var midnight: CGFloat?
+    let onMidnightMoved: (CGFloat) -> Void
 
     @State private var stretch: Stretch?
     @State private var allDayExpanded = false
@@ -34,6 +38,8 @@ struct CalendarGrid: View {
     @State private var edgeScroll: CGFloat?
     /// The hours' whole height, its top above the screen once they are scrolled.
     @State private var dayFrame: CGRect = .zero
+    /// The top of the hours' scroll view, in the calendar layer's space.
+    @State private var hoursTop: CGFloat = 0
 
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -87,11 +93,12 @@ struct CalendarGrid: View {
                     }
                 }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: Self.space) } action: { hoursFrame = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: PinchedLayer.space).minY } action: { hoursTop = $0 }
                 .modifier(RemembersTopHour(metrics: metrics, topInset: Self.timedTopInset))
                 .modifier(
                     OpensAtHour(
                         marked: route.markedBlock?.hour, remembered: route.calendarTopHour, opening: openingHour,
-                        edgeScroll: edgeScroll, proxy: proxy,
+                        scrolledTo: edgeScroll ?? offsetForMidnight, proxy: proxy,
                         offset: { hour in
                             max(0, metrics.y(atMinute: Double(hour * 60)) - Self.hourLabelClearance)
                                 + Self.timedTopInset
@@ -106,6 +113,7 @@ struct CalendarGrid: View {
             if (old == nil) != (new == nil) { isHoldingBlock = new != nil }
             if new != nil || old?.hasMoved == true { aim() }
         }
+        .onChange(of: stretch != nil) { _, isDrawing in isHoldingBlock = isDrawing }
         .onDisappear { isHoldingBlock = false }
         .task(id: carry?.hasMoved == true) { await scrollAtEdges() }
     }
@@ -416,6 +424,7 @@ struct CalendarGrid: View {
             }
             .frame(height: metrics.dayHeight)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: Self.space) } action: { dayFrame = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: PinchedLayer.space).minY } action: { onMidnightMoved($0) }
         }
     }
 
@@ -811,7 +820,7 @@ struct CalendarGrid: View {
     private static let edgeTravel: CGFloat = 20
     /// Points a frame at the very edge: about ten hours a second at the standard density.
     private static let fastestScroll: CGFloat = 10
-    private static let gutterWidth: CGFloat = 52
+    static let gutterWidth: CGFloat = 52
     private static let barFadeLead: CGFloat = 16
     private static let hourLabelClearance: CGFloat = 12
     private static let timedTopInset: CGFloat = 8
@@ -820,6 +829,10 @@ struct CalendarGrid: View {
     private static let minimumTextWidth: CGFloat = 44
     /// Where the grid opens when today is not on screen, rather than at an empty midnight.
     private static let defaultOpeningHour = 7
+
+    private var offsetForMidnight: CGFloat? {
+        midnight.map { max(0, hoursTop + Self.timedTopInset - $0) }
+    }
 
     /// With today on screen, the hour before now, so the first thing seen is the line.
     private var openingHour: Int {
@@ -957,8 +970,8 @@ struct OpensAtHour: ViewModifier {
     var marked: Int? = nil
     let remembered: Int?
     let opening: Int
-    /// Follows a carried block at the edge of the hours. Only iOS 18 lifts one.
-    var edgeScroll: CGFloat? = nil
+    /// An exact place, for a block carried to the edge of the hours or a pinch. Only iOS 18 can.
+    var scrolledTo: CGFloat? = nil
     let proxy: ScrollViewProxy
     let offset: (Int) -> CGFloat
 
@@ -968,7 +981,7 @@ struct OpensAtHour: ViewModifier {
         if #available(iOS 18, *) {
             content.modifier(
                 PositionsAtHour(
-                    beforeMarked: beforeMarked, remembered: remembered, opening: opening, edgeScroll: edgeScroll,
+                    beforeMarked: beforeMarked, remembered: remembered, opening: opening, scrolledTo: scrolledTo,
                     offset: offset))
         } else {
             content
@@ -990,7 +1003,7 @@ private struct PositionsAtHour: ViewModifier {
     let beforeMarked: Int?
     let remembered: Int?
     let opening: Int
-    let edgeScroll: CGFloat?
+    let scrolledTo: CGFloat?
     let offset: (Int) -> CGFloat
     @State private var position = ScrollPosition()
 
@@ -1001,7 +1014,7 @@ private struct PositionsAtHour: ViewModifier {
             .onChange(of: beforeMarked) { _, hour in
                 if let hour { position.scrollTo(y: offset(hour)) }
             }
-            .onChange(of: edgeScroll) { _, y in
+            .onChange(of: scrolledTo) { _, y in
                 if let y { position.scrollTo(y: y) }
             }
             .onChange(of: remembered == nil) { _, cleared in
