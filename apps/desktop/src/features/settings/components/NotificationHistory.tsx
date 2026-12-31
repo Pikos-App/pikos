@@ -47,7 +47,7 @@ export function NotificationHistory({
   if (entries.length === 0) {
     return (
       <EmptyState icon={Bell} message="Nothing yet">
-        <p>Reminders you receive, and any quiet hours silences, show up here for 30 days.</p>
+        <p>Reminders you receive show up here for 30 days.</p>
       </EmptyState>
     );
   }

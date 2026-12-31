@@ -3,10 +3,20 @@ import { MockStorageAdapter } from "@pikos/core/testing";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { setPlatform } from "@/shared/platform";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
 import { NotificationSettings } from "./NotificationSettings";
+
+const os = vi.hoisted(() => ({ isMac: true }));
+
+vi.mock("@/shared/constants/platform", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/constants/platform")>()),
+  get IS_MACOS() {
+    return os.isMac;
+  },
+}));
 
 const listNotificationHistory = vi.spyOn(MockStorageAdapter.prototype, "listNotificationHistory");
 
@@ -14,6 +24,8 @@ afterEach(() => {
   cleanup();
   listNotificationHistory.mockReset();
   setPlatform(null);
+  localStorage.clear();
+  os.isMac = true;
 });
 
 describe("NotificationSettings history", () => {
@@ -110,5 +122,43 @@ describe("NotificationSettings daily summary", () => {
 
     await waitFor(() => expect(screen.queryByText("Send at")).not.toBeInTheDocument());
     expect(screen.queryByRole("button", { name: /^Daily summary time:/ })).toBeNull();
+  });
+});
+
+describe("NotificationSettings quiet hours", () => {
+  async function openReminders() {
+    listNotificationHistory.mockResolvedValue([]);
+    renderWithProviders(<NotificationSettings />);
+    await screen.findByText(/Nothing yet/);
+  }
+
+  // qa: NOTIF-18:2
+  it("aren't offered on the Mac, where a Focus does the same", async () => {
+    await openReminders();
+
+    expect(screen.queryByRole("switch", { name: "Quiet hours" })).toBeNull();
+  });
+
+  // qa: NOTIF-18:2
+  it("stay on the Mac for someone using them, and can be turned off and back on", async () => {
+    localStorage.setItem(STORAGE_KEYS.quietHoursEnabled, "true");
+    localStorage.setItem(STORAGE_KEYS.quietHoursStart, '"21:00"');
+    await openReminders();
+    const quietHours = screen.getByRole("switch", { name: "Quiet hours" });
+    expect(quietHours).toBeChecked();
+    expect(screen.getByRole("button", { name: /^Quiet hours start: 9/ })).toBeInTheDocument();
+
+    fireEvent.click(quietHours);
+    expect(quietHours).not.toBeChecked();
+    fireEvent.click(quietHours);
+
+    expect(quietHours).toBeChecked();
+  });
+
+  it("are offered on Linux, which has no Focus", async () => {
+    os.isMac = false;
+    await openReminders();
+
+    expect(screen.getByRole("switch", { name: "Quiet hours" })).not.toBeChecked();
   });
 });

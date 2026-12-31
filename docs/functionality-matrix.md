@@ -754,6 +754,9 @@ The vocabulary sits in `type` rather than `action` because
 keeping them apart also leaves every dedup predicate (all of which read `type = 'reminder'`)
 blind to these rows, so suppression stays bookkeeping and not a re-timing. Both halves still precede every query, so origin can't enter into it; no dedup row
 is written either, leaving the reminder armed if the event is later moved to a non-quiet time.
+
+Settings offers quiet hours on Linux, and on the Mac only to someone who already has them on, since
+a Focus does the same there. A stored window goes on working either way.
 A reminder due while macOS has notifications turned off for Pikos is handled the same way, as
 `type = 'refused'`, rendered "Not shown: notifications are off for Pikos" with a link to the
 system setting. Only an explicit denial counts; Linux and Windows have no authorization to read.

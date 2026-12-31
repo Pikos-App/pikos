@@ -13,6 +13,7 @@ import {
   SettingsRow,
   SettingsView,
 } from "@/shared/components/SettingsGroup";
+import { IS_MACOS } from "@/shared/constants/platform";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
@@ -57,6 +58,10 @@ export function NotificationSettings() {
   // (a successful response with granted=false), which falls through to the "blocked" banner.
   const [permissionGranted, setPermissionGranted] = useState<boolean | null>(null);
   const [permissionError, setPermissionError] = useState(false);
+
+  /** A Focus does this on the Mac, so the row stays only for someone already using it, and until
+   *  Reminders closes, so turning it off can be taken back. */
+  const [offersQuietHours] = useState(!IS_MACOS || quietHoursEnabled);
 
   const { storage } = useWorkspace();
   const ui = useUI();
@@ -208,7 +213,11 @@ export function NotificationSettings() {
 
             <SettingsRow
               className={cn(overdueAlerts && "pb-[4px]")}
-              description="Sends one notification a day with today’s schedule and overdue pages. Held until quiet hours end."
+              description={
+                quietHoursEnabled
+                  ? "Sends one notification a day with today’s schedule and overdue pages. Held until quiet hours end."
+                  : "Sends one notification a day with today’s schedule and overdue pages."
+              }
               htmlFor="notifications-daily-summary"
               label="Daily summary"
             >
@@ -230,18 +239,20 @@ export function NotificationSettings() {
               </SubRow>
             )}
 
-            <SettingsRow
-              className={cn(quietHoursEnabled && "pb-[4px]")}
-              description="Holds notifications back during a time window."
-              htmlFor="notifications-quiet-hours"
-              label="Quiet hours"
-            >
-              <Switch
-                checked={quietHoursEnabled}
-                id="notifications-quiet-hours"
-                onCheckedChange={setQuietHoursEnabled}
-              />
-            </SettingsRow>
+            {offersQuietHours && (
+              <SettingsRow
+                className={cn(quietHoursEnabled && "pb-[4px]")}
+                description="Holds notifications back during a time window."
+                htmlFor="notifications-quiet-hours"
+                label="Quiet hours"
+              >
+                <Switch
+                  checked={quietHoursEnabled}
+                  id="notifications-quiet-hours"
+                  onCheckedChange={setQuietHoursEnabled}
+                />
+              </SettingsRow>
+            )}
             {quietHoursEnabled && (
               <SubRow>
                 <SettingPicker
