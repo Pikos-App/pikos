@@ -4883,6 +4883,13 @@ public struct CalendarEntry: Equatable, Hashable {
      * menu leave the entry out rather than offer it and fail.
      */
     public var scheduleLocked: Bool
+    public var subtitle: String?
+    /**
+     * The page's own dates, which a projected block's differ from. A tap on the block opens the
+     * page, and its header shows these.
+     */
+    public var pageScheduledStart: String?
+    public var pageScheduledEnd: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -4935,7 +4942,11 @@ public struct CalendarEntry: Equatable, Hashable {
          * A calendar owns this page's schedule, so its times are not ours to
          * change. The workspace refuses such a move anyway; this is what lets the
          * menu leave the entry out rather than offer it and fail.
-         */scheduleLocked: Bool) {
+         */scheduleLocked: Bool, subtitle: String?, 
+        /**
+         * The page's own dates, which a projected block's differ from. A tap on the block opens the
+         * page, and its header shows these.
+         */pageScheduledStart: String?, pageScheduledEnd: String?) {
         self.pageId = pageId
         self.key = key
         self.title = title
@@ -4952,6 +4963,9 @@ public struct CalendarEntry: Equatable, Hashable {
         self.isSyncedOrigin = isSyncedOrigin
         self.ruleId = ruleId
         self.scheduleLocked = scheduleLocked
+        self.subtitle = subtitle
+        self.pageScheduledStart = pageScheduledStart
+        self.pageScheduledEnd = pageScheduledEnd
     }
 
     
@@ -4985,7 +4999,10 @@ public struct FfiConverterTypeCalendarEntry: FfiConverterRustBuffer {
                 isRecurring: FfiConverterBool.read(from: &buf), 
                 isSyncedOrigin: FfiConverterBool.read(from: &buf), 
                 ruleId: FfiConverterOptionString.read(from: &buf), 
-                scheduleLocked: FfiConverterBool.read(from: &buf)
+                scheduleLocked: FfiConverterBool.read(from: &buf), 
+                subtitle: FfiConverterOptionString.read(from: &buf), 
+                pageScheduledStart: FfiConverterOptionString.read(from: &buf), 
+                pageScheduledEnd: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -5006,6 +5023,9 @@ public struct FfiConverterTypeCalendarEntry: FfiConverterRustBuffer {
         FfiConverterBool.write(value.isSyncedOrigin, into: &buf)
         FfiConverterOptionString.write(value.ruleId, into: &buf)
         FfiConverterBool.write(value.scheduleLocked, into: &buf)
+        FfiConverterOptionString.write(value.subtitle, into: &buf)
+        FfiConverterOptionString.write(value.pageScheduledStart, into: &buf)
+        FfiConverterOptionString.write(value.pageScheduledEnd, into: &buf)
     }
 }
 

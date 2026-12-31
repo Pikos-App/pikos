@@ -54,8 +54,8 @@ public struct EditorWebView: UIViewRepresentable {
     /// `EditorController.photoStored`. Until then it lives only in the webview.
     public var onPhotoAdded: (_ url: String, _ data: Data) -> Void
 
-    /// Fired once the editor reports ready, with how long the cold load took.
-    public var onReady: (_ loadDuration: TimeInterval) -> Void
+    /// Fired once the page's words are in the editor, and again after a restart.
+    public var onReady: () -> Void
 
     /// How long the keystrokes since the last report took to reach the screen, in milliseconds.
     public var onInputTiming: (_ count: Int, _ medianMs: Double, _ worstMs: Double) -> Void
@@ -91,7 +91,7 @@ public struct EditorWebView: UIViewRepresentable {
         onLinkTapped: @escaping (URL) -> Void = { _ in },
         onImageRequested: @escaping () -> Void = {},
         onPhotoAdded: @escaping (String, Data) -> Void,
-        onReady: @escaping (TimeInterval) -> Void = { _ in },
+        onReady: @escaping () -> Void = {},
         onInputTiming: @escaping (Int, Double, Double) -> Void = { _, _, _ in },
         onReloadAnswered: @escaping (String, Bool) -> Void = { _, _ in },
         onFindResult: @escaping (EditorBridge.IncomingFindResultPayload) -> Void = { _ in },
@@ -121,24 +121,32 @@ public struct EditorWebView: UIViewRepresentable {
     }
 
     public func makeCoordinator() -> Coordinator {
-        Coordinator(self)
+        let coordinator = ReadyEditor.shared.take(assetRoot: assetRoot) ?? Coordinator(assetRoot: assetRoot)
+        coordinator.parent = self
+        coordinator.controller = controller
+        return coordinator
     }
 
     public func makeUIView(context: Context) -> WKWebView {
+        context.coordinator.open()
+    }
+
+    static func makeSurface(for coordinator: Coordinator) -> EditorSurface {
         let configuration = WKWebViewConfiguration()
         configuration.setURLSchemeHandler(
             EditorAssetSchemeHandler(
-                assetRoot: assetRoot, editorBundle: Self.bundleURL(),
+                assetRoot: coordinator.assetRoot, editorBundle: bundleURL(),
                 maxPhotoWidth: UIDevice.current.userInterfaceIdiom == .pad
                     ? PagePhoto.padWidth : PagePhoto.phoneWidth),
             forURLScheme: EditorAssetSchemeHandler.scheme
         )
-        configuration.userContentController.add(context.coordinator, name: Self.messageHandlerName)
+        configuration.userContentController.add(coordinator, name: messageHandlerName)
 
         configuration.allowsInlineMediaPlayback = true
 
-        let webView = EditorSurface(frame: .zero, configuration: configuration)
-        webView.navigationDelegate = context.coordinator
+        // Near the size it will have, or a page loaded before the first layout is laid out in no width.
+        let webView = EditorSurface(frame: UIScreen.main.bounds, configuration: configuration)
+        webView.navigationDelegate = coordinator
         webView.isOpaque = false
         webView.backgroundColor = .clear
 
@@ -159,20 +167,20 @@ public struct EditorWebView: UIViewRepresentable {
         webView.hidesFormAccessory()
         webView.leavesTheKeyboardToTheHost()
 
-        context.coordinator.webView = webView
-        controller?.attach(context.coordinator)
-
-        context.coordinator.loadEditor(in: webView)
         return webView
     }
 
     /// Unregister the message handler when the view goes away. `WKUserContentController` holds its
     /// handlers strongly, so without this each pushed editor screen would leak a webview.
     public static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
+        end(webView)
+        coordinator.controller?.detach()
+    }
+
+    static func end(_ webView: WKWebView) {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: messageHandlerName)
         webView.navigationDelegate = nil
         webView.stopLoading()
-        coordinator.controller?.detach()
     }
 
     public func updateUIView(_ webView: WKWebView, context: Context) {
@@ -222,10 +230,14 @@ public struct EditorWebView: UIViewRepresentable {
     public final class Coordinator: NSObject, EditorMessageSink, WKScriptMessageHandler,
         WKNavigationDelegate
     {
-        var parent: EditorWebView
+        /// Nil while the editor waits in `ReadyEditor` for a page.
+        var parent: EditorWebView?
+        let assetRoot: URL
         /// The webview this coordinator drives. Weak because the webview owns
         /// its configuration, which owns this through the message handler.
         weak var webView: EditorSurface?
+        /// Holds the webview until a page's screen does.
+        private var waitingWebView: EditorSurface?
         var isReady = false
         var loadedPageId: String?
         var appliedTheme: String?
@@ -233,7 +245,6 @@ public struct EditorWebView: UIViewRepresentable {
         /// The editor starts editable, so `nil` here and `true` in the view
         /// agree without a message; only a locked page costs one.
         var appliedEditable: Bool?
-        var loadStartedAt: Date?
         private var caret = 0
         private var hasFocus = false {
             didSet {
@@ -266,9 +277,8 @@ public struct EditorWebView: UIViewRepresentable {
         /// type and will not be the same instance by then.
         var controller: EditorController?
 
-        init(_ parent: EditorWebView) {
-            self.parent = parent
-            self.controller = parent.controller
+        init(assetRoot: URL) {
+            self.assetRoot = assetRoot
             super.init()
 
             if #available(iOS 18.0, *) {
@@ -292,8 +302,66 @@ public struct EditorWebView: UIViewRepresentable {
             send(.setCursorBlinks(.init(blinks: blinks)), on: webView)
         }
 
-        func loadEditor(in webView: WKWebView) {
-            loadStartedAt = Date()
+        /// Loads the editor with no page in it.
+        func prepare() {
+            let webView = EditorWebView.makeSurface(for: self)
+            self.webView = webView
+            waitingWebView = webView
+            loadEditor(in: webView)
+        }
+
+        /// The webview for a page's screen, loaded already when this editor was waiting for one.
+        func open() -> EditorSurface {
+            if waitingWebView == nil { prepare() }
+            guard let webView = waitingWebView else { preconditionFailure("prepare makes the webview") }
+
+            waitingWebView = nil
+            controller?.attach(self)
+            if isReady { showPage(in: webView) }
+            return webView
+        }
+
+        /// Ends an editor no page took. The webview's configuration holds this object, and this the webview.
+        func discard() {
+            if let waitingWebView { EditorWebView.end(waitingWebView) }
+            waitingWebView = nil
+        }
+
+        /// Everything the page is drawn with goes first, so its words never show in the wrong colours, and a
+        /// locked page is never editable.
+        private func showPage(in webView: WKWebView) {
+            guard let parent else { return }
+
+            #if DEBUG
+            Self.recordProcess(of: webView)
+            #endif
+            let scheme = parent.colorScheme == .dark ? "dark" : "light"
+            appliedTheme = scheme
+            send(.setTheme(.init(accent: parent.accentColor, scheme: scheme)), on: webView)
+            appliedTextSize = parent.bodyTextSize
+            send(.setTextSize(.init(bodyPx: parent.bodyTextSize)), on: webView)
+            sendCursorBlinks(on: webView)
+            appliedEditable = parent.isEditable
+            if !parent.isEditable {
+                send(.setEditable(.init(editable: false)), on: webView)
+            }
+
+            let place = interruptedPlace
+            interruptedPlace = nil
+            let document = place == nil ? parent.documentJSON : parent.onRestarted()
+            loadedPageId = parent.pageId
+            send(.load(.init(doc: document, pageId: parent.pageId)), on: webView) { [weak self] in
+                self?.wordsAreIn()
+            }
+            if let place { send(.restorePlace(place), on: webView) }
+        }
+
+        private func wordsAreIn() {
+            parent?.onReady()
+            ReadyEditor.shared.prepareSoon(assetRoot: assetRoot)
+        }
+
+        private func loadEditor(in webView: WKWebView) {
             // Loaded through the scheme handler rather than loadFileURL so the
             // document and its images share one origin.
             webView.load(URLRequest(url: EditorAssetSchemeHandler.editorURL))
@@ -302,6 +370,12 @@ public struct EditorWebView: UIViewRepresentable {
         /// iOS ends a web view's process when memory runs short, on screen or not. Without this method
         /// WebKit reloads the page itself, and the body the page was opened with replaces what was typed.
         public func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            guard parent != nil else {
+                log.notice("iOS ended the editor kept ready, so the next page loads its own")
+                ReadyEditor.shared.drop()
+                return
+            }
+
             log.error("iOS ended the editor's process, so the editor is loading again")
 
             // An editor that ended before it was ready again has no place of its own to report.
@@ -312,7 +386,7 @@ public struct EditorWebView: UIViewRepresentable {
             isReady = false
             if hasFocus {
                 hasFocus = false
-                parent.onFocusChanged(false)
+                parent?.onFocusChanged(false)
             }
             loadEditor(in: webView)
         }
@@ -334,9 +408,11 @@ public struct EditorWebView: UIViewRepresentable {
             }
         }
 
-        func send(_ message: EditorBridge.Outgoing, on webView: WKWebView) {
+        func send(
+            _ message: EditorBridge.Outgoing, on webView: WKWebView, whenDone: (@MainActor () -> Void)? = nil
+        ) {
             guard let script = Self.script(for: message) else { return }
-            webView.evaluateJavaScript(script)
+            webView.evaluateJavaScript(script) { _, _ in whenDone?() }
         }
 
         private static func script(for message: EditorBridge.Outgoing) -> String? {
@@ -410,75 +486,47 @@ public struct EditorWebView: UIViewRepresentable {
                     return
                 }
                 isReady = true
-                #if DEBUG
-                if let webView = message.webView { Self.recordProcess(of: webView) }
-                #endif
-                if let started = loadStartedAt {
-                    parent.onReady(Date().timeIntervalSince(started))
-                }
-                if let webView = message.webView {
-                    let isRestart = interruptedPlace != nil
-                    let document = isRestart ? parent.onRestarted() : parent.documentJSON
-                    loadedPageId = parent.pageId
-                    send(.load(.init(doc: document, pageId: parent.pageId)), on: webView)
-                    appliedTheme = parent.colorScheme == .dark ? "dark" : "light"
-                    send(
-                        .setTheme(.init(accent: parent.accentColor, scheme: appliedTheme ?? "light")),
-                        on: webView)
-                    appliedTextSize = parent.bodyTextSize
-                    send(.setTextSize(.init(bodyPx: parent.bodyTextSize)), on: webView)
-                    sendCursorBlinks(on: webView)
-                    // Sent before the document can take a keystroke, so a locked page is never editable
-                    // between ready and the first update pass.
-                    if !parent.isEditable {
-                        appliedEditable = false
-                        send(.setEditable(.init(editable: false)), on: webView)
-                    }
-                    if let place = interruptedPlace {
-                        interruptedPlace = nil
-                        send(.restorePlace(place), on: webView)
-                    }
-                }
+                if let webView { showPage(in: webView) }
 
             case .docChanged(let payload):
-                parent.onDocumentChanged(payload.pageId, payload.doc, payload.plainText)
+                parent?.onDocumentChanged(payload.pageId, payload.doc, payload.plainText)
 
             case .selectionChanged(let payload):
                 caret = payload.caret
-                parent.onSelectionChanged(payload)
+                parent?.onSelectionChanged(payload)
 
             case .focusChanged(let payload):
                 hasFocus = payload.focused
-                parent.onFocusChanged(payload.focused)
+                parent?.onFocusChanged(payload.focused)
 
             case .wordCount(let payload):
-                parent.onWordCount(payload.words)
+                parent?.onWordCount(payload.words)
 
             case .linkTapped(let payload):
                 if let url = URL(string: payload.url) {
-                    parent.onLinkTapped(url)
+                    parent?.onLinkTapped(url)
                 }
 
             case .imageTapped(let payload):
                 openPhoto(payload)
 
             case .photoAdded(let payload):
-                parent.onPhotoAdded(payload.url, Data(base64Encoded: payload.data) ?? Data())
+                parent?.onPhotoAdded(payload.url, Data(base64Encoded: payload.data) ?? Data())
 
             case .requestImagePicker:
-                parent.onImageRequested()
+                parent?.onImageRequested()
 
             case .inputTiming(let payload):
-                parent.onInputTiming(payload.count, payload.medianMs, payload.worstMs)
+                parent?.onInputTiming(payload.count, payload.medianMs, payload.worstMs)
 
             case .reloadResult(let payload):
-                parent.onReloadAnswered(payload.pageId, payload.applied)
+                parent?.onReloadAnswered(payload.pageId, payload.applied)
 
             case .findResult(let payload):
-                parent.onFindResult(payload)
+                parent?.onFindResult(payload)
 
             case .pageLinkTyped(let payload):
-                parent.onPageLinkTyped(payload.isTyping ? payload : nil)
+                parent?.onPageLinkTyped(payload.isTyping ? payload : nil)
 
             case .heightChanged:
                 // Ignored: this host lets the webview scroll itself rather than sizing it inline.
@@ -488,10 +536,10 @@ public struct EditorWebView: UIViewRepresentable {
 
         private func openPhoto(_ photo: EditorBridge.IncomingImageTappedPayload) {
             guard photoViewer == nil, let webView, let url = URL(string: photo.url) else { return }
-            let assets = EditorAssetSchemeHandler(assetRoot: parent.assetRoot, editorBundle: EditorWebView.bundleURL())
+            let assets = EditorAssetSchemeHandler(assetRoot: assetRoot, editorBundle: EditorWebView.bundleURL())
             guard let file = assets.resolve(url) else {
                 // A photo linked from the web has no file here, so it opens where it lives.
-                parent.onLinkTapped(url)
+                parent?.onLinkTapped(url)
                 return
             }
 
@@ -524,7 +572,7 @@ public struct EditorWebView: UIViewRepresentable {
             }
 
             if navigationAction.navigationType == .linkActivated {
-                parent.onLinkTapped(url)
+                parent?.onLinkTapped(url)
             }
             decisionHandler(.cancel)
         }

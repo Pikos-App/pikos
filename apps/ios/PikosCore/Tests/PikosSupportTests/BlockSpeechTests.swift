@@ -8,7 +8,7 @@ final class BlockSpeechTests: XCTestCase {
             pageId: "page", key: "page", title: title, status: status.rawValue, priority: 0,
             folderId: nil, tags: [], createdAt: "2026-12-01T09:00:00.000Z", scheduledStart: start, scheduledEnd: nil,
             isVirtual: false, originalDate: nil, isRecurring: isRecurring, isSyncedOrigin: false, ruleId: nil,
-            scheduleLocked: false)
+            scheduleLocked: false, subtitle: nil, pageScheduledStart: start, pageScheduledEnd: nil)
     }
 
     // qa: IOS-165:2

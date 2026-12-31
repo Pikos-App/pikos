@@ -399,9 +399,10 @@ function handleHostMessage(
     }
     case "setEditable": {
       const { editable } = parsed.payload as { editable: boolean };
-      // Blur too: a read-only surface that kept the keyboard would show one for a page that
-      // cannot take a keystroke.
-      editor.setEditable(editable);
+      // Tiptap reports this as an update unless told not to, and the host would save it as an edit.
+      editor.setEditable(editable, false);
+      // A read-only surface that kept the keyboard would show one for a page that cannot take a
+      // keystroke.
       if (!editable) editor.commands.blur();
       return;
     }

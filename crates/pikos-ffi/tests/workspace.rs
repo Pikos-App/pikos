@@ -803,6 +803,8 @@ async fn a_recurring_series_appears_in_a_week_its_head_is_not_in() {
     .await
     .unwrap();
 
+    let page_now = ws.get_page(page.id.clone()).await.unwrap();
+
     // A week three Mondays later. The head sits outside it entirely.
     let entries = ws
         .calendar_range("2026-03-23".to_string(), "2026-03-29".to_string())
@@ -822,6 +824,11 @@ async fn a_recurring_series_appears_in_a_week_its_head_is_not_in() {
         entries[0].title, "Standup",
         "a virtual carries its page's title"
     );
+    assert_eq!(
+        entries[0].page_scheduled_start, page_now.scheduled_start,
+        "and its page's own date beside the block's"
+    );
+    assert_eq!(entries[0].page_scheduled_end, page_now.scheduled_end);
 }
 
 /// The last visible day is inclusive.

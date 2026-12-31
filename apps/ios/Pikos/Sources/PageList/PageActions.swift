@@ -10,6 +10,7 @@ import SwiftUI
 struct PageFacts: Identifiable, Hashable {
     let id: String
     let title: String
+    let subtitle: String?
     let folderId: String?
     let priority: Int64
     let tags: [String]
@@ -29,6 +30,7 @@ struct PageFacts: Identifiable, Hashable {
     init(_ page: PageSummary) {
         id = page.id
         title = page.title
+        subtitle = page.subtitle
         folderId = page.folderId
         priority = page.priority
         tags = page.tags
@@ -45,6 +47,7 @@ struct PageFacts: Identifiable, Hashable {
     init(_ page: Page) {
         id = page.id
         title = page.title
+        subtitle = page.subtitle
         folderId = page.folderId
         priority = page.priority
         tags = page.tags
@@ -64,6 +67,7 @@ struct PageFacts: Identifiable, Hashable {
     init(_ entry: CalendarEntry) {
         id = entry.pageId
         title = entry.title
+        subtitle = entry.subtitle
         folderId = entry.folderId
         priority = entry.priority
         tags = entry.tags
@@ -77,9 +81,28 @@ struct PageFacts: Identifiable, Hashable {
         waitsForEarlierDay = entry.isRecurring && !entry.pageStatus.isClosed && !entry.canCompleteOccurrence
     }
 
+    /// The page a calendar block opens, with the page's own dates rather than the block's.
+    init(pageBehind entry: CalendarEntry) {
+        id = entry.pageId
+        title = entry.title
+        subtitle = entry.subtitle
+        folderId = entry.folderId
+        priority = entry.priority
+        tags = entry.tags
+        status = entry.status
+        scheduledStart = entry.pageScheduledStart
+        scheduledEnd = entry.pageScheduledEnd
+        isRecurring = entry.isRecurring
+        scheduleLocked = entry.scheduleLocked
+        occurrenceDate = entry.pageScheduledStart.map { String($0.prefix(10)) }
+        isCalendarBlock = false
+        waitsForEarlierDay = false
+    }
+
     init(_ hit: SearchHit) {
         id = hit.pageId
         title = hit.title
+        subtitle = hit.subtitle
         folderId = hit.folderId
         priority = hit.priority
         tags = hit.tags

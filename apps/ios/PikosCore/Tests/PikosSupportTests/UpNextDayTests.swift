@@ -8,7 +8,7 @@ final class UpNextDayTests: XCTestCase {
             pageId: title, key: title, title: title, status: status.rawValue, priority: 0,
             folderId: nil, tags: [], createdAt: "2026-12-01T09:00:00.000Z", scheduledStart: start, scheduledEnd: end,
             isVirtual: false, originalDate: nil, isRecurring: false, isSyncedOrigin: false, ruleId: nil,
-            scheduleLocked: false)
+            scheduleLocked: false, subtitle: nil, pageScheduledStart: start, pageScheduledEnd: nil)
     }
 
     private func today(_ entries: [CalendarEntry], at minute: Int) -> UpNextDay {

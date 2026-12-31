@@ -39,7 +39,7 @@ struct SpokenCalendarBlock: ViewModifier {
     }
 
     private var verbs: [PageVerbs.Verb] {
-        let open = PageVerbs.Verb(name: String(localized: "Open")) { route.open(page: entry.pageId, from: source) }
+        let open = PageVerbs.Verb(name: String(localized: "Open")) { route.open(entry, from: source) }
 
         return [open] + PageVerbs(page: PageFacts(entry), state: $actions, store: store, exports: exports).all
     }

@@ -325,9 +325,9 @@ private struct ResultRow: View {
         let source = PageSource.searchResult(page.id)
 
         if wordsToFind.isEmpty {
-            route.open(page: page.id, from: source)
+            route.open(page: page.id, from: source, showing: page)
         } else {
-            route.open(page: page.id, atWords: wordsToFind, from: source)
+            route.open(page: page.id, atWords: wordsToFind, from: source, showing: page)
         }
     }
 

@@ -331,7 +331,7 @@ struct CalendarScreen: View {
                     folderColors: folderColors,
                     actions: route.pageActionsBinding,
                     isHoldingBlock: $isHoldingBlock,
-                    onOpen: openPage,
+                    onOpen: { route.open($0, from: $1) },
                     onCreate: { day, minute, minutes in create(on: day, at: minute, minutes: minutes) },
                     onDrop: { page, day, minute in drop(page, on: day, at: minute) },
                     onDropAllDay: { page, day in dropAllDay(page, on: day) },
@@ -518,12 +518,6 @@ struct CalendarScreen: View {
         let iso = CalendarGeometry.wallClock(day: day, minute: minute)
         guard let date = StorageTimestamp.wallClock(iso) else { return }
         route.presentQuickAdd(at: date, minutes: minutes, from: store)
-    }
-
-    /// A virtual occurrence opens its head page: editing one occurrence on its own would have to
-    /// materialise a row first, which is a feature and not a side effect of tapping.
-    private func openPage(_ pageId: String, from source: PageSource) {
-        route.open(page: pageId, from: source)
     }
 
     private var folderColors: [String: Color] {

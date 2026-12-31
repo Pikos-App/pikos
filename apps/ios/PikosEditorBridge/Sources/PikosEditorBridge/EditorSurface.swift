@@ -8,6 +8,16 @@ final class EditorSurface: WKWebView {
     /// Whether the document has the caret, as the editor last reported it.
     var documentHasCaret = false
 
+    /// SwiftUI gives a view an empty size before its real one. A page already loaded would be laid out in no
+    /// width, and a tap before the next layout would miss it.
+    override var frame: CGRect {
+        get { super.frame }
+        set {
+            guard !newValue.isEmpty else { return }
+            super.frame = newValue
+        }
+    }
+
     private static let keyboardNotifications = [
         UIResponder.keyboardWillShowNotification, UIResponder.keyboardDidShowNotification,
         UIResponder.keyboardWillHideNotification, UIResponder.keyboardDidHideNotification,

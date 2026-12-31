@@ -3,6 +3,7 @@ import BackgroundTasks
 import CoreSpotlight
 import MetricKit
 import PikosCore
+import PikosEditorBridge
 import PikosSupport
 import SwiftUI
 import UserNotifications
@@ -170,6 +171,12 @@ struct PikosApp: App {
         .commands { MenuCommands(route: route) }
     }
 
+    /// A folder that can't be reached is said by the page that needs it.
+    private func prepareEditor() {
+        guard let assetRoot = try? WorkspaceLocation.assetsURL() else { return }
+        ReadyEditor.shared.prepareSoon(assetRoot: assetRoot)
+    }
+
     private var shell: some View {
         RootView(spotlight: spotlight)
             .environment(store)
@@ -190,6 +197,7 @@ struct PikosApp: App {
             ) { _ in
                 Task {
                     if await store.reopenAfterFailure() { await deviceSync.resume() }
+                    if store.handle != nil { prepareEditor() }
                     await deviceSync.fetchNow()
                 }
             }
@@ -204,6 +212,7 @@ struct PikosApp: App {
             // widget must never be the one that migrates.
             .task {
                 await store.ensureStarted()
+                prepareEditor()
                 // An intent or deep link may have arrived while the workspace was opening.
                 route.applyPending(to: store)
                 #if DEBUG
@@ -233,7 +242,7 @@ extension View {
     func routeDestinations() -> some View {
         navigationDestination(for: Route.Destination.self) { destination in
             switch destination {
-            case .page(let id, let source): EditorScreen(pageId: id).zooms(from: source)
+            case .page(let id, let source, let facts): EditorScreen(pageId: id, opening: facts).zooms(from: source)
             case .search(let draft): SearchScreen(draft: draft)
             }
         }

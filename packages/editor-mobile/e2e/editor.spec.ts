@@ -146,6 +146,15 @@ test.describe("loading a document", () => {
     expect(await messagesOfType(page, "docChanged")).toEqual([]);
   });
 
+  test("does not report being locked or unlocked as a change", async ({ page }) => {
+    await sendToEditor(page, "load", { doc: docWithText("Untouched"), pageId: "p1" });
+    await clearMessages(page);
+    await sendToEditor(page, "setEditable", { editable: false });
+    await sendToEditor(page, "setEditable", { editable: true });
+    await page.waitForTimeout(DEBOUNCE_SETTLE_MS);
+    expect(await messagesOfType(page, "docChanged")).toEqual([]);
+  });
+
   test("recovers from a document that will not parse", async ({ page }) => {
     await sendToEditor(page, "load", { doc: docWithText("Previous page"), pageId: "p1" });
     await expect(page.locator(".ProseMirror")).toContainText("Previous page");

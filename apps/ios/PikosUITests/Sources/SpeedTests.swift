@@ -71,6 +71,30 @@ final class SpeedTests: PikosUITestCase {
         return label
     }
 
+    /// From a page being asked for to its words being in the editor, by the app's own clock.
+    func testOpeningPages() {
+        openLongPageWhenSeeded()
+        app.terminate()
+        app.launch()
+        showView("Inbox")
+        var times: [String] = []
+        for index in 0..<6 {
+            // Long enough to look at a list before choosing from it.
+            Thread.sleep(forTimeInterval: 2.5)
+            app.collectionViews.firstMatch.cells.element(boundBy: index + 1).tap()
+            XCTAssertTrue(app.webViews.firstMatch.exists(within: Self.timeout))
+            Thread.sleep(forTimeInterval: 1.5)
+            app.buttons["Page options"].firstMatch.tap()
+            let opened = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label BEGINSWITH 'Page opened'")).firstMatch
+            XCTAssertTrue(opened.exists(within: 10), "the page timed its opening")
+            times.append(opened.label)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+            app.navigationBars.buttons["Back"].firstMatch.tap()
+        }
+        print("SPEED \(times.joined(separator: " · "))")
+    }
+
     /// Reads the editor's own timing for each keystroke, from the debug line in the page menu.
     func testTypingIntoALongPage() {
         openLongPageWhenSeeded()
@@ -85,7 +109,7 @@ final class SpeedTests: PikosUITestCase {
         app.buttons["Page options"].firstMatch.tap()
         // Menu rows arrive as buttons or text depending on the iOS version, so any element will do.
         let loaded = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label BEGINSWITH 'Editor loaded'")).firstMatch
+            .matching(NSPredicate(format: "label BEGINSWITH 'Page opened'")).firstMatch
         let typing = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Typing:'")).firstMatch
         if !typing.exists(within: 10) {

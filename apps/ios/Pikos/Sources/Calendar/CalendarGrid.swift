@@ -16,7 +16,7 @@ struct CalendarGrid: View {
     @Binding var actions: PageActionState
     /// A block is lifted or being drawn, so the finger is busy with it and not turning to another day.
     @Binding var isHoldingBlock: Bool
-    let onOpen: (String, PageSource) -> Void
+    let onOpen: (CalendarEntry, PageSource) -> Void
     /// A press on empty grid, let go: the day, the minute it starts, and how long it was dragged
     /// out to, or nil when the finger never left the quarter hour it pressed.
     let onCreate: (String, Int, Int?) -> Void
@@ -425,7 +425,7 @@ struct CalendarGrid: View {
         .pointerHighlight(in: shape)
         .contentShape(.accessibility, Rectangle())
         .pageSource(.block(block))
-        .onTapGesture { if let entry { onOpen(entry.pageId, .block(block)) } }
+        .onTapGesture { if let entry { onOpen(entry, .block(block)) } }
         .modifier(HeldBar(entry: entry) { entry in heldBlock(entry, id: block) { _ in nil } })
         .modifier(SpokenAllDayBar(entry: entry, source: .block(block), day: spokenDays(covered), actions: $actions))
         .modifier(MarkRing(mark: entry.flatMap { mark(on: $0) }))
@@ -713,7 +713,7 @@ struct CalendarGrid: View {
                     .contentShape(.interaction, BlockTouchShape(reach: block.touchReach))
                     .pointerHighlight(in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                     .pageSource(.block(id))
-                    .onTapGesture { onOpen(entry.pageId, .block(id)) }
+                    .onTapGesture { onOpen(entry, .block(id)) }
                     .modifier(
                         heldBlock(entry, id: id) { point in
                             block.isContinuationBefore ? nil : point.y - dayFrame.minY - block.frame.minY

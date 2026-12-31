@@ -13,6 +13,8 @@ import os
 /// document has the keyboard or a focus session runs, and returns when the bar's title is tapped.
 struct EditorScreen: View {
     let pageId: String
+    /// What the row or block it was opened from said, which the header shows until the page is read.
+    let opening: PageFacts?
 
     @Environment(WorkspaceStore.self) private var store
     @Environment(Route.self) private var route
@@ -27,7 +29,9 @@ struct EditorScreen: View {
     @State private var missing: Missing?
     @State private var selection = EditorSelection()
     @State private var assetsURL: URL?
-    @State private var coldLoadSeconds: TimeInterval?
+    @State private var openedAt = ContinuousClock.now
+    /// From the page being asked for to its words being in the editor. Nil until they are.
+    @State private var timeToWords: Duration?
     @State private var typing = TypingTimes()
     @State private var isKeyboardVisible = false
     @State private var documentHasCaret = false
@@ -68,15 +72,15 @@ struct EditorScreen: View {
 
     var body: some View {
         Group {
-            if let page, let assetsURL {
-                editor(page: page, assetsURL: assetsURL)
-            } else if missing == .unread {
+            if missing == .unread {
                 UnreadState(String(localized: "Couldn’t load this page")) { await load() }
             } else if missing == .deleted {
                 EmptyState(String(localized: "Page unavailable"), systemImage: "doc.questionmark") {
                     Text("This page may have been deleted.")
                 }
                 .modifier(FillsAndScrolls())
+            } else if let facts = page.map({ PageFacts($0) }) ?? unreadFacts {
+                screen(facts)
             } else {
                 ProgressView().appearsLate()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -114,16 +118,18 @@ struct EditorScreen: View {
         }
     }
 
+    private var unreadFacts: PageFacts? { route.hasRead(page: pageId) ? nil : opening }
+
+    /// The page around its words, which are there once it has been read.
     @ViewBuilder
-    private func editor(page: Page, assetsURL: URL) -> some View {
-        let canSave = store.canEdit(page)
-        let isTrashed = page.isTrashed && !isLeaving
+    private func screen(_ facts: PageFacts) -> some View {
+        let canSave = page.map { store.canEdit($0) } ?? true
+        let isTrashed = page?.isTrashed == true && !isLeaving
         let editable = canSave && !isTrashed
-        let facts = PageFacts(page)
 
         VStack(spacing: 0) {
             if isTrashed {
-                TrashedPageBar(pageId: page.id) { dismiss() }
+                TrashedPageBar(pageId: pageId) { dismiss() }
             }
 
             if !canSave {
@@ -138,87 +144,24 @@ struct EditorScreen: View {
 
             if !isHeaderHidden {
                 EditorHeader(
-                    page: page, repeatLabel: store.repeatLabel(of: facts), actions: route.pageActionsBinding, reminders: $reminders,
+                    page: facts, repeatLabel: store.repeatLabel(of: facts), actions: route.pageActionsBinding, reminders: $reminders,
                     focus: $headerFocus, pageHeight: pageSize.height)
                     // Otherwise the webview squeezes it, and at large text its lines overlap.
                     .fixedSize(horizontal: false, vertical: true)
                     .disabled(isTrashed)
+                    .allowsHitTesting(page != nil)
                     .transition(chromeTransition(from: .top))
             }
 
-            EditorWebView(
-                pageId: page.id,
-                documentJSON: page.content,
-                assetRoot: assetsURL,
-                controller: controller,
-                colorScheme: colorScheme,
-                accentColor: Brand.linkHex(dark: colorScheme == .dark),
-                bodyTextSize: bodyTextSize,
-                isEditable: editable,
-                // The three that `openBody` counts run in place, so it hears them in the editor's order
-                // and has the last words once a flush returns. The rest hop to the main actor.
-                onRestarted: {
-                    MainActor.assumeIsolated {
-                        found = nil
-                        typedPageLink = nil
-                        return openBody?.editorRestarted() ?? page.content
-                    }
-                },
-                onDocumentChanged: { _, json, _ in
-                    // Typing still on its way when the page was trashed is kept for a restore.
-                    guard canSave else { return }
-                    MainActor.assumeIsolated { openBody?.typed(json) }
-                },
-                onSelectionChanged: { report in
-                    Task { @MainActor in selection = EditorSelection(report) }
-                },
-                onFocusChanged: { focused in
-                    Task { @MainActor in
-                        documentHasCaret = focused
-                        // Tapping in to write ends find, as clicking into the page does on the Mac.
-                        if focused { closeFind() }
-                    }
-                },
-                onWordCount: { words in
-                    Task { @MainActor in wordCount = words }
-                },
-                onLinkTapped: { url in
-                    // The webview never navigates; the app decides, so a tapped link cannot
-                    // replace the editor with a web page.
-                    Task { @MainActor in open(url) }
-                },
-                onImageRequested: {
-                    Task { @MainActor in isPickingPhoto = true }
-                },
-                onPhotoAdded: { url, data in
-                    Task { @MainActor in
-                        let path = PhotoInsert.store(data, into: assetsURL, pageId: pageId, store: store)
-                        controller.photoStored(url: url, assetPath: path)
-                    }
-                },
-                onReady: { duration in
-                    Task { @MainActor in
-                        coldLoadSeconds = duration
-                        Waiting.ended(.openPage)
-                        if let wordsToFind { controller.find(wordsToFind) }
-                        wordsToFind = nil
-                    }
-                },
-                onInputTiming: { count, median, worst in
-                    Task { @MainActor in typing.add(count: count, medianMs: median, worstMs: worst) }
-                },
-                onReloadAnswered: { _, applied in
-                    MainActor.assumeIsolated { openBody?.answered(applied: applied) }
-                },
-                onFindResult: { result in
-                    Task { @MainActor in found = result.total > 0 ? result : nil }
-                },
-                onPageLinkTyped: { link in
-                    Task { @MainActor in typedPageLink = link }
+            Group {
+                if let page, let assetsURL {
+                    editor(page, assetsURL: assetsURL, canSave: canSave, isEditable: editable)
+                } else {
+                    Color.clear
                 }
-            )
+            }
             .overlay {
-                let isStarting = coldLoadSeconds == nil
+                let isStarting = timeToWords == nil
                 if isStarting { ProgressView().appearsLate() }
             }
         }
@@ -232,7 +175,7 @@ struct EditorScreen: View {
                 Group {
                     if let typedPageLink {
                         PageLinkPicker(
-                            link: typedPageLink, openPageId: page.id, controller: controller,
+                            link: typedPageLink, openPageId: pageId, controller: controller,
                             onWebAddress: { isEditingLink = true })
                     } else {
                         FormattingToolbar(
@@ -264,7 +207,7 @@ struct EditorScreen: View {
         // The system picker runs out of process, so no photo-library permission is asked for.
         .photosPicker(isPresented: $isPickingPhoto, selection: $pickedPhoto, matching: .images)
         .onChange(of: pickedPhoto) { _, item in
-            guard let item else { return }
+            guard let item, let assetsURL else { return }
             pickedPhoto = nil
             Task {
                 await PhotoInsert.insert(
@@ -294,7 +237,7 @@ struct EditorScreen: View {
             if isHeaderHidden {
                 ToolbarItem(placement: .principal) {
                     Button(action: editTitle) {
-                        Text(page.title.isEmpty ? "Untitled" : page.title)
+                        Text(facts.title.isEmpty ? "Untitled" : facts.title)
                             .lineLimit(1)
                             .frame(maxWidth: max(0, pageSize.width - 2 * Self.barSideRoom))
                     }
@@ -310,12 +253,14 @@ struct EditorScreen: View {
                         isLeaving = true
                         dismiss()
                     }
-                    Divider()
-                    PageInfoRows(page: page, words: wordCount)
+                    if let page {
+                        Divider()
+                        PageInfoRows(page: page, words: wordCount)
+                    }
                     #if DEBUG
-                        if let coldLoadSeconds {
+                        if let timeToWords {
                             Divider()
-                            Text("Editor loaded in \(Int(coldLoadSeconds * 1000)) ms")
+                            Text("Page opened in \(Int(timeToWords / .milliseconds(1))) ms")
                         }
                         if typing.count > 0 {
                             Text(typing.summary)
@@ -328,7 +273,81 @@ struct EditorScreen: View {
                 .tint(.textSecondary)
             }
         }
-        .modifier(FocusTimer(pageId: page.id, title: page.title, canStart: !isTrashed, startedAt: $focusStartedAt))
+        .modifier(FocusTimer(pageId: pageId, title: facts.title, canStart: !isTrashed, startedAt: $focusStartedAt))
+    }
+
+    private func editor(_ page: Page, assetsURL: URL, canSave: Bool, isEditable: Bool) -> some View {
+        EditorWebView(
+            pageId: page.id,
+            documentJSON: page.content,
+            assetRoot: assetsURL,
+            controller: controller,
+            colorScheme: colorScheme,
+            accentColor: Brand.linkHex(dark: colorScheme == .dark),
+            bodyTextSize: bodyTextSize,
+            isEditable: isEditable,
+            // The three that `openBody` counts run in place, so it hears them in the editor's order
+            // and has the last words once a flush returns. The rest hop to the main actor.
+            onRestarted: {
+                MainActor.assumeIsolated {
+                    found = nil
+                    typedPageLink = nil
+                    return openBody?.editorRestarted() ?? page.content
+                }
+            },
+            onDocumentChanged: { _, json, _ in
+                // Typing still on its way when the page was trashed is kept for a restore.
+                guard canSave else { return }
+                MainActor.assumeIsolated { openBody?.typed(json) }
+            },
+            onSelectionChanged: { report in
+                Task { @MainActor in selection = EditorSelection(report) }
+            },
+            onFocusChanged: { focused in
+                Task { @MainActor in
+                    documentHasCaret = focused
+                    // Tapping in to write ends find, as clicking into the page does on the Mac.
+                    if focused { closeFind() }
+                }
+            },
+            onWordCount: { words in
+                Task { @MainActor in wordCount = words }
+            },
+            onLinkTapped: { url in
+                // The webview never navigates; the app decides, so a tapped link cannot
+                // replace the editor with a web page.
+                Task { @MainActor in open(url) }
+            },
+            onImageRequested: {
+                Task { @MainActor in isPickingPhoto = true }
+            },
+            onPhotoAdded: { url, data in
+                Task { @MainActor in
+                    let path = PhotoInsert.store(data, into: assetsURL, pageId: pageId, store: store)
+                    controller.photoStored(url: url, assetPath: path)
+                }
+            },
+            onReady: {
+                Task { @MainActor in
+                    timeToWords = timeToWords ?? (.now - openedAt)
+                    Waiting.ended(.openPage)
+                    if let wordsToFind { controller.find(wordsToFind) }
+                    wordsToFind = nil
+                }
+            },
+            onInputTiming: { count, median, worst in
+                Task { @MainActor in typing.add(count: count, medianMs: median, worstMs: worst) }
+            },
+            onReloadAnswered: { _, applied in
+                MainActor.assumeIsolated { openBody?.answered(applied: applied) }
+            },
+            onFindResult: { result in
+                Task { @MainActor in found = result.total > 0 ? result : nil }
+            },
+            onPageLinkTyped: { link in
+                Task { @MainActor in typedPageLink = link }
+            }
+        )
     }
 
     private func closeFind() {
@@ -382,6 +401,7 @@ struct EditorScreen: View {
 
     private func load() async {
         missing = nil
+        openedAt = .now
         Waiting.started(.openPage)
         takeFindRequest()
         do {
@@ -394,6 +414,13 @@ struct EditorScreen: View {
             return
         }
         await store.saveUnsaved()
+        #if DEBUG
+            await Self.holdRead()
+        #endif
+
+        // Before the page, so its details are drawn once and nothing can change between its read and here.
+        await store.ensureStarted()
+        reminders = await store.reminders(pageId: pageId)
         let page: Page
         switch await store.readPage(id: pageId) {
         case .found(let loaded): page = loaded
@@ -404,10 +431,10 @@ struct EditorScreen: View {
             missing = .unread
             return
         }
-        self.page = page
-
         openBody = makeOpenBody(loaded: page.content)
-        reminders = await store.reminders(pageId: pageId)
+        self.page = page
+        route.didRead(page: pageId)
+
         await store.markOpened(pageId: pageId)
 
         if route.titleFocusPageId == pageId {
@@ -415,6 +442,16 @@ struct EditorScreen: View {
             headerFocus = .title
         }
     }
+
+    #if DEBUG
+        /// A read made slow by a UI test, so it can look at the page before its words are there.
+        private static func holdRead() async {
+            guard let delay = ProcessInfo.processInfo.environment["PIKOS_PAGE_READ_DELAY_MS"].flatMap(Int.init)
+            else { return }
+
+            try? await Task.sleep(for: .milliseconds(delay))
+        }
+    #endif
 
     private func takeFindRequest() {
         guard let request = route.findRequest, request.pageId == pageId else { return }

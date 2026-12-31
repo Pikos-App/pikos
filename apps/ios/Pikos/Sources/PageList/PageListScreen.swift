@@ -348,12 +348,12 @@ struct PageListScreen: View {
                 if isSelecting {
                     toggleSelection(page.id)
                 } else if layout == .split {
-                    route.path = [.page(page.id)]
+                    route.openBeside(facts)
                 } else {
-                    route.open(page: page.id, from: .row(page.id))
+                    route.open(page: page.id, from: .row(page.id), showing: facts)
                 }
             })
-        .modifier(OpensPage(id: page.id, isEnabled: !isSelecting))
+        .modifier(OpensPage(page: facts, isEnabled: !isSelecting))
         .modifier(SelectsOnTap(isEnabled: isSelecting) { toggleSelection(page.id) })
         .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 16))
         .listRowBackground(
@@ -880,7 +880,7 @@ private struct VerbIcon: View {
 /// A tap on a row opens its page: pushed over the list on a phone, and in the three panels put in
 /// place of whatever the detail column holds, which a link in the list's column cannot reach.
 private struct OpensPage: ViewModifier {
-    let id: String
+    let page: PageFacts
     let isEnabled: Bool
 
     @Environment(Route.self) private var route
@@ -890,10 +890,11 @@ private struct OpensPage: ViewModifier {
         if !isEnabled {
             content
         } else if layout == .split {
-            content.onTapGesture { route.path = [.page(id)] }
+            content.onTapGesture { route.openBeside(page) }
         } else {
             content.background {
-                NavigationLink(value: Route.Destination.page(id, from: .row(id))) { EmptyView() }.opacity(0)
+                NavigationLink(value: Route.Destination.page(page.id, from: .row(page.id), showing: page)) { EmptyView() }
+                    .opacity(0)
             }
         }
     }

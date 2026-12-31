@@ -53,6 +53,66 @@ final class OpenPageTests: PikosUITestCase {
         XCTAssertTrue(textInput("Title").exists(within: Self.timeout), "the page opens once it can be read")
     }
 
+    // qa: IOS-332
+    func testAPagesTitleAndDetailsAreThereBeforeItIsRead() {
+        launch(with: ["Trip notes today at 11pm #travel", "Water the plants every day"])
+        app.terminate()
+        app.launchEnvironment["PIKOS_PAGE_READ_DELAY_MS"] = "8000"
+        app.launch()
+
+        assertRowExists("Trip notes")
+        app.collectionViews.staticTexts["Trip notes"].firstMatch.tap()
+        assertHeaderBeforeWords("Trip notes", ["When: Today", "Time: 11:00pm", "Tags: #travel"])
+        app.navigationBars.buttons["Back"].firstMatch.tap()
+
+        app.buttons["Calendar"].firstMatch.tap()
+        showCalendarDay(1)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Water the plants'")).firstMatch.tap()
+        assertHeaderBeforeWords("Water the plants", ["When: Today"])
+    }
+
+    private func assertHeaderBeforeWords(
+        _ title: String, _ details: [String], file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let field = textInput("Title")
+        XCTAssertTrue(field.exists(within: 4), "the title is there before the page is read", file: file, line: line)
+        XCTAssertEqual(field.value as? String, title, file: file, line: line)
+        for detail in details {
+            XCTAssertTrue(app.buttons[detail].exists, "\(detail) is there too", file: file, line: line)
+        }
+        XCTAssertEqual(app.webViews.count, 0, "its words aren't read yet", file: file, line: line)
+        XCTAssertTrue(app.webViews.firstMatch.exists(within: Self.timeout), "and then they are", file: file, line: line)
+        XCTAssertEqual(field.value as? String, title, "with the title as it was", file: file, line: line)
+    }
+
+    // qa: IOS-333
+    func testOnePageOpenedAfterAnotherNeverHoldsTheFirstOnesWords() {
+        launch(with: ["Trip notes today", "Shopping today"])
+        openPage("Trip notes")
+        tapIntoBody()
+        app.typeText("Pack the charger")
+        wait(until: { self.storedBody(titled: "Trip notes")?.contains("Pack the charger") ?? false })
+        app.navigationBars.buttons["Back"].firstMatch.tap()
+
+        openPage("Shopping")
+        let document = app.webViews.firstMatch
+        XCTAssertTrue(document.exists(within: Self.timeout))
+        tapIntoBody()
+        XCTAssertFalse(document.staticTexts["Pack the charger"].exists, "the page opens with its own words")
+        app.typeText("Milk")
+        XCTAssertTrue(document.staticTexts["Milk"].exists(within: 5))
+        for _ in 0..<3 { app.typeKey("z", modifierFlags: .command) }
+        XCTAssertFalse(document.staticTexts["Pack the charger"].exists, "and undo goes back no further than it")
+        app.typeText("Bread")
+        wait(until: { self.storedBody(titled: "Shopping")?.contains("Bread") ?? false })
+        XCTAssertFalse(storedBody(titled: "Shopping")?.contains("charger") ?? true)
+        app.navigationBars.buttons["Back"].firstMatch.tap()
+
+        openPage("Trip notes")
+        XCTAssertTrue(document.staticTexts["Pack the charger"].exists(within: Self.timeout), "nor does the first change")
+        XCTAssertEqual(storedBody(titled: "Trip notes")?.contains("Bread"), false)
+    }
+
     // qa: IOS-302
     func testAPageDeletedForGoodWhileInTheTrashStopsOfferingRestore() {
         openPageAlteredElsewhere(

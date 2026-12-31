@@ -31,8 +31,15 @@ final class Route {
     }
 
     enum Destination: Hashable {
-        case page(String, from: PageSource? = nil)
+        /// `showing` is what the row or block it was opened from said, for its header to draw before the
+        /// page is read. Nil for a page opened from a link.
+        case page(String, from: PageSource? = nil, showing: PageFacts? = nil)
         case search(SearchDraft)
+
+        var pageId: String? {
+            guard case .page(let id, _, _) = self else { return nil }
+            return id
+        }
     }
 
     /// What one search holds. Kept with its place in the stack, since the screen is built again when an
@@ -60,7 +67,17 @@ final class Route {
 
     /// One stack for the whole app, held here so a deep link, widget tap or App Intent can push
     /// from outside it.
-    var path: [Destination] = []
+    var path: [Destination] = [] {
+        didSet { readPageIds.formIntersection(path.compactMap(\.pageId)) }
+    }
+
+    /// The pages in the stack whose screens have read them. What a row said of one is out of date from
+    /// then on, and a screen built again, as when an iPad's window changes shape, must not go back to it.
+    @ObservationIgnored private var readPageIds: Set<String> = []
+
+    func hasRead(page id: String) -> Bool { readPageIds.contains(id) }
+
+    func didRead(page id: String) { readPageIds.insert(id) }
 
     var isQuickAddPresented = false {
         didSet {
@@ -284,10 +301,7 @@ final class Route {
     }
 
     /// The page open on top of the workspace, if any.
-    var openPageId: String? {
-        guard case .page(let id, _) = path.last else { return nil }
-        return id
-    }
+    var openPageId: String? { path.last?.pageId }
 
     /// Quick add with the slot's time already chosen, so the sentence typed names the page, not the time.
     func presentQuickAdd(at date: Date, minutes: Int? = nil, from store: WorkspaceStore) {
@@ -335,14 +349,27 @@ final class Route {
         }
     }
 
-    func open(page id: String, from source: PageSource? = nil) {
-        path.append(.page(id, from: source))
+    func open(page id: String, from source: PageSource? = nil, showing facts: PageFacts? = nil) {
+        path.append(.page(id, from: source, showing: facts))
+    }
+
+    /// Open a page beside the list, in place of whatever the detail column holds. One already there keeps
+    /// its place in the stack: what its row says may have changed since, and a changed place is a new screen.
+    func openBeside(_ page: PageFacts) {
+        let open = path.first.flatMap { $0.pageId == page.id ? $0 : nil }
+        path = [open ?? .page(page.id, showing: page)]
+    }
+
+    /// A virtual occurrence opens its head page: editing one occurrence on its own would have to
+    /// materialise a row first, which is a feature and not a side effect of tapping.
+    func open(_ entry: CalendarEntry, from source: PageSource) {
+        open(page: entry.pageId, from: source, showing: PageFacts(pageBehind: entry))
     }
 
     /// Open a page a search found by its body, at the words searched for.
-    func open(page id: String, atWords words: String, from source: PageSource) {
+    func open(page id: String, atWords words: String, from source: PageSource, showing facts: PageFacts) {
         findRequest = FindRequest(pageId: id, words: words)
-        open(page: id, from: source)
+        open(page: id, from: source, showing: facts)
     }
 
     func openReminderSettings() {

@@ -317,7 +317,7 @@ struct DayPeek: View {
                 .contentShape(.interaction, BlockTouchShape(reach: block.touchReach))
                 .pointerHighlight(in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                 .pageSource(.upNext(entry.key))
-                .onTapGesture { route.open(page: entry.pageId, from: .upNext(entry.key)) }
+                .onTapGesture { route.open(entry, from: .upNext(entry.key)) }
                 .contextMenu { PageActionsMenu(page: PageFacts(entry), state: $actions) }
                 .modifier(SpokenCalendarBlock(entry: entry, source: .upNext(entry.key), actions: $actions))
                 .position(

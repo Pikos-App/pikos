@@ -9,7 +9,7 @@ import SwiftUI
 /// calendar owns keeps its title read-only, as the desktop does; its subtitle, status, priority and
 /// tags stay the reader's.
 struct EditorHeader: View {
-    let page: Page
+    let page: PageFacts
     /// The rule in words, nil for a page that doesn't repeat.
     let repeatLabel: RepeatLabel?
     @Binding var actions: PageActionState
@@ -41,8 +41,7 @@ struct EditorHeader: View {
     /// still shows.
     @State private var tickedTo: PageStatus?
 
-    private var facts: PageFacts { PageFacts(page) }
-    private var status: PageStatus { tickedTo ?? facts.pageStatus }
+    private var status: PageStatus { tickedTo ?? page.pageStatus }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -198,7 +197,7 @@ struct EditorHeader: View {
         if page.scheduleLocked {
             lockedChip(folderDetail)
         } else {
-            chip(folderDetail) { actions.sheet = .folder(facts) }
+            chip(folderDetail) { actions.sheet = .folder(page) }
         }
     }
 
@@ -216,7 +215,7 @@ struct EditorHeader: View {
             // The page on now changes as times pass.
             TimelineView(.everyMinute) { context in dateAndTime(start, now: context.date) }
         } else if !page.scheduleLocked {
-            chip(.date(nil)) { actions.sheet = .schedule(facts) }
+            chip(.date(nil)) { actions.sheet = .schedule(page) }
         }
     }
 
@@ -237,9 +236,9 @@ struct EditorHeader: View {
             lockedChip(.date(isOnNow ? day : dayAndTime, tone: tone))
         } else {
             DateAndTimeChip(isSet: true) {
-                chip(.date(day, tone: tone)) { actions.sheet = .schedule(facts) }
+                chip(.date(day, tone: tone)) { actions.sheet = .schedule(page) }
             } time: {
-                chip(.time(time, tone: tone)) { actions.sheet = .time(facts) }
+                chip(.time(time, tone: tone)) { actions.sheet = .time(page) }
             }
         }
     }
@@ -247,7 +246,7 @@ struct EditorHeader: View {
     @ViewBuilder
     private var repeatChip: some View {
         if !page.scheduleLocked {
-            chip(.repeats(repeatLabel)) { actions.sheet = .repeatRule(facts) }
+            chip(.repeats(repeatLabel)) { actions.sheet = .repeatRule(page) }
         } else if let repeatLabel {
             lockedChip(.repeats(RepeatLabel(short: repeatLabel.full, full: repeatLabel.full)))
         }
@@ -276,7 +275,7 @@ struct EditorHeader: View {
     }
 
     private var tagsChip: some View {
-        chip(.tags(page.tags)) { actions.sheet = .tags(facts) }
+        chip(.tags(page.tags)) { actions.sheet = .tags(page) }
     }
 
     private func chip(_ detail: PageDetail, onTap: @escaping () -> Void) -> some View {
@@ -352,11 +351,11 @@ struct EditorHeader: View {
     private func toggleDone() {
         let done = !status.isClosed
         // A repeating page advances instead of finishing, so it waits for the write.
-        if !facts.isRecurring { tickedTo = done ? .done : .open }
+        if !page.isRecurring { tickedTo = done ? .done : .open }
 
         Task {
-            if facts.isRecurring {
-                await OccurrenceActions.toggleDone(facts, asking: $actions, in: store)
+            if page.isRecurring {
+                await OccurrenceActions.toggleDone(page, asking: $actions, in: store)
             } else {
                 await store.setStatus(pageId: page.id, done: done)
             }

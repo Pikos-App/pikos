@@ -4301,6 +4301,9 @@ fn entry_of(
         is_synced_origin: page.synced_since.is_some(),
         rule_id,
         schedule_locked: page.schedule_locked,
+        subtitle: page.subtitle.clone(),
+        page_scheduled_start: page.scheduled_start.clone(),
+        page_scheduled_end: page.scheduled_end.clone(),
     }
 }
 

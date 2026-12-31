@@ -151,6 +151,11 @@ pub struct CalendarEntry {
     /// change. The workspace refuses such a move anyway; this is what lets the
     /// menu leave the entry out rather than offer it and fail.
     pub schedule_locked: bool,
+    pub subtitle: Option<String>,
+    /// The page's own dates, which a projected block's differ from. A tap on the block opens the
+    /// page, and its header shows these.
+    pub page_scheduled_start: Option<String>,
+    pub page_scheduled_end: Option<String>,
 }
 
 /// What completing one occurrence of a series did.
