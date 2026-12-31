@@ -45,11 +45,7 @@ export function NotificationHistory({
   onOpenPage,
 }: NotificationHistoryProps) {
   if (entries.length === 0) {
-    return (
-      <EmptyState icon={Bell} message="Nothing yet">
-        <p>Reminders you receive show up here for 30 days.</p>
-      </EmptyState>
-    );
+    return <EmptyState icon={Bell} message="Nothing yet" />;
   }
 
   return (
