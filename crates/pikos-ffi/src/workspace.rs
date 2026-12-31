@@ -4137,7 +4137,8 @@ async fn filtered_search(
         return Ok((rows, completed, false));
     }
 
-    let response = pikos_db::search_pages_filtered(pool, &parsed.text, shows_done, filter).await?;
+    let response =
+        pikos_db::search_pages_filtered(pool, &parsed.text, shows_done, Some(filter)).await?;
 
     Ok(indexed_hits(response))
 }

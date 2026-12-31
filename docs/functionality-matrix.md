@@ -787,8 +787,8 @@ identically. `is:` reads status, never sync state. The CLI reaches the same filt
 palette-input affordance, and `list` had typed flags before they existed. iOS runs the grammar
 itself rather than a second one: `parseSearchQuery` is ported to `pikos-core::search` and graded
 against the TypeScript over every query the TS suite exercises, at seven reference times because
-`due:` reads a clock. `Workspace::search` then takes the same two paths the palette does — the
-filter first, full-text search over the leftover words second, the two intersected — and holds
+`due:` reads a clock. `Workspace::search` then does what the palette does: it searches for the
+leftover words within only the pages the filter allows (`search_pages_filtered`), and holds
 finished pages behind the same "Show completed" count unless `is:done` asks for them.
 ⁶¹ A leading `>` switches the palette from searching pages to running commands; the command
 list is derived from the keyboard registry, so a shortcut and its palette entry cannot drift.

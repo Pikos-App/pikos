@@ -320,23 +320,27 @@ pub async fn search_pages_impl(
     search_pages_scan(pool, query, include_completed, DEFAULT_SEARCH_SCAN).await
 }
 
-/// [`search_pages_impl`] over only the pages `filter` allows. The index is searched within them,
-/// so the results and the completed count are the closest and the count among those pages.
+/// [`search_pages_impl`] over only the pages `filter` allows, or every page without one. The index
+/// is searched within them, so the results and the completed count are the closest and the count
+/// among those pages.
 pub async fn search_pages_filtered(
     pool: &sqlx::SqlitePool,
     query: &str,
     include_completed: bool,
-    filter: PageFilter,
+    filter: Option<PageFilter>,
 ) -> AppResult<SearchResponse> {
     let Some(mut query) = Query::of(query, Terms::All) else {
         return Ok(SearchResponse::empty());
     };
-    let ids: Vec<String> = list_pages_impl(pool, Some(filter))
-        .await?
-        .into_iter()
-        .map(|page| page.id)
-        .collect();
-    query.allowed = Some(serde_json::json!(ids).to_string());
+
+    if filter.is_some() {
+        let ids: Vec<String> = list_pages_impl(pool, filter)
+            .await?
+            .into_iter()
+            .map(|page| page.id)
+            .collect();
+        query.allowed = Some(serde_json::json!(ids).to_string());
+    }
 
     scan_matches(pool, &query, include_completed, DEFAULT_SEARCH_SCAN).await
 }

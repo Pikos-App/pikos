@@ -43,7 +43,7 @@ fn wire_cases() -> Vec<(&'static str, serde_json::Value)> {
         ),
         (
             "search_pages",
-            json!({ "includeCompleted": false, "query": "x" }),
+            json!({ "filter": { "tags": ["work"] }, "includeCompleted": false, "query": "x" }),
         ),
         ("reorder_folders", json!({ "orderedIds": [] })),
         (
@@ -347,6 +347,40 @@ fn every_command_accepts_the_body_the_adapter_sends() {
             );
         }
     }
+}
+
+#[test]
+fn a_search_finds_a_filters_match_behind_closer_ones() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let pool = rt.block_on(test_pool());
+    rt.block_on(async {
+        for n in 0..25 {
+            let id = format!("closer-{n}");
+            pikos_db::insert_test_page(&pool, pikos_db::TestPage::new(&id, "Invoice"))
+                .await
+                .unwrap();
+        }
+        let mut wanted = pikos_db::TestPage::new("wanted", "Notes for the invoice run");
+        wanted.tags_json = r#"["work"]"#;
+        pikos_db::insert_test_page(&pool, wanted).await.unwrap();
+    });
+    let app = build_app(pool);
+    let webview = WebviewWindowBuilder::new(&app, "main", Default::default())
+        .build()
+        .unwrap();
+
+    let found: serde_json::Value = invoke(
+        &webview,
+        "search_pages",
+        json!({ "filter": { "tags": ["work"] }, "query": "invoice" }),
+    )
+    .unwrap()
+    .deserialize()
+    .unwrap();
+
+    let results = found["results"].as_array().unwrap();
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0]["id"], "wanted");
 }
 
 /// A write opens a window telling the DB watcher to ignore its own echo. A mutating command

@@ -291,8 +291,13 @@ export interface StorageAdapter {
   movePages(ids: string[], place: Placement): Promise<MoveOutcome>;
   /** The change counter, its epoch, and how many changes this process made. */
   changeState(): Promise<ChangeState>;
-  /** Title matches rank above content matches. */
-  searchPages(query: string, includeCompleted?: boolean): Promise<SearchResponse>;
+  /** The closest matches among the pages `filter` allows. Title matches rank above content
+   *  matches. */
+  searchPages(
+    query: string,
+    includeCompleted?: boolean,
+    filter?: PageFilter
+  ): Promise<SearchResponse>;
   /** Tag names that start with `query`. */
   searchTags(query: string): Promise<string[]>;
 

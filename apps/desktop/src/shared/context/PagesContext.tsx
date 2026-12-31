@@ -8,6 +8,7 @@ import type {
   Folder,
   OverdueMove,
   Page,
+  PageFilter,
   PageRecurrenceRule,
   PageStatus,
   PageSummary,
@@ -171,7 +172,11 @@ export interface PagesContextValue {
   uncompleteRecurringOrFlip: (pageId: string) => Promise<void>;
   listCompletedPages: (filter: CompletedPagesFilter) => Promise<CompletedPagesResponse>;
   mergePages: (incoming: PageSummary[]) => void;
-  searchPages: (query: string, includeCompleted?: boolean) => Promise<SearchResponse>;
+  searchPages: (
+    query: string,
+    includeCompleted?: boolean,
+    filter?: PageFilter
+  ) => Promise<SearchResponse>;
   searchTags: (query: string) => Promise<string[]>;
   /** Typed so consumers can branch on err.kind without leaking raw sqlx/Tauri text. */
   pageErrors: Map<string, StorageError>;
@@ -294,8 +299,12 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     return adapter.listCompletedPages(filter);
   }
 
-  function searchPages(query: string, includeCompleted?: boolean): Promise<SearchResponse> {
-    return adapter.searchPages(query, includeCompleted);
+  function searchPages(
+    query: string,
+    includeCompleted?: boolean,
+    filter?: PageFilter
+  ): Promise<SearchResponse> {
+    return adapter.searchPages(query, includeCompleted, filter);
   }
 
   function searchTags(query: string): Promise<string[]> {

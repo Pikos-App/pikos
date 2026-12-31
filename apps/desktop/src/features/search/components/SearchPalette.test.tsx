@@ -1,6 +1,4 @@
 import { MockStorageAdapter } from "@pikos/core/testing";
-// A plain query is one FTS5 search; an operator query is a structured listPages filter. These
-// specs pin which path answers which.
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { addDays, format } from "date-fns";
 import { useEffect } from "react";
@@ -206,6 +204,21 @@ describe("SearchPalette — operators", () => {
 
     expect(await findRow("alpha report")).toBeInTheDocument();
     expect(queryRow("beta notes")).toBeNull();
+  });
+
+  it("finds a filter's match behind twenty closer ones it leaves out", async () => {
+    await setup([
+      ...Array.from({ length: 20 }, (_, n) => ({ tags: ["home"], title: `invoice ${n}` })),
+      { body: "send the invoice", tags: ["work"], title: "billing run" },
+      { body: "sent the invoice", done: true, tags: ["work"], title: "billing archive" },
+    ]);
+
+    type("tag:work invoice");
+
+    expect(await findRow("billing run")).toBeInTheDocument();
+    expect(queryRow("invoice 1")).toBeNull();
+    expect(queryRow("billing archive")).toBeNull();
+    expect(screen.getByRole("button", { name: /Show completed · 1$/ })).toBeInTheDocument();
   });
 
   it("filters by priority", async () => {

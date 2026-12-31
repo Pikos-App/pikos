@@ -1,8 +1,8 @@
 // Two ways in. A plain query is one FTS5 search with bm25() weighting: title
 // matches rank first, content matches show a snippet below, and the frontend
 // handles highlighting. A query carrying operators (`tag:`, `folder:`, `is:`,
-// `priority:`, `due:`) is a structured `listPages` filter instead — see
-// runFilteredSearch for how free text still reaches FTS5 on that path.
+// `priority:`, `due:`) searches only the pages its filter allows — see
+// runFilteredSearch.
 
 import type {
   Folder,
@@ -68,7 +68,7 @@ const COMMAND_PREFIX = ">";
 // first keystroke filters commands instead of sitting flush against ">".
 const COMMAND_PREFILL = `${COMMAND_PREFIX} `;
 
-type SearchPagesFn = (query: string, includeCompleted?: boolean) => Promise<SearchResponse>;
+type SearchPagesFn = StorageAdapter["searchPages"];
 
 function markMatched(label: string, indices: number[]): React.ReactNode {
   const matched = new Set(indices);
@@ -140,11 +140,8 @@ function summaryToResult(page: PageSummary): SearchResult {
 }
 
 /**
- * The operator path. `listPages` applies the structured filter; free text still
- * goes through FTS5 and the two sets are intersected, so a mixed query keeps
- * bm25 ranking and its excerpts. Residual text is deliberately not passed as
- * `PageFilter.query` — that field is an unindexed LIKE scan list_pages_impl
- * documents as test-only.
+ * The operator path: a search of only the pages the operators allow, and a listing of them when
+ * the words left over are too few for the index.
  */
 async function runFilteredSearch(
   parsed: ParsedSearchQuery,
@@ -161,19 +158,14 @@ async function runFilteredSearch(
   if (unresolvedFolder !== null)
     return { completedCount: 0, completedCountCapped: false, results: [] };
 
-  const summaries = await opts.storage.listPages(filter);
+  const isLongEnoughForIndex = parsed.text.length >= MIN_QUERY_LENGTH;
+  if (isLongEnoughForIndex) return opts.searchPages(parsed.text, opts.includeCompleted, filter);
 
-  let rows: SearchResult[];
-  if (parsed.text.length >= MIN_QUERY_LENGTH) {
-    const allowed = new Set(summaries.map((p) => p.id));
-    const { results } = await opts.searchPages(parsed.text, true);
-    rows = results.filter((r) => allowed.has(r.id));
-  } else {
-    const needle = parsed.text.toLowerCase();
-    rows = summaries
-      .filter((p) => needle === "" || p.title.toLowerCase().includes(needle))
-      .map(summaryToResult);
-  }
+  const needle = parsed.text.toLowerCase();
+  const summaries = await opts.storage.listPages(filter);
+  const rows = summaries
+    .filter((p) => needle === "" || p.title.toLowerCase().includes(needle))
+    .map(summaryToResult);
 
   return {
     completedCount: rows.filter((r) => !isPageOpen(r)).length,

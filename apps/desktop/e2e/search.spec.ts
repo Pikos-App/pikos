@@ -103,9 +103,8 @@ appTest("Cmd+K multi-token query narrows to pages containing all tokens", async 
   await expect(result("wallet report")).not.toBeVisible();
 });
 
-// A query carrying `tag:` / `is:` / `priority:` / `due:` / `folder:` leaves the FTS5 path and becomes a
-// structured listPages filter: it narrows by metadata the index can't express, and mixed with free text
-// narrows by both.
+// A query carrying `tag:` / `is:` / `priority:` / `due:` / `folder:` narrows by metadata, and mixed with
+// free text narrows by both.
 
 appTest("Cmd+K tag: operator narrows to tagged pages", async ({ app }) => {
   await quickAdd(app, "alpha report #ledger");

@@ -380,8 +380,12 @@ db_commands! {
     }
 
     mod search {
-        search_pages(query: String, include_completed: Option<bool>) -> SearchResponse
-            = search_pages_impl(query, include_completed);
+        search_pages(
+            query: String,
+            include_completed: Option<bool>,
+            filter: Option<PageFilter>,
+        ) -> SearchResponse
+            = search_pages_filtered(&query, include_completed.unwrap_or(false), filter);
     }
 
     /// Focus sessions. Write-only from here: `get_usage_stats` aggregates the table.

@@ -410,8 +410,12 @@ export class TauriSQLiteAdapter implements StorageAdapter {
     return invoke<ChangeState>("change_state");
   }
 
-  searchPages(query: string, includeCompleted?: boolean): Promise<SearchResponse> {
-    return invoke<SearchResponse>("search_pages", { includeCompleted, query });
+  searchPages(
+    query: string,
+    includeCompleted?: boolean,
+    filter?: PageFilter
+  ): Promise<SearchResponse> {
+    return invoke<SearchResponse>("search_pages", { filter, includeCompleted, query });
   }
 
   searchTags(query: string): Promise<string[]> {

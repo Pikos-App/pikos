@@ -880,7 +880,11 @@ export class MockStorageAdapter implements StorageAdapter {
     return Promise.resolve([...names].sort().slice(0, 20));
   }
 
-  searchPages(query: string, includeCompleted?: boolean): Promise<SearchResponse> {
+  searchPages(
+    query: string,
+    includeCompleted?: boolean,
+    filter?: PageFilter
+  ): Promise<SearchResponse> {
     const terms = ftsTokens(query);
     if (terms.length === 0) {
       return Promise.resolve({ completedCount: 0, completedCountCapped: false, results: [] });
@@ -894,6 +898,7 @@ export class MockStorageAdapter implements StorageAdapter {
       // raw Tiptap JSON, which would hit on "paragraph".
       const subtitle = page.subtitle ?? "";
       const body = this.pages.textOf(page);
+      if (filter && !matchesFilter(page, body, filter)) continue;
       const mirror = mirrorSearchText(page.mirrorLocation, page.mirrorAttendees) ?? "";
       if (!ftsMatches(terms, [page.title, subtitle, body, page.tags.join(" "), mirror].join(" "))) {
         continue;
