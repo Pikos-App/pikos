@@ -403,12 +403,7 @@ struct RootView: View {
                     }
                     Button("Cancel", role: .cancel) {}
                 },
-                message: { move in
-                    Text(
-                        move.canSplit
-                            ? "It repeats. Move just this date, this and the dates after it, or every date it has."
-                            : "It repeats. Move just this date, or every date it has.")
-                }
+                message: { _ in Text("It repeats.") }
             )
             .alert(
                 "Started a new workspace",

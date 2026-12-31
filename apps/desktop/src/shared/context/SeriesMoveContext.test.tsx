@@ -254,7 +254,8 @@ describe("SeriesMoveProvider", () => {
     fireEvent.click(screen.getByRole("button", { name: "Move all three" }));
 
     expect(await screen.findByText("Groceries 2099-01-07")).toBeInTheDocument();
-    await screen.findByRole("alertdialog", { name: "Move 2 repeating pages?" });
+    const question = await screen.findByRole("alertdialog", { name: "Move 2 pages?" });
+    expect(question).toHaveAccessibleDescription("They repeat.");
     fireEvent.click(screen.getByRole("button", { name: "All dates" }));
     expect(await screen.findByText("Standup 2099-01-07T10:00:00")).toBeInTheDocument();
     expect(await screen.findByText("Walk 2099-01-07T19:00:00")).toBeInTheDocument();

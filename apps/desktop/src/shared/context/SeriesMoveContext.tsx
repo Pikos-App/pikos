@@ -200,13 +200,7 @@ export function SeriesMoveProvider({ children }: { children: ReactNode }) {
           sayLanded(everyDateNotice, (count) => `Moved every date of ${count} pages`)
         );
       },
-      description: single
-        ? everyOneSplits
-          ? "It repeats. Move just this date, this and the dates after it, or every date it has."
-          : "It repeats. Move just this date, or every date it has."
-        : everyOneSplits
-          ? "They repeat. Move just these dates, these and the dates after them, or every date each one has."
-          : "They repeat. Move just these dates, or every date each one has.",
+      description: single ? "It repeats." : "They repeat.",
       thisAndFollowing: everyOneSplits
         ? () => {
             void writeThenSay(
@@ -225,7 +219,7 @@ export function SeriesMoveProvider({ children }: { children: ReactNode }) {
       },
       title: single
         ? `Move ${quoteTitle(lookup(single.pageId)?.title ?? "")}?`
-        : `Move ${repeating.length} repeating pages?`,
+        : `Move ${repeating.length} pages?`,
     });
   }
 
@@ -253,9 +247,7 @@ export function SeriesMoveProvider({ children }: { children: ReactNode }) {
           () => everyDateNotice(title, moved)
         );
       },
-      description: splittable
-        ? "It repeats. Move just this date, this and the dates after it, or every date it has."
-        : "It repeats. Move just this date, or every date it has.",
+      description: "It repeats.",
       thisAndFollowing: splittable
         ? () =>
             void writeThenSay(
