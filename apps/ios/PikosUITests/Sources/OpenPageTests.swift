@@ -907,9 +907,9 @@ final class OpenPageTests: PikosUITestCase {
         "CREATE TRIGGER refuse BEFORE UPDATE ON pages BEGIN SELECT RAISE(ABORT, 'refused'); END"
 
     /// Clears the alert that says a save failed, and any that another try raises.
-    private func dismissFailures() {
+    private func dismissFailures(file: StaticString = #filePath, line: UInt = #line) {
         let failure = app.alerts.firstMatch
-        XCTAssertTrue(failure.exists(within: Self.timeout), "a save that failed is said")
+        XCTAssertTrue(failure.exists(within: Self.timeout), "a save that failed is said", file: file, line: line)
         repeat { failure.buttons["OK"].tap() } while failure.exists(within: 2)
     }
 
