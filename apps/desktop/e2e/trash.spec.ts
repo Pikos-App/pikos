@@ -126,19 +126,16 @@ appTest(
       );
     });
 
-    await appTest.step("More holds Restore, then Delete forever…, and Escape returns", async () => {
+    await appTest.step("More holds only Delete forever…, and Escape returns", async () => {
       const more = app.getByRole("button", { name: "More actions for keep or toss" });
       await more.click();
-      await expect(app.getByRole("menu").getByRole("menuitem")).toHaveText([
-        "Restore",
-        "Delete forever…",
-      ]);
+      await expect(app.getByRole("menu").getByRole("menuitem")).toHaveText(["Delete forever…"]);
       await app.keyboard.press("Escape");
       await expect(app.getByRole("menu")).toHaveCount(0);
       await expect(more).toBeFocused();
     });
 
-    await appTest.step("right-clicking the row opens the same menu", async () => {
+    await appTest.step("right-clicking the row offers Restore too", async () => {
       await trashRow(app, "keep or toss").click({ button: "right" });
       await expect(app.getByRole("menu").getByRole("menuitem")).toHaveText([
         "Restore",
@@ -150,8 +147,8 @@ appTest(
       await expect(trashRow(app, "keep or toss")).toHaveCount(0);
     });
 
-    await appTest.step("More's Restore puts the page back", async () => {
-      await app.getByRole("button", { name: "More actions for second thought" }).click();
+    await appTest.step("the right-click menu's Restore puts the page back", async () => {
+      await trashRow(app, "second thought").click({ button: "right" });
       await app.getByRole("menuitem", { name: "Restore" }).click();
       await expect(app.getByText("Nothing deleted")).toBeVisible();
     });
@@ -174,8 +171,6 @@ appTest(
     await appTest.step("Delete forever from More lands on the next row's More", async () => {
       await app.getByRole("button", { name: "More actions for newest gone" }).focus();
       await app.keyboard.press("Enter");
-      await expect(app.getByRole("menuitem", { name: "Restore" })).toBeFocused();
-      await app.keyboard.press("ArrowDown");
       await expect(app.getByRole("menuitem", { name: "Delete forever" })).toBeFocused();
       await app.keyboard.press("Enter");
       const confirm = app.getByRole("alertdialog", { name: "Delete this page forever?" });

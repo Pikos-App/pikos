@@ -612,7 +612,7 @@ appTest(
     expect(await computed(restore, "color"), "the row's icons rest grey").not.toBe(red);
     const bordered = await computed(emptyTrash, "background-color");
 
-    await app.getByRole("button", { name: "More actions for Trash row check" }).click();
+    await item.click({ button: "right" });
     const restoreItem = app.getByRole("menuitem", { name: "Restore" });
     const deleteForever = app.getByRole("menuitem", { name: "Delete forever…" });
     expect(await computed(deleteForever, "color"), "the menu's destructive red").not.toBe(

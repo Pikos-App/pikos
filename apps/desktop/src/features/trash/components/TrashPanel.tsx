@@ -28,7 +28,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -89,29 +88,20 @@ interface RowMenuItemProps {
   "aria-describedby"?: string | undefined;
 }
 
-/** The row's commands, the same in its More menu and its right-click menu. */
-function TrashRowMenuItems({
+/** The permanent delete, in the row's More menu and its right-click menu. */
+function DeleteForeverItem({
   entry,
   Item,
   onDeleteForever,
-  onRestore,
-  Separator,
 }: {
   entry: TrashedPage;
   Item: ComponentType<RowMenuItemProps>;
-  Separator: ComponentType;
-  onRestore: () => void;
   onDeleteForever: () => void;
 }) {
   const reasonId = useId();
 
   return (
     <>
-      <Item onSelect={onRestore}>
-        <RotateCcw aria-hidden />
-        Restore
-      </Item>
-      <Separator />
       <Item
         aria-describedby={entry.isSynced ? reasonId : undefined}
         disabled={entry.isSynced}
@@ -194,12 +184,10 @@ function TrashRow({
                   <TooltipContent side="bottom">More</TooltipContent>
                 </Tooltip>
                 <DropdownMenuContent align="end">
-                  <TrashRowMenuItems
+                  <DeleteForeverItem
                     entry={entry}
                     Item={DropdownMenuItem}
                     onDeleteForever={onDeleteForever}
-                    onRestore={onRestore}
-                    Separator={DropdownMenuSeparator}
                   />
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -207,12 +195,15 @@ function TrashRow({
           </div>
         </ContextMenuTrigger>
         <ContextMenuContent>
-          <TrashRowMenuItems
+          <ContextMenuItem onSelect={onRestore}>
+            <RotateCcw aria-hidden />
+            Restore
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+          <DeleteForeverItem
             entry={entry}
             Item={ContextMenuItem}
             onDeleteForever={onDeleteForever}
-            onRestore={onRestore}
-            Separator={ContextMenuSeparator}
           />
         </ContextMenuContent>
       </ContextMenu>
