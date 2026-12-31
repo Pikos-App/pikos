@@ -14,8 +14,6 @@ struct CalendarSettings: View {
                         Text(density.label).tag(density)
                     }
                 }
-            } footer: {
-                Text("Calendar density sets how tall an hour is, so how much of the day fits on screen at once.")
             }
 
             Section {
