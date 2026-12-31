@@ -4,12 +4,13 @@
 //
 // The webview never talks to the database. It reports what changed; Swift decides what to store.
 
-import { extractText, withLinkScheme } from "@pikos/core";
+import { withLinkScheme } from "@pikos/core";
 import {
   createDocumentExtensions,
   pasteMarkdown,
   setIndentForSelection,
 } from "@pikos/editor-schema";
+import { openPageContent, pageStats, type RestOfPage } from "@pikos/editor-schema/long-page";
 import { createDocument, Editor, type EditorOptions } from "@tiptap/core";
 
 import { bringsPhoto, goToBlankLineAt, showStoredPhoto } from "./addedPhotos";
@@ -20,28 +21,34 @@ import { photoAt, revealCaretOnceDrawn, TappableImage } from "./image";
 import { createInputTimings } from "./inputTimings";
 import { createPageLinkPicker, type PageLinkPicker } from "./pageLinkPicker";
 import { parseHostMessage, PROTOCOL_VERSION } from "./protocol";
+import { sendDelayFor } from "./sendDelay";
 import {
   keepRoomBelowCaret,
+  leaveEnterToSplit,
   revealCaretWhenCovered,
+  splitWithoutWebKit,
   tickWithoutTyping,
   withoutLinkUnderlines,
 } from "./touch";
-
-/**
- * How long to wait after typing stops before sending the document to the host. Every send
- * serialises the full document plus its plain text across the bridge, so a burst of keystrokes
- * should collapse into one message, yet stay short enough that a backgrounded-app flush
- * (`bridge.flush`) rarely has anything to do.
- */
-const DOC_CHANGE_DEBOUNCE_MS = 300;
-
-/** The most typing that is lost, in time, when iOS ends this process under someone who hasn't paused. */
-const DOC_CHANGE_MAX_WAIT_MS = 1000;
 
 let currentPageId: string | null = null;
 
 /** Guards against echoing the host's own `load` back as a change. */
 let applyingHostDocument = false;
+
+/** What a long page opened a moment ago has still to draw. */
+let restOfPage: RestOfPage | null = null;
+
+/** Draws the rest of a long page before anything that edits it, reads it or moves about in it. */
+function finishOpening(): void {
+  restOfPage?.finish();
+}
+
+/** An input handler that lets ProseMirror handle the event, on the whole page. */
+function finishOpeningFirst(): boolean {
+  finishOpening();
+  return false;
+}
 
 /** docChanged messages sent since the open page loaded, matched against a reload's `changesSeen`. */
 let changesSent = 0;
@@ -69,19 +76,12 @@ function mount(): Mounted {
     (editor: Editor) => {
       if (currentPageId === null) return;
       changesSent += 1;
-      const doc = editor.getJSON();
-      send("docChanged", {
-        doc: JSON.stringify(doc),
-        pageId: currentPageId,
-        // Extracted here with the desktop's FTS function, so search behaves the same on both.
-        plainText: extractText(doc),
-      });
+      send("docChanged", { doc: JSON.stringify(editor.getJSON()), pageId: currentPageId });
       reportWordCount(editor);
       const timing = inputTimings.drain();
       if (timing) send("inputTiming", timing);
     },
-    DOC_CHANGE_DEBOUNCE_MS,
-    DOC_CHANGE_MAX_WAIT_MS
+    (editor) => sendDelayFor(editor.state.doc.content.size)
   );
 
   element.addEventListener("beforeinput", () => inputTimings.start());
@@ -89,6 +89,19 @@ function mount(): Mounted {
   const editor: Editor = new Editor({
     editorProps: {
       attributes: placeholderAttributes,
+      handleDOMEvents: {
+        beforeinput: (view, event) => {
+          finishOpening();
+          return splitWithoutWebKit(view, event);
+        },
+        drop: finishOpeningFirst,
+        // Before the first letter, so the keyboard's rise hides the wait, and before Select All.
+        focus: finishOpeningFirst,
+        keydown: (view, event) => {
+          finishOpening();
+          return leaveEnterToSplit(view, event);
+        },
+      },
       handlePaste: (_view, event) => !bringsPhoto(event) && pasteMarkdown(editor, event),
       handleScrollToSelection: keepRoomBelowCaret,
       transformPastedHTML: withoutLinkUnderlines,
@@ -116,6 +129,8 @@ function mount(): Mounted {
     onUpdate: ({ editor: e }) => {
       // A host load fires onUpdate too; echoing it would make every page open look like an edit.
       if (applyingHostDocument) return;
+      // A tick needs no focus, so it can come before the page is whole.
+      finishOpening();
       inputTimings.finishOnNextFrame();
       sendDocChanged(e);
       reportHeight(element);
@@ -239,19 +254,8 @@ function placeCaret(editor: Editor, position: number): void {
   editor.commands.setTextSelection(caret);
 }
 
-const WORD = /\S+/g;
-
-/** The desktop's count: the words of each textblock's text, trimmed. */
 function reportWordCount(editor: Editor): void {
-  let words = 0;
-  editor.state.doc.descendants((node) => {
-    if (!node.isTextblock) return true;
-
-    words += node.textContent.trim().match(WORD)?.length ?? 0;
-    return false;
-  });
-
-  send("wordCount", { words });
+  send("wordCount", { words: pageStats(editor.state.doc).words });
 }
 
 let lastReportedHeight = 0;
@@ -313,6 +317,19 @@ function parseDocument(editor: Editor, doc: string): ReturnType<typeof createDoc
   }
 }
 
+/** The messages that neither edit, read nor move about in the page. `load` replaces it. */
+const LEAVES_PAGE_AS_IT_IS = new Set([
+  "blur",
+  "closeFind",
+  "closePageLink",
+  "flush",
+  "load",
+  "setCursorBlinks",
+  "setEditable",
+  "setTextSize",
+  "setTheme",
+]);
+
 function handleHostMessage(
   { editor, find, flushChange, hasUnsentChange, pageLinks }: Mounted,
   raw: unknown
@@ -326,22 +343,23 @@ function handleHostMessage(
     return;
   }
 
+  if (!LEAVES_PAGE_AS_IT_IS.has(parsed.type)) finishOpening();
+
   switch (parsed.type) {
     case "load": {
       const { doc, pageId } = parsed.payload as { doc: string; pageId: string };
       currentPageId = pageId;
       changesSent = 0;
+      restOfPage?.cancel();
+      restOfPage = null;
+      // Covers the transactions Tiptap runs while normalising, which would otherwise be sent back as
+      // an edit.
       applyingHostDocument = true;
       try {
-        // addToHistory: false keeps undo on a freshly opened page from reverting to the empty
-        // document (shake-to-undo makes that easy to hit). emitUpdate: false stops the load
-        // reporting as a change, and applyingHostDocument covers the transactions Tiptap runs
-        // while normalising, which emitUpdate does not.
-        editor
-          .chain()
-          .setMeta("addToHistory", false)
-          .setContent(JSON.parse(doc) as object, { emitUpdate: false })
-          .run();
+        restOfPage = openPageContent(editor, JSON.parse(doc) as object, () => {
+          restOfPage = null;
+          reportWordCount(editor);
+        });
       } catch {
         // A corrupt document must not leave the previous page's content on screen.
         editor.commands.clearContent();
@@ -350,7 +368,8 @@ function handleHostMessage(
       } finally {
         applyingHostDocument = false;
       }
-      reportWordCount(editor);
+      const isWhole = restOfPage === null;
+      if (isWhole) reportWordCount(editor);
       return;
     }
     case "reload": {

@@ -1,10 +1,10 @@
 import { findDocMatches } from "@pikos/editor-schema/find";
+import { pageStats } from "@pikos/editor-schema/long-page";
 import { Editor, type JSONContent } from "@tiptap/core";
 import { Node as PmNode } from "@tiptap/pm/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { editorExtensions } from "../components/EditorPane";
-import { pageStats } from "./pageStats";
 
 const QUERY = "fox";
 

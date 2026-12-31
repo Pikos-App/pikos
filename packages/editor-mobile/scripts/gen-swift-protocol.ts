@@ -43,6 +43,10 @@ function swiftType(type: FieldType): string {
   }
 }
 
+function reader(type: FieldType): string {
+  return swiftType(type) === "String" ? "text" : "value";
+}
+
 function docComment(text: string, indent: string): string {
   const words = text.split(/\s+/);
   const lines: string[] = [];
@@ -66,16 +70,23 @@ function structName(prefix: string, type: string): string {
 function payloadStruct(prefix: string, type: string, spec: MessageSpec): string {
   const fields = Object.entries(spec.fields);
   const name = structName(prefix, type);
-  const header = `${docComment(spec.doc, "    ")}\n    public struct ${name}: Codable, Equatable {`;
+  const conformances = prefix === "Incoming" ? "Equatable" : "Encodable, Equatable";
+  const header = `${docComment(spec.doc, "    ")}\n    public struct ${name}: ${conformances} {`;
 
   // Swift synthesises only an internal memberwise init for a public struct, so the public
   // init is explicit: callers outside the module must be able to construct these.
   if (fields.length === 0) {
-    return `${header}\n        public init() {}\n    }`;
+    const init = prefix === "Incoming" ? "init(_: Fields) {}" : "public init() {}";
+    return `${header}\n        ${init}\n    }`;
   }
   const properties = fields
     .map(([field, fieldType]) => `        public let ${field}: ${swiftType(fieldType)}`)
     .join("\n");
+  const isRead = prefix === "Incoming";
+  const reads = fields.map(
+    ([field, fieldType]) => `            ${field} = try fields.${reader(fieldType)}("${field}")`
+  );
+  const fromFields = ["", "        init(_ fields: Fields) throws {", ...reads, "        }"];
   const params = fields.map(([field, fieldType]) => `${field}: ${swiftType(fieldType)}`).join(", ");
   const assignments = fields.map(([field]) => `            self.${field} = ${field}`).join("\n");
   return [
@@ -85,6 +96,7 @@ function payloadStruct(prefix: string, type: string, spec: MessageSpec): string 
     `        public init(${params}) {`,
     assignments,
     "        }",
+    ...(isRead ? fromFields : []),
     "    }",
   ].join("\n");
 }
@@ -107,7 +119,7 @@ function main(): void {
   const decodeCases = Object.entries(WEBVIEW_TO_HOST)
     .map(
       ([type]) => `            case "${type}":
-                self = .${type}(try container.decode(${structName("Incoming", type)}.self, forKey: .payload))`
+                self = .${type}(try ${structName("Incoming", type)}(payload))`
     )
     .join("\n");
 
@@ -176,30 +188,51 @@ ${Object.entries(HOST_TO_WEBVIEW)
 
 ${webviewStructs}
 
-    /// A message the editor sends to the host.
-    public enum Incoming: Decodable {
-${incomingCases}
+    /// The fields of a message, read in place. Encoding a message to JSON to decode it again held the
+    /// main thread for longer the longer the page was.
+    struct Fields {
+        let values: [String: Any]
 
-        private enum CodingKeys: String, CodingKey {
-            case v, type, payload
+        func value<Value>(_ name: String) throws -> Value {
+            guard let value = values[name] as? Value else { throw Incoming.DecodingFailure.unreadable(name) }
+            return value
         }
+
+        /// Copied out of WebKit's string into Swift's own form once, since every comparison and write
+        /// of a bridged one converts it again.
+        func text(_ name: String) throws -> String {
+            var text: String = try value(name)
+            text.makeContiguousUTF8()
+            return text
+        }
+    }
+
+    /// A message the editor sends to the host.
+    public enum Incoming {
+${incomingCases}
 
         public enum DecodingFailure: Error, Equatable {
             /// The webview speaks a protocol version this build does not.
             case unsupportedVersion(Int)
             /// A message type this build does not know.
             case unknownType(String)
+            /// A field missing or of another type, or \`payload\` or the whole message when it isn't
+            /// an object.
+            case unreadable(String)
         }
 
-        public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
+        /// \`body\` is the message as WebKit hands it over.
+        public init(body: Any) throws {
+            guard let object = body as? [String: Any] else { throw DecodingFailure.unreadable("message") }
 
-            let version = try container.decode(Int.self, forKey: .v)
+            let message = Fields(values: object)
+            let version: Int = try message.value("v")
             guard version == EditorBridge.protocolVersion else {
                 throw DecodingFailure.unsupportedVersion(version)
             }
 
-            let type = try container.decode(String.self, forKey: .type)
+            let type = try message.text("type")
+            let payload = Fields(values: try message.value("payload"))
             switch type {
 ${decodeCases}
             default:

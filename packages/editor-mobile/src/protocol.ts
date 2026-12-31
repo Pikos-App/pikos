@@ -121,8 +121,8 @@ export const HOST_TO_WEBVIEW = {
 /** Webview to host. */
 export const WEBVIEW_TO_HOST = {
   docChanged: {
-    doc: "The document changed. Debounced in the webview. `plainText` is the extracted text for the search index, sent alongside so the host does not have to re-derive it.",
-    fields: { doc: "json", pageId: "string", plainText: "string" },
+    doc: "The document changed. Debounced in the webview, for longer on a long page.",
+    fields: { doc: "json", pageId: "string" },
   },
   findResult: {
     doc: "What find has marked: the words it looked for, how many matches the page holds, and which one is current, counted from 1 and 0 when there are none. Sent for each find and stepFind, and when an edit changes the matches.",

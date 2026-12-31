@@ -1,3 +1,4 @@
+import { loadPageContent } from "@pikos/editor-schema/long-page";
 // Opening a page must not put its content in the undo history. `setContent(doc, { emitUpdate: false })`
 // is an ordinary transaction, so without the guard the load is an undoable step: undo reverts to the
 // empty document the editor was constructed with, onUpdate fires, and autosave persists it, erasing
@@ -8,7 +9,6 @@ import { Editor } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
 
 import { editorExtensions } from "./components/EditorPane";
-import { loadPageContent } from "./utils/pageLoad";
 
 const PAGE = {
   content: [{ content: [{ text: "Existing page content", type: "text" }], type: "paragraph" }],

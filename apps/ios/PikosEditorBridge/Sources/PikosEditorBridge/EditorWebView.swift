@@ -34,7 +34,7 @@ public struct EditorWebView: UIViewRepresentable {
     public var isEditable: Bool = true
 
     /// Fired when the document changes, already debounced in the webview.
-    public var onDocumentChanged: (_ pageId: String, _ json: String, _ plainText: String) -> Void
+    public var onDocumentChanged: (_ pageId: String, _ json: String) -> Void
 
     /// Fired when the selection moves; drives a native formatting toolbar.
     public var onSelectionChanged: (EditorBridge.IncomingSelectionChangedPayload) -> Void
@@ -84,7 +84,7 @@ public struct EditorWebView: UIViewRepresentable {
         bodyTextSize: CGFloat = 16,
         isEditable: Bool = true,
         onRestarted: @escaping () -> String,
-        onDocumentChanged: @escaping (String, String, String) -> Void,
+        onDocumentChanged: @escaping (String, String) -> Void,
         onSelectionChanged: @escaping (EditorBridge.IncomingSelectionChangedPayload) -> Void = { _ in },
         onFocusChanged: @escaping (Bool) -> Void = { _ in },
         onWordCount: @escaping (Int) -> Void = { _ in },
@@ -451,26 +451,14 @@ public struct EditorWebView: UIViewRepresentable {
             _ controller: WKUserContentController,
             didReceive message: WKScriptMessage
         ) {
-            guard let body = message.body as? [String: Any],
-                let data = try? JSONSerialization.data(withJSONObject: body)
-            else {
-                log.fault("the editor sent a message that isn't a JSON object, so it was dropped")
-                return
-            }
-
             let incoming: EditorBridge.Incoming
             do {
-                incoming = try JSONDecoder().decode(EditorBridge.Incoming.self, from: data)
-            } catch let failure as EditorBridge.Incoming.DecodingFailure {
+                incoming = try EditorBridge.Incoming(body: message.body)
+            } catch {
                 // A version or type mismatch is a build problem. Loud in debug, logged in release:
                 // dropping a message the host cannot understand beats acting on a guess.
-                log.fault("the editor sent a message this build rejects: \(String(describing: failure), privacy: .public)")
-                assertionFailure("editor bridge rejected a message: \(failure)")
-                return
-            } catch {
-                // Private: a decoding error can quote the value it choked on, which may be text.
-                log.fault("an editor message didn't decode: \(String(describing: error), privacy: .private)")
-                assertionFailure("editor bridge could not decode a message: \(error)")
+                log.fault("the editor sent a message this build rejects: \(String(describing: error), privacy: .public)")
+                assertionFailure("editor bridge rejected a message: \(error)")
                 return
             }
 
@@ -489,7 +477,7 @@ public struct EditorWebView: UIViewRepresentable {
                 if let webView { showPage(in: webView) }
 
             case .docChanged(let payload):
-                parent?.onDocumentChanged(payload.pageId, payload.doc, payload.plainText)
+                parent?.onDocumentChanged(payload.pageId, payload.doc)
 
             case .selectionChanged(let payload):
                 caret = payload.caret

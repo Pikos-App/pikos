@@ -2,6 +2,36 @@
 
 import type { Editor } from "@tiptap/core";
 
+/** In document positions, about 80,000 words: under it, WebKit splits a line within a frame or two. */
+const SLOW_ENTER_SIZE = 500_000;
+
+const isSlowToSplit = (view: Editor["view"]) => view.state.doc.content.size > SLOW_ENTER_SIZE;
+
+/**
+ * Keeps ProseMirror out of Enter's keydown on a long page, for `splitWithoutWebKit` to handle. On iOS
+ * ProseMirror lets WebKit split the line, since stopping the keydown confuses the keyboard, then undoes
+ * that and splits it again. Each lays out the whole page.
+ */
+export function leaveEnterToSplit(view: Editor["view"], event: KeyboardEvent): boolean {
+  // Not Shift, which the phone's keyboard reports as held whenever it is about to write a capital.
+  const isShortcut = event.ctrlKey || event.altKey || event.metaKey;
+
+  return event.key === "Enter" && !isShortcut && !event.isComposing && isSlowToSplit(view);
+}
+
+/** Does what Enter, or Shift+Enter, does in place of WebKit's own split of the line, on a long page. */
+export function splitWithoutWebKit(view: Editor["view"], event: InputEvent): boolean {
+  const isLineBreak = event.inputType === "insertLineBreak";
+  const isEnter = (event.inputType === "insertParagraph" || isLineBreak) && !event.isComposing;
+  if (!isEnter || !isSlowToSplit(view)) return false;
+
+  const enter = new KeyboardEvent("keydown", { key: "Enter", shiftKey: isLineBreak });
+  const isHandled = view.someProp("handleKeyDown", (handle) => handle(view, enter)) ?? false;
+  if (isHandled) event.preventDefault();
+
+  return isHandled;
+}
+
 /** How much of the visible page stays clear below the line being typed, as on the desktop. */
 const ROOM_SHARE = 1 / 3;
 

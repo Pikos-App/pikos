@@ -3,6 +3,7 @@
 
 import { isBodyFromNewerBuild, storageErrorUserMessage } from "@pikos/core";
 import { createDocumentExtensions, pasteMarkdown } from "@pikos/editor-schema";
+import { loadPageContent, openPageContent, type RestOfPage } from "@pikos/editor-schema/long-page";
 import type { JSONContent } from "@tiptap/core";
 import Placeholder from "@tiptap/extension-placeholder";
 import Typography from "@tiptap/extension-typography";
@@ -39,7 +40,6 @@ import { useEditorPage } from "../hooks/useEditorPage";
 import { usePageLinkTargets } from "../hooks/usePageLinkTargets";
 import { keepRoomBelowCaret } from "../utils/caretRoom";
 import { registerActiveEditor } from "../utils/imageDropBridge";
-import { loadPageContent, openPageContent, type RestOfPage } from "../utils/pageLoad";
 import { attachPageMenu, findInPage } from "../utils/pageMenu";
 import { saveDelayFor } from "../utils/saveDelay";
 import { FindContentPopover } from "./FindContentPopover";

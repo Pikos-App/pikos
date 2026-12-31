@@ -296,7 +296,7 @@ struct EditorScreen: View {
                     return openBody?.editorRestarted() ?? page.content
                 }
             },
-            onDocumentChanged: { _, json, _ in
+            onDocumentChanged: { _, json in
                 // Typing still on its way when the page was trashed is kept for a restore.
                 guard canSave else { return }
                 MainActor.assumeIsolated { openBody?.typed(json) }

@@ -1,8 +1,9 @@
+import { pageStats } from "@pikos/editor-schema/long-page";
 import { Editor } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
 
 import { editorExtensions } from "../components/EditorPane";
-import { pageStats, readingTime } from "./pageStats";
+import { readingTime } from "./readingTime";
 
 function docOf(...blocks: string[]) {
   const content = blocks.map((text) =>

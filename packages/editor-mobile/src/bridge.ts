@@ -39,15 +39,20 @@ export function hasHost(): boolean {
   return handler() !== null;
 }
 
+export interface Waits {
+  /** How long calls must pause before a run. */
+  pauseMs: number;
+  /** How long calls with no pause between them can hold off a run. */
+  maxWaitMs: number;
+}
+
 /**
  * Trailing-edge debounce. Each document change carries the full document and its plain text
  * across the bridge, which is felt at typing speed, so the editor coalesces before sending.
- * `maxWaitMs` bounds how long calls with no pause between them can hold off a run.
  */
 export function debounce<A extends unknown[]>(
   fn: (...args: A) => void,
-  ms: number,
-  maxWaitMs: number
+  waitsFor: (...args: A) => Waits
 ): ((...args: A) => void) & { flush: () => void; cancel: () => void; isPending: () => boolean } {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let pending: A | null = null;
@@ -64,12 +69,13 @@ export function debounce<A extends unknown[]>(
 
   const wrapped = (...args: A) => {
     const now = Date.now();
+    const { maxWaitMs, pauseMs } = waitsFor(...args);
     const isFirstOfBurst = pending === null;
     if (isFirstOfBurst) mustRunBy = now + maxWaitMs;
 
     pending = args;
     if (timer !== null) clearTimeout(timer);
-    timer = setTimeout(run, Math.min(ms, Math.max(0, mustRunBy - now)));
+    timer = setTimeout(run, Math.min(pauseMs, Math.max(0, mustRunBy - now)));
   };
 
   // Flush on backgrounding: iOS may suspend the process, taking a pending debounce with it.

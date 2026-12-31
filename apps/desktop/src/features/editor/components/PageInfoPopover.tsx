@@ -1,4 +1,5 @@
 import { formatClockTime, type Page } from "@pikos/core";
+import { type PageStats, pageStats } from "@pikos/editor-schema/long-page";
 import type { Editor } from "@tiptap/react";
 import { format, formatDistanceToNow, getHours, getMinutes } from "date-fns";
 import { Info } from "lucide-react";
@@ -8,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 import { useIdleWordCount } from "../hooks/useIdleWordCount";
-import { type PageStats, pageStats, readingTime } from "../utils/pageStats";
+import { readingTime } from "../utils/readingTime";
 
 interface PageInfoPopoverProps {
   editor: Editor;

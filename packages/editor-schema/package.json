@@ -4,10 +4,11 @@
   "private": true,
   "license": "BUSL-1.1",
   "type": "module",
-  "description": "The Tiptap document schema shared by every Pikos editor — desktop, mobile webview, and tests. Schema, and the search over a document in it: no UI, no platform APIs.",
+  "description": "The Tiptap document schema shared by every Pikos editor — desktop, mobile webview, and tests. Schema, the search over a document in it, and what keeps a long one quick: no UI, no platform APIs.",
   "exports": {
     ".": "./src/index.ts",
-    "./find": "./src/find/index.ts"
+    "./find": "./src/find/index.ts",
+    "./long-page": "./src/longPage/index.ts"
   },
   "scripts": {
     "lint": "eslint src",

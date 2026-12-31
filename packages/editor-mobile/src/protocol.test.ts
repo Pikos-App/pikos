@@ -108,10 +108,14 @@ describe("protocol declaration", () => {
 });
 
 describe("debounce", () => {
+  const waits =
+    (pauseMs: number, maxWaitMs: number) =>
+    (..._call: unknown[]) => ({ maxWaitMs, pauseMs });
+
   it("coalesces bursts into one trailing call", () => {
     vi.useFakeTimers();
     const fn = vi.fn();
-    const d = debounce(fn, 100, 1000);
+    const d = debounce(fn, waits(100, 1000));
     d(1);
     d(2);
     d(3);
@@ -124,7 +128,7 @@ describe("debounce", () => {
   it("runs within the longest wait when calls never pause", () => {
     vi.useFakeTimers();
     const fn = vi.fn();
-    const d = debounce(fn, 100, 250);
+    const d = debounce(fn, waits(100, 250));
     for (let call = 1; call <= 10; call += 1) {
       d(call);
       vi.advanceTimersByTime(50);
@@ -137,7 +141,7 @@ describe("debounce", () => {
   it("flushes pending work immediately", () => {
     vi.useFakeTimers();
     const fn = vi.fn();
-    const d = debounce(fn, 100, 1000);
+    const d = debounce(fn, waits(100, 1000));
     d("edit");
     d.flush();
     expect(fn).toHaveBeenCalledExactlyOnceWith("edit");
@@ -149,7 +153,7 @@ describe("debounce", () => {
   it("flush is a no-op when nothing is pending", () => {
     vi.useFakeTimers();
     const fn = vi.fn();
-    debounce(fn, 100, 1000).flush();
+    debounce(fn, waits(100, 1000)).flush();
     expect(fn).not.toHaveBeenCalled();
     vi.useRealTimers();
   });
@@ -157,7 +161,7 @@ describe("debounce", () => {
   it("cancel drops pending work", () => {
     vi.useFakeTimers();
     const fn = vi.fn();
-    const d = debounce(fn, 100, 1000);
+    const d = debounce(fn, waits(100, 1000));
     d("edit");
     d.cancel();
     vi.advanceTimersByTime(200);

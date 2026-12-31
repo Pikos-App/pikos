@@ -23,24 +23,24 @@ public enum EditorBridge {
 
     /// Start a link to another page at the caret, as typing [[ does. Text selected
     /// in one line becomes the title looked for. Answered with pageLinkTyped.
-    public struct OutgoingBeginPageLinkPayload: Codable, Equatable {
+    public struct OutgoingBeginPageLinkPayload: Encodable, Equatable {
         public init() {}
     }
 
     /// Release focus and dismiss the keyboard.
-    public struct OutgoingBlurPayload: Codable, Equatable {
+    public struct OutgoingBlurPayload: Encodable, Equatable {
         public init() {}
     }
 
     /// Take the marks find drew back out of the page.
-    public struct OutgoingCloseFindPayload: Codable, Equatable {
+    public struct OutgoingCloseFindPayload: Encodable, Equatable {
         public init() {}
     }
 
     /// Stop asking for the page being linked. A [[ the writer typed stays as text;
     /// one beginPageLink typed comes back out, and the text that was selected is
     /// selected again.
-    public struct OutgoingClosePageLinkPayload: Codable, Equatable {
+    public struct OutgoingClosePageLinkPayload: Encodable, Equatable {
         public init() {}
     }
 
@@ -49,7 +49,7 @@ public enum EditorBridge {
     /// searched for; the editor looks for them together, or else for the first of
     /// them the page holds, and answers with findResult. It waits for the page's
     /// first screen to be drawn.
-    public struct OutgoingFindPayload: Codable, Equatable {
+    public struct OutgoingFindPayload: Encodable, Equatable {
         public let words: String
 
         public init(words: String) {
@@ -59,19 +59,19 @@ public enum EditorBridge {
 
     /// Send typing still inside the docChanged debounce now, before the host stores
     /// the body.
-    public struct OutgoingFlushPayload: Codable, Equatable {
+    public struct OutgoingFlushPayload: Encodable, Equatable {
         public init() {}
     }
 
     /// Put the caret in the editor and raise the keyboard.
-    public struct OutgoingFocusPayload: Codable, Equatable {
+    public struct OutgoingFocusPayload: Encodable, Equatable {
         public init() {}
     }
 
     /// Move the lines selected one step in, or back out with `outdent`: a list item
     /// under the one above it, any other line by the indent Tab gives it on the
     /// desktop.
-    public struct OutgoingIndentPayload: Codable, Equatable {
+    public struct OutgoingIndentPayload: Encodable, Equatable {
         public let outdent: Bool
 
         public init(outdent: Bool) {
@@ -82,7 +82,7 @@ public enum EditorBridge {
     /// Insert an image the host has already saved into the workspace. `assetPath`
     /// is the durable reference stored in the document; the webview resolves it for
     /// display.
-    public struct OutgoingInsertImagePayload: Codable, Equatable {
+    public struct OutgoingInsertImagePayload: Encodable, Equatable {
         public let assetPath: String
 
         public init(assetPath: String) {
@@ -93,7 +93,7 @@ public enum EditorBridge {
     /// The page chosen for the link being typed: put a link to it in place of the
     /// [[ and what follows. `title` is its title now, kept as the fallback the link
     /// shows. Ignored once the caret has left that link.
-    public struct OutgoingInsertPageLinkPayload: Codable, Equatable {
+    public struct OutgoingInsertPageLinkPayload: Encodable, Equatable {
         public let pageId: String
         public let title: String
 
@@ -104,7 +104,7 @@ public enum EditorBridge {
     }
 
     /// Replace the editor's contents with a page's document.
-    public struct OutgoingLoadPayload: Codable, Equatable {
+    public struct OutgoingLoadPayload: Encodable, Equatable {
         public let doc: String
         public let pageId: String
 
@@ -117,7 +117,7 @@ public enum EditorBridge {
     /// The answer to photoAdded: where the photo at `url` now lives in the
     /// workspace, for the document to point at. An empty `assetPath` means it
     /// couldn't be stored, and the photo comes out of the document.
-    public struct OutgoingPhotoStoredPayload: Codable, Equatable {
+    public struct OutgoingPhotoStoredPayload: Encodable, Equatable {
         public let assetPath: String
         public let url: String
 
@@ -132,7 +132,7 @@ public enum EditorBridge {
     /// page loaded. The editor refuses the body while it holds typing the host
     /// hasn't had, which the body would wipe from the screen, and answers with
     /// reloadResult either way.
-    public struct OutgoingReloadPayload: Codable, Equatable {
+    public struct OutgoingReloadPayload: Encodable, Equatable {
         public let changesSeen: Int
         public let doc: String
         public let pageId: String
@@ -148,7 +148,7 @@ public enum EditorBridge {
     /// editor started in place of one that ended. `caret` is the last position
     /// reported by selectionChanged. With `focused` the document takes the keyboard
     /// there; without it, the page scrolls to `scrollY`, in CSS pixels.
-    public struct OutgoingRestorePlacePayload: Codable, Equatable {
+    public struct OutgoingRestorePlacePayload: Encodable, Equatable {
         public let caret: Int
         public let focused: Bool
         public let scrollY: Double
@@ -164,7 +164,7 @@ public enum EditorBridge {
     /// sit in, blinks. The host sends false for the system's non-blinking cursor
     /// setting, which no media query carries. WebKit applies the setting to the
     /// ordinary caret.
-    public struct OutgoingSetCursorBlinksPayload: Codable, Equatable {
+    public struct OutgoingSetCursorBlinksPayload: Encodable, Equatable {
         public let blinks: Bool
 
         public init(blinks: Bool) {
@@ -175,7 +175,7 @@ public enum EditorBridge {
     /// Make the document read-only or editable. The host sends false for a page
     /// written by a newer schema than it can save, so the surface refuses input
     /// instead of accepting keystrokes it will never persist.
-    public struct OutgoingSetEditablePayload: Codable, Equatable {
+    public struct OutgoingSetEditablePayload: Encodable, Equatable {
         public let editable: Bool
 
         public init(editable: Bool) {
@@ -187,7 +187,7 @@ public enum EditorBridge {
     /// `href` removes that link. With nothing selected and no link under the caret,
     /// the address goes in as its own linked text. An address with no scheme gets
     /// https://, as on the desktop.
-    public struct OutgoingSetLinkPayload: Codable, Equatable {
+    public struct OutgoingSetLinkPayload: Encodable, Equatable {
         public let href: String
 
         public init(href: String) {
@@ -197,7 +197,7 @@ public enum EditorBridge {
 
     /// Size the document's text to the reader's. `bodyPx` is the body text's size
     /// in CSS pixels, and headings, lists and checkboxes follow it.
-    public struct OutgoingSetTextSizePayload: Codable, Equatable {
+    public struct OutgoingSetTextSizePayload: Encodable, Equatable {
         public let bodyPx: Double
 
         public init(bodyPx: Double) {
@@ -206,7 +206,7 @@ public enum EditorBridge {
     }
 
     /// Apply the host's colour scheme so the editor matches the app around it.
-    public struct OutgoingSetThemePayload: Codable, Equatable {
+    public struct OutgoingSetThemePayload: Encodable, Equatable {
         public let accent: String
         public let scheme: String
 
@@ -218,7 +218,7 @@ public enum EditorBridge {
 
     /// Go to the next match, or the one before with `back`, round from either end.
     /// Answered with findResult.
-    public struct OutgoingStepFindPayload: Codable, Equatable {
+    public struct OutgoingStepFindPayload: Encodable, Equatable {
         public let back: Bool
 
         public init(back: Bool) {
@@ -229,7 +229,7 @@ public enum EditorBridge {
     /// Toggle the block type of the selection — paragraph, heading, bulletList,
     /// orderedList, taskList, blockquote or codeBlock. `headingLevel` is read only
     /// when nodeType is heading, and ignored otherwise.
-    public struct OutgoingToggleBlockPayload: Codable, Equatable {
+    public struct OutgoingToggleBlockPayload: Encodable, Equatable {
         public let headingLevel: Int
         public let nodeType: String
 
@@ -242,7 +242,7 @@ public enum EditorBridge {
     /// Toggle an inline mark on the selection — bold, italic, underline, strike or
     /// code. Named rather than enumerated so the two ends need not agree on an
     /// ordering; an unknown mark is ignored.
-    public struct OutgoingToggleMarkPayload: Codable, Equatable {
+    public struct OutgoingToggleMarkPayload: Encodable, Equatable {
         public let mark: String
 
         public init(mark: String) {
@@ -345,25 +345,26 @@ public enum EditorBridge {
 
     // MARK: - Webview → host
 
-    /// The document changed. Debounced in the webview. `plainText` is the extracted
-    /// text for the search index, sent alongside so the host does not have to
-    /// re-derive it.
-    public struct IncomingDocChangedPayload: Codable, Equatable {
+    /// The document changed. Debounced in the webview, for longer on a long page.
+    public struct IncomingDocChangedPayload: Equatable {
         public let doc: String
         public let pageId: String
-        public let plainText: String
 
-        public init(doc: String, pageId: String, plainText: String) {
+        public init(doc: String, pageId: String) {
             self.doc = doc
             self.pageId = pageId
-            self.plainText = plainText
+        }
+
+        init(_ fields: Fields) throws {
+            doc = try fields.text("doc")
+            pageId = try fields.text("pageId")
         }
     }
 
     /// What find has marked: the words it looked for, how many matches the page
     /// holds, and which one is current, counted from 1 and 0 when there are none.
     /// Sent for each find and stepFind, and when an edit changes the matches.
-    public struct IncomingFindResultPayload: Codable, Equatable {
+    public struct IncomingFindResultPayload: Equatable {
         public let current: Int
         public let total: Int
         public let words: String
@@ -373,26 +374,40 @@ public enum EditorBridge {
             self.total = total
             self.words = words
         }
+
+        init(_ fields: Fields) throws {
+            current = try fields.value("current")
+            total = try fields.value("total")
+            words = try fields.text("words")
+        }
     }
 
     /// The document took or lost the caret. The host can't tell from the keyboard
     /// alone: with a hardware keyboard attached, iOS can report the keyboard hidden
     /// while the document is still being typed in.
-    public struct IncomingFocusChangedPayload: Codable, Equatable {
+    public struct IncomingFocusChangedPayload: Equatable {
         public let focused: Bool
 
         public init(focused: Bool) {
             self.focused = focused
         }
+
+        init(_ fields: Fields) throws {
+            focused = try fields.value("focused")
+        }
     }
 
     /// The content's height in CSS pixels, for hosts sizing the webview inline
     /// rather than letting it scroll itself.
-    public struct IncomingHeightChangedPayload: Codable, Equatable {
+    public struct IncomingHeightChangedPayload: Equatable {
         public let px: Double
 
         public init(px: Double) {
             self.px = px
+        }
+
+        init(_ fields: Fields) throws {
+            px = try fields.value("px")
         }
     }
 
@@ -400,7 +415,7 @@ public enum EditorBridge {
     /// address it was loaded from and `label` its description, empty when it has
     /// none. The rest is its place in the document, in CSS pixels, for the viewer
     /// to grow out of and go back to.
-    public struct IncomingImageTappedPayload: Codable, Equatable {
+    public struct IncomingImageTappedPayload: Equatable {
         public let height: Double
         public let label: String
         public let url: String
@@ -416,12 +431,21 @@ public enum EditorBridge {
             self.x = x
             self.y = y
         }
+
+        init(_ fields: Fields) throws {
+            height = try fields.value("height")
+            label = try fields.text("label")
+            url = try fields.text("url")
+            width = try fields.value("width")
+            x = try fields.value("x")
+            y = try fields.value("y")
+        }
     }
 
     /// How long the keystrokes since the last report took from input to the next
     /// painted frame, sent with each docChanged. What the phone's typing speed is
     /// measured by.
-    public struct IncomingInputTimingPayload: Codable, Equatable {
+    public struct IncomingInputTimingPayload: Equatable {
         public let count: Int
         public let medianMs: Double
         public let worstMs: Double
@@ -431,15 +455,25 @@ public enum EditorBridge {
             self.medianMs = medianMs
             self.worstMs = worstMs
         }
+
+        init(_ fields: Fields) throws {
+            count = try fields.value("count")
+            medianMs = try fields.value("medianMs")
+            worstMs = try fields.value("worstMs")
+        }
     }
 
     /// A link was tapped. The webview does not navigate — the host decides whether
     /// to open it.
-    public struct IncomingLinkTappedPayload: Codable, Equatable {
+    public struct IncomingLinkTappedPayload: Equatable {
         public let url: String
 
         public init(url: String) {
             self.url = url
+        }
+
+        init(_ fields: Fields) throws {
+            url = try fields.text("url")
         }
     }
 
@@ -448,7 +482,7 @@ public enum EditorBridge {
     /// beginPageLink started it, not the writer's own [[. The host lists the pages
     /// that match and answers with insertPageLink or closePageLink. Sent only when
     /// one of them changes.
-    public struct IncomingPageLinkTypedPayload: Codable, Equatable {
+    public struct IncomingPageLinkTypedPayload: Equatable {
         public let isBegun: Bool
         public let isTyping: Bool
         public let query: String
@@ -458,12 +492,18 @@ public enum EditorBridge {
             self.isTyping = isTyping
             self.query = query
         }
+
+        init(_ fields: Fields) throws {
+            isBegun = try fields.value("isBegun")
+            isTyping = try fields.value("isTyping")
+            query = try fields.text("query")
+        }
     }
 
     /// A photo was pasted or dropped into the page. WebKit gives it a `url` that
     /// stops working when the page closes, so the host stores the bytes, base64 in
     /// `data`, and answers with photoStored.
-    public struct IncomingPhotoAddedPayload: Codable, Equatable {
+    public struct IncomingPhotoAddedPayload: Equatable {
         public let data: String
         public let url: String
 
@@ -471,22 +511,31 @@ public enum EditorBridge {
             self.data = data
             self.url = url
         }
+
+        init(_ fields: Fields) throws {
+            data = try fields.text("data")
+            url = try fields.text("url")
+        }
     }
 
     /// The editor has mounted and can accept messages. Carries the protocol version
     /// the webview was built against so the host can refuse a mismatch loudly
     /// rather than misbehave quietly.
-    public struct IncomingReadyPayload: Codable, Equatable {
+    public struct IncomingReadyPayload: Equatable {
         public let protocolVersion: Int
 
         public init(protocolVersion: Int) {
             self.protocolVersion = protocolVersion
         }
+
+        init(_ fields: Fields) throws {
+            protocolVersion = try fields.value("protocolVersion")
+        }
     }
 
     /// Whether the editor showed the body a reload sent. One for every reload, in
     /// order, so the host knows which body later typing was typed over.
-    public struct IncomingReloadResultPayload: Codable, Equatable {
+    public struct IncomingReloadResultPayload: Equatable {
         public let applied: Bool
         public let pageId: String
 
@@ -494,12 +543,17 @@ public enum EditorBridge {
             self.applied = applied
             self.pageId = pageId
         }
+
+        init(_ fields: Fields) throws {
+            applied = try fields.value("applied")
+            pageId = try fields.text("pageId")
+        }
     }
 
     /// The user asked to insert an image. The host presents a picker and replies
     /// with insertImage.
-    public struct IncomingRequestImagePickerPayload: Codable, Equatable {
-        public init() {}
+    public struct IncomingRequestImagePickerPayload: Equatable {
+        init(_: Fields) {}
     }
 
     /// The selection moved. Drives the native formatting toolbar, so it fires on
@@ -508,7 +562,7 @@ public enum EditorBridge {
     /// the caret is in, by the name toggleBlock takes, or the block itself for a
     /// heading, a code block and text in neither. `caret` is the moving end's
     /// position in the document, for restorePlace.
-    public struct IncomingSelectionChangedPayload: Codable, Equatable {
+    public struct IncomingSelectionChangedPayload: Equatable {
         public let caret: Int
         public let headingLevel: Int
         public let isEmpty: Bool
@@ -524,20 +578,52 @@ public enum EditorBridge {
             self.marks = marks
             self.nodeType = nodeType
         }
+
+        init(_ fields: Fields) throws {
+            caret = try fields.value("caret")
+            headingLevel = try fields.value("headingLevel")
+            isEmpty = try fields.value("isEmpty")
+            linkHref = try fields.text("linkHref")
+            marks = try fields.value("marks")
+            nodeType = try fields.text("nodeType")
+        }
     }
 
     /// How many words the open page holds, counted as the desktop counts them. Sent
     /// when a page loads or a newer body is shown, and with each docChanged.
-    public struct IncomingWordCountPayload: Codable, Equatable {
+    public struct IncomingWordCountPayload: Equatable {
         public let words: Int
 
         public init(words: Int) {
             self.words = words
         }
+
+        init(_ fields: Fields) throws {
+            words = try fields.value("words")
+        }
+    }
+
+    /// The fields of a message, read in place. Encoding a message to JSON to decode it again held the
+    /// main thread for longer the longer the page was.
+    struct Fields {
+        let values: [String: Any]
+
+        func value<Value>(_ name: String) throws -> Value {
+            guard let value = values[name] as? Value else { throw Incoming.DecodingFailure.unreadable(name) }
+            return value
+        }
+
+        /// Copied out of WebKit's string into Swift's own form once, since every comparison and write
+        /// of a bridged one converts it again.
+        func text(_ name: String) throws -> String {
+            var text: String = try value(name)
+            text.makeContiguousUTF8()
+            return text
+        }
     }
 
     /// A message the editor sends to the host.
-    public enum Incoming: Decodable {
+    public enum Incoming {
         case docChanged(IncomingDocChangedPayload)
         case findResult(IncomingFindResultPayload)
         case focusChanged(IncomingFocusChangedPayload)
@@ -553,55 +639,57 @@ public enum EditorBridge {
         case selectionChanged(IncomingSelectionChangedPayload)
         case wordCount(IncomingWordCountPayload)
 
-        private enum CodingKeys: String, CodingKey {
-            case v, type, payload
-        }
-
         public enum DecodingFailure: Error, Equatable {
             /// The webview speaks a protocol version this build does not.
             case unsupportedVersion(Int)
             /// A message type this build does not know.
             case unknownType(String)
+            /// A field missing or of another type, or `payload` or the whole message when it isn't
+            /// an object.
+            case unreadable(String)
         }
 
-        public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
+        /// `body` is the message as WebKit hands it over.
+        public init(body: Any) throws {
+            guard let object = body as? [String: Any] else { throw DecodingFailure.unreadable("message") }
 
-            let version = try container.decode(Int.self, forKey: .v)
+            let message = Fields(values: object)
+            let version: Int = try message.value("v")
             guard version == EditorBridge.protocolVersion else {
                 throw DecodingFailure.unsupportedVersion(version)
             }
 
-            let type = try container.decode(String.self, forKey: .type)
+            let type = try message.text("type")
+            let payload = Fields(values: try message.value("payload"))
             switch type {
             case "docChanged":
-                self = .docChanged(try container.decode(IncomingDocChangedPayload.self, forKey: .payload))
+                self = .docChanged(try IncomingDocChangedPayload(payload))
             case "findResult":
-                self = .findResult(try container.decode(IncomingFindResultPayload.self, forKey: .payload))
+                self = .findResult(try IncomingFindResultPayload(payload))
             case "focusChanged":
-                self = .focusChanged(try container.decode(IncomingFocusChangedPayload.self, forKey: .payload))
+                self = .focusChanged(try IncomingFocusChangedPayload(payload))
             case "heightChanged":
-                self = .heightChanged(try container.decode(IncomingHeightChangedPayload.self, forKey: .payload))
+                self = .heightChanged(try IncomingHeightChangedPayload(payload))
             case "imageTapped":
-                self = .imageTapped(try container.decode(IncomingImageTappedPayload.self, forKey: .payload))
+                self = .imageTapped(try IncomingImageTappedPayload(payload))
             case "inputTiming":
-                self = .inputTiming(try container.decode(IncomingInputTimingPayload.self, forKey: .payload))
+                self = .inputTiming(try IncomingInputTimingPayload(payload))
             case "linkTapped":
-                self = .linkTapped(try container.decode(IncomingLinkTappedPayload.self, forKey: .payload))
+                self = .linkTapped(try IncomingLinkTappedPayload(payload))
             case "pageLinkTyped":
-                self = .pageLinkTyped(try container.decode(IncomingPageLinkTypedPayload.self, forKey: .payload))
+                self = .pageLinkTyped(try IncomingPageLinkTypedPayload(payload))
             case "photoAdded":
-                self = .photoAdded(try container.decode(IncomingPhotoAddedPayload.self, forKey: .payload))
+                self = .photoAdded(try IncomingPhotoAddedPayload(payload))
             case "ready":
-                self = .ready(try container.decode(IncomingReadyPayload.self, forKey: .payload))
+                self = .ready(try IncomingReadyPayload(payload))
             case "reloadResult":
-                self = .reloadResult(try container.decode(IncomingReloadResultPayload.self, forKey: .payload))
+                self = .reloadResult(try IncomingReloadResultPayload(payload))
             case "requestImagePicker":
-                self = .requestImagePicker(try container.decode(IncomingRequestImagePickerPayload.self, forKey: .payload))
+                self = .requestImagePicker(try IncomingRequestImagePickerPayload(payload))
             case "selectionChanged":
-                self = .selectionChanged(try container.decode(IncomingSelectionChangedPayload.self, forKey: .payload))
+                self = .selectionChanged(try IncomingSelectionChangedPayload(payload))
             case "wordCount":
-                self = .wordCount(try container.decode(IncomingWordCountPayload.self, forKey: .payload))
+                self = .wordCount(try IncomingWordCountPayload(payload))
             default:
                 throw DecodingFailure.unknownType(type)
             }

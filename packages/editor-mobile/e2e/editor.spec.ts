@@ -251,7 +251,7 @@ test.describe("showing a newer body in place", () => {
     const [answer] = await messagesOfType(page, "reloadResult");
     expect(answer?.payload).toEqual({ applied: false, pageId: "p1" });
     await expect
-      .poll(async () => (await messagesOfType(page, "docChanged")).at(-1)?.payload["plainText"])
+      .poll(async () => (await messagesOfType(page, "docChanged")).at(-1)?.payload["doc"])
       .toContain("Two typed");
   });
 
@@ -294,7 +294,7 @@ test.describe("showing a newer body in place", () => {
 });
 
 test.describe("reporting changes", () => {
-  test("sends the document, its page id and its plain text", async ({ page }) => {
+  test("sends the document and its page id", async ({ page }) => {
     await sendToEditor(page, "load", { doc: docWithText(""), pageId: "page-42" });
     await clearMessages(page);
 
@@ -306,7 +306,7 @@ test.describe("reporting changes", () => {
       .toBeGreaterThan(0);
     const [change] = await messagesOfType(page, "docChanged");
     expect(change?.payload["pageId"]).toBe("page-42");
-    expect(change?.payload["plainText"]).toContain("Buy milk");
+    expect(change?.payload["doc"]).toContain("Buy milk");
     expect(JSON.parse(change?.payload["doc"] as string)).toMatchObject({ type: "doc" });
   });
 
@@ -321,7 +321,7 @@ test.describe("reporting changes", () => {
     const changes = await messagesOfType(page, "docChanged");
     expect(changes.length).toBeGreaterThan(0);
     expect(changes.length).toBeLessThan(4);
-    expect(changes.at(-1)?.payload["plainText"]).toContain("abcdefghij");
+    expect(changes.at(-1)?.payload["doc"]).toContain("abcdefghij");
   });
 
   test("flushes pending changes when the page is hidden", async ({ page }) => {
@@ -342,9 +342,7 @@ test.describe("reporting changes", () => {
     await expect
       .poll(async () => (await messagesOfType(page, "docChanged")).length)
       .toBeGreaterThan(0);
-    expect((await messagesOfType(page, "docChanged")).at(-1)?.payload["plainText"]).toContain(
-      "unsaved"
-    );
+    expect((await messagesOfType(page, "docChanged")).at(-1)?.payload["doc"]).toContain("unsaved");
   });
 
   test("a flush sends typing still inside the debounce before it returns", async ({ page }) => {
@@ -356,7 +354,7 @@ test.describe("reporting changes", () => {
     await sendToEditor(page, "flush", {});
 
     const changes = await messagesOfType(page, "docChanged");
-    expect(changes.at(-1)?.payload["plainText"]).toContain("Pack the charger");
+    expect(changes.at(-1)?.payload["doc"]).toContain("Pack the charger");
   });
 
   test("reports the selection when it moves", async ({ page }) => {
@@ -1619,5 +1617,161 @@ test.describe("a page opened from a search", () => {
     await sendToEditor(page, "closeFind", {});
     expect(await page.locator(".ProseMirror").innerHTML()).toBe(plain);
     expect(await messagesOfType(page, "docChanged")).toEqual([]);
+  });
+});
+
+test.describe("a long page", () => {
+  const LINES = 5_000;
+  /** Enough text that Enter splits the line without WebKit. */
+  const LINE = "words on a long page ".repeat(6).trim();
+  const BLOCKS = LINES + 1;
+
+  const LONG_PAGE = JSON.stringify({
+    content: [
+      {
+        content: [
+          {
+            attrs: { checked: false },
+            content: [{ content: [{ text: "Pack", type: "text" }], type: "paragraph" }],
+            type: "taskItem",
+          },
+        ],
+        type: "taskList",
+      },
+      ...Array.from({ length: LINES }, (_, i) => ({
+        content: [{ text: i === LINES - 1 ? "The last coupon" : LINE, type: "text" }],
+        type: "paragraph",
+      })),
+    ],
+    type: "doc",
+  });
+
+  /** Opens the page and acts on it at once, before the rest can be drawn. Returns the blocks drawn after. */
+  function openThen(page: Page, act: "find" | "focus" | "nothing" | "tick"): Promise<number> {
+    return page.evaluate(
+      ({ act, doc }) => {
+        const receive = (type: string, payload: object) =>
+          window.pikosEditor!.receive({ payload, type, v: 1 });
+        const body = document.querySelector<HTMLElement>(".ProseMirror")!;
+
+        receive("load", { doc, pageId: "p1" });
+        if (act === "find") receive("find", { words: "coupon" });
+        if (act === "focus") body.focus();
+        if (act === "tick") body.querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
+
+        return body.childElementCount;
+      },
+      { act, doc: LONG_PAGE }
+    );
+  }
+
+  /** Document positions: the end of the ticked line's text, and the start of the first line under it. */
+  const END_OF_TASK = 7;
+  const FIRST_LINE = 11;
+
+  /** ProseMirror hears of a click's caret a moment after the browser moves it. */
+  async function untilCaretIsAt(page: Page, position: number): Promise<void> {
+    await expect
+      .poll(async () => (await messagesOfType(page, "selectionChanged")).at(-1)?.payload["caret"])
+      .toBe(position);
+  }
+
+  async function blocksSent(page: Page): Promise<number> {
+    const doc = (await messagesOfType(page, "docChanged")).at(-1)?.payload["doc"];
+    return doc ? (JSON.parse(doc as string) as { content: unknown[] }).content.length : 0;
+  }
+
+  test("shows its first screen at once and the rest after, and is counted once it's whole", async ({
+    page,
+  }) => {
+    await clearMessages(page);
+
+    const drawnAtOnce = await openThen(page, "nothing");
+    expect(drawnAtOnce).toBeGreaterThan(20);
+    expect(drawnAtOnce).toBeLessThan(BLOCKS / 10);
+
+    await expect
+      .poll(async () => (await messagesOfType(page, "wordCount")).map((m) => m.payload["words"]))
+      .toEqual([1 + (LINES - 1) * 30 + 3]);
+    await expect(page.locator(".ProseMirror > *")).toHaveCount(BLOCKS);
+    expect(await messagesOfType(page, "docChanged")).toEqual([]);
+  });
+
+  test("is whole before the caret arrives", async ({ page }) => {
+    expect(await openThen(page, "focus")).toBe(BLOCKS);
+  });
+
+  test("a box ticked before the rest is drawn saves the whole page", async ({ page }) => {
+    await openThen(page, "tick");
+
+    await expect.poll(() => blocksSent(page), { timeout: 10_000 }).toBe(BLOCKS);
+  });
+
+  test("a search opens it at a word past the first screen", async ({ page }) => {
+    await openThen(page, "find");
+
+    await expect(page.locator(".find-match-active")).toBeInViewport();
+  });
+
+  test("Enter splits the line at the caret, and adds an item to a list", async ({ page }) => {
+    await openThen(page, "focus");
+    const paragraphs = page.locator(".ProseMirror > p");
+
+    await paragraphs.first().click({ position: { x: 1, y: 5 } });
+    await page.keyboard.press("ArrowRight");
+    await untilCaretIsAt(page, FIRST_LINE + 1);
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("x");
+    await expect(paragraphs.first()).toHaveText("w");
+    await expect(paragraphs.nth(1)).toHaveText(`x${LINE.slice(1)}`);
+
+    await page.locator(".ProseMirror li p").click();
+    await untilCaretIsAt(page, END_OF_TASK);
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Charger");
+    await expect(page.locator(".ProseMirror li p")).toHaveText(["Pack", "Charger"]);
+    await expect(page.locator(".ProseMirror > *")).toHaveCount(BLOCKS + 1);
+  });
+
+  test("Return on a keyboard about to write a capital, which reports Shift, splits the line once", async ({
+    page,
+  }) => {
+    await openThen(page, "focus");
+    await page
+      .locator(".ProseMirror > p")
+      .first()
+      .click({ position: { x: 1, y: 5 } });
+    await untilCaretIsAt(page, FIRST_LINE);
+
+    await page.locator(".ProseMirror").evaluate((body) => {
+      const enter = { bubbles: true, cancelable: true, key: "Enter", shiftKey: true };
+      const isLeftToWebKit = body.dispatchEvent(new KeyboardEvent("keydown", enter));
+      if (!isLeftToWebKit) return;
+
+      body.dispatchEvent(
+        new InputEvent("beforeinput", {
+          bubbles: true,
+          cancelable: true,
+          inputType: "insertParagraph",
+        })
+      );
+    });
+
+    await expect(page.locator(".ProseMirror > *")).toHaveCount(BLOCKS + 1);
+    await expect(page.locator(".ProseMirror > p").nth(1)).toHaveText(LINE);
+  });
+
+  test("Shift+Enter breaks the line and stays in it", async ({ page }) => {
+    await openThen(page, "focus");
+    const line = page.locator(".ProseMirror li p");
+
+    await line.click();
+    await untilCaretIsAt(page, END_OF_TASK);
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type("Charger");
+
+    await expect(line).toHaveCount(1);
+    await expect(line.locator("br")).toHaveCount(1);
+    await expect(line).toHaveText("PackCharger");
   });
 });

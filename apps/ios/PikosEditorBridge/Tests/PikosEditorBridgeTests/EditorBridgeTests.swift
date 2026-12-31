@@ -82,22 +82,17 @@ final class EditorBridgeProtocolTests: XCTestCase {
     }
 
     func testIncomingMessagesDecode() throws {
-        let data = Data(
-            #"{"v":1,"type":"docChanged","payload":{"doc":"{}","pageId":"p","plainText":"hi"}}"#
-                .utf8)
-        guard case .docChanged(let payload) = try JSONDecoder().decode(
-            EditorBridge.Incoming.self, from: data)
+        let body = try message(#"{"v":1,"type":"docChanged","payload":{"doc":"{}","pageId":"p"}}"#)
+        guard case .docChanged(let payload) = try EditorBridge.Incoming(body: body)
         else {
             return XCTFail("expected docChanged")
         }
         XCTAssertEqual(payload.pageId, "p")
-        XCTAssertEqual(payload.plainText, "hi")
     }
 
     func testAnEditorsAnswerToANewerBodyDecodes() throws {
-        let data = Data(#"{"v":1,"type":"reloadResult","payload":{"applied":true,"pageId":"p"}}"#.utf8)
-        guard case .reloadResult(let payload) = try JSONDecoder().decode(
-            EditorBridge.Incoming.self, from: data)
+        let body = try message(#"{"v":1,"type":"reloadResult","payload":{"applied":true,"pageId":"p"}}"#)
+        guard case .reloadResult(let payload) = try EditorBridge.Incoming(body: body)
         else {
             return XCTFail("expected reloadResult")
         }
@@ -108,20 +103,45 @@ final class EditorBridgeProtocolTests: XCTestCase {
     /// An app update can replace the native shell while a webview is still
     /// live. Acting on a message from a version this build does not understand
     /// is worse than dropping it.
-    func testMismatchedProtocolVersionIsRejected() {
-        let data = Data(#"{"v":99,"type":"ready","payload":{"protocolVersion":99}}"#.utf8)
-        XCTAssertThrowsError(try JSONDecoder().decode(EditorBridge.Incoming.self, from: data)) {
+    func testMismatchedProtocolVersionIsRejected() throws {
+        let body = try message(#"{"v":99,"type":"ready","payload":{"protocolVersion":99}}"#)
+        XCTAssertThrowsError(try EditorBridge.Incoming(body: body)) {
             XCTAssertEqual(
                 $0 as? EditorBridge.Incoming.DecodingFailure, .unsupportedVersion(99))
         }
     }
 
-    func testUnknownMessageTypeIsRejected() {
-        let data = Data(#"{"v":1,"type":"selfDestruct","payload":{}}"#.utf8)
-        XCTAssertThrowsError(try JSONDecoder().decode(EditorBridge.Incoming.self, from: data)) {
+    func testUnknownMessageTypeIsRejected() throws {
+        let body = try message(#"{"v":1,"type":"selfDestruct","payload":{}}"#)
+        XCTAssertThrowsError(try EditorBridge.Incoming(body: body)) {
             XCTAssertEqual(
                 $0 as? EditorBridge.Incoming.DecodingFailure, .unknownType("selfDestruct"))
         }
+    }
+
+    func testNumbersAndListsAreReadAsWebKitHandsThemOver() throws {
+        let body = try message(
+            #"{"v":1,"type":"selectionChanged","payload":{"caret":4,"headingLevel":2,"isEmpty":false,"linkHref":"","marks":["bold"],"nodeType":"heading"}}"#
+        )
+        guard case .selectionChanged(let payload) = try EditorBridge.Incoming(body: body) else {
+            return XCTFail("expected selectionChanged")
+        }
+        XCTAssertEqual(
+            payload,
+            .init(
+                caret: 4, headingLevel: 2, isEmpty: false, linkHref: "", marks: ["bold"], nodeType: "heading"))
+    }
+
+    /// An empty body taken for a missing one would save over the page.
+    func testAMessageMissingAFieldIsRejectedAndNamesIt() throws {
+        let body = try message(#"{"v":1,"type":"docChanged","payload":{"pageId":"p"}}"#)
+        XCTAssertThrowsError(try EditorBridge.Incoming(body: body)) {
+            XCTAssertEqual($0 as? EditorBridge.Incoming.DecodingFailure, .unreadable("doc"))
+        }
+    }
+
+    private func message(_ json: String) throws -> Any {
+        try JSONSerialization.jsonObject(with: Data(json.utf8))
     }
 }
 

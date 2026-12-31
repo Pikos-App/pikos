@@ -1,9 +1,7 @@
+import { pageStats, REST_OF_PAGE_META } from "@pikos/editor-schema/long-page";
 import type { Transaction } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { useEffect, useState } from "react";
-
-import { REST_OF_PAGE_META } from "../utils/pageLoad";
-import { pageStats } from "../utils/pageStats";
 
 /** How long typing pauses before the count catches up. Counting once walked the whole page, at
  *  500,000 words over half of a keystroke's cost; it now rereads only edited blocks, but still

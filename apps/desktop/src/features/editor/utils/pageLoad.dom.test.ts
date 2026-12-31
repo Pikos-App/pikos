@@ -1,8 +1,8 @@
+import { FIRST_SCREEN_SIZE, openPageContent } from "@pikos/editor-schema/long-page";
 import { Editor } from "@tiptap/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { editorExtensions } from "../components/EditorPane";
-import { FIRST_SCREEN_SIZE, openPageContent } from "./pageLoad";
 
 function pageOf(count: number, label = "block") {
   return {
@@ -67,6 +67,18 @@ describe("openPageContent", () => {
     expect(editor.state.doc.childCount).toBe(LONG);
     expect(editor.state.doc.firstChild?.textContent).toBe("typed block 0");
     expect(editor.state.doc.lastChild?.textContent).toBe(`block ${LONG - 1}`);
+  });
+
+  it("says when the whole page is there, whether it was drawn in slices or finished", () => {
+    const sizes: number[] = [];
+    const noteSize = () => sizes.push(editor.state.doc.childCount);
+
+    openPageContent(editor, pageOf(LONG), noteSize);
+    expect(sizes).toEqual([]);
+    vi.runAllTimers();
+    openPageContent(editor, pageOf(LONG), noteSize)?.finish();
+
+    expect(sizes).toEqual([LONG, LONG]);
   });
 
   it("keeps the slices out of the undo history", () => {

@@ -46,9 +46,14 @@ export interface RestOfPage {
  * been typed past the first screen. The caller therefore calls `finish` before any input, edit or jump
  * to the end reaches the editor, so a save never sees part of the page. The whole body is parsed up
  * front, so a block the schema rejects empties the page as `setContent` would. The editor's DOM
- * carries `aria-busy` until the last slice is drawn.
+ * carries `aria-busy` until the last slice is drawn, when `onWhole` is called; a cancelled page never
+ * calls it, nor one that fits, which is whole on return.
  */
-export function openPageContent(editor: Editor, doc: JSONContent): RestOfPage | null {
+export function openPageContent(
+  editor: Editor,
+  doc: JSONContent,
+  onWhole?: () => void
+): RestOfPage | null {
   const full = createDocument(doc, editor.schema);
 
   const blocks: Node[] = [];
@@ -88,23 +93,26 @@ export function openPageContent(editor: Editor, doc: JSONContent): RestOfPage | 
     dom.removeAttribute("aria-busy");
   }
 
+  function finish(): void {
+    if (editor.isDestroyed) return;
+
+    if (drawn < blocks.length) drawUpTo(blocks.length);
+    stop();
+    onWhole?.();
+  }
+
   function drawSlice(): void {
     if (editor.isDestroyed) return;
 
     drawUpTo(blocksWithin(blocks, drawn, SLICE_SIZE));
 
     const isDone = drawn === blocks.length;
-    if (isDone) stop();
+    if (isDone) finish();
     else timer = setTimeout(drawSlice);
   }
 
   return {
     cancel: stop,
-    finish() {
-      const hasRest = drawn < blocks.length && !editor.isDestroyed;
-      if (hasRest) drawUpTo(blocks.length);
-
-      stop();
-    },
+    finish,
   };
 }
