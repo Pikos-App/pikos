@@ -5,10 +5,8 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
-  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
-import { useUI } from "@/shared/context/UIContext";
 
 import { useTrash } from "../hooks/useTrash";
 import { EmptyTrashDialog } from "./EmptyTrashDialog";
@@ -19,7 +17,6 @@ import { EmptyTrashDialog } from "./EmptyTrashDialog";
  * no read until someone asks.
  */
 export function TrashEntryMenu({ children }: { children: ReactNode }) {
-  const { setActiveViewId } = useUI();
   const { emptyTrash, entries, error, refresh } = useTrash(false);
   // Until the read lands the item stays offered: dimming it only to light it a moment later
   // would flicker as the menu opens.
@@ -56,8 +53,6 @@ export function TrashEntryMenu({ children }: { children: ReactNode }) {
           <div>{children}</div>
         </ContextMenuTrigger>
         <ContextMenuContent>
-          <ContextMenuItem onSelect={() => setActiveViewId("trash")}>Open trash</ContextMenuItem>
-          <ContextMenuSeparator />
           <ContextMenuItem disabled={isKnownEmpty} onSelect={openConfirm} variant="destructive">
             Empty trash…
           </ContextMenuItem>

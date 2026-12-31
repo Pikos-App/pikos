@@ -217,13 +217,13 @@ appTest(
         .getByRole("button", { name: "Empty trash" })
         .click();
       await expect(app.getByRole("alertdialog")).toHaveCount(0);
-      await sidebarTrash.click({ button: "right" });
-      await app.getByRole("menuitem", { name: "Open trash" }).click();
+      await sidebarTrash.click();
       await expect(app.getByText("Nothing deleted")).toBeVisible();
     });
 
-    await appTest.step("with the trash already empty, the item is dimmed", async () => {
+    await appTest.step("with the trash already empty, its one item is dimmed", async () => {
       await sidebarTrash.click({ button: "right" });
+      await expect(app.getByRole("menuitem")).toHaveCount(1);
       await expect(app.getByRole("menuitem", { name: "Empty trash…" })).toBeDisabled();
       await app.keyboard.press("Escape");
     });
