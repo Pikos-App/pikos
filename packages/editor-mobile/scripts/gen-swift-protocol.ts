@@ -67,6 +67,11 @@ function structName(prefix: string, type: string): string {
   return `${prefix}${type.charAt(0).toUpperCase()}${type.slice(1)}Payload`;
 }
 
+/** A payload with no fields can't fail to be read, and Swift warns about a needless `try`. */
+function isEmpty(spec: MessageSpec): boolean {
+  return Object.keys(spec.fields).length === 0;
+}
+
 function payloadStruct(prefix: string, type: string, spec: MessageSpec): string {
   const fields = Object.entries(spec.fields);
   const name = structName(prefix, type);
@@ -118,8 +123,8 @@ function main(): void {
 
   const decodeCases = Object.entries(WEBVIEW_TO_HOST)
     .map(
-      ([type]) => `            case "${type}":
-                self = .${type}(try ${structName("Incoming", type)}(payload))`
+      ([type, spec]) => `            case "${type}":
+                self = .${type}(${isEmpty(spec) ? "" : "try "}${structName("Incoming", type)}(payload))`
     )
     .join("\n");
 

@@ -685,7 +685,7 @@ public enum EditorBridge {
             case "reloadResult":
                 self = .reloadResult(try IncomingReloadResultPayload(payload))
             case "requestImagePicker":
-                self = .requestImagePicker(try IncomingRequestImagePickerPayload(payload))
+                self = .requestImagePicker(IncomingRequestImagePickerPayload(payload))
             case "selectionChanged":
                 self = .selectionChanged(try IncomingSelectionChangedPayload(payload))
             case "wordCount":
