@@ -87,6 +87,7 @@ public final class ReminderScheduler {
     #if DEBUG
         /// The system's answer in a UI test, which can't take back one a simulator already has.
         /// `PIKOS_NOTIFICATIONS` starts it `allowed`, `unasked`, where asking allows, or `refused`.
+        /// Any other value leaves it to the system.
         private var permissionStandIn: UNAuthorizationStatus? = {
             switch ProcessInfo.processInfo.environment["PIKOS_NOTIFICATIONS"] {
             case "allowed": .authorized
@@ -303,7 +304,10 @@ public final class ReminderScheduler {
 
 /// Handles a reminder being tapped or acted on, hopping to the main actor before touching the
 /// app. "Complete" writes without opening anything, which is why it is offered.
-final class ReminderNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
+///
+/// These are the completion-handler forms because Swift calls the `async` forms' handlers off the
+/// main thread, and iOS takes its picture of the app inside that call, which aborts it there.
+final class ReminderNotificationDelegate: NSObject, UNUserNotificationCenterDelegate, Sendable {
     private let onOpen: @MainActor (String) -> Void
     /// False when there was no workspace to complete the page in.
     private let onComplete: @MainActor (String) async -> Bool
@@ -320,15 +324,25 @@ final class ReminderNotificationDelegate: NSObject, UNUserNotificationCenterDele
     /// cannot have is the user not seeing it.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        willPresent notification: UNNotification
-    ) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .list, .sound])
     }
 
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse
-    ) async {
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping @Sendable () -> Void
+    ) {
+        Task { @MainActor in
+            await answer(response, in: center)
+            completionHandler()
+        }
+    }
+
+    @MainActor
+    private func answer(_ response: UNNotificationResponse, in center: UNUserNotificationCenter) async {
         let info = response.notification.request.content.userInfo
         guard let pageId = info[ReminderPlan.UserInfoKey.pageId] as? String else { return }
         let action = response.actionIdentifier
@@ -338,7 +352,7 @@ final class ReminderNotificationDelegate: NSObject, UNUserNotificationCenterDele
                 await ReminderScheduler.showAgain(response.notification.request, in: center)
             }
         } else if action == UNNotificationDefaultActionIdentifier {
-            await onOpen(pageId)
+            onOpen(pageId)
         }
     }
 }
