@@ -342,11 +342,11 @@ private struct ResultRow: View {
                     titleLine {
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             PriorityWithoutColor(page.priority, isClosed: page.pageStatus.isClosed)
-                            Text(highlighted(displayTitle, terms: titleTerms, font: .pkBodyMedium))
+                            Text(highlighted(displayTitle, terms: titleTerms, font: .pkHeadingSm))
                                 .foregroundStyle(page.pageStatus.isClosed ? Color.textTertiary : Color.textPrimary)
                                 .lineLimit(2)
                         }
-                        .font(.pkBody)
+                        .font(.pkHeadingSm)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         if let scheduledStart = page.scheduledStart {
                             ScheduleLabel(

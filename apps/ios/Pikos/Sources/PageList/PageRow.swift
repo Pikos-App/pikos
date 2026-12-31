@@ -16,7 +16,7 @@ struct CompletionToggle: View {
         Button {
             onToggle(!status.isClosed)
         } label: {
-            TaskCheckboxMark(status: status, stroke: stroke, size: 19, beside: .callout)
+            TaskCheckboxMark(status: status, stroke: stroke, size: 19, beside: .body)
                 .modifier(CheckboxSlot())
                 .pointerHighlight()
         }
@@ -78,12 +78,12 @@ private struct CheckboxSlot: ViewModifier {
     private static let sideInset: CGFloat = 6
 
     /// The select circle's size, so the slot is one width whichever mark is in it.
-    @ScaledMetric(relativeTo: .callout) private var widestMark: CGFloat = 21
+    @ScaledMetric(relativeTo: .body) private var widestMark: CGFloat = 21
 
     func body(content: Content) -> some View {
         ZStack {
             Text(verbatim: " ")
-                .font(.pkBodyMedium)
+                .font(.pkHeadingSm)
                 .padding(.vertical, Self.lineInset)
                 .accessibilityHidden(true)
             content
@@ -101,7 +101,7 @@ struct SelectionMark: View {
 
     var body: some View {
         Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-            .symbolSize(21, beside: .callout)
+            .symbolSize(21, beside: .body)
             .foregroundStyle(isSelected ? Color.interactiveFill : Color.borderControl)
             .modifier(CheckboxSlot())
             .accessibilityHidden(true)
@@ -154,49 +154,23 @@ struct PageRow: View {
                         .foregroundStyle(isClosed ? Color.textTertiary : Color.textPrimary)
                         .lineLimit(.titleLines(at: typeSize))
                 }
-                .font(.pkBodyMedium)
+                .font(.pkHeadingSm)
                 if !stacksDate {
                     Spacer(minLength: 4)
                 }
-                if let comesBack {
-                    Text(comesBack)
-                        .font(.pkUISm)
-                        .foregroundStyle(.textTertiary)
-                        .lineLimit(stacksDate ? nil : 1)
-                        .fixedSize(horizontal: !stacksDate, vertical: true)
-                        .onAppear { FeedbackRecord.note(comesBack, in: .moved) }
-                } else if let scheduled = page.scheduledStart {
-                    let label = ScheduleLabel(iso: scheduled, end: page.scheduledEnd, tone: dateTone, today: route.today)
-                    if let dateActions, !page.scheduleLocked {
-                        Menu {
-                            PageWhenItems(page: PageFacts(page), choices: WhenChoice.allCases, state: dateActions)
-                        } label: {
-                            label.touchTargetLabel()
-                        }
-                        .touchTargetControl()
-                        .menuStyle(.button)
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(String(localized: "When: \(label.spokenLabel)"))
-                        .accessibilityInputLabels([String(localized: "When \(displayTitle)"), label.spokenLabel])
-                    } else {
-                        label
-                    }
+                if hasDate || page.isRecurring || shownFolder != nil {
+                    dateAndMarks
                 }
             }
 
-            if subtitle != nil || hasMarkers {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    if let subtitle {
-                        Text(subtitle)
-                            .font(.pkBodySm)
-                            .foregroundStyle(.textTertiary)
-                            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-                    }
-                    Spacer(minLength: 4)
-                    markers
-                }
+            if let subtitle {
+                Text(subtitle)
+                    .font(.pkBodySm)
+                    .foregroundStyle(.textTertiary)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 12 + settings.listDensity.rowPadding)
         .padding(.bottom, 11 + settings.listDensity.rowPadding)
     }
@@ -207,29 +181,64 @@ struct PageRow: View {
         return subtitle
     }
 
-    private var hasMarkers: Bool {
-        page.isRecurring || (showsFolder && folder != nil)
-    }
+    private var hasDate: Bool { comesBack != nil || page.scheduledStart != nil }
 
-    /// Small marks under the date, so the subtitle keeps the line's width: whether the page
-    /// repeats, and in the date views the folder's colour. Tags aren't listed; the page shows them.
-    private var markers: some View {
-        HStack(spacing: 6) {
+    /// In the desktop row's order: whether the page repeats, its date, and in the date views its
+    /// folder's colour. Tags aren't listed; the page shows them.
+    private var dateAndMarks: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
             if page.isRecurring {
                 Image(systemName: "repeat")
-                    .symbolSize(11, weight: .medium, beside: .subheadline)
+                    .symbolSize(11, weight: .medium, beside: .footnote)
                     .foregroundStyle(.textTertiary)
                     .accessibilityLabel("Repeats")
             }
-            if showsFolder, let folder {
-                FolderDot(Color(hex: folder.color) ?? .textDisabled, beside: .subheadline)
-                    .accessibilityLabel("In \(folder.name)")
+            date
+            if let shownFolder {
+                ZStack {
+                    // A circle has no baseline, so without a line of text it would sit on the date's.
+                    Text(verbatim: " ")
+                        .font(.pkChip)
+                        .accessibilityHidden(true)
+                    FolderDot(Color(hex: shownFolder.color) ?? .textDisabled, beside: .footnote)
+                        .accessibilityLabel("In \(shownFolder.name)")
+                }
             }
         }
     }
 
-    private var folder: Folder? {
-        guard let id = page.folderId else { return nil }
+    @ViewBuilder
+    private var date: some View {
+        let stacksDate = typeSize.isAccessibilitySize
+        if let comesBack {
+            Text(comesBack)
+                .font(.pkChip)
+                .foregroundStyle(.textTertiary)
+                .lineLimit(stacksDate ? nil : 1)
+                .fixedSize(horizontal: !stacksDate, vertical: true)
+                .onAppear { FeedbackRecord.note(comesBack, in: .moved) }
+        } else if let scheduled = page.scheduledStart {
+            let label = ScheduleLabel(iso: scheduled, end: page.scheduledEnd, tone: dateTone, today: route.today)
+            if let dateActions, !page.scheduleLocked {
+                Menu {
+                    PageWhenItems(page: PageFacts(page), choices: WhenChoice.allCases, state: dateActions)
+                } label: {
+                    label.touchTargetLabel()
+                }
+                .touchTargetControl()
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .accessibilityLabel(String(localized: "When: \(label.spokenLabel)"))
+                .accessibilityInputLabels([String(localized: "When \(displayTitle)"), label.spokenLabel])
+            } else {
+                label
+            }
+        }
+    }
+
+    private var shownFolder: Folder? {
+        guard showsFolder, let id = page.folderId else { return nil }
+
         return store.folders.first { $0.id == id }
     }
 }
@@ -266,7 +275,7 @@ struct ScheduleLabel: View {
                 .fixedSize(horizontal: !wraps, vertical: true)
                 .accessibilityLabel(spokenLabel)
         }
-        .font(.pkUISm)
+        .font(.pkChip)
         .foregroundStyle(color)
     }
 

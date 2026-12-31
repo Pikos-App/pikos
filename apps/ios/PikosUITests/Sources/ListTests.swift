@@ -2,6 +2,42 @@ import XCTest
 
 /// The page list: what it opens on, its rows, their swipes and the order they keep.
 final class ListTests: PikosUITestCase {
+    // qa: IOS-72:2
+    func testARowsRepeatMarkDateAndFolderDotShareItsTitlesLine() {
+        launch(with: ["Buy stamps today"], inFolders: ["Errands": ["Water the plants today every day"]])
+        assertRowExists("Water the plants")
+        let row = row(titled: "Water the plants")
+        let title = row.staticTexts["Water the plants"].firstMatch.frame
+        let date = row.buttons["When: Today"].firstMatch
+        let repeats = row.descendants(matching: .any).matching(identifier: "Repeats").firstMatch.frame
+        let dot = row.descendants(matching: .any).matching(identifier: "In Errands").firstMatch.frame
+
+        XCTAssertEqual(repeats.midY, title.midY, accuracy: 3, "the repeat mark is on the title's line")
+        XCTAssertEqual(dot.midY, title.midY, accuracy: 3, "and so is the folder's dot")
+        XCTAssertLessThan(repeats.midX, date.frame.midX, "the mark comes before the date")
+        XCTAssertGreaterThan(dot.midX, date.frame.midX, "and the dot after it")
+        XCTAssertEqual(
+            row.frame.height, self.row(titled: "Buy stamps").frame.height, accuracy: 1, "so the row takes one line")
+
+        date.tap()
+        XCTAssertTrue(app.buttons["Next week"].exists(within: 5), "a tap on Today opens the menu of days")
+    }
+
+    // qa: IOS-72:2
+    func testALongTitleGivesWayToItsRowsDateAndFolderDot() {
+        let title = "Ask the landlord about the parking permit and the broken gate at the back of the building"
+        launch(inFolders: ["Errands": ["\(title) today every day"]])
+        assertRowExists(title)
+        let row = row(titled: title)
+        let date = row.buttons["When: Today"].firstMatch.frame
+        let dot = row.descendants(matching: .any).matching(identifier: "In Errands").firstMatch.frame
+
+        XCTAssertLessThan(row.staticTexts[title].firstMatch.frame.maxX, date.minX, "the title stops before the date")
+        XCTAssertGreaterThan(dot.midX, date.midX)
+        XCTAssertLessThan(dot.maxX, row.frame.maxX, "and the dot is whole")
+        XCTAssertLessThan(date.height, 50, "with the date on one line")
+    }
+
     // qa: IOS-01
     func testTheAppLaunchesOnTodayWithTheBar() {
         let switcher = app.buttons["Switch view"].firstMatch
