@@ -244,6 +244,7 @@ db_commands! {
         crate::notifications::scheduler::open_notification_settings,
         crate::deep_link::replay_held_opens,
         crate::clock::uses_24_hour_clock,
+        crate::clock::system_first_weekday,
         crate::db::dev::backup_db,
         crate::db::dev::backup_db_before_import,
         crate::db::dev::list_backups,

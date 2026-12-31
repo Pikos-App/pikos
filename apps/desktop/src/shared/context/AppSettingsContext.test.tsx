@@ -2,7 +2,11 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { deviceWeekStart } from "@/shared/deviceWeekStart";
+
 import { AppSettingsProvider, localeWeekStart, useAppSettings } from "./AppSettingsContext";
+
+vi.mock("@/shared/deviceWeekStart", () => ({ deviceWeekStart: vi.fn(() => null) }));
 
 function wrapper({ children }: { children: ReactNode }) {
   return <AppSettingsProvider>{children}</AppSettingsProvider>;
@@ -43,8 +47,15 @@ describe("weekStart", () => {
     expect(setup().result.current.weekStart).toBe(1);
   });
 
-  it("keeps a chosen week start over the region's", () => {
+  it("follows the system's first day over the region's", () => {
     vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
+    vi.mocked(deviceWeekStart).mockReturnValueOnce(1);
+
+    expect(setup().result.current.weekStart).toBe(1);
+  });
+
+  it("keeps a chosen week start over the system's", () => {
+    vi.mocked(deviceWeekStart).mockReturnValueOnce(0);
     localStorage.setItem("pikos:weekStart", "1");
 
     const { result } = setup();

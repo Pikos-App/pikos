@@ -2,6 +2,7 @@ import { useEffect } from "react";
 
 import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { createSettingsContext } from "@/shared/context/createSettingsContext";
+import { deviceWeekStart } from "@/shared/deviceWeekStart";
 import { postNotice } from "@/shared/events/noticeBus";
 import { useLocalStorage } from "@/shared/hooks/useLocalStorage";
 import { createLogger } from "@/shared/logger";
@@ -18,8 +19,8 @@ type LocaleWithWeekInfo = Intl.Locale & {
 
 const WEEK_INFO_SUNDAY = 7;
 
-/** The first day of the week in the region's calendar, the week start until one is chosen. Only
- *  Sunday and Monday are offered, so a Saturday-first region gets Monday, as on the phone. Older
+/** The first day of the week in the region's calendar, for when the system's own setting can't be
+ *  read. Only Sunday and Monday are offered, so a Saturday-first region gets Monday. Older
  *  engines expose the week as a `weekInfo` getter rather than `getWeekInfo()`, and one with
  *  neither gets Monday. */
 export function localeWeekStart(locale: string = navigator.language): WeekStart {
@@ -65,7 +66,7 @@ export interface AppSettingsValue {
 function useAppSettingsValue(): AppSettingsValue {
   const [weekStart, setWeekStart] = useLocalStorage<WeekStart>(
     STORAGE_KEYS.weekStart,
-    localeWeekStart()
+    deviceWeekStart() ?? localeWeekStart()
   );
   const [defaultFolderId, setDefaultFolderId] = useLocalStorage<string | null>(
     STORAGE_KEYS.defaultFolderId,

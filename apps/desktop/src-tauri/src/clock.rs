@@ -1,4 +1,5 @@
-//! Whether this device writes times on a 24-hour clock, for the window and for reminder text.
+//! How this device writes times and weeks: its 24-hour clock, for the window and for reminder text,
+//! and the day its week starts on.
 
 /// macOS's answer covers both the region's usual clock and the 24-hour switch in System Settings.
 /// Elsewhere Pikos keeps its 12-hour clock.
@@ -24,6 +25,17 @@ pub fn uses_24_hour() -> bool {
 #[tauri::command]
 pub async fn uses_24_hour_clock() -> bool {
     uses_24_hour()
+}
+
+/// The day the week starts on in System Settings, as `NSCalendar` numbers it: 1 is Sunday, 2 is
+/// Monday. `None` where there's no such setting to read.
+#[tauri::command]
+pub async fn system_first_weekday() -> Option<usize> {
+    #[cfg(target_os = "macos")]
+    return Some(objc2_foundation::NSCalendar::currentCalendar().firstWeekday());
+
+    #[cfg(not(target_os = "macos"))]
+    None
 }
 
 #[cfg(any(target_os = "macos", test))]
