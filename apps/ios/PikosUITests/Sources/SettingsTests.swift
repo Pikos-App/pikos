@@ -221,7 +221,7 @@ final class SettingsTests: PikosUITestCase {
     // qa: IOS-226
     func testAddingAnICloudAccountAsksOnlyForTheAppleAccountEmailAndAnAppPassword() {
         openCalendarAccounts()
-        app.buttons["Add calendar account"].firstMatch.tap()
+        app.buttons["Add account…"].firstMatch.tap()
         app.staticTexts["iCloud"].firstMatch.tap()
 
         let email = app.textFields["Apple Account email"].firstMatch
@@ -380,7 +380,7 @@ final class SettingsTests: PikosUITestCase {
     /// Everything the form asks for, up to Connect.
     private func fillInAnotherCalendar(at server: String) {
         openCalendarAccounts()
-        app.buttons["Add calendar account"].firstMatch.tap()
+        app.buttons["Add account…"].firstMatch.tap()
         app.staticTexts["Other calendar"].firstMatch.tap()
         let address = app.textFields.firstMatch
         XCTAssertTrue(address.exists(within: Self.timeout), "the account sheet is open")

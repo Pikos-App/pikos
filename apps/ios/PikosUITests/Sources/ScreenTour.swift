@@ -396,7 +396,7 @@ final class ScreenTour: PikosUITestCase {
         if tap(scrolledTo(buttonStarting("Calendar accounts")), "calendars") {
             settle(1)
             shot(section, 13, "Calendar accounts")
-            if tap(scrolledTo(button("Add calendar account")), "add account") {
+            if tap(scrolledTo(button("Add account…")), "add account") {
                 shot(section, 14, "Add a calendar account")
             }
         }
@@ -1051,7 +1051,7 @@ final class ScreenTour: PikosUITestCase {
 
         openCalendarAccounts()
         shot(section, 5, "Calendar accounts, none")
-        if tap(scrolledTo(button("Add calendar account")), "add account"),
+        if tap(scrolledTo(button("Add account…")), "add account"),
             tap(app.staticTexts["Other calendar"].firstMatch, "other calendar")
         {
             shot(section, 6, "Another calendar, nothing typed")
@@ -1062,7 +1062,7 @@ final class ScreenTour: PikosUITestCase {
         }
 
         openCalendarAccounts()
-        if tap(scrolledTo(button("Add calendar account")), "add account"),
+        if tap(scrolledTo(button("Add account…")), "add account"),
             tap(app.staticTexts["Other calendar"].firstMatch, "other calendar")
         {
             connect(to: server.address)

@@ -110,7 +110,7 @@ struct CalendarSyncScreen: View {
                     Button {
                         isAddPresented = true
                     } label: {
-                        Label("Add calendar account", systemImage: "plus")
+                        Label("Add account…", systemImage: "plus")
                     }
                     .disabledFormButton(sync.isBusy)
                 } footer: {
