@@ -121,7 +121,7 @@ class PikosUITestCase: XCTestCase {
         return directory
     }
 
-    private func emptiedAppGroup() throws -> URL {
+    func emptiedAppGroup() throws -> URL {
         XCUIApplication().terminate()
         let group = try container("Shared/AppGroup", identifier: "group.app.pikos.dev")
         for name in try FileManager.default.contentsOfDirectory(atPath: group.path)

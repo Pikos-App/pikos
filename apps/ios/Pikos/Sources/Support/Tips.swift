@@ -1,20 +1,21 @@
 import SwiftUI
 import TipKit
 
-/// The two things a new reader cannot see and would not guess: the swipes on a row, and the
-/// title being a menu. Each is taught in place as one inline, dismissable tip. TipKit shows one
-/// a day at most, so the second waits for the reader's second day.
-///
-/// Neither has a rule beyond "not dismissed": a rule such as "after three pages exist" hides the
-/// hint from the reader with two pages, who needs it most.
+/// Waits for the launch after the first, so nothing sits over someone's first page as it lands.
 struct SwipeRowTip: Tip {
+    @Parameter(.transient) static var isPastFirstLaunch: Bool = false
+
+    var rules: [Rule] {
+        #Rule(Self.$isPastFirstLaunch) { $0 == true }
+    }
+
     var title: Text {
         Text("Swipe, or hold and drag")
     }
 
     var message: Text? {
         Text(
-            "Swipe a page left to send it to another day, file it in a folder or delete it. Hold a page for everything else, or drag it onto the day below to give it a time."
+            "Swipe a page left to send it to another day, file it in a folder or delete it. Hold it for everything else. Hold and drag it, and today’s hours appear to drop it on."
         )
     }
 
@@ -45,6 +46,12 @@ struct SwitchViewTip: Tip {
     }
 }
 
+/// The two things a new reader cannot see and would not guess: the swipes on a row, and the
+/// title being a menu. Each is taught in place as one inline, dismissable tip. TipKit shows one
+/// a day at most, so the second waits for the reader's second day.
+///
+/// Neither counts pages: a rule such as "after three pages exist" hides the hint from the reader with
+/// two pages, who needs it most.
 enum PikosTips {
     /// Set TipKit up once, at launch. Daily so the tips arrive one per day. Hidden under the UI
     /// tests, which read the screen by label and must not find a tip card where a row was expected.

@@ -22,6 +22,23 @@ final class HomeScreenTests: PikosUITestCase {
         assertRowExists("Fix the gate", "the page is there after a relaunch")
     }
 
+    // qa: IOS-346
+    func testTheSwipeTipLeavesAFirstPageAloneAndComesTheNextTimePikosOpens() throws {
+        app.terminate()
+        app.launchEnvironment["PIKOS_WORKSPACE_DIRECTORY"] = nil
+        _ = try emptiedAppGroup()
+        app.launch()
+        let tip = app.staticTexts["Swipe, or hold and drag"].firstMatch
+        quickAdd("Fix the gate today")
+        assertRowExists("Fix the gate")
+        XCTAssertFalse(tip.exists(within: 3), "nothing sits over the first page as it lands")
+
+        app.terminate()
+        app.launch()
+
+        XCTAssertTrue(tip.exists(within: Self.timeout), "the next opening teaches the swipe")
+    }
+
     // qa: IOS-61
     func testTheHomeScreensSearchFindsAPageAndOpensIt() {
         launch(with: ["Quibbleworth today"])

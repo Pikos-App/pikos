@@ -483,6 +483,7 @@ public final class WorkspaceStore {
             } catch {
                 Self.log.error("couldn't apply the data protection class: \(FailureText.kind(error), privacy: .public)")
             }
+            SwipeRowTip.isPastFirstLaunch = !isNewWorkspace
             if isNewWorkspace {
                 #if DEBUG
                     if let count = DemoWorkspace.perfPageCount {
