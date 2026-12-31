@@ -304,6 +304,10 @@ private struct ResultRow: View {
     var wordsToFind = ""
     @Binding var actions: PageActionState
 
+    private var status: PageStatus {
+        store.shownStatus(of: page.id, start: page.scheduledStart, stored: page.pageStatus)
+    }
+
     private var displayTitle: String { page.title.isEmpty ? String(localized: "Untitled") : page.title }
 
     var body: some View {
@@ -317,7 +321,7 @@ private struct ResultRow: View {
         guard let start = page.scheduledStart else { return .quiet }
 
         return .row(
-            start: start, end: page.scheduledEnd, isClosed: page.pageStatus.isClosed, isNextDue: false,
+            start: start, end: page.scheduledEnd, isClosed: status.isClosed, isNextDue: false,
             now: WallClockDay.instant(from: now))
     }
 
@@ -334,16 +338,16 @@ private struct ResultRow: View {
     private func row(dateTone: RowDateTone) -> some View {
         let titleLine = AnyLayout.titleAndDate(at: typeSize)
         return HStack(alignment: .top, spacing: 0) {
-            CompletionToggle(pageTitle: page.title, status: page.pageStatus, priority: PagePriority(stored: page.priority)) { _ in
+            CompletionToggle(pageTitle: page.title, status: status, priority: PagePriority(stored: page.priority)) { _ in
                 Task { await OccurrenceActions.toggleDone(page, asking: $actions, in: store) }
             }
             Button(action: open) {
                 VStack(alignment: .leading, spacing: 3) {
                     titleLine {
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            PriorityWithoutColor(page.priority, isClosed: page.pageStatus.isClosed)
+                            PriorityWithoutColor(page.priority, isClosed: status.isClosed)
                             Text(highlighted(displayTitle, terms: titleTerms, font: .pkHeadingSm))
-                                .foregroundStyle(page.pageStatus.isClosed ? Color.textTertiary : Color.textPrimary)
+                                .foregroundStyle(status.isClosed ? Color.textTertiary : Color.textPrimary)
                                 .lineLimit(2)
                         }
                         .font(.pkHeadingSm)
@@ -368,7 +372,7 @@ private struct ResultRow: View {
             .buttonStyle(PressableRowStyle())
             .accessibilityLabel(displayTitle)
             .accessibilityValue(
-                [detail?.text, page.pageStatus.spoken]
+                [detail?.text, status.spoken]
                     .compactMap { $0 }
                     .joined(separator: ", "))
         }

@@ -390,7 +390,8 @@ final class ListTests: PikosUITestCase {
         assertRowExists("Apples")
         wait(until: { self.pageColumn("title", titled: "Jam") != nil })
 
-        for _ in titles { app.collectionViews.buttons["Mark as done"].firstMatch.tap() }
+        // From the last, since a row above one that leaves doesn't move as it's tapped.
+        for title in titles.reversed() { row(titled: title).buttons["Mark as done"].firstMatch.tap() }
 
         XCTAssertTrue(app.staticTexts["All done for today"].exists(within: Self.timeout))
         XCTAssertTrue(app.staticTexts["You finished 10 pages."].exists(within: Self.timeout))

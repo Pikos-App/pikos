@@ -21,7 +21,7 @@ final class UpNextTests: PikosUITestCase {
 
         XCTAssertTrue(
             app.buttons["Undo"].exists(within: 5), "the drop schedules the page and offers it back")
-        XCTAssertEqual(playedFeedback(), playedBefore + ["success"], "and is felt once")
+        XCTAssertEqual(playedFeedback(), playedBefore + ["light tap"], "and is felt once")
         XCTAssertTrue(app.staticTexts["Drop on an hour"].isGone(within: Self.timeout), "and the day settles back")
     }
 

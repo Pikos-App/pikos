@@ -52,7 +52,8 @@ enum OccurrenceActions {
     static func toggleDone(
         _ page: PageFacts, asking state: Binding<PageActionState>, in store: WorkspaceStore
     ) async {
-        let isOpen = !page.pageStatus.isClosed
+        let shown = store.shownStatus(of: page.id, start: page.scheduledStart, stored: page.pageStatus)
+        let isOpen = !shown.isClosed
         let finishesOneDate = page.actsOnOneDate && isOpen
         guard finishesOneDate else {
             await store.setStatus(pageId: page.id, done: isOpen)

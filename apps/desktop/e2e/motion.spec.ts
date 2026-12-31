@@ -138,12 +138,54 @@ appTest("every tick in a fast run plays in full", async ({ app }) => {
   await expect.poll(() => count(app, "copy")).toBe(3);
   const seen = await seenMotion(app);
   for (const copy of seen.filter((a) => a.kind === "copy")) {
-    expect(copy).toMatchObject({ delay: 100, duration: 240 });
+    expect(copy).toMatchObject({ delay: 360, duration: 240 });
   }
   const glides = seen.filter((a) => a.kind === "glide");
   for (const glide of glides) expect([240, 320]).toContain(glide.duration);
-  const restarted = glides.filter((g, i) => glides.findIndex((o) => o.row === g.row) !== i);
-  expect(restarted.length).toBeGreaterThan(0);
+  const addedTo = glides.filter((g, i) => glides.findIndex((o) => o.row === g.row) !== i);
+  expect(addedTo.length).toBeGreaterThan(0);
+});
+
+appTest(
+  "a click where a ticked box still is takes the tick back, not the next page",
+  async ({ app }) => {
+    for (const title of ["back-a", "back-b", "back-c"]) await quickAdd(app, title);
+    const box = await app.getByRole("checkbox", { name: "Complete back-b" }).boundingBox();
+    if (!box) throw new Error("the checkbox has no box");
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+
+    await app.mouse.click(x, y);
+    await expect(row(app, "back-b")).toHaveCount(0);
+    await app.mouse.click(x, y);
+
+    await expect(row(app, "back-b")).toHaveCount(1);
+    await expect(app.locator("[data-tick-copy]")).toHaveCount(0);
+    for (const title of ["back-a", "back-c"]) await expect(row(app, title)).toHaveCount(1);
+  }
+);
+
+/** The box's tick as it's drawn right now: the teal over it, and how much of the check shows. */
+function tickOf(box: Locator) {
+  return box.evaluate((el) => ({
+    names: el.getAnimations({ subtree: true }).map((a) => (a as CSSAnimation).animationName),
+    teal: Number(getComputedStyle(el, "::before").opacity),
+    tealIs: getComputedStyle(el, "::before").backgroundColor,
+  }));
+}
+
+appTest("an open page's box fills teal as it's ticked, then settles to grey", async ({ app }) => {
+  await quickAdd(app, "settle-a");
+  await openEditorForPage(app, "settle-a");
+  const box = app.locator("button.group\\/status .task-checkbox");
+  await box.click();
+
+  await expect(box).toHaveAttribute("data-ticking");
+  const ticking = await tickOf(box);
+  expect(ticking.tealIs).toBe("rgb(17, 122, 96)");
+  expect(ticking.names).toContain("tick-draw");
+  await expect(box).not.toHaveAttribute("data-ticking");
+  await expect.poll(async () => (await tickOf(box)).teal).toBe(0);
+  await expect(box).toHaveAttribute("data-checked");
 });
 
 appTest("with Reduce Motion a tick cross-fades its copy and the rows jump", async ({ app }) => {
@@ -155,8 +197,10 @@ appTest("with Reduce Motion a tick cross-fades its copy and the rows jump", asyn
   await expect.poll(() => count(app, "copy")).toBe(1);
 
   const seen = await seenMotion(app);
-  expect(seen.find((a) => a.kind === "copy")).toMatchObject({ delay: 0, duration: 150 });
-  expect(seen.filter((a) => a.kind === "glide")).toHaveLength(0);
+  expect(seen.find((a) => a.kind === "copy")).toMatchObject({ delay: 360, duration: 150 });
+  const holds = seen.filter((a) => a.kind === "glide");
+  expect(holds.length).toBeGreaterThan(0);
+  for (const hold of holds) expect(hold).toMatchObject({ delay: 0, duration: 360 });
 });
 
 appTest(

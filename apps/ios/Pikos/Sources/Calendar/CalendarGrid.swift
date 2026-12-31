@@ -390,7 +390,7 @@ struct CalendarGrid: View {
         let covered = CalendarGeometry.covered(by: bar, of: days)
         let entry = allDayEntry(bar, from: covered.first ?? "")
         let tint = entry.map(color(for:)) ?? CalendarPalette.unfiled
-        let status = entry?.pageStatus ?? .open
+        let status = entry.map(store.shownStatus) ?? .open
         let block = "\(bar.pageId)-\(bar.startCol)"
         let shape = UnevenRoundedRectangle(
             topLeadingRadius: bar.continuesLeft ? 0 : 3, bottomLeadingRadius: bar.continuesLeft ? 0 : 3,
@@ -421,7 +421,7 @@ struct CalendarGrid: View {
             if !bar.continuesLeft { Rectangle().fill(tint).frame(width: 2) }
         }
         .clipShape(shape)
-        .opacity(status.isClosed ? 0.5 : 1)
+        .modifier(DimsOnceTicked(status: status))
         .pointerHighlight(in: shape)
         .contentShape(.accessibility, Rectangle())
         .pageSource(.block(block))
@@ -698,7 +698,7 @@ struct CalendarGrid: View {
                         time: CalendarPalette.timeLabel(
                             start: entry.scheduledStart, end: columnWidth < 150 ? nil : entry.scheduledEnd),
                         tint: color(for: entry),
-                        status: entry.pageStatus,
+                        status: store.shownStatus(of: entry),
                         height: block.frame.height,
                         showsText: block.frame.width >= minimumTextWidth,
                         showsCheckbox: !PageFacts(entry).waitsForEarlierDay,

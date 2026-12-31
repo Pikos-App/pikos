@@ -261,6 +261,15 @@ async function film(app: Page, title: string, stretchedBy: number) {
       };
       const opacityOf = (el: Element) => Number(getComputedStyle(el).opacity);
 
+      /** How much of the check shows: faded, or drawn along its line (app.css's tick-draw). */
+      const tickOf = (svg: Element) => {
+        const { strokeDasharray, strokeDashoffset } = getComputedStyle(svg.querySelector("path")!);
+        const isDrawing = strokeDasharray !== "none";
+        const [dash = 1, gap = 0] = strokeDasharray.split(",").map(Number.parseFloat);
+        const drawn = isDrawing ? (Number.parseFloat(strokeDashoffset) - gap) / dash : 1;
+        return Number((opacityOf(svg) * drawn).toFixed(3));
+      };
+
       function frame() {
         if ((window as unknown as { __film: Film }).__film !== footage) return;
 
@@ -268,12 +277,12 @@ async function film(app: Page, title: string, stretchedBy: number) {
         const copy = document.querySelector("[data-tick-copy]");
         const copyTick = copy?.querySelector(".task-checkbox svg");
         if (copy) note("leaving row's x", copy.getBoundingClientRect().x);
-        if (copyTick) note("leaving row's tick", opacityOf(copyTick));
+        if (copyTick) note("leaving row's tick", tickOf(copyTick));
 
         for (const block of document.querySelectorAll('[aria-label="Week calendar"] button')) {
           const blockTick = block.querySelector(".task-checkbox svg");
           if (!blockTick || !block.textContent?.includes(title)) continue;
-          note("block's tick", opacityOf(blockTick));
+          note("block's tick", tickOf(blockTick));
           note("block's title", opacityOf(block));
         }
 
@@ -296,6 +305,9 @@ async function film(app: Page, title: string, stretchedBy: number) {
           const isInstant = Number(effect.getTiming().duration) < INSTANT_BELOW_MS;
           const isTimer = target?.hasAttribute("data-toast-countdown") ?? false;
           if (isInstant || isTimer) continue;
+          const [first, ...rest] = effect.getKeyframes().map((keyframe) => keyframe["translate"]);
+          const isHold = first !== undefined && rest.every((place) => place === first);
+          if (isHold) continue;
           const moved = effect
             .getKeyframes()
             .flatMap((keyframe) => Object.keys(keyframe))

@@ -6,7 +6,8 @@
 // a row's glide animates the `translate` property, which composes with the virtualizer's transform,
 // and a copy is a clone outside React, inert and aria-hidden. A second edit while the first is still
 // moving measures where things are on screen and starts every animation again from there, at full
-// length, so a fast run of ticks looks like one tick, ten times.
+// length. A tick instead adds to what is running: the rows it moves stay under the pointer until its
+// own copy leaves, so a fast run looks like one tick, ten times, and no click lands on a neighbour.
 
 import { EASE_OUT, MOTION } from "@pikos/ui";
 
@@ -18,8 +19,8 @@ export const GLIDE_MS = MOTION.base;
 export const GLIDE_ACROSS_MS = MOTION.slow;
 /** A row an Undo brings back fades up from half. */
 export const RETURN_MS = MOTION.base;
-/** A ticked row's copy holds until its tick, a quick transition, is mostly drawn, then fades. */
-export const COPY_HOLD_MS = 100;
+/** A ticked row's copy holds until its tick is drawn, then fades. */
+export const COPY_HOLD_MS = 360;
 export const COPY_FADE_MS = MOTION.base;
 /** With Reduce Motion the copy only cross-fades. */
 export const COPY_FADE_REDUCED_MS = MOTION.quick;
@@ -136,7 +137,7 @@ interface Capture {
 let host: ListMotionHost | null = null;
 let hostView: string | null = null;
 let pending: Capture | null = null;
-const running = new WeakMap<Element, Animation>();
+const running = new WeakMap<Element, Set<Animation>>();
 
 /** Called by the list once it has mounted. Returns the call that lets go of it. */
 export function registerListMotion(next: ListMotionHost): () => void {
@@ -186,6 +187,13 @@ export function captureListMotion({
     copies.set(id, { node: copyOf(row), top: row.getBoundingClientRect().top - layerTop });
   }
 
+  // The last tick under a header takes the header out too, and it goes with the page's copy.
+  for (const [key, row] of ticked.length > 0 ? elements : []) {
+    const isHeader = row.dataset["rowKind"] === "section-header";
+    if (!isHeader || copies.has(key)) continue;
+    copies.set(key, { node: copyOf(row), top: row.getBoundingClientRect().top - layerTop });
+  }
+
   pending = {
     at: performance.now(),
     boxes,
@@ -201,11 +209,13 @@ export function captureListMotion({
  * Called by the list after every commit. Does nothing unless an edit was captured; once the commit
  * that carries it lands, plays it. `view` names what the list shows and how it's sorted: a commit
  * that changes it replaced the list, and stays still. `noteFor` is the line a leaving copy carries,
- * such as when a ticked repeating page comes back.
+ * such as when a ticked repeating page comes back. `onUntick` takes back a tick whose copy is still
+ * held, clicked on the copy's own box.
  */
 export function playListMotion(
   view: string,
-  noteFor: (id: string) => string | null = () => null
+  noteFor: (id: string) => string | null = () => null,
+  onUntick: (id: string) => void = () => {}
 ): void {
   const list = host;
   if (!list) return;
@@ -233,32 +243,46 @@ export function playListMotion(
     (key) => offsetOf(elements.get(key)),
     capture.except
   );
-  if (!plan.changed) return;
+  // A repeating page can keep its place in the list and only take its next date.
+  const isNextDateShown = [...capture.copies].some(
+    ([id, { node }]) => boxes.has(id) && elements.get(id)?.textContent !== node.textContent
+  );
+  if (!plan.changed && !isNextDateShown) return;
   pending = null;
 
   const reduce = prefersReducedMotion();
   for (const glide of plan.glides) {
     const row = elements.get(glide.key);
     if (!row) continue;
-    running.get(row)?.cancel();
-    running.delete(row);
+
+    if (capture.isTick && glide.from !== null) {
+      const before = capture.boxes.get(glide.key);
+      const now = boxes.get(glide.key);
+      if (before && now) holdThenGlide(row, before.top - now.top, glide.duration, reduce);
+      continue;
+    }
+
+    stopGlides(row);
     if (!reduce && glide.from !== null) startGlide(row, glide.from, glide.duration);
   }
 
-  if (capture.isRestoring && !reduce) {
-    for (const key of plan.arrived) {
-      const row = elements.get(key);
-      if (row && boxes.get(key)?.isPage) fadeUp(row);
-    }
+  for (const key of plan.arrived) {
+    const wasLeaving = dropCopy(list.copies, key);
+    const row = elements.get(key);
+    const fadesUp = capture.isRestoring && !reduce && !wasLeaving && boxes.get(key)?.isPage;
+    if (row && fadesUp) fadeUp(row);
   }
 
   for (const [id, copy] of capture.copies) {
-    const isStillListed = boxes.has(id);
-    if (!isStillListed) leave(list.copies, copy, reduce, noteFor(id));
+    const row = elements.get(id);
+    const isPage = capture.boxes.get(id)?.isPage;
+    const isBackForNextDate = isPage && row?.querySelector(".task-checkbox:not([data-checked])");
+    if (row && !isBackForNextDate) continue;
+    leave(list.copies, id, copy, reduce, row ? null : noteFor(id), onUntick);
   }
 
   const isAllClear = capture.isTick && plan.arrived.includes(EMPTY_STATE_KEY);
-  if (isAllClear && !reduce) turnInSun(elements.get(EMPTY_STATE_KEY));
+  if (isAllClear) showAllClear(elements.get(EMPTY_STATE_KEY), reduce);
 }
 
 /** The key the list's empty state is rendered under. */
@@ -293,8 +317,7 @@ function measure(list: ListMotionHost): Measured {
 /** How far a row's running glide has it from its layout place, read from the animated style. */
 function offsetOf(row: Element | undefined): number {
   if (!row) return 0;
-  const glide = running.get(row);
-  if (!glide || glide.playState === "finished") return 0;
+  if (!running.get(row)?.size) return 0;
 
   return translateY(getComputedStyle(row).getPropertyValue("translate"));
 }
@@ -311,10 +334,36 @@ function startGlide(row: HTMLElement, from: number, duration: number) {
     duration,
     easing: EASE_OUT,
   });
-  running.set(row, glide);
-  glide.addEventListener("finish", () => {
-    if (running.get(row) === glide) running.delete(row);
-  });
+  track(row, glide);
+}
+
+/** Keeps a row where it was until the ticked copy leaves, then glides it, or with Reduce Motion lets
+ *  it jump. Added to any glide already running, so each tick in a run keeps a hold of its own. */
+function holdThenGlide(row: HTMLElement, from: number, duration: number, reduce: boolean) {
+  const start = { translate: `0 ${from}px` };
+  const glide = reduce
+    ? row.animate([start, start], { composite: "add", duration: COPY_HOLD_MS })
+    : row.animate([start, { translate: "0 0" }], {
+        composite: "add",
+        delay: COPY_HOLD_MS,
+        duration,
+        easing: EASE_OUT,
+        fill: "backwards",
+      });
+  track(row, glide);
+}
+
+function track(row: HTMLElement, glide: Animation) {
+  const glides = running.get(row) ?? new Set();
+  running.set(row, glides.add(glide));
+  glide.addEventListener("finish", () => glides.delete(glide));
+  glide.addEventListener("cancel", () => glides.delete(glide));
+}
+
+function stopGlides(row: HTMLElement) {
+  const glides = running.get(row);
+  running.delete(row);
+  for (const glide of glides ?? []) glide.cancel();
 }
 
 function fadeUp(row: HTMLElement) {
@@ -350,7 +399,16 @@ function copyOf(row: HTMLElement): HTMLElement {
 
 /** Lays the copy over the place its row held, ticks its box and fades it out. It's drawn on the
  *  list's ground, so the row gliding up into that place stays under it until it fades. */
-function leave(layer: HTMLElement, { node, top }: Copy, reduce: boolean, note: string | null) {
+function leave(
+  layer: HTMLElement,
+  id: string,
+  { node, top }: Copy,
+  reduce: boolean,
+  note: string | null,
+  onUntick: (id: string) => void
+) {
+  dropCopy(layer, id);
+  node.dataset["tickCopy"] = id;
   node.style.cssText = `position:absolute;left:0;top:0;width:100%;pointer-events:none;background-color:var(--surface-content);transform:translateY(${top}px)`;
   if (note) addNote(node, note);
   layer.append(node);
@@ -361,10 +419,13 @@ function leave(layer: HTMLElement, { node, top }: Copy, reduce: boolean, note: s
     box.style.borderColor = "";
     void box.offsetWidth;
     box.dataset["checked"] = "";
+    box.dataset["ticking"] = "";
+    layUntick(node, box, () => onUntick(id));
   }
 
   const fade = reduce
     ? node.animate([{ opacity: 1 }, { opacity: 0 }], {
+        delay: COPY_HOLD_MS,
         duration: COPY_FADE_REDUCED_MS,
         fill: "forwards",
       })
@@ -377,6 +438,35 @@ function leave(layer: HTMLElement, { node, top }: Copy, reduce: boolean, note: s
       );
   fade.addEventListener("finish", () => node.remove());
   fade.addEventListener("cancel", () => node.remove());
+}
+
+/** Takes out the copy a page or header left, when it is back in the list before its copy is gone. */
+function dropCopy(layer: HTMLElement, id: string): boolean {
+  const copy = [...layer.children].find(
+    (node) => node instanceof HTMLElement && node.dataset["tickCopy"] === id
+  );
+  copy?.remove();
+
+  return copy !== undefined;
+}
+
+/** Makes the copy's box answer a click while it's held, since the row it pictures has gone and the
+ *  click would reach whatever is under it. The rest of the copy stays inert. */
+function layUntick(copy: HTMLElement, box: HTMLElement, untick: () => void) {
+  const { height, left, top, width } = box.getBoundingClientRect();
+  const from = copy.getBoundingClientRect();
+  const target = document.createElement("span");
+  target.dataset["untick"] = "";
+  target.style.cssText = `position:absolute;pointer-events:auto;left:${left - from.left}px;top:${top - from.top}px;width:${width}px;height:${height}px`;
+  target.addEventListener("click", () => {
+    copy.remove();
+    untick();
+  });
+
+  copy.inert = false;
+  for (const child of copy.children) if (child instanceof HTMLElement) child.inert = true;
+  copy.append(target);
+  setTimeout(() => target.remove(), COPY_HOLD_MS);
 }
 
 /** Sets `note` on the copy's title line, after the title, which gives up width to it. The copy is
@@ -396,13 +486,21 @@ function addNote(copy: HTMLElement, note: string) {
   title.after(words);
 }
 
-function turnInSun(emptyState: HTMLElement | undefined) {
+/** Brings the empty state in as the last ticked copy leaves, its sun turning in with it. */
+function showAllClear(emptyState: HTMLElement | undefined, reduce: boolean) {
+  const afterTheTick = { delay: COPY_HOLD_MS, easing: EASE_OUT, fill: "backwards" } as const;
+  emptyState?.animate([{ opacity: 0 }, { opacity: 1 }], {
+    ...afterTheTick,
+    duration: MOTION.quick,
+  });
+  if (reduce) return;
+
   const sun = emptyState?.querySelector("[data-turns-in]");
   sun?.animate(
     [
       { opacity: 0.4, transform: "rotate(-45deg) scale(0.8)" },
       { opacity: 1, transform: "none" },
     ],
-    { duration: SUN_MS, easing: EASE_OUT }
+    { ...afterTheTick, duration: SUN_MS }
   );
 }

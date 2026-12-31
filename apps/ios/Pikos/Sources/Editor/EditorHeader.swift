@@ -43,7 +43,9 @@ struct EditorHeader: View {
     /// still shows.
     @State private var tickedTo: PageStatus?
 
-    private var status: PageStatus { tickedTo ?? page.pageStatus }
+    private var status: PageStatus {
+        tickedTo ?? store.shownStatus(of: page.id, start: page.scheduledStart, stored: page.pageStatus)
+    }
 
     private var hasSubtitle: Bool { !subtitle.trimmed.isEmpty }
 

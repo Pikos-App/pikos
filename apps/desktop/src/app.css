@@ -31,6 +31,85 @@ html.dragging-resize * {
   border-color: color-mix(in srgb, var(--foreground) 60%, transparent) !important;
 }
 
+/* A tick: teal fills the box from its middle, the check draws in, and the box settles to its grey
+   once `tick-hold` ends and the component drops data-ticking. */
+.task-checkbox {
+  position: relative;
+}
+.task-checkbox::before {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  border-radius: inherit;
+  background-color: var(--interactive-fill);
+  opacity: 0;
+  transition: opacity var(--motion-base) var(--ease-out);
+}
+.task-checkbox[data-ticking] {
+  animation:
+    tick-press var(--motion-slow) ease-out,
+    tick-hold calc(4 * var(--motion-quick));
+  /* The grey waits until the teal covers it. */
+  transition-delay: var(--motion-quick);
+}
+.task-checkbox[data-ticking]::before {
+  opacity: 1;
+  transition: none;
+  animation: tick-fill var(--motion-quick) var(--ease-out);
+}
+.task-checkbox[data-ticking] .task-check {
+  transition: none;
+}
+.task-checkbox[data-ticking] .task-check path {
+  stroke-dasharray: 23 24;
+  stroke-dashoffset: 47;
+  animation: tick-draw var(--motion-base) var(--ease-out) 70ms backwards;
+}
+/* With Reduce Motion a tick only changes color. */
+@media (prefers-reduced-motion: reduce) {
+  .task-checkbox[data-ticking] {
+    animation-name: tick-hold;
+  }
+  .task-checkbox[data-ticking]::before {
+    animation-name: tick-fade;
+  }
+  .task-checkbox[data-ticking] .task-check path {
+    animation-name: none;
+  }
+}
+@keyframes tick-press {
+  from {
+    scale: 0.86;
+  }
+  55% {
+    scale: 1.12;
+  }
+}
+/* Changes nothing: its end is when the box settles. */
+@keyframes tick-hold {
+  from {
+    opacity: 1;
+  }
+}
+@keyframes tick-fill {
+  from {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+}
+@keyframes tick-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* The icon's path is 22.6 long and starts at its long tip. Offsets a dash apart from a whole pattern
+   uncover it from the far end, so the check is drawn short side first. */
+@keyframes tick-draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+
 @keyframes shake {
   0%,
   100% {
@@ -1021,6 +1100,14 @@ html.dragging-resize * {
       animation-name: highlight-ring-steady;
       animation-duration: 900ms !important;
       animation-timing-function: linear;
+    }
+
+    /* A tick stays teal as long as it does with motion. */
+    .task-checkbox[data-ticking] {
+      animation-duration: calc(4 * var(--motion-quick)) !important;
+    }
+    .task-checkbox[data-ticking]::before {
+      animation-duration: var(--motion-quick) !important;
     }
 
     /* Popovers, dialogs and tooltips dissolve rather than cut: their scale is motion-safe only,

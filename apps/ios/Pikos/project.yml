@@ -297,6 +297,7 @@ targets:
     sources:
       - path: ../PikosShare/Sources
       - path: Sources/Support/Theme.swift
+      - path: Sources/Support/FeedbackRecord.swift
       - path: ../PikosShare/PrivacyInfo.xcprivacy
         buildPhase: resources
     dependencies:

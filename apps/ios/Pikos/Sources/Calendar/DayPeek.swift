@@ -304,7 +304,7 @@ struct DayPeek: View {
                     title: entry.title,
                     time: CalendarPalette.timeLabel(start: entry.scheduledStart, end: entry.scheduledEnd),
                     tint: CalendarPalette.tint(folderId: entry.folderId, colors: colors),
-                    status: entry.pageStatus,
+                    status: store.shownStatus(of: entry),
                     height: frame.height,
                     showsText: frame.width >= minimumTextWidth,
                     showsCheckbox: !PageFacts(entry).waitsForEarlierDay,

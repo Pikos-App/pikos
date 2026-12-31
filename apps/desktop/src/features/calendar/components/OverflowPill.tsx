@@ -192,6 +192,7 @@ function OverflowRow({ block, folderColor, onOpen }: OverflowRowProps) {
                 <TaskCheckbox
                   as="span"
                   borderColor={shown.folderColor ?? DEFAULT_EVENT_COLOR}
+                  completedAt={page.completedAt}
                   onChange={handleCheckboxClick}
                   onSkip={handleCheckboxSkip}
                   size="sm"

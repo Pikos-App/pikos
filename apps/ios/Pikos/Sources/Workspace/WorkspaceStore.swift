@@ -178,9 +178,37 @@ public final class WorkspaceStore {
         set { failure = newValue.map { FailureNotice(title: String(localized: "Something went wrong"), message: $0) } }
     }
 
-    /// Counts the changes worth feeling once their write has landed. The root plays one success for
-    /// each, so a surface that starts one of these writes plays nothing of its own.
-    public private(set) var landings = 0
+    /// The last change worth feeling, once its write has landed. The root plays each, so a surface
+    /// that starts one of these writes plays nothing of its own.
+    private(set) var landing = Landing()
+
+    private func land(_ kind: Landing.Kind) {
+        landing = Landing(kind: kind, number: landing.number + 1)
+    }
+
+    /// Plays a finished page's tap as its check lands, or the day's when it was the last one today.
+    private func landFinish(of start: String?, tick: Tick) async {
+        let finishesDay = await isLastOfToday(start, tick: tick)
+        Task {
+            try? await Task.sleep(until: tick.began + .seconds(TickMoment.checkLands), clock: .continuous)
+            land(finishesDay ? .finishedTheDay : .finished)
+        }
+    }
+
+    /// Whether a page finished just now, due today or earlier, left nothing open for today. In a fast
+    /// run only the newest tick can, or two would each find the day empty.
+    private func isLastOfToday(_ start: String?, tick: Tick) async -> Bool {
+        let wasDue = start.map { $0.prefix(10) <= DayLabel.today() } ?? false
+        guard let workspace, wasDue else { return false }
+        do {
+            let left = try await workspace.listTodayWindow(after: nil, limit: 1)
+            return tick.number == lastTick
+                && left.earlier.pages.isEmpty && left.slippedToday.isEmpty && left.today.isEmpty
+        } catch {
+            logQuietly("read whether today is done", error)
+            return false
+        }
+    }
 
     /// Counts what the person did here that can make a reminder ring: setting one, or giving a page a
     /// time. Sync and calendars write without passing through these, so they never count.
@@ -377,6 +405,8 @@ public final class WorkspaceStore {
             openPagesNotRead = 0
             listState = .reading
             isNewList = true
+            heldTicks = [:]
+            comingBack = [:]
             lastTickOnToday = nil
             Waiting.started(.switchView)
             Task { await refresh() }
@@ -584,14 +614,12 @@ public final class WorkspaceStore {
                 readCount = workspace.readCount()
             }
         #endif
-        // A re-read takes ticked rows out itself, so a held one has nothing left to do.
-        heldTicks.removeAll()
         refreshes += 1
         let generation = refreshes
         do {
             // Sequential: two local SQLite queries in single-digit milliseconds gain nothing from
             // overlap.
-            let loaded = try await load(scope, generation: generation)
+            let loaded = keepingHeldRows(in: try await load(scope, generation: generation))
             let leavesTodayEmpty = scope == .today && loaded.allSatisfy(\.pages.isEmpty)
             if leavesTodayEmpty {
                 let line = await readTomorrowLine(workspace)
@@ -601,7 +629,6 @@ public final class WorkspaceStore {
 
             if loaded != sections { noteRowChange() }
             sections = loaded
-            comingBack = nil
             isNewList = false
             listState = .read
             try await refreshAroundTheList(workspace)
@@ -618,6 +645,29 @@ public final class WorkspaceStore {
             isLoading = false
             Waiting.gaveUp()
             fail("load the list", error)
+        }
+    }
+
+    /// A list just read, with the rows still showing their tick kept where they are, so a change made
+    /// meanwhile doesn't cut a hold short.
+    private func keepingHeldRows(in read: [Section]) -> [Section] {
+        let held = Set(heldTicks.keys)
+        let isHolding = !isNewList && pages.contains { held.contains($0.id) }
+        guard isHolding else { return read }
+
+        let readIds = Set(read.map(\.id))
+        let order = HeldRows.keep(
+            Set(sections.filter { section in
+                !readIds.contains(section.id) && section.pages.contains { held.contains($0.id) }
+            }.map(\.id)),
+            shown: sections.map(\.id), in: read.map(\.id), id: { $0 })
+
+        return order.map { id in
+            let shown = sections.first { $0.id == id }
+            let pages = read.first { $0.id == id }?.pages ?? []
+            let kept = HeldRows.keep(held, shown: shown?.pages ?? [], in: pages, id: \.id)
+            if id == windowedSection { loadedRows += kept.count - pages.count }
+            return Section(id: id, title: (shown ?? read.first { $0.id == id })?.title, pages: kept)
         }
     }
 
@@ -656,10 +706,11 @@ public final class WorkspaceStore {
     /// what a re-read would return. The row goes by the tick's id rather than by a done status, which
     /// a read that started before the tick may have put back. A window emptied with more rows after
     /// it is read again, since nothing on screen would bring the next one in.
-    private func takeOutTicked(_ pageId: String) async {
-        guard let workspace, heldTicks.contains(pageId) else { return }
+    private func takeOutTicked(_ pageId: String, _ tick: Tick) async {
+        guard let workspace, isHeld(pageId, by: tick) else { return }
         let removesRowsOnly = scope != .upcoming
         guard removesRowsOnly else {
+            heldTicks[pageId] = nil
             await refresh()
             return
         }
@@ -678,11 +729,11 @@ public final class WorkspaceStore {
         } catch {
             fail("update the list", error)
         }
-        let leavesTodayEmpty = scope == .today && pages.allSatisfy { heldTicks.contains($0.id) }
+        let leavesTodayEmpty = scope == .today && pages.allSatisfy { heldTicks[$0.id] != nil }
         if leavesTodayEmpty { tomorrowLine = await readTomorrowLine(workspace) }
 
-        let isStillHeld = heldTicks.remove(pageId) != nil
-        guard isStillHeld else { return }
+        guard isHeld(pageId, by: tick) else { return }
+        heldTicks[pageId] = nil
 
         let windowedId = windowedSection
         var settled = sections.map { section in
@@ -1608,7 +1659,7 @@ public final class WorkspaceStore {
             let moved = try await workspace.moveSeriesToToday(
                 pageId: page.id, timezone: TimeZone.current.identifier)
             countTime(page.scheduledStart)
-            landings += 1
+            land(.moved)
             await refresh()
             let name = page.title.isEmpty ? String(localized: "Untitled") : page.title
             let today = DayLabel.today()
@@ -1660,7 +1711,7 @@ public final class WorkspaceStore {
             _ = try await workspace.setPageSchedule(
                 pageId: pageId, scheduledStart: start, scheduledEnd: end)
             countTime(start)
-            landings += 1
+            land(.moved)
             await refresh()
             let name = title.isEmpty ? String(localized: "Untitled") : title
             let words = MoveWords.page(from: previousStart, start: start, end: end, today: DayLabel.today())
@@ -2004,32 +2055,49 @@ public final class WorkspaceStore {
     /// or App Intent completing a page it never listed.
     public func setStatus(pageId: String, done: Bool) async {
         guard let workspace else { return }
-        // A page not on screen may be recurring, and only a re-read shows where its head went.
-        let isRecurring = pages.first { $0.id == pageId }?.isRecurring ?? true
-
-        // Optimistic, but only for a plain page: a recurring one advances its head and adds a
-        // completed clone, so there is nothing honest to show before the write lands. Written into
-        // `sections`, the stored state (`pages` is a projection). The row stays ticked until the
-        // refresh moves it to Completed, so the tick can be seen.
-        if !isRecurring { showStatus(done ? "done" : "not_started", of: pageId) }
-        if !done { heldTicks.remove(pageId) }
+        if !done, let held = heldTicks[pageId] {
+            heldTicks[pageId] = nil
+            comingBack[pageId] = nil
+            showStatus("not_started", of: pageId)
+            if let date = held.date {
+                await reopen([FinishedPage(pageId: pageId, occurrenceDate: date)])
+                return
+            }
+        }
 
         do {
-            try await workspace.setPageStatus(pageId: pageId, done: done)
-            if done {
-                landings += 1
-                noteTick()
-            }
-            if done && !isRecurring {
-                heldTicks.insert(pageId)
-                await holdTick()
-                await takeOutTicked(pageId)
+            let listed = pages.first { $0.id == pageId }.map { (isRecurring: $0.isRecurring, start: $0.scheduledStart) }
+            let page: (isRecurring: Bool, start: String?)
+            if let listed {
+                page = listed
             } else {
-                if done { await showDateDone(pageId: pageId) }
-                await refresh()
+                let read = try await workspace.getPage(id: pageId)
+                page = (read.isRecurring, read.scheduledStart)
             }
-            if done && isRecurring { await sayWhenItComesBack(pageId: pageId) }
+
+            guard done else {
+                if !page.isRecurring { showStatus("not_started", of: pageId) }
+                try await workspace.setPageStatus(pageId: pageId, done: false)
+                await refresh()
+                return
+            }
+
+            if page.isRecurring {
+                try await workspace.setPageStatus(pageId: pageId, done: true)
+                await showDateDone(pageId: pageId, date: page.start.map { String($0.prefix(10)) }, start: page.start)
+                return
+            }
+
+            // Optimistic, but only for a plain page: a repeating one advances its head and adds a
+            // completed clone, so there is nothing honest to show before the write lands.
+            let tick = hold(pageId, date: nil, start: page.start)
+            try await workspace.setPageStatus(pageId: pageId, done: true)
+            noteTick()
+            await landFinish(of: page.start, tick: tick)
+            await waitOut(tick)
+            await takeOutTicked(pageId, tick)
         } catch {
+            heldTicks[pageId] = nil
             fail(done ? "complete the page" : "reopen the page", error, id: pageId)
             await refresh()
         }
@@ -2048,35 +2116,43 @@ public final class WorkspaceStore {
         }
     }
 
-    /// A ticked repeating page whose row is on its way out of the list, and when it is next due.
-    struct ComingBack: Equatable {
-        let pageId: String
-        let label: String
-    }
+    /// Ticked repeating pages whose rows are on their way out of the list, and when each is next due.
+    private(set) var comingBack: [String: String] = [:]
 
-    private(set) var comingBack: ComingBack?
+    /// A repeating page's tick, shown once its date is written, then its next date. A row that leaves
+    /// the list says when it is back. On Upcoming that is a page whose next date is past the days shown.
+    private func showDateDone(pageId: String, date: String?, start: String?) async {
+        guard let workspace else { return }
+        let tick = hold(pageId, date: date, start: start)
+        noteTick()
+        await landFinish(of: start, tick: tick)
 
-    /// A repeating page's tick, shown once its date is written where that date leaves the list as a
-    /// plain page does, with when it is back. On Upcoming that is a page whose next date is past the
-    /// days shown. A row that stays for its next date gets no tick, which would only undo itself.
-    private func showDateDone(pageId: String) async {
-        guard let workspace, pages.contains(where: { $0.id == pageId }) else { return }
         do {
-            guard try await leavesTheList(pageId, workspace) else { return }
-
-            let today = DayLabel.today()
-            let next = try await nextDate(of: pageId, workspace)
-            // An overdue page can still be due today, and its row stays.
-            if let next, String(next.prefix(10)) > today {
-                comingBack = ComingBack(pageId: pageId, label: DayLabel.comesBack(next, today: today))
+            let isListed = pages.contains { $0.id == pageId }
+            let leaves = isListed ? try await leavesTheList(pageId, workspace) : false
+            if leaves {
+                let today = DayLabel.today()
+                let next = try await nextDate(of: pageId, workspace)
+                // An overdue page can still be due today, and its row stays.
+                if let next, String(next.prefix(10)) > today, isHeld(pageId, by: tick) {
+                    comingBack[pageId] = DayLabel.comesBack(next, today: today)
+                }
             }
         } catch {
             // The date is done; only its row's word on when it is back is missing.
             logQuietly("read when the page comes back", error, id: pageId)
         }
-        showStatus("done", of: pageId)
-        await holdTick()
+
+        await waitOut(tick)
+        guard isHeld(pageId, by: tick) else { return }
+
         await readCompleted()
+        guard isHeld(pageId, by: tick) else { return }
+
+        heldTicks[pageId] = nil
+        await refresh()
+        comingBack[pageId] = nil
+        await sayWhenItComesBack(pageId: pageId)
     }
 
     private func leavesTheList(_ pageId: String, _ workspace: Workspace) async throws -> Bool {
@@ -2115,14 +2191,47 @@ public final class WorkspaceStore {
         }
     }
 
-    /// Shows a tick in its row until most of it is drawn, as the desktop does before a row leaves.
-    /// Every tick has a hold of its own, so in a run of them each row leaves as a lone one would.
-    private func holdTick() async {
-        try? await Task.sleep(for: .milliseconds(100))
+    /// One tick, from its tap. In a run of them each has a hold of its own.
+    struct Tick: Equatable {
+        let number: Int
+        let began: ContinuousClock.Instant
+        /// The date finished on a repeating page, which unticking puts back.
+        let date: String?
+        let start: String?
     }
 
-    /// Pages ticked and still shown in their rows. A re-read empties it.
-    private var heldTicks: Set<String> = []
+    /// Pages ticked and still showing it where they were ticked, whatever has been read since.
+    private(set) var heldTicks: [String: Tick] = [:]
+
+    private var lastTick = 0
+
+    private func beginTick(date: String? = nil, start: String? = nil) -> Tick {
+        lastTick += 1
+        return Tick(number: lastTick, began: .now, date: date, start: start)
+    }
+
+    private func hold(_ pageId: String, date: String?, start: String?) -> Tick {
+        let tick = beginTick(date: date, start: start)
+        heldTicks[pageId] = tick
+        showStatus("done", of: pageId)
+        return tick
+    }
+
+    private func isHeld(_ pageId: String, by tick: Tick) -> Bool { heldTicks[pageId] == tick }
+
+    /// Leaves a ticked row where it is until its check is drawn, as the desktop does.
+    private func waitOut(_ tick: Tick) async {
+        try? await Task.sleep(until: tick.began + .seconds(TickMoment.hold), clock: .continuous)
+    }
+
+    /// What a box shows for a page read before its tick: done while the tick is held. A repeating
+    /// page is on the calendar once for each date, and only the ticked one is done.
+    func shownStatus(of pageId: String, start: String?, stored: PageStatus) -> PageStatus {
+        guard let tick = heldTicks[pageId] else { return stored }
+
+        let isTickedDate = tick.date == nil || start == nil || start == tick.start
+        return isTickedDate ? .done : stored
+    }
 
     private var lastTickOnToday: ContinuousClock.Instant?
 
@@ -2137,7 +2246,7 @@ public final class WorkspaceStore {
     var hasJustTickedToday: Bool {
         guard let lastTickOnToday else { return false }
 
-        return lastTickOnToday.duration(to: .now) < .seconds(1)
+        return lastTickOnToday.duration(to: .now) < .seconds(1 + TickMoment.hold)
     }
 
     // MARK: - Several pages at once
@@ -2147,6 +2256,7 @@ public final class WorkspaceStore {
     /// end. A page already done or skipped is left out, or Undo would reopen it.
     public func completePages(_ pages: [PageSummary]) async {
         guard let workspace else { return }
+        let tick = beginTick()
         var finished: [FinishedPage] = []
         var anyFailed = false
         for page in pages where !page.pageStatus.isClosed {
@@ -2163,7 +2273,7 @@ public final class WorkspaceStore {
         await refresh()
         guard !finished.isEmpty else { return }
 
-        if !anyFailed { landings += 1 }
+        if !anyFailed { await landFinish(of: pages.compactMap(\.scheduledStart).min(), tick: tick) }
 
         notice = Notice(
             finished.count == 1
@@ -2188,7 +2298,7 @@ public final class WorkspaceStore {
         await refresh()
         guard !skipped.isEmpty else { return }
 
-        landings += 1
+        land(.moved)
         notice = Notice(
             skipped.count == 1
                 ? String(localized: "Skipped 1 page")
@@ -2201,7 +2311,7 @@ public final class WorkspaceStore {
         guard let workspace else { return }
         do {
             let date = try await workspace.skipPage(pageId: page.id)
-            landings += 1
+            land(.moved)
             await refresh()
             noticeSkipped(page, [FinishedPage(pageId: page.id, occurrenceDate: date)])
         } catch {
@@ -2220,7 +2330,7 @@ public final class WorkspaceStore {
             if let first { skipped.append(first) }
             skipped += try await workspace.skipOccurrencesToToday(
                 pageId: page.id, maxSteps: UInt32(backlog.count))
-            landings += 1
+            land(.moved)
         } catch {
             fail("skip a date of the page", error, id: page.id)
         }
@@ -2449,7 +2559,7 @@ public final class WorkspaceStore {
             let result = try await workspace.moveOverdueToToday(
                 timezone: TimeZone.current.identifier)
             let moved = result.moved
-            if !moved.isEmpty { landings += 1 }
+            if !moved.isEmpty { land(.moved) }
             await refresh()
             notice = Notice(
                 result.label,
@@ -2533,11 +2643,7 @@ public final class WorkspaceStore {
                 occurrence: Occurrence(originalDate: date, scheduledStart: start, scheduledEnd: page.scheduledEnd))
             _ = try await workspace.completeOccurrencesToToday(
                 pageId: page.id, maxSteps: UInt32(backlog.count))
-            landings += 1
-            noteTick()
-            await showDateDone(pageId: page.id)
-            await refresh()
-            await sayWhenItComesBack(pageId: page.id)
+            await showDateDone(pageId: page.id, date: date, start: start)
         } catch {
             fail("complete the occurrence", error, id: page.id)
             await refresh()
@@ -2554,7 +2660,7 @@ public final class WorkspaceStore {
                 pageId: page.id, originalDate: date, scheduledStart: start, scheduledEnd: end,
                 timezone: TimeZone.current.identifier)
             countTime(start)
-            landings += 1
+            land(.moved)
             await refresh()
             let name = page.title.isEmpty ? String(localized: "Untitled") : page.title
             notice = Notice(
@@ -2582,7 +2688,7 @@ public final class WorkspaceStore {
             _ = try await workspace.setPageSchedule(
                 pageId: move.page.id, scheduledStart: next.start, scheduledEnd: next.end)
             countTime(next.start)
-            landings += 1
+            land(.moved)
             await refresh()
             let name = move.page.title.isEmpty ? String(localized: "Untitled") : move.page.title
             notice = Notice(MoveWords.everyDate(of: name, from: move.page.scheduledStart, start: move.start))
@@ -2600,7 +2706,7 @@ public final class WorkspaceStore {
                 pageId: move.page.id, originalDate: date, scheduledStart: move.start,
                 scheduledEnd: move.end, timezone: TimeZone.current.identifier)
             countTime(move.start)
-            landings += 1
+            land(.moved)
             await refresh()
             let name = move.page.title.isEmpty ? String(localized: "Untitled") : move.page.title
             notice = Notice(MoveWords.following(of: name, from: move.page.scheduledStart, start: move.start))

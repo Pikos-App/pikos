@@ -2,7 +2,7 @@ import PikosSupport
 import SwiftUI
 
 extension View {
-    /// Play a success for each change the store lands, and an error with each failure alert.
+    /// Play what each change the store lands feels like, and an error with each failure alert.
     func writeFeedback() -> some View {
         modifier(WriteFeedback())
     }
@@ -14,9 +14,9 @@ private struct WriteFeedback: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sensoryFeedback(trigger: store.landings) { _, _ in
-                FeedbackRecord.note("success", in: .played)
-                return .success
+            .sensoryFeedback(trigger: store.landing) { _, landing in
+                FeedbackRecord.note(landing.kind.rawValue, in: .played)
+                return landing.kind.feedback
             }
             .sensoryFeedback(trigger: store.failure != nil) { _, isShown in
                 guard isShown else { return nil }
@@ -27,19 +27,25 @@ private struct WriteFeedback: ViewModifier {
     }
 }
 
-/// What was played, said and animated, a line each, in a UI test's own workspace folder: the
-/// simulator has no haptics or VoiceOver for a test to check, and a test can't see motion.
-enum FeedbackRecord {
+/// A change worth feeling whose write has landed.
+struct Landing: Equatable {
     enum Kind: String {
-        case played, spoken, moved
+        case finished = "tap"
+        /// A page went somewhere else, or was skipped.
+        case moved = "light tap"
+        /// The one use of the system's double buzz: nothing is left for today.
+        case finishedTheDay = "success"
+
+        var feedback: SensoryFeedback {
+            switch self {
+            case .finished: .impact(flexibility: .rigid)
+            case .moved: .impact(weight: .light)
+            case .finishedTheDay: .success
+            }
+        }
     }
 
-    static func note(_ line: String, in kind: Kind) {
-        #if DEBUG
-            guard let folder = ProcessInfo.processInfo.environment[WorkspaceLocation.workspaceOverrideKey] else { return }
-            let file = URL(fileURLWithPath: folder).appendingPathComponent("\(kind.rawValue).txt")
-            let earlier = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
-            try? (earlier + line + "\n").write(to: file, atomically: true, encoding: .utf8)
-        #endif
-    }
+    var kind = Kind.moved
+    /// Tells two of one kind apart.
+    var number = 0
 }

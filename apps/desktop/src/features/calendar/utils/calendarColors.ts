@@ -36,9 +36,10 @@ export const CONTINUES_BEFORE_CLASS = "rounded-tl-none rounded-bl-none border-l-
 
 /**
  * A done or skipped block, bar or chip draws at half strength, with its title unstruck. One whose time has
- * passed but is still open stays at full strength, since it is still to do.
+ * passed but is still open stays at full strength, since it is still to do. It dims once its box's
+ * tick has played, or the white check would fade on the teal.
  */
-export const CLOSED_BLOCK_CLASS = "opacity-50";
+export const CLOSED_BLOCK_CLASS = "opacity-50 has-data-ticking:opacity-100";
 
 /** The day a dragged page would land on, three times the weekend's tint so the two can't be confused. */
 export const DROP_TARGET_CLASS = "bg-foreground/[0.06]";

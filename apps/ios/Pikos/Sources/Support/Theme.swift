@@ -216,12 +216,17 @@ struct RollingCount: ViewModifier {
 
 /// The square checkbox the desktop draws, with its stroke carrying priority while open, a tick once
 /// done and a dash once skipped. It grows as the `beside` style does.
+///
+/// Finished while on screen, it fills teal and draws its check, then settles to grey. One that comes
+/// on screen already done is still.
 struct TaskCheckboxMark: View {
     private let status: PageStatus
     private let stroke: Color
     @ScaledMetric private var size: CGFloat
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isTeal = false
+    @State private var ticks = 0
 
     init(status: PageStatus, stroke: Color = .borderControl, size: CGFloat, beside textStyle: Font.TextStyle) {
         self.status = status
@@ -229,25 +234,81 @@ struct TaskCheckboxMark: View {
         _size = ScaledMetric(wrappedValue: size, relativeTo: textStyle)
     }
 
+    private var isDone: Bool { status == .done }
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: size * 0.25, style: .continuous) }
+
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
-            .strokeBorder(outline, lineWidth: max(1.5, size * 0.075))
-            .background(
-                RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
-                    .fill(status == .done ? Color.textTertiary.opacity(0.55) : Color.clear)
-            )
-            .overlay {
-                if status.isClosed {
-                    Image(systemName: status == .skipped ? "minus" : "checkmark")
-                        .font(.system(size: size * 0.55, weight: .bold))
-                        // access-ok: white is on the tick's grey fill, as the desktop draws it.
-                        .foregroundStyle(status == .skipped ? Color.textTertiary : .white)
-                        .transition(
-                            reduceMotion ? .opacity : .scale(scale: 0.5).combined(with: .opacity))
+        box
+            .overlay { teal }
+            .overlay { check }
+            .overlay { dash }
+            .animation(.desktopQuick, value: status)
+            .frame(width: size, height: size)
+            .keyframeAnimator(initialValue: 1, trigger: reduceMotion ? 0 : ticks) { mark, scale in
+                mark.scaleEffect(scale)
+            } keyframes: { _ in
+                MoveKeyframe(0.86)
+                CubicKeyframe(1.12, duration: PikosMotion.slow * 0.55)
+                CubicKeyframe(1, duration: PikosMotion.slow * 0.45)
+            }
+            .onChange(of: status) { was, now in
+                isTeal = was == .open && now == .done
+                guard isTeal else { return }
+
+                ticks += 1
+                FeedbackRecord.note("teal", in: .moved)
+            }
+            .task(id: ticks) {
+                guard isTeal else { return }
+
+                do {
+                    try await Task.sleep(for: .seconds(TickMoment.settles))
+                    guard isTeal else { return }
+
+                    isTeal = false
+                    FeedbackRecord.note("grey", in: .moved)
+                } catch {
+                    // Ticked again, or gone from the screen.
                 }
             }
-            .frame(width: size, height: size)
-            .animation(.desktopQuick, value: status)
+    }
+
+    private var box: some View {
+        shape
+            .strokeBorder(outline, lineWidth: max(1.5, size * 0.075))
+            .background(shape.fill(isDone ? Color.textTertiary.opacity(0.55) : Color.clear))
+            // The grey waits until the teal covers it.
+            .animation(isDone ? .desktopQuick.delay(PikosMotion.quick) : .desktopQuick, value: status)
+    }
+
+    private var teal: some View {
+        shape
+            .fill(.interactiveFill)
+            .scaleEffect(isTeal || isDone || reduceMotion ? 1 : 0.35)
+            .opacity(isTeal ? 1 : 0)
+            .animation(isTeal || !isDone ? .desktopQuick : .desktopBase, value: isTeal)
+    }
+
+    @ViewBuilder
+    private var dash: some View {
+        if status == .skipped {
+            Image(systemName: "minus")
+                .font(.system(size: size * 0.55, weight: .bold))
+                .foregroundStyle(.textTertiary)
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.5).combined(with: .opacity))
+        }
+    }
+
+    private var check: some View {
+        CheckStroke()
+            .trim(from: 0, to: isDone || reduceMotion ? 1 : 0)
+            // access-ok: white is on the tick's teal, then on its grey as the desktop draws it.
+            .stroke(.white, style: StrokeStyle(lineWidth: size * 0.11, lineCap: .round, lineJoin: .round))
+            .animation(
+                isDone ? .desktopBase.delay(TickMoment.checkStarts) : .desktopQuick, value: status
+            )
+            .opacity(isDone ? 1 : 0)
     }
 
     private var outline: Color {
@@ -256,5 +317,20 @@ struct TaskCheckboxMark: View {
         case .done: return .clear
         case .skipped: return .textTertiary.opacity(0.55)
         }
+    }
+}
+
+/// A check drawn short side first, as a pen makes one.
+private struct CheckStroke: Shape {
+    func path(in rect: CGRect) -> Path {
+        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: rect.minX + rect.width * x, y: rect.minY + rect.height * y)
+        }
+
+        var path = Path()
+        path.move(to: point(0.28, 0.53))
+        path.addLine(to: point(0.43, 0.68))
+        path.addLine(to: point(0.72, 0.33))
+        return path
     }
 }

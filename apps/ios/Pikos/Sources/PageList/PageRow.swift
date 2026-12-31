@@ -18,15 +18,14 @@ struct CompletionToggle: View {
         } label: {
             TaskCheckboxMark(status: status, stroke: stroke, size: 19, beside: .body)
                 .modifier(CheckboxSlot())
-                .pointerHighlight()
         }
         .buttonStyle(.plain)
         // `contentShape` must follow the frame, or the hit area stays the size of the glyph.
         .contentShape(Rectangle())
-        // Ahead of the row's hold menu and drag, which made a plain button's tap wait about half a
-        // second on a phone. The button stays for VoiceOver, which activates it directly.
-        .highPriorityGesture(TapGesture().onEnded { onToggle(!status.isClosed) })
         .completionSpoken(pageTitle: pageTitle, status: status, value: spokenValue)
+        // The button stays for VoiceOver, which activates it directly.
+        .overlay { EveryTap { onToggle(!status.isClosed) }.accessibilityHidden(true) }
+        .pointerHighlight()
     }
 
     private var spokenValue: String {
@@ -42,6 +41,29 @@ struct CompletionToggle: View {
         default: return .borderControl
         }
     }
+}
+
+/// Takes a finger's taps on a checkbox. UIKit's recognizer, since a SwiftUI one drops a second quick
+/// tap in one place, which is how a tick is taken back, and waits on the row's hold menu and drag.
+private struct EveryTap: UIViewRepresentable {
+    let action: () -> Void
+
+    final class Taps: NSObject {
+        var action: () -> Void = {}
+
+        @objc func tapped() { action() }
+    }
+
+    func makeCoordinator() -> Taps { Taps() }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.addGestureRecognizer(
+            UITapGestureRecognizer(target: context.coordinator, action: #selector(Taps.tapped)))
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) { context.coordinator.action = action }
 }
 
 extension View {

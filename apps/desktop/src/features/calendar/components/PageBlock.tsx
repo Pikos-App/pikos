@@ -291,6 +291,7 @@ export function PageBlock({
       as="span"
       borderColor={shown.folderColor ?? DEFAULT_EVENT_COLOR}
       className={iconOffset}
+      completedAt={page.completedAt}
       maxPx={checkboxMaxPx}
       onChange={handleCheckboxClick}
       onSkip={handleCheckboxSkip}

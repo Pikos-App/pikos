@@ -18,13 +18,23 @@ struct TouchPath {
     static let travel: TimeInterval = 0.4
 
     let stops: [Stop]
+    /// When the finger lands, after the first one of several.
+    var startsAt: TimeInterval = 0
+
+    /// Taps at each place in turn, `gap` apart, sooner than XCTest's own taps can follow one another.
+    static func tap(_ points: [CGPoint], gap: TimeInterval, file: StaticString = #filePath, line: UInt = #line) {
+        let taps = points.enumerated().map { index, point in
+            TouchPath(stops: [.init(point: point, hold: 0.01)], startsAt: Double(index) * gap)
+        }
+        perform(taps, file: file, line: line)
+    }
 
     /// `whileDown` runs once the touch has started, for something only on screen while the finger is.
     func perform(whileDown: () -> Void = {}, file: StaticString = #filePath, line: UInt = #line) {
         Self.perform([self], whileDown: whileDown, file: file, line: line)
     }
 
-    /// Several fingers at once, all down from the start.
+    /// Several fingers, each down from its own start.
     static func perform(
         _ fingers: [TouchPath], whileDown: () -> Void = {}, file: StaticString = #filePath, line: UInt = #line
     ) {
@@ -69,11 +79,11 @@ struct TouchPath {
 
         let initTouch = NSSelectorFromString("initForTouchAtPoint:offset:")
         let path = unsafeBitCast(pathClass.instanceMethod(for: initTouch), to: InitTouch.self)(
-            Self.allocate(pathClass), initTouch, first.point, 0)
+            Self.allocate(pathClass), initTouch, first.point, startsAt)
 
         let moveTouch = NSSelectorFromString("moveToPoint:atOffset:")
         let move = unsafeBitCast(pathClass.instanceMethod(for: moveTouch), to: MoveTouch.self)
-        var offset = first.hold
+        var offset = startsAt + first.hold
         move(path, moveTouch, first.point, offset)
         for stop in stops.dropFirst() {
             offset += Self.travel

@@ -194,6 +194,7 @@ export function AllDayBar({
               <TaskCheckbox
                 as="span"
                 borderColor={shown.folderColor ?? DEFAULT_EVENT_COLOR}
+                completedAt={page.completedAt}
                 maxPx={barContentMaxPx}
                 onChange={handleCheckboxClick}
                 onSkip={handleCheckboxSkip}

@@ -334,7 +334,7 @@ struct PageListScreen: View {
             PageRow(
                 page: page, showsFolder: store.scope.isDateGrouped, dateTone: dateTone,
                 dateActions: isSelecting ? nil : route.pageActionsBinding,
-                comesBack: store.comingBack.flatMap { $0.pageId == page.id ? $0.label : nil }
+                comesBack: store.comingBack[page.id]
             )
                 .accessibilityAddTraits(isSelecting && isSelected ? .isSelected : [])
         }

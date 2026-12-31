@@ -364,7 +364,7 @@ private struct TakesDroppedPage: ViewModifier {
                     route.isSwitcherPresented = false
                     Task { await deliver(page) }
                 })
-            .sensoryFeedback(.success, trigger: folderDrops)
+            .sensoryFeedback(Landing.Kind.moved.feedback, trigger: folderDrops)
     }
 
     private func deliver(_ page: PageFacts) async {

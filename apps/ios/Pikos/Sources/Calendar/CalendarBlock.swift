@@ -69,7 +69,7 @@ struct CalendarBlockView: View {
         }
         .clipShape(shape)
         .overlay(shape.strokeBorder(.surfacePrimary.opacity(0.7), lineWidth: 1))
-        .opacity(status.isClosed ? 0.5 : 1)
+        .modifier(DimsOnceTicked(status: status))
     }
 
     @ViewBuilder
@@ -84,6 +84,23 @@ struct CalendarBlockView: View {
                 .padding(-5)
                 .accessibilityHidden(true)
         }
+    }
+}
+
+/// Draws a closed block at half strength, once its tick has played: the white check would fade on the teal.
+struct DimsOnceTicked: ViewModifier {
+    let status: PageStatus
+
+    func body(content: Content) -> some View {
+        content.animation(status == .done ? .desktopBase.delay(TickMoment.settles) : .desktopBase) {
+            $0.opacity(status.isClosed ? 0.5 : 1)
+        }
+    }
+}
+
+extension WorkspaceStore {
+    func shownStatus(of entry: CalendarEntry) -> PageStatus {
+        shownStatus(of: entry.pageId, start: entry.scheduledStart, stored: entry.pageStatus)
     }
 }
 

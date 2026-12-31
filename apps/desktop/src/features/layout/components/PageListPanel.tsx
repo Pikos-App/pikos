@@ -365,7 +365,11 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     return registerListMotion({ copies, rows: rowsEl, scroller });
   }, []);
   // After the scroll anchor, so the rows are measured where they'll be painted.
-  useLayoutEffect(() => playListMotion(`${activeViewId}|${sortMode}`, comesBackNote));
+  useLayoutEffect(() =>
+    playListMotion(`${activeViewId}|${sortMode}`, comesBackNote, (id) =>
+      handleToggleStatus(id, "done")
+    )
+  );
 
   useEffect(() => {
     if (!activePage?.id) return;
@@ -1020,6 +1024,9 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
                     position: "absolute",
                     top: 0,
                     transform: `translateY(${virtualItem.start - titleHeight}px)`,
+                    // Reduce Motion gives everything a near-instant transition, and a row in the
+                    // middle of one is measured (listMotion) where it was.
+                    transition: "none",
                     width: "100%",
                   }}
                 >

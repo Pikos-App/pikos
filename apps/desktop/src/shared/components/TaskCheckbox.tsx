@@ -1,5 +1,6 @@
 import type { PageStatus } from "@pikos/core";
 import { Check, Minus, Repeat2 } from "lucide-react";
+import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -21,6 +22,16 @@ const SIZE_CLASS = {
  *  square instead of closing into a circle. */
 const CORNER_CLASS = "rounded-[29%]";
 
+/** How lately a page must have been finished for a box that appears already done to play its tick. */
+const JUST_FINISHED_MS = 1500;
+
+function isJustFinished(completedAt: string | null | undefined): boolean {
+  if (!completedAt) return false;
+
+  const age = Date.now() - new Date(completedAt).getTime();
+  return age >= 0 && age < JUST_FINISHED_MS;
+}
+
 interface TaskCheckboxProps {
   /** Done draws a tick and skipped a dash. */
   status: PageStatus;
@@ -39,6 +50,9 @@ interface TaskCheckboxProps {
    *  tracks the type until it runs out of room. */
   maxPx?: number | undefined;
   className?: string | undefined;
+  /** For a box on the calendar, where a finished date of a repeating page is a new block, so its box
+   *  first appears already done and would never play the tick. */
+  completedAt?: string | null | undefined;
   /** Names the page in the button's label, so Voice Control and VoiceOver can tell one row's box
    *  from the next. A span has no label: its interactive parent names the page. */
   pageTitle?: string;
@@ -48,6 +62,7 @@ export function TaskCheckbox({
   as: Tag = "button",
   borderColor,
   className,
+  completedAt,
   maxPx,
   onChange,
   onSkip,
@@ -61,6 +76,13 @@ export function TaskCheckbox({
   const isOpenBox = status === "not_started";
   const checked = status === "done";
   const skipped = status === "skipped";
+  const [shownStatus, setShownStatus] = useState(status);
+  const [isTicking, setIsTicking] = useState(() => checked && isJustFinished(completedAt));
+  if (shownStatus !== status) {
+    setShownStatus(status);
+    setIsTicking(checked);
+  }
+
   const verb = isOpenBox ? "Complete" : "Reopen";
   const label = pageTitle ? `${verb} ${pageTitle}` : verb;
 
@@ -68,8 +90,8 @@ export function TaskCheckbox({
     <Tag
       aria-checked={isSpan ? undefined : skipped ? "mixed" : checked}
       aria-label={isSpan ? undefined : label}
-      // The checked look keys off data-checked, so a ticked row's copy (shared/motion/listMotion.ts)
-      // can tick its box by setting the attribute.
+      // The checked look keys off data-checked and the tick off data-ticking (app.css), so a ticked
+      // row's copy (shared/motion/listMotion.ts) can tick its box by setting both.
       className={cn(
         "task-checkbox group/box flex shrink-0 items-center justify-center border-[1.5px] [transition:background-color_var(--motion-quick)_var(--ease-out),border-color_var(--motion-quick)_var(--ease-out),scale_80ms_var(--ease-out)] active:scale-[0.86] data-checked:border-muted-foreground/40 data-checked:bg-muted-foreground/40 data-skipped:border-muted-foreground/40 motion-reduce:active:scale-100",
         CORNER_CLASS,
@@ -79,6 +101,10 @@ export function TaskCheckbox({
       )}
       data-checked={checked ? "" : undefined}
       data-skipped={skipped ? "" : undefined}
+      data-ticking={isTicking ? "" : undefined}
+      onAnimationEnd={(e: React.AnimationEvent) => {
+        if (e.animationName === "tick-hold") setIsTicking(false);
+      }}
       onClick={(e: React.MouseEvent) => {
         e.stopPropagation();
         const isSkipClick = e.altKey && isOpenBox && onSkip;
@@ -93,13 +119,11 @@ export function TaskCheckbox({
       }}
       tabIndex={isSpan ? undefined : -1}
     >
-      {/* Always mounted, so the tick draws in when it is checked and not on every
-          row that scrolls into view already done. */}
       {skipped ? (
         <Minus className="text-muted-foreground" size={9} strokeWidth={2.5} />
       ) : (
         <Check
-          className="scale-50 text-white opacity-0 transition-[opacity,scale] group-data-checked/box:scale-100 group-data-checked/box:opacity-100"
+          className="task-check relative text-white opacity-0 transition-opacity group-data-checked/box:opacity-100"
           size={9}
           strokeWidth={2}
         />
