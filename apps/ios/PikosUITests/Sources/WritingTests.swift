@@ -67,6 +67,20 @@ final class WritingTests: PikosUITestCase {
         XCTAssertEqual(scrolled(), before, accuracy: 1)
     }
 
+    // qa: IOS-348
+    func testThePagesBodyIsNamedForVoiceOverBlankAndWritten() {
+        launch(with: ["Shopping today"])
+        openPage("Shopping")
+        let body = app.webViews.textViews["Page content"].firstMatch
+        XCTAssertTrue(body.exists(within: Self.timeout), "named while blank")
+
+        tapIntoBody()
+        app.typeText("Milk")
+
+        XCTAssertTrue(app.webViews.staticTexts["Milk"].exists(within: Self.timeout))
+        XCTAssertTrue(body.exists, "and named with words in it")
+    }
+
     // qa: IOS-242
     func testAListItemIsIndentedAndBroughtBackFromTheFormattingMenu() {
         launch(with: ["Shopping today"])

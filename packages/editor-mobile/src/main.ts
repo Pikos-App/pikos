@@ -88,7 +88,7 @@ function mount(): Mounted {
 
   const editor: Editor = new Editor({
     editorProps: {
-      attributes: placeholderAttributes,
+      attributes: bodyAttributes,
       handleDOMEvents: {
         beforeinput: (view, event) => {
           finishOpening();
@@ -197,16 +197,17 @@ function mount(): Mounted {
   };
 }
 
-const placeholderAttributes: NonNullable<EditorOptions["editorProps"]["attributes"]> = ({
-  doc,
-}) => {
+const bodyAttributes: NonNullable<EditorOptions["editorProps"]["attributes"]> = ({ doc }) => {
   const isPageLoaded = currentPageId !== null;
   const isBlank =
     doc.childCount === 1 &&
     doc.firstChild?.type.name === "paragraph" &&
     doc.firstChild.childCount === 0;
 
-  return isPageLoaded && isBlank ? { "aria-placeholder": PLACEHOLDER } : {};
+  return {
+    "aria-label": "Page content",
+    ...(isPageLoaded && isBlank && { "aria-placeholder": PLACEHOLDER }),
+  };
 };
 
 function reportSelection(editor: Editor): void {

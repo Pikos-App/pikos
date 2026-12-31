@@ -115,6 +115,18 @@ test.describe("an empty page", () => {
     await expect(page.locator(".ProseMirror")).toHaveAttribute("aria-placeholder", "Start writing");
   });
 
+  test("names the body for a screen reader, and leaves its language to the reader", async ({
+    page,
+  }) => {
+    await sendToEditor(page, "load", { doc: EMPTY_PAGE, pageId: "p1" });
+    await expect(page.getByRole("textbox", { name: "Page content" })).toBeVisible();
+
+    await page.locator(".ProseMirror").click();
+    await page.keyboard.type("Leche");
+    await expect(page.getByRole("textbox", { name: "Page content" })).toContainText("Leche");
+    await expect(page.locator("html")).not.toHaveAttribute("lang");
+  });
+
   test("shows no placeholder before the page has loaded", async ({ page }) => {
     expect(await placeholder(page)).toBe("none");
   });
