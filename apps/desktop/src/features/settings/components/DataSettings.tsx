@@ -249,7 +249,7 @@ function DataSettingsPanel({
       {/* Renders nothing until there is a backup to put back. */}
       <RestoreSection storage={storage} unsent={unsent} />
 
-      <SettingsGroup description="Download your data in different formats." title="Export">
+      <SettingsGroup title="Export">
         <SettingsCard>
           <ExportRow
             description="Your whole workspace as one SQLite file. Best for restoring data."
