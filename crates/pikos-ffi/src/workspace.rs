@@ -3619,21 +3619,12 @@ async fn search_in(
     let terms = pikos_db::fts_tokens(indexed_text);
     let searched_text = indexed_text.trim().to_owned();
     let (results, completed_count, is_cut) = if parsed.has_operators {
-        let (rows, is_cut) = filtered_search(pool, &parsed).await?;
-        let completed = rows.iter().filter(|r| r.status != "not_started").count();
-        let shows_done = include_completed || asked_for_completed;
-        let rows = rows
-            .into_iter()
-            .filter(|r| shows_done || r.status == "not_started")
-            .collect();
-        (rows, completed, is_cut)
+        filtered_search(pool, &parsed, include_completed || asked_for_completed).await?
     } else if query.trim().chars().count() < MIN_FTS_QUERY_CHARS {
         (Vec::new(), 0, false)
     } else {
         let response = pikos_db::search_pages_impl(pool, query, Some(include_completed)).await?;
-        let completed = usize::try_from(response.completed_count).unwrap_or(0);
-        let is_cut = response.results.len() >= pikos_db::SEARCH_RESULT_LIMIT;
-        (response.results, completed, is_cut)
+        indexed_hits(response)
     };
     // The data layer returns its own capped set, so the cap is applied here. A larger limit
     // won't get more results; that fix belongs in `search_pages_impl`.
@@ -4080,23 +4071,18 @@ fn moved_occurrences<'a>(
 }
 
 /// One entry, from a page plus whichever schedule this occurrence has.
-/// The operator path: a structured listing, narrowed by the residual text.
+/// The operator path: a search of only the pages the operators allow, and a listing of them when
+/// the words left over are too few for the index.
 ///
 /// A free function rather than a method, because everything in `impl Workspace`
 /// is exported over the FFI and this takes types that do not cross it.
 ///
-/// The order matters. The filter runs first and full-text search second, over
-/// the whole index, and the two sets are intersected — so a mixed query keeps
-/// FTS5's ranking and its excerpts instead of degrading to a table scan. The
-/// residual text is deliberately *not* passed as `PageFilter::query`: that
-/// field is an unindexed `LIKE` over title and body which `list_pages_impl`
-/// documents as test-only.
-///
-/// Completed pages are returned; [`Workspace::search`] counts and hides them.
+/// Returns what [`indexed_hits`] does.
 async fn filtered_search(
     pool: &sqlx::SqlitePool,
     parsed: &pikos_core::ParsedSearchQuery,
-) -> Result<(Vec<pikos_db::SearchResult>, bool), WorkspaceError> {
+    shows_done: bool,
+) -> Result<(Vec<pikos_db::SearchResult>, usize, bool), WorkspaceError> {
     let mut filter = pikos_db::PageFilter::default();
 
     if let Some(name) = &parsed.folder {
@@ -4109,7 +4095,7 @@ async fn filtered_search(
             }
             // A name nothing matches narrows to nothing; the unfiltered set answers another
             // question.
-            None => return Ok((Vec::new(), false)),
+            None => return Ok((Vec::new(), 0, false)),
         }
     }
 
@@ -4128,31 +4114,33 @@ async fn filtered_search(
         filter.has_schedule = Some(true);
     }
 
-    let summaries = pikos_db::list_pages_impl(pool, Some(filter)).await?;
-
     // A single leftover character is matched on the title rather than thrown away.
-    if parsed.text.chars().count() < MIN_FTS_QUERY_CHARS {
+    let is_too_short_for_the_index = parsed.text.chars().count() < MIN_FTS_QUERY_CHARS;
+    if is_too_short_for_the_index {
         let needle = parsed.text.to_lowercase();
-        let rows = summaries
+        let mut rows: Vec<_> = pikos_db::list_pages_impl(pool, Some(filter))
+            .await?
             .into_iter()
             .filter(|p| needle.is_empty() || p.title.to_lowercase().contains(&needle))
             .map(summary_as_hit)
             .collect();
-        return Ok((rows, false));
+        let completed = rows.iter().filter(|r| r.status != "not_started").count();
+        rows.retain(|r| shows_done || r.status == "not_started");
+
+        return Ok((rows, completed, false));
     }
 
-    let allowed: std::collections::HashSet<String> =
-        summaries.iter().map(|p| p.id.clone()).collect();
-    let found = pikos_db::search_pages_impl(pool, parsed.text.clone(), Some(true))
-        .await?
-        .results;
-    let is_cut = found.len() >= pikos_db::SEARCH_RESULT_LIMIT;
-    let rows = found
-        .into_iter()
-        .filter(|r| allowed.contains(&r.id))
-        .collect();
+    let response = pikos_db::search_pages_filtered(pool, &parsed.text, shows_done, filter).await?;
 
-    Ok((rows, is_cut))
+    Ok(indexed_hits(response))
+}
+
+/// The hits, how many completed pages match, and whether the hits were cut at the most it returns.
+fn indexed_hits(response: pikos_db::SearchResponse) -> (Vec<pikos_db::SearchResult>, usize, bool) {
+    let completed = usize::try_from(response.completed_count).unwrap_or(0);
+    let is_cut = response.results.len() >= pikos_db::SEARCH_RESULT_LIMIT;
+
+    (response.results, completed, is_cut)
 }
 
 /// The data layer's folder as the one that crosses the boundary.

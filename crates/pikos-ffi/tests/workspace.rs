@@ -4543,6 +4543,26 @@ async fn a_search_says_when_more_may_match_than_it_returns() {
 }
 
 #[tokio::test]
+async fn a_filter_finds_its_match_behind_closer_ones_elsewhere() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let wanted = tagged_page(&ws, "Notes for the invoice run", None, &["work"], 0, None).await;
+    let finished = tagged_page(&ws, "Old notes for the invoice", None, &["work"], 0, None).await;
+    ws.set_page_status(finished, true).await.unwrap();
+    for n in 0..25 {
+        tagged_page(&ws, &format!("Invoice {n}"), None, &["home"], 0, None).await;
+    }
+
+    for query in ["tag:work invoice", "tag:work invoice notes"] {
+        let found = ws.search(query.to_string(), false, 50).await.unwrap();
+        let ids: Vec<&str> = found.hits.iter().map(|h| h.page_id.as_str()).collect();
+        assert_eq!(ids, [wanted.as_str()], "{query}");
+        assert_eq!(found.completed_count, 1, "{query}");
+        assert!(!found.only_closest, "{query}");
+    }
+}
+
+#[tokio::test]
 async fn a_plain_query_of_one_character_waits_for_another() {
     let tmp = TempWorkspace::new();
     let ws = Workspace::open(tmp.path.clone()).await.unwrap();

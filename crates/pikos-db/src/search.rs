@@ -1,6 +1,7 @@
 use serde::Serialize;
 
 use crate::error::AppResult;
+use crate::pages::{list_pages_impl, PageFilter};
 
 #[derive(Debug, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
@@ -13,6 +14,16 @@ pub struct SearchResponse {
     /// The query matched more pages than the search scanned, so `completed_count` counts only the
     /// scanned ones and the real number may be higher.
     pub completed_count_capped: bool,
+}
+
+impl SearchResponse {
+    fn empty() -> Self {
+        Self {
+            results: vec![],
+            completed_count: 0,
+            completed_count_capped: false,
+        }
+    }
 }
 
 /// How many of a query's matches search scores before ranking them.
@@ -309,6 +320,27 @@ pub async fn search_pages_impl(
     search_pages_scan(pool, query, include_completed, DEFAULT_SEARCH_SCAN).await
 }
 
+/// [`search_pages_impl`] over only the pages `filter` allows. The index is searched within them,
+/// so the results and the completed count are the closest and the count among those pages.
+pub async fn search_pages_filtered(
+    pool: &sqlx::SqlitePool,
+    query: &str,
+    include_completed: bool,
+    filter: PageFilter,
+) -> AppResult<SearchResponse> {
+    let Some(mut query) = Query::of(query, Terms::All) else {
+        return Ok(SearchResponse::empty());
+    };
+    let ids: Vec<String> = list_pages_impl(pool, Some(filter))
+        .await?
+        .into_iter()
+        .map(|page| page.id)
+        .collect();
+    query.allowed = Some(serde_json::json!(ids).to_string());
+
+    scan_matches(pool, &query, include_completed, DEFAULT_SEARCH_SCAN).await
+}
+
 /// [`search_pages_impl`] with the scan chosen by the caller.
 ///
 /// Past the scan, two capped streams are scored: the newest matches, and the newest in the
@@ -326,18 +358,23 @@ pub async fn search_pages_scan(
 ) -> AppResult<SearchResponse> {
     let include_completed = include_completed.unwrap_or(false);
     let Some(query) = Query::of(&query, Terms::All) else {
-        return Ok(SearchResponse {
-            results: vec![],
-            completed_count: 0,
-            completed_count_capped: false,
-        });
+        return Ok(SearchResponse::empty());
     };
 
+    scan_matches(pool, &query, include_completed, scan).await
+}
+
+async fn scan_matches(
+    pool: &sqlx::SqlitePool,
+    query: &Query,
+    include_completed: bool,
+    scan: SearchScan,
+) -> AppResult<SearchResponse> {
     let cap = match scan {
-        SearchScan::Newest(n) if matches_more_than(pool, &query, n).await? => i64::try_from(n).ok(),
+        SearchScan::Newest(n) if matches_more_than(pool, query, n).await? => i64::try_from(n).ok(),
         _ => None,
     };
-    let (rows, completed_count) = ranked_search(pool, &query, cap, include_completed).await?;
+    let (rows, completed_count) = ranked_search(pool, query, cap, include_completed).await?;
 
     let results = rows
         .into_iter()
@@ -463,8 +500,8 @@ async fn search_window(
     } else {
         ("AND pages.status = 'not_started'", "")
     };
-    let spread = spread_cte(query.words.len());
-    let win = newest_cte("win", "?1", !query.words.is_empty());
+    let spread = spread_cte(&query);
+    let win = newest_cte(&query, "win", "?1", !query.words.is_empty());
     let window_sql = format!(
         "WITH {spread}, {win},
          titled AS MATERIALIZED (
@@ -545,7 +582,8 @@ async fn search_window(
 /// - `?1` the query, `?2` the query within the title or subtitle, `?8` any of its words;
 /// - `?3` the page rowid matches sit below, and `?4` the index row they sit below;
 /// - `?5` how many of the newest matched pages to score, `?6` and `?7` the rows shown;
-/// - `?9` on, one word each, when a page's words can sit in different rows.
+/// - `?9` on, one word each, when a page's words can sit in different rows;
+/// - last, the ids of the pages a filter allows, when there is one.
 struct Query {
     tokens: Vec<String>,
     fts: String,
@@ -554,6 +592,8 @@ struct Query {
     /// One query per word, for [`Terms::All`] of two words or more: one word, or any of several,
     /// is found within a row, but all of several can be spread over a long page's chunks.
     words: Vec<String>,
+    /// The ids of the only pages to search, as a JSON array.
+    allowed: Option<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -605,7 +645,31 @@ impl Query {
             fts,
             tokens,
             words,
+            allowed: None,
         })
+    }
+
+    /// `allowed`: the pages a filter lets through, for [`Self::only_allowed`] to read. Empty, or
+    /// ending in a comma so the next table can follow.
+    fn allowed_cte(&self) -> String {
+        if self.allowed.is_none() {
+            return String::new();
+        }
+
+        format!(
+            "allowed AS MATERIALIZED (
+                 SELECT rowid AS page FROM pages WHERE id IN (SELECT value FROM json_each(?{}))),",
+            9 + self.words.len()
+        )
+    }
+
+    /// The condition keeping `page`, an SQL expression for a page's rowid, within the filter.
+    fn only_allowed(&self, page: &str) -> String {
+        if self.allowed.is_none() {
+            return String::new();
+        }
+
+        format!("AND {page} IN (SELECT page FROM allowed)")
     }
 
     fn bind<'q, O>(
@@ -625,6 +689,9 @@ impl Query {
             .bind(&self.any);
         for word in &self.words {
             statement = statement.bind(word);
+        }
+        if let Some(allowed) = &self.allowed {
+            statement = statement.bind(allowed);
         }
         statement
     }
@@ -649,11 +716,12 @@ fn fts_match(tokens: &[String], terms: Terms) -> String {
         })
 }
 
-/// `spread`: the long pages below `?3` holding every one of `words` words somewhere across their
+/// `spread`: the long pages below `?3` holding every one of the query's words somewhere across their
 /// rows, though maybe in no one row. Only a page with a chunk past the first slot can. Each word's
 /// pages are read from the index once, as a set: looking a word up page by page made FTS5 expand
 /// the prefix word across the whole index once a page, 730 ms for 500 long pages.
-fn spread_cte(words: usize) -> String {
+fn spread_cte(query: &Query) -> String {
+    let words = query.words.len();
     if words == 0 {
         return "spread AS (SELECT NULL AS page WHERE 0)".to_string();
     }
@@ -672,8 +740,9 @@ fn spread_cte(words: usize) -> String {
              SELECT long.page AS page
              FROM (SELECT DISTINCT row >> {SLOT_BITS} AS page FROM search_rows
                    WHERE (row & {SLOT_MASK}) >= 2) AS long
-             WHERE long.page < ?3
-             {checks})"
+             WHERE long.page < ?3 {only_allowed}
+             {checks})",
+        only_allowed = query.only_allowed("long.page")
     )
 }
 
@@ -683,7 +752,8 @@ fn spread_cte(words: usize) -> String {
 /// The pages are found newest first without scoring any, then every row of theirs that matches is
 /// scored in one pass over their range of the index, as they lie together there. A page scores by
 /// its best row. `spread` pages, matching in no one row, score by their best row holding any word.
-fn newest_cte(name: &str, matching: &str, spread: bool) -> String {
+fn newest_cte(query: &Query, name: &str, matching: &str, spread: bool) -> String {
+    let only_allowed = query.only_allowed(&format!("(pages_fts.rowid >> {SLOT_BITS})"));
     let (with_spread, spread_scored) = if spread {
         (
             "UNION SELECT page FROM spread".to_string(),
@@ -704,7 +774,7 @@ fn newest_cte(name: &str, matching: &str, spread: bool) -> String {
     format!(
         "{name}_newest AS MATERIALIZED (
              SELECT DISTINCT pages_fts.rowid >> {SLOT_BITS} AS page FROM pages_fts
-             WHERE pages_fts MATCH {matching} AND pages_fts.rowid < ?4
+             WHERE pages_fts MATCH {matching} AND pages_fts.rowid < ?4 {only_allowed}
              ORDER BY pages_fts.rowid DESC LIMIT ?5),
          {name}_floor AS MATERIALIZED (
              SELECT MIN(page) AS page FROM (
@@ -712,7 +782,8 @@ fn newest_cte(name: &str, matching: &str, spread: bool) -> String {
          {name}_rows AS MATERIALIZED (
              SELECT pages_fts.rowid >> {SLOT_BITS} AS page, {BM25} AS score FROM pages_fts
              WHERE pages_fts MATCH {matching} AND pages_fts.rowid < ?4
-               AND pages_fts.rowid >= (SELECT page FROM {name}_floor) << {SLOT_BITS}),
+               AND pages_fts.rowid >= (SELECT page FROM {name}_floor) << {SLOT_BITS}
+               {only_allowed}),
          {name} AS MATERIALIZED (
              SELECT page AS r, MIN(score) AS score FROM {name}_rows GROUP BY page
              {spread_scored})"
@@ -784,13 +855,15 @@ fn to_result(row: SearchRow, tokens: &[String]) -> SearchResult {
 /// scoring none.
 async fn matches_more_than(pool: &sqlx::SqlitePool, query: &Query, n: usize) -> AppResult<bool> {
     let probe = i64::try_from(n).unwrap_or(i64::MAX - 1) + 1;
-    let spread = spread_cte(query.words.len());
+    let spread = spread_cte(query);
+    let allowed = query.allowed_cte();
+    let only_allowed = query.only_allowed(&format!("(pages_fts.rowid >> {SLOT_BITS})"));
     let sql = format!(
-        "WITH {spread}
+        "WITH {allowed} {spread}
          SELECT COUNT(*) FROM (
              SELECT page FROM (
                  SELECT DISTINCT pages_fts.rowid >> {SLOT_BITS} AS page FROM pages_fts
-                 WHERE pages_fts MATCH ?1 LIMIT ?5)
+                 WHERE pages_fts MATCH ?1 {only_allowed} LIMIT ?5)
              UNION SELECT page FROM spread)"
     );
     let (found,): (i64,) = query
@@ -859,8 +932,8 @@ fn ranked_sql(query: &Query, is_capped: bool, include_completed: bool) -> String
             "",
         )
     };
-    let spread = spread_cte(query.words.len());
-    let body = newest_cte("body", "?1", !query.words.is_empty());
+    let spread = spread_cte(query);
+    let body = newest_cte(query, "body", "?1", !query.words.is_empty());
     let candidates = if is_capped {
         format!(
             "{titled},
@@ -868,13 +941,14 @@ fn ranked_sql(query: &Query, is_capped: bool, include_completed: bool) -> String
                  SELECT r, 0 AS tier, score FROM titled
                  UNION ALL
                  SELECT r, 1 AS tier, score FROM body WHERE r NOT IN (SELECT r FROM titled))",
-            titled = newest_cte("titled", "?2", false)
+            titled = newest_cte(query, "titled", "?2", false)
         )
     } else {
         "candidates AS (SELECT r, 0 AS tier, score FROM body)".to_string()
     };
+    let allowed = query.allowed_cte();
     format!(
-        "WITH {spread}, {body}, {candidates},
+        "WITH {allowed} {spread}, {body}, {candidates},
          live AS (
              SELECT candidates.tier, candidates.score, pages.*
              FROM candidates CROSS JOIN pages ON pages.rowid = candidates.r

@@ -395,6 +395,22 @@ async fn past_the_scan_title_matches_lead_and_older_body_matches_drop() {
 }
 
 #[tokio::test]
+async fn past_the_scan_only_the_pages_a_filter_allows_are_scanned() {
+    let pool = test_pool().await;
+    seed_pages(&pool).await;
+    let mut query = Query::of("morning", Terms::All).unwrap();
+    query.allowed = Some(r#"["p2", "p3"]"#.to_string());
+
+    let resp = scan_matches(&pool, &query, false, SearchScan::Newest(1))
+        .await
+        .unwrap();
+    let ids: Vec<&str> = resp.results.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(ids, ["p2", "p3"]);
+    assert_eq!(resp.completed_count, 0);
+    assert!(resp.completed_count_capped);
+}
+
+#[tokio::test]
 async fn the_index_drives_the_join_to_pages_without_statistics() {
     let pool = test_pool().await;
     sqlx::query("DELETE FROM sqlite_stat1")
