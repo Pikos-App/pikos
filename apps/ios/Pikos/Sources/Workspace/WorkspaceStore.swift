@@ -1217,13 +1217,21 @@ public final class WorkspaceStore {
         if task != .invalid { UIApplication.shared.endBackgroundTask(task) }
     }
 
+    /// Says nothing about where the page went, because the caller shows it.
     @discardableResult
     public func createPage(_ page: NewPage) async -> Page? {
-        await createPages([page]).first
+        await write([page]).first
     }
 
     /// Creates every page or none of them, so what comes back is empty only when nothing was saved.
     public func createPages(_ pages: [NewPage]) async -> [Page] {
+        let created = await write(pages)
+        noticeIfOutOfView(created)
+
+        return created
+    }
+
+    private func write(_ pages: [NewPage]) async -> [Page] {
         await ensureStarted()
         guard let workspace else { return [] }
         do {
@@ -1231,7 +1239,6 @@ public final class WorkspaceStore {
             invitesFirstPage = false
             countTime(created.first?.scheduledStart)
             await refresh()
-            noticeIfOutOfView(created)
             return created
         } catch {
             fail(pages.count == 1 ? "create the page" : "create the pages", error)

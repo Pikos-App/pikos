@@ -139,6 +139,7 @@ final class LinkTests: PikosUITestCase {
         chooseQuickAction("New Page")
         let title = textInput("Title")
         XCTAssertTrue(title.exists(within: Self.timeout), "a blank page opens")
+        XCTAssertFalse(app.staticTexts["Added to Inbox"].exists, "with nothing said about where it went")
         let focused = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: title)
         XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: Self.timeout), .completed, "ready for its title")
