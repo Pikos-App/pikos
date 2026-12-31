@@ -38,6 +38,7 @@ final class SpotlightItemTests: XCTestCase {
         let attributes = SpotlightItem.make(for: summary, folderName: folder.name).attributeSet
 
         XCTAssertEqual(attributes.title, "Dentist")
+        XCTAssertEqual(attributes.displayName, "Dentist")
         let day = Date().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
         XCTAssertEqual(attributes.contentDescription, "Health · \(day)", "the folder and the day sit under the title")
         let indexed = [attributes.title, attributes.contentDescription, attributes.textContent]

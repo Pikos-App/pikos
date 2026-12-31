@@ -10,13 +10,15 @@ public enum SpotlightItem {
 
     /// Raised when what an entry says changes, since pages nobody edits keep their old entries until
     /// the index starts over.
-    static let format = 2
+    static let format = 3
 
     /// Under the title, where it is: Spotlight already shows the app's name, and "Work · Fri 17
     /// Oct" is what tells two "Standup" pages apart. The subtitle follows when there is one.
     public static func make(for page: PageSummary, folderName: String?) -> CSSearchableItem {
         let attributes = CSSearchableItemAttributeSet(contentType: .text)
-        attributes.title = page.title.isEmpty ? String(localized: "Untitled") : page.title
+        let title = page.title.isEmpty ? String(localized: "Untitled") : page.title
+        attributes.title = title
+        attributes.displayName = title
         let date = page.scheduledStart.flatMap { StorageTimestamp.wallClock($0) }
         let place = [folderName ?? String(localized: "Inbox"), date.map(dayLabel)]
             .compactMap { $0 }

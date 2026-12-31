@@ -14,7 +14,7 @@ import os
 /// belongs here, and the widget's `ReadOnlyWorkspace` has no write methods, which enforces the
 /// rule by type.
 enum PikosIntentError: Error, CustomLocalizedStringResourceConvertible {
-    /// The phone hasn't been unlocked since it started, so its files can't be read yet.
+    /// The device hasn't been unlocked since it started, so its files can't be read yet.
     case locked
     case workspaceUnavailable(String)
     /// A workspace call failed while doing what "Couldn't …" names.
@@ -23,9 +23,9 @@ enum PikosIntentError: Error, CustomLocalizedStringResourceConvertible {
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .locked:
-            return "Unlock your iPhone, then try again. Pikos can’t read your notes until it has been unlocked."
+            return "Pikos can’t read your pages until this device is unlocked. Unlock it, then try again."
         case .workspaceUnavailable(let message):
-            return "Pikos couldn’t open your notes. \(message)"
+            return "Pikos couldn’t open your pages. \(message)"
         case .failed(let doing, let message):
             return "Pikos couldn’t \(doing). \(message)"
         }
@@ -93,7 +93,7 @@ struct CreatePageIntent: AppIntent {
     /// that it does not interrupt what the user is doing.
     static let openAppWhenRun = false
 
-    @Parameter(title: "Title", requestValueDialog: "What should the page say?")
+    @Parameter(title: "Title", requestValueDialog: "What’s the page called?")
     var title: String
 
     @Parameter(title: "Folder")
@@ -120,7 +120,7 @@ struct CreatePageIntent: AppIntent {
         // A page created by voice should appear in the widget without waiting for its next refresh.
         WidgetCenter.shared.reloadAllTimelines()
 
-        return .result(dialog: "Added \(page.title).")
+        return .result(dialog: "Added “\(page.title.isEmpty ? "Untitled" : page.title)”.")
     }
 }
 
@@ -146,7 +146,7 @@ private func preferredFolderID(in workspace: Workspace) async -> String? {
 struct SearchPagesIntent: AppIntent {
     static let title: LocalizedStringResource = "Search pages"
     static let description = IntentDescription(
-        "Find pages in Pikos by title or content.",
+        "Find open pages in Pikos by their title or the words in them.",
         categoryName: "Pages")
 
     @Parameter(title: "Search for", requestValueDialog: "What are you looking for?")
@@ -154,20 +154,22 @@ struct SearchPagesIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<[PageEntity]> & ProvidesDialog {
-        let workspace = try await openWorkspace()
-        let hits: [SearchHit]
+        let workspace = try await openForReading()
+        let results: SearchResults
         do {
-            hits = try await workspace.search(query: query, includeCompleted: false, limit: 20).hits
+            results = try await workspace.search(query: query, includeCompleted: false, limit: 20)
         } catch {
-            throw PikosIntentError.failure("search", error)
+            throw PikosIntentError.failure("search your pages", error)
         }
-        let entities = hits.map { PageEntity(id: $0.pageId, title: $0.title) }
+        let folderNames = await PageEntity.folderNames(in: workspace)
+        let entities = results.hits.map { hit in
+            PageEntity(
+                id: hit.pageId, title: hit.title, scheduledStart: hit.scheduledStart,
+                folder: hit.folderId.flatMap { folderNames[$0] }, isDone: PageStatus(stored: hit.status) == .done)
+        }
 
-        let dialog: IntentDialog =
-            entities.isEmpty
-            ? "No pages matched \(query)."
-            : "Found \(entities.count) \(entities.count == 1 ? "page" : "pages")."
-        return .result(value: entities, dialog: dialog)
+        let sentence = SearchSpeech.sentence(for: query, count: entities.count, onlyClosest: results.onlyClosest)
+        return .result(value: entities, dialog: IntentDialog(stringLiteral: sentence))
     }
 }
 
@@ -178,7 +180,7 @@ struct SearchPagesIntent: AppIntent {
 struct TodayListIntent: AppIntent {
     static let title: LocalizedStringResource = "Today’s list"
     static let description = IntentDescription(
-        "Hear what’s on your list today: what’s due and what’s overdue.",
+        "Hear what’s open in Today, and what’s overdue.",
         categoryName: "Pages")
 
     static let openAppWhenRun = false
@@ -193,7 +195,12 @@ struct TodayListIntent: AppIntent {
             throw PikosIntentError.failure("read today’s list", error)
         }
         let entities = await PageEntity.describing(open, in: workspace)
-        let items = open.map { TodaySpeech.Item(title: $0.title, time: PageEntity.timeLabel($0.scheduledStart)) }
+        let today = DayLabel.today()
+        let items = open.map { page in
+            TodaySpeech.Item(
+                title: page.title, time: page.scheduledStart.flatMap { ClockTime.string(of: $0) },
+                isOverdue: page.scheduledStart.map { $0.prefix(10) < today } ?? false)
+        }
         return .result(value: entities, dialog: IntentDialog(stringLiteral: TodaySpeech.sentence(for: items)))
     }
 }
@@ -201,9 +208,9 @@ struct TodayListIntent: AppIntent {
 // MARK: - Open
 
 struct OpenTodayIntent: AppIntent {
-    static let title: LocalizedStringResource = "Open today"
+    static let title: LocalizedStringResource = "Open Today"
     static let description = IntentDescription(
-        "Open Pikos showing today’s pages.",
+        "Open Pikos on Today.",
         categoryName: "Navigation")
 
     static let openAppWhenRun = true
@@ -239,6 +246,12 @@ struct PageEntity: AppEntity, Identifiable {
         self.isDone = isDone
     }
 
+    init(id: String, title: String, scheduledStart: String?, folder: String?, isDone: Bool) {
+        self.init(
+            id: id, title: title, date: scheduledStart.flatMap { StorageTimestamp.wallClock($0) },
+            folder: folder, isDone: isDone)
+    }
+
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Page"
 
     var displayRepresentation: DisplayRepresentation {
@@ -252,30 +265,25 @@ struct PageEntity: AppEntity, Identifiable {
 
     static let defaultQuery = PageEntityQuery()
 
-    /// Pages as entities, with their folders' names looked up once.
-    static func describing(_ pages: [PageSummary], in workspace: ReadOnlyWorkspace) async -> [PageEntity] {
+    /// Each folder's name by its id. Empty when they can't be read: the pages still go back, only
+    /// without their folders' names.
+    static func folderNames(in workspace: ReadOnlyWorkspace) async -> [String: String] {
         var folders: [Folder] = []
         do {
             folders = try await workspace.listFolders()
         } catch {
-            // The pages still go back, only without their folders' names.
             intentLog.notice("reading the folders' names failed: \(FailureText.kind(error), privacy: .public)")
         }
-        let names = Dictionary(folders.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
-        return pages.map { page in
-            PageEntity(
-                id: page.id, title: page.title,
-                date: page.scheduledStart.flatMap { StorageTimestamp.wallClock($0) },
-                folder: page.folderId.flatMap { names[$0] }, isDone: page.pageStatus == .done)
-        }
+        return Dictionary(folders.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
     }
 
-    /// "9:30 AM" for a timed page, nil for one with a day and no time.
-    static func timeLabel(_ scheduledStart: String?) -> String? {
-        guard let start = scheduledStart, start.contains("T"),
-            let date = StorageTimestamp.wallClock(start)
-        else { return nil }
-        return date.formatted(date: .omitted, time: .shortened)
+    static func describing(_ pages: [PageSummary], in workspace: ReadOnlyWorkspace) async -> [PageEntity] {
+        let folderNames = await folderNames(in: workspace)
+        return pages.map { page in
+            PageEntity(
+                id: page.id, title: page.title, scheduledStart: page.scheduledStart,
+                folder: page.folderId.flatMap { folderNames[$0] }, isDone: page.pageStatus == .done)
+        }
     }
 }
 
@@ -289,6 +297,7 @@ struct PageEntityQuery: EntityStringQuery {
 
     func entities(for identifiers: [String]) async throws -> [PageEntity] {
         let workspace = try await openForReading()
+        let folderNames = await PageEntity.folderNames(in: workspace)
         var found: [PageEntity] = []
         for id in identifiers {
             // A page in a saved shortcut may since have been deleted. Skipping
@@ -304,9 +313,8 @@ struct PageEntityQuery: EntityStringQuery {
             }
             found.append(
                 PageEntity(
-                    id: page.id, title: page.title,
-                    date: page.scheduledStart.flatMap { StorageTimestamp.wallClock($0) },
-                    isDone: page.pageStatus == .done))
+                    id: page.id, title: page.title, scheduledStart: page.scheduledStart,
+                    folder: page.folderId.flatMap { folderNames[$0] }, isDone: page.pageStatus == .done))
         }
         return found
     }
@@ -318,7 +326,7 @@ struct PageEntityQuery: EntityStringQuery {
         guard let workspace = try? await openForReading(),
             let pages = try? await workspace.listToday()
         else { return [] }
-        return pages.prefix(10).map { PageEntity(id: $0.id, title: $0.title) }
+        return await PageEntity.describing(Array(pages.prefix(10)), in: workspace)
     }
 }
 

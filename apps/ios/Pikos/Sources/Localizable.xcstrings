@@ -112,7 +112,7 @@
     "Add CalDAV account" : {
 
     },
-    "Added %@." : {
+    "Added “%@”." : {
 
     },
     "Added %lld pages to %@" : {
@@ -392,7 +392,7 @@
     "Find a page by its title or anything written in it." : {
 
     },
-    "Find pages in Pikos by title or content." : {
+    "Find open pages in Pikos by their title or the words in them." : {
 
     },
     "Focus session finished, but it wasn’t recorded." : {
@@ -406,16 +406,6 @@
     },
     "Folders" : {
 
-    },
-    "Found %lld %@." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Found %1$lld %2$@."
-          }
-        }
-      }
     },
     "Give the page a date first — a repeat needs somewhere to start." : {
 
@@ -581,9 +571,6 @@
     "No folders yet. Pages without one live in the Inbox." : {
 
     },
-    "No pages matched %@." : {
-
-    },
     "No priority" : {
 
     },
@@ -663,10 +650,10 @@
     "Open" : {
 
     },
-    "Open Pikos showing today’s pages." : {
+    "Open Pikos on Today." : {
 
     },
-    "Open today" : {
+    "Open Today" : {
 
     },
     "Overdue" : {
@@ -717,7 +704,7 @@
     "Pick a date…" : {
 
     },
-    "Pikos couldn’t open your notes." : {
+    "Pikos couldn’t open your pages." : {
 
     },
     "Pikos is notes, tasks and a calendar in one place. Everything you write is stored in a database on this device. There is no account, and nothing is sent anywhere.\n\nA page is a note until you give it a date. Then it is on your calendar too. Tick the ring beside a page to finish it.\n\nThe fastest way in is the + button. Type a sentence and Pikos reads the details out of it:\n\nCall the dentist tomorrow at 3pm !high #health\nStandup every weekday at 9:30 !r10\nPay rent every month on the 1st\n\nSwipe a row to complete or delete it. Tap the title at the top of the list to switch between Today, Upcoming, your Inbox and your folders.\n\nSettings › Your data shows how big your workspace is and puts a copy of it in the Files app whenever you like.\n\nDelete this page whenever you like." : {
@@ -1051,7 +1038,7 @@
     "What needs doing?" : {
 
     },
-    "What should the page say?" : {
+    "What’s the page called?" : {
 
     },
     "When" : {

@@ -145,7 +145,7 @@ final class ReminderPlanTests: XCTestCase {
         XCTAssertEqual(again.identifier, original.identifier)
         XCTAssertNil(again.trigger, "it's shown now")
         XCTAssertEqual(again.content.title, "Dentist")
-        XCTAssertEqual(again.content.body, "Pikos couldn’t complete this. Unlock your iPhone, then try again.")
+        XCTAssertEqual(again.content.body, "Pikos couldn’t complete this. Unlock this device, then try again.")
         XCTAssertEqual(again.content.categoryIdentifier, ReminderPlan.categoryIdentifier, "with its Complete button")
         XCTAssertEqual(again.content.userInfo[ReminderPlan.UserInfoKey.pageId] as? String, "page-a")
     }
