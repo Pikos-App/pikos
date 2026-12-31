@@ -22,8 +22,6 @@ struct CalendarSettings: View {
                         Text(start.label).tag(start)
                     }
                 }
-            } footer: {
-                Text("Used by every date picker. Defaults to your region.")
             }
 
             Section {
