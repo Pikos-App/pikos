@@ -115,7 +115,7 @@ describe("SyncAccountCard", () => {
   });
 
   // qa: SYNC-09:5
-  it("offers a full refresh alongside the incremental resync, and asks before running it", async () => {
+  it("offers a full refresh alongside the incremental resync, and runs it without asking", async () => {
     const onRefresh = vi.fn();
     const onResync = vi.fn();
     render_({ onRefresh, onResync });
@@ -124,13 +124,7 @@ describe("SyncAccountCard", () => {
       screen.getByRole("button", { name: "Account actions for me@example.com" }),
       { button: 0, ctrlKey: false }
     );
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Refresh from calendar…" }));
-
-    const dialog = await screen.findByRole("alertdialog");
-    expect(dialog).toHaveTextContent("Pikos reads every event from the calendar again.");
-    expect(onRefresh).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Refresh from calendar" }));
 
     expect(onRefresh).toHaveBeenCalledOnce();
     expect(onResync).not.toHaveBeenCalled();
@@ -147,7 +141,7 @@ describe("SyncAccountCard", () => {
     const items = await screen.findAllByRole("menuitem");
     expect(items.map((item) => item.textContent)).toEqual([
       "Sync now",
-      "Refresh from calendar…",
+      "Refresh from calendar",
       "Reconnect…",
       "Disconnect",
     ]);
