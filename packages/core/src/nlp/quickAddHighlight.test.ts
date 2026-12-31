@@ -35,6 +35,7 @@ describe("quickAddHighlightTokens", () => {
 
   it("finds a marker in the middle of the title where it was typed", () => {
     expect(read("Buy #home milk", "Buy milk")).toEqual([["#home", "tag"]]);
+    expect(read("Pack #errand-1 bags", "Pack bags")).toEqual([["#errand-1", "tag"]]);
   });
 
   it("does not mark a title word that repeats a date word", () => {

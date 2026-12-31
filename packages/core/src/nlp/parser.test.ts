@@ -1318,14 +1318,44 @@ describe("NL Page Creation Parser", () => {
 
   describe("tag and folder regex boundaries", () => {
     const cases: ParserCase[] = [
-      // The tag regex is /#(\w+)/, so anything after a hyphen stays in the title.
+      {
+        expected: { input: { tags: ["multi-word"], title: "review" }, type: "single" },
+        input: "review #multi-word",
+      },
       {
         expected: {
-          input: { tags: ["multi"] },
-          inputMatches: { title: /-word/ },
+          input: { tags: ["errand-1", "errand-2"], title: "Pack bags" },
+          inputAbsent: ["scheduledStart"],
           type: "single",
         },
-        input: "review #multi-word",
+        input: "Pack #errand-1 #errand-2 bags",
+      },
+      {
+        expected: {
+          input: { tags: ["weekend-trip"], title: "pack" },
+          inputAbsent: ["scheduledStart"],
+          type: "single",
+        },
+        input: "pack #weekend-trip",
+      },
+      {
+        expected: {
+          input: { tags: ["tues-crew", "tues"], title: "email" },
+          inputAbsent: ["scheduledStart"],
+          type: "single",
+        },
+        input: "email #tues-crew #tues",
+      },
+      {
+        expected: {
+          input: { scheduledStart: "2026-03-16", tags: ["work"], title: "call bob" },
+          type: "single",
+        },
+        input: "call bob #work - tomorrow",
+      },
+      {
+        expected: { input: { tags: [], title: "refund #12,345" }, type: "single" },
+        input: "refund #12,345",
       },
       {
         expected: {
@@ -1345,8 +1375,7 @@ describe("NL Page Creation Parser", () => {
       },
       {
         expected: {
-          input: { folderQuery: "side" },
-          inputMatches: { title: /-project/ },
+          input: { folderQuery: "side-project", title: "page" },
           type: "single",
         },
         input: "page ~side-project",

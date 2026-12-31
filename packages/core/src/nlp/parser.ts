@@ -14,7 +14,7 @@ import {
 
 import { formatDateOnly, formatLocalISO, isAllDayIso, parseLocalISO } from "../utils/dates";
 import { listOccurrences, type RecurrenceFreq } from "../utils/recurrence";
-import { restorePhrases, type Rewrite, rewritePhrases } from "./quickAddPhrases";
+import { restoreNames, restorePhrases, type Rewrite, rewritePhrases } from "./quickAddPhrases";
 
 type PagePriority = "urgent" | "high" | "medium" | "low";
 
@@ -455,15 +455,16 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
   const line = text;
   text = rewritePhrases(line, "words", line, rewrites);
   if (!rename) text = rewriteDatePhrases(text, ref, line, rewrites);
+  text = restoreNames(text, rewrites);
 
   const tags: string[] = [];
-  text = text.replace(/#(\w+)/g, (_, tag: string) => {
+  text = text.replace(/#(\w+(?:-\w+)*)/g, (_, tag: string) => {
     tags.push(tag);
     return " ";
   });
 
   let folderQuery: string | undefined;
-  text = text.replace(/~(\w+)/g, (_, folder: string) => {
+  text = text.replace(/~(\w+(?:-\w+)*)/g, (_, folder: string) => {
     folderQuery = folder;
     return " ";
   });

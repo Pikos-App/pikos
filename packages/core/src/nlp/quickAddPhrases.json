@@ -23,6 +23,10 @@
       "keep": true
     },
     {
+      "find": "(?<=[#~])(?!(?<=~){TIME}\\s*[ap]m\\b)[0-9A-Za-z_]+(?:-[0-9A-Za-z_]+)*",
+      "keep": true
+    },
+    {
       "find": "\\b(?:once\\s+or\\s+twice|twice|thrice|(?:\\d+|two|three|four|five|six)\\s*(?:x|times))\\s+(?:(?:an?|per|each|every)\\s+(?:day|night|week|month|year)|daily|nightly|weekly|monthly|yearly)\\b",
       "keep": true
     },

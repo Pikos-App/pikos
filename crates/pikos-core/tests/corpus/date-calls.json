@@ -144,12 +144,6 @@
       "text": "    team review   tomorrow   at 2pm  "
     },
     {
-      "input": "#tag-only",
-      "ref": "sun_noon",
-      "result": null,
-      "text": " -only"
-    },
-    {
       "input": "// just a note",
       "ref": "sun_noon",
       "result": null,
@@ -810,6 +804,12 @@
         "text": "Monday to Friday"
       },
       "text": "Offsite Monday to Friday"
+    },
+    {
+      "input": "Pack #errand-1 #errand-2 bags",
+      "ref": "sun_noon",
+      "result": null,
+      "text": "Pack     bags"
     },
     {
       "input": "Party Dec 28 until 11",
@@ -1520,6 +1520,23 @@
       "text": "call march5"
     },
     {
+      "input": "call bob #work - tomorrow",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 13,
+        "start": "2026-03-16T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "tomorrow"
+      },
+      "text": "call bob   - tomorrow"
+    },
+    {
       "input": "call every friday at 9am",
       "ref": "sun_noon",
       "result": {
@@ -2082,6 +2099,12 @@
       "ref": "sun_noon",
       "result": null,
       "text": "dump  "
+    },
+    {
+      "input": "email #tues-crew #tues",
+      "ref": "sun_noon",
+      "result": null,
+      "text": "email    "
     },
     {
       "input": "every monday standup",
@@ -2773,10 +2796,16 @@
       "text": "offsite from Mon to Fri"
     },
     {
+      "input": "pack #weekend-trip",
+      "ref": "sun_noon",
+      "result": null,
+      "text": "pack  "
+    },
+    {
       "input": "page ~side-project",
       "ref": "sun_noon",
       "result": null,
-      "text": "page  -project"
+      "text": "page  "
     },
     {
       "input": "party on friday",
@@ -2860,6 +2889,12 @@
       "ref": "sun_noon",
       "result": null,
       "text": "quick note"
+    },
+    {
+      "input": "refund #12,345",
+      "ref": "sun_noon",
+      "result": null,
+      "text": "refund #\u0002\u0003\u0002"
     },
     {
       "input": "relax every weekend",
@@ -2981,12 +3016,6 @@
       "ref": "sun_noon",
       "result": null,
       "text": "review  "
-    },
-    {
-      "input": "review #multi-word",
-      "ref": "sun_noon",
-      "result": null,
-      "text": "review  -word"
     },
     {
       "input": "review every monday afternoon",
@@ -4467,12 +4496,6 @@
       "text": "    team review   tomorrow   at 2pm  "
     },
     {
-      "input": "#tag-only",
-      "ref": "wed_noon",
-      "result": null,
-      "text": " -only"
-    },
-    {
       "input": "// just a note",
       "ref": "wed_noon",
       "result": null,
@@ -5133,6 +5156,12 @@
         "text": "Monday to Friday"
       },
       "text": "Offsite Monday to Friday"
+    },
+    {
+      "input": "Pack #errand-1 #errand-2 bags",
+      "ref": "wed_noon",
+      "result": null,
+      "text": "Pack     bags"
     },
     {
       "input": "Party Dec 28 until 11",
@@ -5843,6 +5872,23 @@
       "text": "call march5"
     },
     {
+      "input": "call bob #work - tomorrow",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 13,
+        "start": "2026-03-19T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "tomorrow"
+      },
+      "text": "call bob   - tomorrow"
+    },
+    {
       "input": "call every friday at 9am",
       "ref": "wed_noon",
       "result": {
@@ -6405,6 +6451,12 @@
       "ref": "wed_noon",
       "result": null,
       "text": "dump  "
+    },
+    {
+      "input": "email #tues-crew #tues",
+      "ref": "wed_noon",
+      "result": null,
+      "text": "email    "
     },
     {
       "input": "every monday standup",
@@ -7096,10 +7148,16 @@
       "text": "offsite from Mon to Fri"
     },
     {
+      "input": "pack #weekend-trip",
+      "ref": "wed_noon",
+      "result": null,
+      "text": "pack  "
+    },
+    {
       "input": "page ~side-project",
       "ref": "wed_noon",
       "result": null,
-      "text": "page  -project"
+      "text": "page  "
     },
     {
       "input": "party on friday",
@@ -7183,6 +7241,12 @@
       "ref": "wed_noon",
       "result": null,
       "text": "quick note"
+    },
+    {
+      "input": "refund #12,345",
+      "ref": "wed_noon",
+      "result": null,
+      "text": "refund #\u0002\u0003\u0002"
     },
     {
       "input": "relax every weekend",
@@ -7304,12 +7368,6 @@
       "ref": "wed_noon",
       "result": null,
       "text": "review  "
-    },
-    {
-      "input": "review #multi-word",
-      "ref": "wed_noon",
-      "result": null,
-      "text": "review  -word"
     },
     {
       "input": "review every monday afternoon",
@@ -8790,12 +8848,6 @@
       "text": "    team review   tomorrow   at 2pm  "
     },
     {
-      "input": "#tag-only",
-      "ref": "mon_morning",
-      "result": null,
-      "text": " -only"
-    },
-    {
       "input": "// just a note",
       "ref": "mon_morning",
       "result": null,
@@ -9456,6 +9508,12 @@
         "text": "Monday to Friday"
       },
       "text": "Offsite Monday to Friday"
+    },
+    {
+      "input": "Pack #errand-1 #errand-2 bags",
+      "ref": "mon_morning",
+      "result": null,
+      "text": "Pack     bags"
     },
     {
       "input": "Party Dec 28 until 11",
@@ -10166,6 +10224,23 @@
       "text": "call march5"
     },
     {
+      "input": "call bob #work - tomorrow",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 13,
+        "start": "2026-03-17T08:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "tomorrow"
+      },
+      "text": "call bob   - tomorrow"
+    },
+    {
       "input": "call every friday at 9am",
       "ref": "mon_morning",
       "result": {
@@ -10747,6 +10822,12 @@
       "ref": "mon_morning",
       "result": null,
       "text": "dump  "
+    },
+    {
+      "input": "email #tues-crew #tues",
+      "ref": "mon_morning",
+      "result": null,
+      "text": "email    "
     },
     {
       "input": "every monday standup",
@@ -11438,10 +11519,16 @@
       "text": "offsite from Mon to Fri"
     },
     {
+      "input": "pack #weekend-trip",
+      "ref": "mon_morning",
+      "result": null,
+      "text": "pack  "
+    },
+    {
       "input": "page ~side-project",
       "ref": "mon_morning",
       "result": null,
-      "text": "page  -project"
+      "text": "page  "
     },
     {
       "input": "party on friday",
@@ -11525,6 +11612,12 @@
       "ref": "mon_morning",
       "result": null,
       "text": "quick note"
+    },
+    {
+      "input": "refund #12,345",
+      "ref": "mon_morning",
+      "result": null,
+      "text": "refund #\u0002\u0003\u0002"
     },
     {
       "input": "relax every weekend",
@@ -11646,12 +11739,6 @@
       "ref": "mon_morning",
       "result": null,
       "text": "review  "
-    },
-    {
-      "input": "review #multi-word",
-      "ref": "mon_morning",
-      "result": null,
-      "text": "review  -word"
     },
     {
       "input": "review every monday afternoon",
@@ -13132,12 +13219,6 @@
       "text": "    team review   tomorrow   at 2pm  "
     },
     {
-      "input": "#tag-only",
-      "ref": "sat_late",
-      "result": null,
-      "text": " -only"
-    },
-    {
       "input": "// just a note",
       "ref": "sat_late",
       "result": null,
@@ -13798,6 +13879,12 @@
         "text": "Monday to Friday"
       },
       "text": "Offsite Monday to Friday"
+    },
+    {
+      "input": "Pack #errand-1 #errand-2 bags",
+      "ref": "sat_late",
+      "result": null,
+      "text": "Pack     bags"
     },
     {
       "input": "Party Dec 28 until 11",
@@ -14508,6 +14595,23 @@
       "text": "call march5"
     },
     {
+      "input": "call bob #work - tomorrow",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 13,
+        "start": "2026-03-22T22:30:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "tomorrow"
+      },
+      "text": "call bob   - tomorrow"
+    },
+    {
       "input": "call every friday at 9am",
       "ref": "sat_late",
       "result": {
@@ -15032,6 +15136,12 @@
       "ref": "sat_late",
       "result": null,
       "text": "dump  "
+    },
+    {
+      "input": "email #tues-crew #tues",
+      "ref": "sat_late",
+      "result": null,
+      "text": "email    "
     },
     {
       "input": "every monday standup",
@@ -15723,10 +15833,16 @@
       "text": "offsite from Mon to Fri"
     },
     {
+      "input": "pack #weekend-trip",
+      "ref": "sat_late",
+      "result": null,
+      "text": "pack  "
+    },
+    {
       "input": "page ~side-project",
       "ref": "sat_late",
       "result": null,
-      "text": "page  -project"
+      "text": "page  "
     },
     {
       "input": "party on friday",
@@ -15810,6 +15926,12 @@
       "ref": "sat_late",
       "result": null,
       "text": "quick note"
+    },
+    {
+      "input": "refund #12,345",
+      "ref": "sat_late",
+      "result": null,
+      "text": "refund #\u0002\u0003\u0002"
     },
     {
       "input": "relax every weekend",
@@ -15931,12 +16053,6 @@
       "ref": "sat_late",
       "result": null,
       "text": "review  "
-    },
-    {
-      "input": "review #multi-word",
-      "ref": "sat_late",
-      "result": null,
-      "text": "review  -word"
     },
     {
       "input": "review every monday afternoon",
@@ -17417,12 +17533,6 @@
       "text": "    team review   tomorrow   at 2pm  "
     },
     {
-      "input": "#tag-only",
-      "ref": "dst_eve",
-      "result": null,
-      "text": " -only"
-    },
-    {
       "input": "// just a note",
       "ref": "dst_eve",
       "result": null,
@@ -18083,6 +18193,12 @@
         "text": "Monday to Friday"
       },
       "text": "Offsite Monday to Friday"
+    },
+    {
+      "input": "Pack #errand-1 #errand-2 bags",
+      "ref": "dst_eve",
+      "result": null,
+      "text": "Pack     bags"
     },
     {
       "input": "Party Dec 28 until 11",
@@ -18793,6 +18909,23 @@
       "text": "call march5"
     },
     {
+      "input": "call bob #work - tomorrow",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 13,
+        "start": "2026-03-29T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "tomorrow"
+      },
+      "text": "call bob   - tomorrow"
+    },
+    {
       "input": "call every friday at 9am",
       "ref": "dst_eve",
       "result": {
@@ -19355,6 +19488,12 @@
       "ref": "dst_eve",
       "result": null,
       "text": "dump  "
+    },
+    {
+      "input": "email #tues-crew #tues",
+      "ref": "dst_eve",
+      "result": null,
+      "text": "email    "
     },
     {
       "input": "every monday standup",
@@ -20046,10 +20185,16 @@
       "text": "offsite from Mon to Fri"
     },
     {
+      "input": "pack #weekend-trip",
+      "ref": "dst_eve",
+      "result": null,
+      "text": "pack  "
+    },
+    {
       "input": "page ~side-project",
       "ref": "dst_eve",
       "result": null,
-      "text": "page  -project"
+      "text": "page  "
     },
     {
       "input": "party on friday",
@@ -20133,6 +20278,12 @@
       "ref": "dst_eve",
       "result": null,
       "text": "quick note"
+    },
+    {
+      "input": "refund #12,345",
+      "ref": "dst_eve",
+      "result": null,
+      "text": "refund #\u0002\u0003\u0002"
     },
     {
       "input": "relax every weekend",
@@ -20254,12 +20405,6 @@
       "ref": "dst_eve",
       "result": null,
       "text": "review  "
-    },
-    {
-      "input": "review #multi-word",
-      "ref": "dst_eve",
-      "result": null,
-      "text": "review  -word"
     },
     {
       "input": "review every monday afternoon",
@@ -21740,12 +21885,6 @@
       "text": "    team review   tomorrow   at 2pm  "
     },
     {
-      "input": "#tag-only",
-      "ref": "leap_day",
-      "result": null,
-      "text": " -only"
-    },
-    {
       "input": "// just a note",
       "ref": "leap_day",
       "result": null,
@@ -22406,6 +22545,12 @@
         "text": "Monday to Friday"
       },
       "text": "Offsite Monday to Friday"
+    },
+    {
+      "input": "Pack #errand-1 #errand-2 bags",
+      "ref": "leap_day",
+      "result": null,
+      "text": "Pack     bags"
     },
     {
       "input": "Party Dec 28 until 11",
@@ -23116,6 +23261,23 @@
       "text": "call march5"
     },
     {
+      "input": "call bob #work - tomorrow",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 13,
+        "start": "2024-03-01T09:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "tomorrow"
+      },
+      "text": "call bob   - tomorrow"
+    },
+    {
       "input": "call every friday at 9am",
       "ref": "leap_day",
       "result": {
@@ -23678,6 +23840,12 @@
       "ref": "leap_day",
       "result": null,
       "text": "dump  "
+    },
+    {
+      "input": "email #tues-crew #tues",
+      "ref": "leap_day",
+      "result": null,
+      "text": "email    "
     },
     {
       "input": "every monday standup",
@@ -24369,10 +24537,16 @@
       "text": "offsite from Mon to Fri"
     },
     {
+      "input": "pack #weekend-trip",
+      "ref": "leap_day",
+      "result": null,
+      "text": "pack  "
+    },
+    {
       "input": "page ~side-project",
       "ref": "leap_day",
       "result": null,
-      "text": "page  -project"
+      "text": "page  "
     },
     {
       "input": "party on friday",
@@ -24456,6 +24630,12 @@
       "ref": "leap_day",
       "result": null,
       "text": "quick note"
+    },
+    {
+      "input": "refund #12,345",
+      "ref": "leap_day",
+      "result": null,
+      "text": "refund #\u0002\u0003\u0002"
     },
     {
       "input": "relax every weekend",
@@ -24577,12 +24757,6 @@
       "ref": "leap_day",
       "result": null,
       "text": "review  "
-    },
-    {
-      "input": "review #multi-word",
-      "ref": "leap_day",
-      "result": null,
-      "text": "review  -word"
     },
     {
       "input": "review every monday afternoon",
@@ -26050,12 +26224,6 @@
       "text": "    team review   tomorrow   at 2pm  "
     },
     {
-      "input": "#tag-only",
-      "ref": "year_end",
-      "result": null,
-      "text": " -only"
-    },
-    {
       "input": "// just a note",
       "ref": "year_end",
       "result": null,
@@ -26716,6 +26884,12 @@
         "text": "Monday to Friday"
       },
       "text": "Offsite Monday to Friday"
+    },
+    {
+      "input": "Pack #errand-1 #errand-2 bags",
+      "ref": "year_end",
+      "result": null,
+      "text": "Pack     bags"
     },
     {
       "input": "Party Dec 28 until 11",
@@ -27426,6 +27600,23 @@
       "text": "call march5"
     },
     {
+      "input": "call bob #work - tomorrow",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 13,
+        "start": "2027-01-01T23:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "tomorrow"
+      },
+      "text": "call bob   - tomorrow"
+    },
+    {
       "input": "call every friday at 9am",
       "ref": "year_end",
       "result": {
@@ -27950,6 +28141,12 @@
       "ref": "year_end",
       "result": null,
       "text": "dump  "
+    },
+    {
+      "input": "email #tues-crew #tues",
+      "ref": "year_end",
+      "result": null,
+      "text": "email    "
     },
     {
       "input": "every monday standup",
@@ -28641,10 +28838,16 @@
       "text": "offsite from Mon to Fri"
     },
     {
+      "input": "pack #weekend-trip",
+      "ref": "year_end",
+      "result": null,
+      "text": "pack  "
+    },
+    {
       "input": "page ~side-project",
       "ref": "year_end",
       "result": null,
-      "text": "page  -project"
+      "text": "page  "
     },
     {
       "input": "party on friday",
@@ -28728,6 +28931,12 @@
       "ref": "year_end",
       "result": null,
       "text": "quick note"
+    },
+    {
+      "input": "refund #12,345",
+      "ref": "year_end",
+      "result": null,
+      "text": "refund #\u0002\u0003\u0002"
     },
     {
       "input": "relax every weekend",
@@ -28849,12 +29058,6 @@
       "ref": "year_end",
       "result": null,
       "text": "review  "
-    },
-    {
-      "input": "review #multi-word",
-      "ref": "year_end",
-      "result": null,
-      "text": "review  -word"
     },
     {
       "input": "review every monday afternoon",

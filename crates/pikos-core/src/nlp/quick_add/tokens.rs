@@ -416,7 +416,7 @@ pub fn extract(text: &str, reference: NaiveDateTime) -> (String, Tokens) {
     let mut text = text.to_string();
 
     static TAG: OnceLock<fancy_regex::Regex> = OnceLock::new();
-    let tag = TAG.get_or_init(|| compile("#([0-9A-Za-z_]+)"));
+    let tag = TAG.get_or_init(|| compile("#([0-9A-Za-z_]+(?:-[0-9A-Za-z_]+)*)"));
     text = replace_all_with(&text, tag, |captures| {
         tokens
             .tags
@@ -426,7 +426,7 @@ pub fn extract(text: &str, reference: NaiveDateTime) -> (String, Tokens) {
 
     // Last folder wins, mirroring priority.
     static FOLDER: OnceLock<fancy_regex::Regex> = OnceLock::new();
-    let folder = FOLDER.get_or_init(|| compile("~([0-9A-Za-z_]+)"));
+    let folder = FOLDER.get_or_init(|| compile("~([0-9A-Za-z_]+(?:-[0-9A-Za-z_]+)*)"));
     text = replace_all_with(&text, folder, |captures| {
         tokens.folder_query = Some(group(captures, 1).unwrap_or_default().to_string());
         " ".to_string()

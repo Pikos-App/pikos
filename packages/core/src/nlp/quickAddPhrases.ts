@@ -94,6 +94,18 @@ export function rewritePhrases(
   return out;
 }
 
+/** Puts back the tag and folder names `rewritePhrases` kept, so a word inside one ("#weekend-trip")
+ * is never read as a date. A kept number or link after a "#" isn't a name and stays hidden. */
+export function restoreNames(text: string, rewrites: Rewrite[]): string {
+  let out = text;
+  for (const { from, to } of rewrites) {
+    const isName = /^[\w-]+$/.test(from);
+    if (isName) out = out.replace(`#${to}`, `#${from}`).replace(`~${to}`, `~${from}`);
+  }
+
+  return out;
+}
+
 /** Puts back, as typed, every rewritten phrase the parser didn't take, so a title never shows words
  * the person didn't write. */
 export function restorePhrases(text: string, rewrites: Rewrite[]): string {

@@ -15,6 +15,9 @@ final class QuickAddHighlightTests: XCTestCase {
     func testAMarkerInTheMiddleOfTheTitleIsFoundWhereItWasTyped() {
         let tokens = read("Buy #home milk", title: "Buy milk")
         XCTAssertEqual(tokens.map(\.0), ["#home"])
+
+        let hyphenated = read("Pack #errand-1 bags", title: "Pack bags")
+        XCTAssertEqual(hyphenated.map(\.0), ["#errand-1"])
     }
 
     func testATitleWordThatRepeatsADateWordIsNotMarked() {

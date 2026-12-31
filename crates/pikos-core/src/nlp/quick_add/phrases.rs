@@ -156,6 +156,28 @@ fn fill<'t>(template: &str, group: impl Fn(usize) -> Option<&'t str>) -> String 
     out
 }
 
+/// Puts back the tag and folder names `rewrite` kept, so a word inside one ("#weekend-trip") is
+/// never read as a date. A kept number or link after a "#" isn't a name and stays hidden.
+pub fn restore_names(text: &str, rewrites: &[Rewrite]) -> String {
+    static KEPT: OnceLock<Regex> = OnceLock::new();
+    let kept = KEPT.get_or_init(|| compile("(?<=[#~])\u{2}(\u{3}+)\u{2}"));
+
+    replace_all_with(text, kept, |captures| {
+        let run = group(captures, 1).unwrap_or_default().len();
+        let name = rewrites.get(run - 1).map_or("", |rewrite| &rewrite.from);
+        let is_name = !name.is_empty()
+            && name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+        let restored = if is_name {
+            name
+        } else {
+            group(captures, 0).unwrap_or_default()
+        };
+        restored.to_string()
+    })
+}
+
 /// Puts back, as typed, every rewritten phrase the parser didn't take, so a title never shows words
 /// the person didn't write.
 pub fn restore(text: &str, rewrites: &[Rewrite]) -> String {

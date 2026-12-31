@@ -273,9 +273,9 @@
         "value": {
           "input": {
             "tags": [
-              "tag"
+              "tag-only"
             ],
-            "title": "-only"
+            "title": ""
           },
           "type": "single"
         }
@@ -1510,6 +1510,23 @@
       }
     },
     {
+      "input": "Pack #errand-1 #errand-2 bags",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "errand-1",
+              "errand-2"
+            ],
+            "title": "Pack bags"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Party Dec 28 until 11",
       "ref": "sun_noon",
       "result": {
@@ -2274,6 +2291,23 @@
       }
     },
     {
+      "input": "call bob #work - tomorrow",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "work"
+            ],
+            "title": "call bob",
+            "scheduledStart": "2026-03-16"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "call every friday at 9am",
       "ref": "sun_noon",
       "result": {
@@ -2851,6 +2885,23 @@
             "tags": [],
             "title": "dump",
             "folderQuery": "Inbox"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "email #tues-crew #tues",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "tues-crew",
+              "tues"
+            ],
+            "title": "email"
           },
           "type": "single"
         }
@@ -3967,6 +4018,22 @@
       }
     },
     {
+      "input": "pack #weekend-trip",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "weekend-trip"
+            ],
+            "title": "pack"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "page ~side-project",
       "ref": "sun_noon",
       "result": {
@@ -3974,8 +4041,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "page -project",
-            "folderQuery": "side"
+            "title": "page",
+            "folderQuery": "side-project"
           },
           "type": "single"
         }
@@ -4111,6 +4178,20 @@
           "input": {
             "tags": [],
             "title": "quick note"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "refund #12,345",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "refund #12,345"
           },
           "type": "single"
         }
@@ -4291,9 +4372,9 @@
         "value": {
           "input": {
             "tags": [
-              "multi"
+              "multi-word"
             ],
-            "title": "review -word"
+            "title": "review"
           },
           "type": "single"
         }
@@ -7033,8 +7114,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "-only",
-            "folderQuery": "folder"
+            "title": "",
+            "folderQuery": "folder-only"
           },
           "type": "single"
         }
@@ -7328,9 +7409,9 @@
         "value": {
           "input": {
             "tags": [
-              "tag"
+              "tag-only"
             ],
-            "title": "-only"
+            "title": ""
           },
           "type": "single"
         }
@@ -8565,6 +8646,23 @@
       }
     },
     {
+      "input": "Pack #errand-1 #errand-2 bags",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "errand-1",
+              "errand-2"
+            ],
+            "title": "Pack bags"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Party Dec 28 until 11",
       "ref": "wed_noon",
       "result": {
@@ -9329,6 +9427,23 @@
       }
     },
     {
+      "input": "call bob #work - tomorrow",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "work"
+            ],
+            "title": "call bob",
+            "scheduledStart": "2026-03-19"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "call every friday at 9am",
       "ref": "wed_noon",
       "result": {
@@ -9906,6 +10021,23 @@
             "tags": [],
             "title": "dump",
             "folderQuery": "Inbox"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "email #tues-crew #tues",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "tues-crew",
+              "tues"
+            ],
+            "title": "email"
           },
           "type": "single"
         }
@@ -11016,6 +11148,22 @@
       }
     },
     {
+      "input": "pack #weekend-trip",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "weekend-trip"
+            ],
+            "title": "pack"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "page ~side-project",
       "ref": "wed_noon",
       "result": {
@@ -11023,8 +11171,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "page -project",
-            "folderQuery": "side"
+            "title": "page",
+            "folderQuery": "side-project"
           },
           "type": "single"
         }
@@ -11160,6 +11308,20 @@
           "input": {
             "tags": [],
             "title": "quick note"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "refund #12,345",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "refund #12,345"
           },
           "type": "single"
         }
@@ -11340,9 +11502,9 @@
         "value": {
           "input": {
             "tags": [
-              "multi"
+              "multi-word"
             ],
-            "title": "review -word"
+            "title": "review"
           },
           "type": "single"
         }
@@ -14077,8 +14239,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "-only",
-            "folderQuery": "folder"
+            "title": "",
+            "folderQuery": "folder-only"
           },
           "type": "single"
         }
@@ -14372,9 +14534,9 @@
         "value": {
           "input": {
             "tags": [
-              "tag"
+              "tag-only"
             ],
-            "title": "-only"
+            "title": ""
           },
           "type": "single"
         }
@@ -15609,6 +15771,23 @@
       }
     },
     {
+      "input": "Pack #errand-1 #errand-2 bags",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "errand-1",
+              "errand-2"
+            ],
+            "title": "Pack bags"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Party Dec 28 until 11",
       "ref": "mon_morning",
       "result": {
@@ -16373,6 +16552,23 @@
       }
     },
     {
+      "input": "call bob #work - tomorrow",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "work"
+            ],
+            "title": "call bob",
+            "scheduledStart": "2026-03-17"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "call every friday at 9am",
       "ref": "mon_morning",
       "result": {
@@ -16950,6 +17146,23 @@
             "tags": [],
             "title": "dump",
             "folderQuery": "Inbox"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "email #tues-crew #tues",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "tues-crew",
+              "tues"
+            ],
+            "title": "email"
           },
           "type": "single"
         }
@@ -18066,6 +18279,22 @@
       }
     },
     {
+      "input": "pack #weekend-trip",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "weekend-trip"
+            ],
+            "title": "pack"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "page ~side-project",
       "ref": "mon_morning",
       "result": {
@@ -18073,8 +18302,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "page -project",
-            "folderQuery": "side"
+            "title": "page",
+            "folderQuery": "side-project"
           },
           "type": "single"
         }
@@ -18210,6 +18439,20 @@
           "input": {
             "tags": [],
             "title": "quick note"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "refund #12,345",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "refund #12,345"
           },
           "type": "single"
         }
@@ -18390,9 +18633,9 @@
         "value": {
           "input": {
             "tags": [
-              "multi"
+              "multi-word"
             ],
-            "title": "review -word"
+            "title": "review"
           },
           "type": "single"
         }
@@ -21132,8 +21375,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "-only",
-            "folderQuery": "folder"
+            "title": "",
+            "folderQuery": "folder-only"
           },
           "type": "single"
         }
@@ -21427,9 +21670,9 @@
         "value": {
           "input": {
             "tags": [
-              "tag"
+              "tag-only"
             ],
-            "title": "-only"
+            "title": ""
           },
           "type": "single"
         }
@@ -22664,6 +22907,23 @@
       }
     },
     {
+      "input": "Pack #errand-1 #errand-2 bags",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "errand-1",
+              "errand-2"
+            ],
+            "title": "Pack bags"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Party Dec 28 until 11",
       "ref": "sat_late",
       "result": {
@@ -23428,6 +23688,23 @@
       }
     },
     {
+      "input": "call bob #work - tomorrow",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "work"
+            ],
+            "title": "call bob",
+            "scheduledStart": "2026-03-22"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "call every friday at 9am",
       "ref": "sat_late",
       "result": {
@@ -24005,6 +24282,23 @@
             "tags": [],
             "title": "dump",
             "folderQuery": "Inbox"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "email #tues-crew #tues",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "tues-crew",
+              "tues"
+            ],
+            "title": "email"
           },
           "type": "single"
         }
@@ -25103,6 +25397,22 @@
       }
     },
     {
+      "input": "pack #weekend-trip",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "weekend-trip"
+            ],
+            "title": "pack"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "page ~side-project",
       "ref": "sat_late",
       "result": {
@@ -25110,8 +25420,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "page -project",
-            "folderQuery": "side"
+            "title": "page",
+            "folderQuery": "side-project"
           },
           "type": "single"
         }
@@ -25247,6 +25557,20 @@
           "input": {
             "tags": [],
             "title": "quick note"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "refund #12,345",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "refund #12,345"
           },
           "type": "single"
         }
@@ -25427,9 +25751,9 @@
         "value": {
           "input": {
             "tags": [
-              "multi"
+              "multi-word"
             ],
-            "title": "review -word"
+            "title": "review"
           },
           "type": "single"
         }
@@ -28158,8 +28482,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "-only",
-            "folderQuery": "folder"
+            "title": "",
+            "folderQuery": "folder-only"
           },
           "type": "single"
         }
@@ -28453,9 +28777,9 @@
         "value": {
           "input": {
             "tags": [
-              "tag"
+              "tag-only"
             ],
-            "title": "-only"
+            "title": ""
           },
           "type": "single"
         }
@@ -29690,6 +30014,23 @@
       }
     },
     {
+      "input": "Pack #errand-1 #errand-2 bags",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "errand-1",
+              "errand-2"
+            ],
+            "title": "Pack bags"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Party Dec 28 until 11",
       "ref": "dst_eve",
       "result": {
@@ -30454,6 +30795,23 @@
       }
     },
     {
+      "input": "call bob #work - tomorrow",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "work"
+            ],
+            "title": "call bob",
+            "scheduledStart": "2026-03-29"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "call every friday at 9am",
       "ref": "dst_eve",
       "result": {
@@ -31031,6 +31389,23 @@
             "tags": [],
             "title": "dump",
             "folderQuery": "Inbox"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "email #tues-crew #tues",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "tues-crew",
+              "tues"
+            ],
+            "title": "email"
           },
           "type": "single"
         }
@@ -32111,6 +32486,22 @@
       }
     },
     {
+      "input": "pack #weekend-trip",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "weekend-trip"
+            ],
+            "title": "pack"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "page ~side-project",
       "ref": "dst_eve",
       "result": {
@@ -32118,8 +32509,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "page -project",
-            "folderQuery": "side"
+            "title": "page",
+            "folderQuery": "side-project"
           },
           "type": "single"
         }
@@ -32255,6 +32646,20 @@
           "input": {
             "tags": [],
             "title": "quick note"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "refund #12,345",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "refund #12,345"
           },
           "type": "single"
         }
@@ -32435,9 +32840,9 @@
         "value": {
           "input": {
             "tags": [
-              "multi"
+              "multi-word"
             ],
-            "title": "review -word"
+            "title": "review"
           },
           "type": "single"
         }
@@ -35166,8 +35571,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "-only",
-            "folderQuery": "folder"
+            "title": "",
+            "folderQuery": "folder-only"
           },
           "type": "single"
         }
@@ -35461,9 +35866,9 @@
         "value": {
           "input": {
             "tags": [
-              "tag"
+              "tag-only"
             ],
-            "title": "-only"
+            "title": ""
           },
           "type": "single"
         }
@@ -36698,6 +37103,23 @@
       }
     },
     {
+      "input": "Pack #errand-1 #errand-2 bags",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "errand-1",
+              "errand-2"
+            ],
+            "title": "Pack bags"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Party Dec 28 until 11",
       "ref": "leap_day",
       "result": {
@@ -37462,6 +37884,23 @@
       }
     },
     {
+      "input": "call bob #work - tomorrow",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "work"
+            ],
+            "title": "call bob",
+            "scheduledStart": "2024-03-01"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "call every friday at 9am",
       "ref": "leap_day",
       "result": {
@@ -38039,6 +38478,23 @@
             "tags": [],
             "title": "dump",
             "folderQuery": "Inbox"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "email #tues-crew #tues",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "tues-crew",
+              "tues"
+            ],
+            "title": "email"
           },
           "type": "single"
         }
@@ -39191,6 +39647,22 @@
       }
     },
     {
+      "input": "pack #weekend-trip",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "weekend-trip"
+            ],
+            "title": "pack"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "page ~side-project",
       "ref": "leap_day",
       "result": {
@@ -39198,8 +39670,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "page -project",
-            "folderQuery": "side"
+            "title": "page",
+            "folderQuery": "side-project"
           },
           "type": "single"
         }
@@ -39335,6 +39807,20 @@
           "input": {
             "tags": [],
             "title": "quick note"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "refund #12,345",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "refund #12,345"
           },
           "type": "single"
         }
@@ -39515,9 +40001,9 @@
         "value": {
           "input": {
             "tags": [
-              "multi"
+              "multi-word"
             ],
-            "title": "review -word"
+            "title": "review"
           },
           "type": "single"
         }
@@ -42284,8 +42770,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "-only",
-            "folderQuery": "folder"
+            "title": "",
+            "folderQuery": "folder-only"
           },
           "type": "single"
         }
@@ -42579,9 +43065,9 @@
         "value": {
           "input": {
             "tags": [
-              "tag"
+              "tag-only"
             ],
-            "title": "-only"
+            "title": ""
           },
           "type": "single"
         }
@@ -43816,6 +44302,23 @@
       }
     },
     {
+      "input": "Pack #errand-1 #errand-2 bags",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "errand-1",
+              "errand-2"
+            ],
+            "title": "Pack bags"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Party Dec 28 until 11",
       "ref": "year_end",
       "result": {
@@ -44662,6 +45165,23 @@
       }
     },
     {
+      "input": "call bob #work - tomorrow",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "work"
+            ],
+            "title": "call bob",
+            "scheduledStart": "2027-01-01"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "call every friday at 9am",
       "ref": "year_end",
       "result": {
@@ -45239,6 +45759,23 @@
             "tags": [],
             "title": "dump",
             "folderQuery": "Inbox"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "email #tues-crew #tues",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "tues-crew",
+              "tues"
+            ],
+            "title": "email"
           },
           "type": "single"
         }
@@ -46541,6 +47078,22 @@
       }
     },
     {
+      "input": "pack #weekend-trip",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "weekend-trip"
+            ],
+            "title": "pack"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "page ~side-project",
       "ref": "year_end",
       "result": {
@@ -46548,8 +47101,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "page -project",
-            "folderQuery": "side"
+            "title": "page",
+            "folderQuery": "side-project"
           },
           "type": "single"
         }
@@ -46685,6 +47238,20 @@
           "input": {
             "tags": [],
             "title": "quick note"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "refund #12,345",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "refund #12,345"
           },
           "type": "single"
         }
@@ -46865,9 +47432,9 @@
         "value": {
           "input": {
             "tags": [
-              "multi"
+              "multi-word"
             ],
-            "title": "review -word"
+            "title": "review"
           },
           "type": "single"
         }
@@ -49762,8 +50329,8 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "-only",
-            "folderQuery": "folder"
+            "title": "",
+            "folderQuery": "folder-only"
           },
           "type": "single"
         }
@@ -49785,7 +50352,7 @@
       }
     }
   ],
-  "inputCount": 430,
+  "inputCount": 435,
   "meta": {
     "generatedBy": "packages/core/scripts/gen-parity-corpus.ts",
     "note": "Golden output of the TypeScript reference implementation. Regenerate with `pnpm --filter @pikos/core gen:parity` after any intentional behaviour change, and review the diff — an unexpected line here is a regression, not a rebase.",

@@ -331,7 +331,8 @@ pub async fn list_folders_impl(pool: &sqlx::SqlitePool) -> AppResult<Vec<Folder>
 }
 
 /// Resolves a parsed `folderQuery` to one of `folders`: exact case-insensitive, then prefix,
-/// then substring. `None` when nothing matches.
+/// then substring. `None` when nothing matches. A "~folder" can't hold a space, so a hyphenated
+/// query that matches nothing is tried again with spaces: "~side-project" is "Side Project".
 ///
 /// Twin of the TS core's `fuzzyMatchFolder`; both answer to `tests/fixtures/folder-matching.json`,
 /// since a tier on one side only would file the same string into different folders by binary.
@@ -340,15 +341,19 @@ pub fn fuzzy_match_folder<'a>(query: &str, folders: &'a [Folder]) -> Option<&'a 
         return None;
     }
     let q = query.to_lowercase();
+    match_by_tier(&q, folders).or_else(|| match_by_tier(&q.replace('-', " "), folders))
+}
+
+fn match_by_tier<'a>(q: &str, folders: &'a [Folder]) -> Option<&'a Folder> {
     folders
         .iter()
         .find(|f| f.name.to_lowercase() == q)
         .or_else(|| {
             folders
                 .iter()
-                .find(|f| f.name.to_lowercase().starts_with(&q))
+                .find(|f| f.name.to_lowercase().starts_with(q))
         })
-        .or_else(|| folders.iter().find(|f| f.name.to_lowercase().contains(&q)))
+        .or_else(|| folders.iter().find(|f| f.name.to_lowercase().contains(q)))
 }
 
 pub async fn reorder_folders_impl(

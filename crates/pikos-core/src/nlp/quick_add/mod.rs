@@ -142,6 +142,7 @@ pub fn parse_input(raw: &str, reference: NaiveDateTime) -> ParseResult {
     let mut rewrites: Vec<Rewrite> = Vec::new();
     let text = phrases::rewrite(head, Stage::Words, head, &mut rewrites);
     let text = tokens::rewrite(&text, reference, head, &mut rewrites);
+    let text = phrases::restore_names(&text, &rewrites);
     let (text, tokens) = tokens::extract(&text, reference);
     let (text, mut cadence) = recurrence::detect(&text);
 

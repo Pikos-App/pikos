@@ -67,6 +67,18 @@
       "match": "MyArchive"
     },
     {
+      "name": "a hyphen in the query stands for a space in the name",
+      "query": "side-project",
+      "folders": ["Side Projects"],
+      "match": "Side Projects"
+    },
+    {
+      "name": "a hyphen the name really has beats a space",
+      "query": "side-project",
+      "folders": ["Side Project", "Side-Project"],
+      "match": "Side-Project"
+    },
+    {
       "name": "a real Inbox folder is matched like any other",
       "query": "inbox",
       "folders": ["Inbox"],
