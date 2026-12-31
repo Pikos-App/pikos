@@ -65,7 +65,7 @@ export function formatTriggerLabel(
 
   // Multi-day all-day shows the explicit range, not Today/Tomorrow: a span isn't "today" and the
   // end date says more.
-  if (isAllDaySpan) return { isNow: false, isOverdue, label: formatDateRange(iso, endIso) };
+  if (isAllDaySpan) return { isNow: false, isOverdue, label: formatDateRange(iso, endIso, now) };
 
   const time = isAllDay
     ? ""

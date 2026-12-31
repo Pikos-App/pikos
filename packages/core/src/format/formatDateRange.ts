@@ -8,8 +8,11 @@ import { parseLocalISO } from "../utils/dates";
  * 'YYYY-MM-DD'. A missing, equal or earlier `end` gives the start alone ("May 2", with the year
  * when not the current one).
  */
-export function formatDateRange(start: string, end: string | null | undefined): string {
-  const now = new Date();
+export function formatDateRange(
+  start: string,
+  end: string | null | undefined,
+  now: Date = new Date()
+): string {
   const startDate = parseLocalISO(start);
   const startInCurrentYear = isSameYear(startDate, now);
 

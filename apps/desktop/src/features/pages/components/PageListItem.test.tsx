@@ -3,7 +3,7 @@ import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import type { PageSummary } from "@pikos/core";
 import { pinViewerZone } from "@pikos/core/test/pinViewerZone";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders } from "@/test/renderWithProviders";
 
@@ -72,7 +72,16 @@ function row(): HTMLElement {
 }
 
 describe("PageListItem names", () => {
-  afterEach(cleanup);
+  // A date in another year names its year.
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-08-07T09:00:00Z"));
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
 
   it("reads as one page that opens, its name first, then its date", () => {
     renderItem(makePage({ scheduledStart: "2026-08-10" }), vi.fn());
