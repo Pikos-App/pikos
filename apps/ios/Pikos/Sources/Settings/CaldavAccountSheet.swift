@@ -107,8 +107,6 @@ private struct CaldavCredentialForm: View {
                 case .reconnect(let account):
                     Section {
                         LabeledContent("Account", value: account.displayName)
-                    } footer: {
-                        Text("The server and username are already saved. Only the password changes.")
                     }
                 case .iCloud:
                     Section {

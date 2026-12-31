@@ -909,9 +909,6 @@
     "The photo could not be added: %@" : {
 
     },
-    "The server and username are already saved. Only the password changes." : {
-
-    },
     "The server rejected the saved password. Reconnect the account to fix it." : {
 
     },
