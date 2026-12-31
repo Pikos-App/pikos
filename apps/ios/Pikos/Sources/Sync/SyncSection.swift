@@ -28,8 +28,6 @@ struct SyncSection: View {
             #if STAGING
                 StagingSyncDiagnostics()
             #endif
-        } header: {
-            Text("iCloud").sectionLabelStyle()
         } footer: {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Keeps your pages the same on every device signed in to your iCloud account.")
