@@ -230,9 +230,7 @@ struct YourDataSettings: View {
             Text("Export").sectionLabelStyle()
         } footer: {
             if hasCalendars {
-                Text(
-                    "Off by default: events mirrored from a calendar are that calendar’s copy, and your calendar app already has them."
-                )
+                Text("Your calendar app already has these.")
             }
         }
     }
