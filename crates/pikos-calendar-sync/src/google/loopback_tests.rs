@@ -55,6 +55,34 @@ async fn an_unrelated_request_is_answered_and_the_wait_continues() {
 }
 
 #[tokio::test]
+async fn a_silent_connection_does_not_hold_up_the_redirect() {
+    let loopback = Loopback::bind().await.unwrap();
+    let port = port_of(&loopback);
+    let _silent = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    let waiting = tokio::spawn(loopback.wait(REQUEST_LINE_LIMIT * 3));
+
+    get(port, "/?code=auth-code&state=csrf-state").await;
+
+    assert_eq!(waiting.await.unwrap().unwrap().code, "auth-code");
+}
+
+#[tokio::test]
+async fn a_dropped_connection_does_not_end_the_wait() {
+    let loopback = Loopback::bind().await.unwrap();
+    let port = port_of(&loopback);
+    let dropped = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    let waiting = tokio::spawn(loopback.wait(Duration::from_secs(5)));
+    // Lets the listener start reading, so the reset reaches the read.
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    dropped.set_zero_linger().unwrap();
+    drop(dropped);
+
+    get(port, "/?code=auth-code&state=csrf-state").await;
+
+    assert_eq!(waiting.await.unwrap().unwrap().code, "auth-code");
+}
+
+#[tokio::test]
 async fn denied_consent_is_cancelled_not_a_failure() {
     let loopback = Loopback::bind().await.unwrap();
     let port = port_of(&loopback);

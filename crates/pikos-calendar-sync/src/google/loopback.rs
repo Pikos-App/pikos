@@ -16,6 +16,10 @@ use super::error::GoogleError;
 /// rather than buffer whatever an unrelated local client decided to send.
 const MAX_REQUEST_LINE: u64 = 8 * 1024;
 
+/// Connections are answered one at a time, and a browser can open a spare one it never
+/// writes to, so a silent connection is dropped before it holds up the redirect.
+const REQUEST_LINE_LIMIT: Duration = Duration::from_secs(2);
+
 pub(crate) struct Callback {
     pub code: String,
     pub state: String,
@@ -62,10 +66,20 @@ impl Loopback {
 
             let (read_half, mut write_half) = stream.split();
             let mut request_line = String::new();
-            BufReader::new(read_half.take(MAX_REQUEST_LINE))
-                .read_line(&mut request_line)
-                .await
-                .map_err(|e| GoogleError::Network(format!("loopback read failed: {e}")))?;
+            let mut reader = BufReader::new(read_half.take(MAX_REQUEST_LINE));
+            let read = reader.read_line(&mut request_line);
+
+            match tokio::time::timeout(REQUEST_LINE_LIMIT, read).await {
+                Ok(Ok(_)) => {}
+                Ok(Err(e)) => {
+                    log::warn!("[google] loopback read failed, still waiting: {e}");
+                    continue;
+                }
+                Err(_elapsed) => {
+                    log::warn!("[google] loopback connection sent no request, still waiting");
+                    continue;
+                }
+            }
 
             let outcome = classify(&request_line);
             let (status, body) = match &outcome {
@@ -73,7 +87,9 @@ impl Loopback {
                 Outcome::Redirect(Err(_)) => ("200 OK", page(NOT_CONNECTED)),
                 Outcome::Unrelated => ("404 Not Found", String::new()),
             };
-            respond(&mut write_half, status, &body).await?;
+            if let Err(e) = respond(&mut write_half, status, &body).await {
+                log::warn!("[google] loopback page not delivered: {e}");
+            }
 
             match outcome {
                 // Browsers also hit this origin for /favicon.ico; answering and
@@ -128,7 +144,7 @@ fn classify(request_line: &str) -> Outcome {
     }
 }
 
-async fn respond<W>(writer: &mut W, status: &str, body: &str) -> Result<(), GoogleError>
+async fn respond<W>(writer: &mut W, status: &str, body: &str) -> std::io::Result<()>
 where
     W: AsyncWriteExt + Unpin,
 {
@@ -139,14 +155,8 @@ where
          Connection: close\r\n\r\n{body}",
         body.len()
     );
-    writer
-        .write_all(response.as_bytes())
-        .await
-        .map_err(|e| GoogleError::Network(format!("loopback write failed: {e}")))?;
-    writer
-        .shutdown()
-        .await
-        .map_err(|e| GoogleError::Network(format!("loopback close failed: {e}")))
+    writer.write_all(response.as_bytes()).await?;
+    writer.shutdown().await
 }
 
 /// The tab the user is left looking at — plain, self-contained, and dark-aware,
