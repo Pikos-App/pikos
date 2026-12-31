@@ -486,20 +486,9 @@ appTest(
 
     await appTest.step("EDIT-32 More moves the open page to tomorrow", async () => {
       await more.click();
+      await expect(app.getByRole("menuitem")).toHaveText(["Complete", "Skip", "Today", "Tomorrow"]);
       await app.getByRole("menuitem", { name: "Tomorrow" }).click();
       await expect(app.getByText("“Deep work” moved to tomorrow")).toBeVisible();
-    });
-
-    await appTest.step("EDIT-32 More files the open page in a folder", async () => {
-      await more.click();
-      await app.getByRole("menuitem", { name: "Move to folder" }).click();
-      // This submenu opens to the menu's left, and a pointer that jumps there from the trigger in
-      // one move closes it before the click lands, so the pointer travels there as a person's does.
-      const inbox = app.getByRole("menuitemradio", { name: "Inbox" });
-      const box = (await inbox.boundingBox())!;
-      await app.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
-      await inbox.click();
-      await expect(app.getByRole("button", { name: "Folder: Inbox" })).toBeVisible();
     });
 
     await appTest.step("EDIT-32 Focus shows the running time in its place", async () => {
