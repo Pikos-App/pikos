@@ -206,7 +206,9 @@ struct QuickAddSheet: View {
                 Spacer(minLength: 0)
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            footer.background(alignment: .top) { scrolledWordsFade }
+        }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
         .background(.surfaceElevated)
         .animation(reduceMotion ? nil : .pkQuick, value: parsed?.hasAnything)
@@ -414,9 +416,6 @@ struct QuickAddSheet: View {
                 }
             }
             .background(.surfaceSecondary)
-            .overlay(alignment: .top) {
-                Rectangle().fill(.borderSecondary).frame(height: 1)
-            }
             .transition(.move(edge: .bottom).combined(with: .opacity))
         } else {
             chipFooter
@@ -435,12 +434,22 @@ struct QuickAddSheet: View {
                     .padding(.bottom, 12)
             }
 
-            Rectangle().fill(.borderSecondary).frame(height: 1)
-
             chipRow
                 .padding(.vertical, 12)
         }
         .background(.surfaceElevated)
+    }
+
+    /// Softens where a long body goes under the footer, in place of a line between them.
+    private var scrolledWordsFade: some View {
+        let height: CGFloat = 20
+
+        return LinearGradient(
+            colors: [.surfaceElevated.opacity(0), .surfaceElevated], startPoint: .top, endPoint: .bottom
+        )
+        .frame(height: height)
+        .offset(y: -height)
+        .allowsHitTesting(false)
     }
 
     private var isDocumentFocused: Bool {
