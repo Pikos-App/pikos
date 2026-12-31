@@ -175,6 +175,65 @@ final class WritingTests: PikosUITestCase {
         XCTAssertFalse(body.contains("[["), body)
     }
 
+    func testBoldFromTheSystemsMenuIsStoredAsThePagesOwn() {
+        launch(with: ["Shopping today"])
+        openPage("Shopping")
+        tapIntoBody()
+        app.typeText("Recipe")
+        app.webViews.firstMatch.staticTexts["Recipe"].doubleTap()
+
+        let more = app.buttons["Forward"].firstMatch
+        XCTAssertTrue(more.exists(within: Self.timeout), "the edit menu has more to show")
+        more.tap()
+        tapOnceStill(app.buttons["Format"].firstMatch)
+        // The formatting bar has a Bold of its own, behind the menu.
+        let bolds = app.buttons.matching(identifier: "Bold")
+        wait(until: { bolds.count > 1 })
+        bolds.element(boundBy: bolds.count - 1).tap()
+
+        wait(until: { self.storedBody(titled: "Shopping")?.contains(#""marks":[{"type":"bold"}],"text":"Recipe""#) == true })
+    }
+
+    func testShakingThePhoneTakesBackWhatWasTypedInAPage() {
+        launch(with: ["Shopping today"])
+        openPage("Shopping")
+        tapIntoBody()
+        app.typeText("Recipe")
+        wait(until: { self.storedBody(titled: "Shopping")?.contains("Recipe") == true })
+
+        shakeAndUndo()
+
+        wait(until: { self.storedBody(titled: "Shopping")?.contains("Recipe") == false })
+    }
+
+    func testShakingThePhoneTakesBackWhatWasTypedInQuickAdd() {
+        app.buttons["New page"].firstMatch.tap()
+        let line = textInput("What needs doing?")
+        XCTAssertTrue(line.exists(within: Self.timeout))
+        line.typeText("Fix the sink tomorrow")
+        let readDay = app.buttons["When: Tomorrow"].firstMatch
+        XCTAssertTrue(readDay.exists(within: 5), "the typed day is read")
+
+        shakeAndUndo()
+
+        XCTAssertTrue(readDay.isGone(within: 5), "the day goes with the words")
+        XCTAssertFalse((line.value as? String ?? "").contains("tomorrow"))
+    }
+
+    /// XCTest can't shake a phone. This is the notice the Simulator app's own Shake sends.
+    private func shakeAndUndo() {
+        CFNotificationCenterPostNotification(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            CFNotificationName("com.apple.UIKit.SimulatorShake" as CFString), nil, nil, true)
+        let undo = app.alerts.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.exists(within: Self.timeout), "iOS offers to undo")
+        undo.tap()
+
+        // The first undo on a phone waits behind iOS's tip about its three-finger gesture.
+        let tip = app.buttons["OK"].firstMatch
+        if tip.exists(within: 2) { tip.tap() }
+    }
+
     /// A page in the list over the keyboard, read with its date after its title.
     private func offered(_ title: String) -> XCUIElement {
         app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
