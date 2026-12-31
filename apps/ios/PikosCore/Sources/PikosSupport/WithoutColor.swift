@@ -33,6 +33,8 @@ public struct PriorityWithoutColor: View {
 /// The glyph beside a red date while colour can't say it. Hidden from VoiceOver,
 /// since the date already says Overdue.
 public struct LateWithoutColor: View {
+    public static let symbol = "clock.badge.exclamationmark"
+
     @DifferentiatesWithoutColor private var isShown
 
     private let tone: RowDateTone
@@ -43,7 +45,7 @@ public struct LateWithoutColor: View {
 
     public var body: some View {
         if isShown, tone == .overdue {
-            Image(systemName: "clock.badge.exclamationmark")
+            Image(systemName: Self.symbol)
                 .accessibilityHidden(true)
         }
     }
@@ -53,11 +55,13 @@ public struct LateWithoutColor: View {
 /// screen or the lock screen, which paint everything one colour. A debug build also takes
 /// `PIKOS_WITHOUT_COLOR`, since neither a UI test nor the screen tour can reach the setting.
 @propertyWrapper
-private struct DifferentiatesWithoutColor: DynamicProperty {
+public struct DifferentiatesWithoutColor: DynamicProperty {
     @Environment(\.accessibilityDifferentiateWithoutColor) private var isSettingOn
     @Environment(\.widgetRenderingMode) private var renderingMode
 
-    var wrappedValue: Bool {
+    public init() {}
+
+    public var wrappedValue: Bool {
         #if DEBUG
             if ProcessInfo.processInfo.environment["PIKOS_WITHOUT_COLOR"] == "1" { return true }
         #endif

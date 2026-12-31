@@ -754,6 +754,73 @@ final class OpenPageTests: PikosUITestCase {
         }
     }
 
+    // qa: IOS-341:3
+    func testAPageWithEverythingSetKeepsItsChipsToTwoRows() {
+        launch(inFolders: ["Health": ["Call the dentist tomorrow at 3pm every weekday !high #health #family"]])
+        showView("Health")
+        openPage("Call the dentist")
+
+        assertTwoRowsOfChips()
+        for said in ["Folder: Health", "When: Tomorrow", "Time: 3:00pm", "Repeat: Every weekday", "Priority: High"] {
+            XCTAssertTrue(app.buttons[said].firstMatch.exists, said)
+        }
+        XCTAssertTrue(tagsChip(saying: ["health", "family"]).exists, "every tag is said, shown or counted")
+    }
+
+    // qa: IOS-341:3
+    func testAPageWithEightTagsNamesSomeAndATapOnTheCountOpensThemAll() {
+        let tags = ["trip", "packing", "family", "errands", "summer", "lists", "car", "beach"]
+        let line = "Pack for the trip tomorrow " + tags.map { "#\($0)" }.joined(separator: " ")
+        launch(inFolders: ["Travel": [line]])
+        showView("Travel")
+        openPage("Pack for the trip")
+
+        assertTwoRowsOfChips()
+        let count = tagsChip(saying: tags)
+        XCTAssertTrue(count.exists, "every tag is said, shown or counted")
+        XCTAssertLessThan(count.frame.width, 70, "by the count, which comes last")
+        count.tap()
+        XCTAssertTrue(app.navigationBars["Tags"].exists(within: 5), "a tap on the count opens the Tags sheet")
+    }
+
+    // qa: IOS-341:3
+    func testALongFolderAndATimeRangeStillTakeTwoRowsAndTagsStayInTheMenu() {
+        let folder = "Kitchen and bathroom renovation"
+        launch(inFolders: [
+            folder: ["Review the invoices tomorrow 3-4:30pm every 2 weeks !urgent #invoices #renovation #money"]
+        ])
+        showView(folder)
+        openPage("Review the invoices")
+
+        assertTwoRowsOfChips()
+        for said in ["Folder: \(folder)", "Time: 3–4:30pm", "Repeat: Every 2 weeks", "Priority: Urgent"] {
+            XCTAssertTrue(app.buttons[said].firstMatch.exists, said)
+        }
+        XCTAssertTrue(tagsChip(saying: ["invoices", "renovation", "money"]).exists, "tags are said though none is drawn")
+
+        app.buttons["Page options"].firstMatch.tap()
+        tapInMenu(app.buttons["Tags…"].firstMatch)
+        XCTAssertTrue(app.navigationBars["Tags"].exists(within: 5), "and the page's menu opens them")
+    }
+
+    private static let twoRowsOfChips: CGFloat = 30 + 6 + 30
+    private static let roomUnderTheChips: CGFloat = 16
+
+    private func assertTwoRowsOfChips(file: StaticString = #filePath, line: UInt = #line) {
+        let top = detailOnScreen("Mark as done").insetBy(dx: 7, dy: 7).minY
+        let words = app.webViews.firstMatch
+        XCTAssertTrue(words.exists(within: Self.timeout), file: file, line: line)
+        XCTAssertEqual(
+            words.settledFrame().minY - top, Self.twoRowsOfChips + Self.roomUnderTheChips, accuracy: 3,
+            "the page's words start under the second row", file: file, line: line)
+    }
+
+    private func tagsChip(saying tags: [String]) -> XCUIElement {
+        let namesEach = tags.map { NSPredicate(format: "label CONTAINS %@", "#\($0)") }
+        let isTags = NSPredicate(format: "label BEGINSWITH 'Tags: '")
+        return app.buttons.matching(NSCompoundPredicate(andPredicateWithSubpredicates: [isTags] + namesEach)).firstMatch
+    }
+
     // qa: IOS-261:2
     func testAPriorityIsSetFromAPageThatHasNone() {
         launch(with: ["Garden ideas"])

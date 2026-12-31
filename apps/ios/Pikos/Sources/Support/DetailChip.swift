@@ -64,30 +64,95 @@ enum PageDetail {
 /// use `touchLabel`, and give that control `detailControl`.
 struct DetailChip: View {
     static let gap: CGFloat = 6
+    /// The line between a date and its time.
+    static let ruleWidth: CGFloat = 1
 
     /// What a 30pt chip, or an icon alone, lacks of a 44pt target on each side.
     fileprivate static let touchInset: CGFloat = 7
 
-    private let detail: PageDetail
+    private let content: Content
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.isHalfOfADetailChip) private var isHalf
 
+    private enum Content {
+        case tags([String])
+        case face(Face)
+    }
+
     init(_ detail: PageDetail) {
-        self.detail = detail
+        if case .tags(let tags) = detail, !tags.isEmpty {
+            content = .tags(tags)
+        } else {
+            content = .face(detail.face)
+        }
+    }
+
+    /// The detail as its icon, still on a fill when it's set, for a row without room for its words.
+    init(iconOf detail: PageDetail) {
+        content = .face(detail.face.iconAlone)
+    }
+
+    init(tag: String) {
+        content = .face(Face(words: "#\(tag)"))
+    }
+
+    /// How many tags are left after the ones drawn before it.
+    init(moreTags count: Int) {
+        content = .face(Face(words: "+\(count)"))
+    }
+
+    init(tagCount count: Int) {
+        content = .face(Face(icon: .symbol("number"), words: "\(count)"))
     }
 
     var body: some View {
-        if case .tags(let tags) = detail, !tags.isEmpty {
+        switch content {
+        case .tags(let tags):
             FlowLayout(spacing: Self.gap, lineSpacing: Self.gap) {
-                ForEach(tags, id: \.self) { tag in
-                    chip(Face(words: "#\(tag)"))
-                }
+                ForEach(tags, id: \.self) { DetailChip(tag: $0) }
             }
-        } else {
-            chip(detail.face)
+        case .face(let face): chip(face)
         }
     }
+
+    /// The width a chip outside the accessibility sizes draws at, for choosing what a row has room for
+    /// before anything is drawn. `isHalf` is for one inside a set `DateAndTimeChip`.
+    func width(in traits: UITraitCollection, isHalf: Bool = false, marksLate: Bool) -> CGFloat {
+        guard case .face(let face) = content else {
+            preconditionFailure("the tags are measured one chip at a time")
+        }
+
+        let font = UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traits)
+        let late: CGFloat? =
+            marksLate && face.lateTone == .overdue ? symbolWidth(LateWithoutColor.symbol, font: font) : nil
+        let words = face.words.map { ($0 as NSString).size(withAttributes: [.font: font.monospacedDigits]).width }
+        let parts = [face.icon.map { iconWidth($0, in: traits) }, late, words].compactMap { $0 }
+        let gaps = Self.innerGap * CGFloat(max(0, parts.count - 1))
+
+        return ceil(parts.reduce(0, +) + gaps + 2 * Self.sidePadding(isFilled: face.isSet || isHalf))
+    }
+
+    private func iconWidth(_ icon: Face.Icon, in traits: UITraitCollection) -> CGFloat {
+        let metrics = UIFontMetrics(forTextStyle: .footnote)
+        switch icon {
+        case .symbol(let name):
+            let size = metrics.scaledValue(for: Self.symbolSize, compatibleWith: traits)
+            return symbolWidth(name, font: .systemFont(ofSize: size))
+        case .swatch: return metrics.scaledValue(for: FolderSwatch.side, compatibleWith: traits)
+        case .checkbox: return metrics.scaledValue(for: Self.checkboxSize, compatibleWith: traits)
+        }
+    }
+
+    private func symbolWidth(_ name: String, font: UIFont) -> CGFloat {
+        UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(font: font))?.size.width ?? 0
+    }
+
+    private static let symbolSize: CGFloat = 14
+    private static let checkboxSize: CGFloat = 13
+    private static let innerGap: CGFloat = 6
+
+    private static func sidePadding(isFilled: Bool) -> CGFloat { isFilled ? 10 : 8 }
 
     var touchLabel: some View {
         touchTargetLabel(
@@ -96,9 +161,9 @@ struct DetailChip: View {
 
     private func chip(_ face: Face) -> some View {
         let isLarge = typeSize.isAccessibilitySize
-        let sidePadding: CGFloat = isLarge ? 16 : face.isSet || isHalf ? 10 : 8
+        let sidePadding: CGFloat = isLarge ? 16 : Self.sidePadding(isFilled: face.isSet || isHalf)
 
-        return HStack(spacing: isLarge ? 12 : 6) {
+        return HStack(spacing: isLarge ? 12 : Self.innerGap) {
             icon(face.icon)
             LateWithoutColor(tone: face.lateTone)
             if let words = face.words {
@@ -119,9 +184,9 @@ struct DetailChip: View {
     @ViewBuilder
     private func icon(_ icon: Face.Icon?) -> some View {
         switch icon {
-        case .symbol(let name): Image(systemName: name).symbolSize(14, beside: .footnote)
+        case .symbol(let name): Image(systemName: name).symbolSize(Self.symbolSize, beside: .footnote)
         case .swatch(let color): FolderSwatch(color: color)
-        case .checkbox(let status): TaskCheckboxMark(status: status, size: 13, beside: .footnote)
+        case .checkbox(let status): TaskCheckboxMark(status: status, size: Self.checkboxSize, beside: .footnote)
         case nil: EmptyView()
         }
     }
@@ -139,7 +204,7 @@ struct DateAndTimeChip<DateControl: View, TimeControl: View>: View {
             HStack(spacing: 0) {
                 date
                 if isSet {
-                    Rectangle().fill(.borderPrimary).frame(width: 1)
+                    Rectangle().fill(.borderPrimary).frame(width: DetailChip.ruleWidth)
                     time
                 }
             }
@@ -182,7 +247,9 @@ private struct DetailChipFill: ViewModifier {
 private struct FolderSwatch: View {
     let color: Color?
 
-    @ScaledMetric(relativeTo: .footnote) private var side: CGFloat = 10
+    static let side: CGFloat = 10
+
+    @ScaledMetric(relativeTo: .footnote) private var side = Self.side
 
     var body: some View {
         RoundedRectangle(cornerRadius: side * 0.3, style: .continuous)
@@ -204,6 +271,21 @@ private struct Face {
     /// Nil for the colour every detail of its kind takes.
     var tint: Color?
     var lateTone = RowDateTone.quiet
+
+    var iconAlone: Face {
+        var face = self
+        face.words = nil
+        return face
+    }
+}
+
+extension UIFont {
+    fileprivate var monospacedDigits: UIFont {
+        let feature: [UIFontDescriptor.FeatureKey: Int] = [
+            .type: kNumberSpacingType, .selector: kMonospacedNumbersSelector,
+        ]
+        return UIFont(descriptor: fontDescriptor.addingAttributes([.featureSettings: [feature]]), size: 0)
+    }
 }
 
 extension PageDetail {

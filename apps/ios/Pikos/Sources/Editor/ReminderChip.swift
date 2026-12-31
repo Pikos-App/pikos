@@ -17,48 +17,14 @@ struct ReminderChip: View {
     @Environment(ReminderScheduler.self) private var scheduler
 
     var body: some View {
+        let detail = PageDetail.reminder(reminders, isAllDay: isAllDay, settings: settings, scheduler: scheduler)
+
         Menu {
             ReminderMenuItems(pageId: pageId, isAllDay: isAllDay, reminders: $reminders)
         } label: {
             DetailChip(detail).touchLabel
         }
         .detailControl(detail)
-    }
-
-    private var effective: [Int64] {
-        reminders.effective(allDay: isAllDay, defaultMinutes: settings.defaultReminderMinutes)
-    }
-
-    /// Why the page's reminder won't ring, or nil when it will or the page has none.
-    private var silence: ReminderSilence? {
-        effective.isEmpty ? nil : ReminderSilence(settings: settings, scheduler: scheduler)
-    }
-
-    private var detail: PageDetail { .reminder(state, spoken: summary) }
-
-    private var state: PageDetail.Reminder {
-        if reminders.isNever { return .never }
-        if effective.isEmpty { return .none }
-
-        switch silence {
-        case .remindersOff: return .silenced(String(localized: "Reminders off"))
-        case .notificationsOff: return .silenced(String(localized: "Notifications off"))
-        case nil: return reminders.hasOwn ? .own : .byDefault
-        }
-    }
-
-    private var summary: String {
-        if reminders.isNever { return String(localized: "No reminder") }
-        guard let first = effective.first else { return String(localized: "Remind") }
-
-        let lead = Self.shortLabel(first)
-        let leads = effective.count == 1 ? lead : "\(lead) +\(effective.count - 1)"
-
-        switch silence {
-        case .remindersOff: return String(localized: "\(leads), reminders off")
-        case .notificationsOff: return String(localized: "\(leads), notifications off")
-        case nil: return leads
-        }
     }
 
     static func shortLabel(_ minutes: Int64) -> String {
@@ -81,6 +47,32 @@ struct ReminderChip: View {
         case let hours where hours > 0 && hours % 60 == 0:
             return String(localized: "\(hours / 60) hours before")
         default: return String(localized: "\(minutes) minutes before")
+        }
+    }
+}
+
+extension PageDetail {
+    @MainActor
+    static func reminder(
+        _ reminders: PageReminders, isAllDay: Bool, settings: SettingsStore, scheduler: ReminderScheduler
+    ) -> PageDetail {
+        if reminders.isNever { return .reminder(.never, spoken: String(localized: "No reminder")) }
+
+        let effective = reminders.effective(allDay: isAllDay, defaultMinutes: settings.defaultReminderMinutes)
+        guard let first = effective.first else { return .reminder(.none, spoken: String(localized: "Remind")) }
+
+        let lead = ReminderChip.shortLabel(first)
+        let leads = effective.count == 1 ? lead : "\(lead) +\(effective.count - 1)"
+
+        switch ReminderSilence(settings: settings, scheduler: scheduler) {
+        case .remindersOff:
+            return .reminder(
+                .silenced(String(localized: "Reminders off")), spoken: String(localized: "\(leads), reminders off"))
+        case .notificationsOff:
+            return .reminder(
+                .silenced(String(localized: "Notifications off")),
+                spoken: String(localized: "\(leads), notifications off"))
+        case nil: return .reminder(reminders.hasOwn ? .own : .byDefault, spoken: leads)
         }
     }
 }

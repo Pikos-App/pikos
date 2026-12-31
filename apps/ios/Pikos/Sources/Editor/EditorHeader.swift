@@ -16,8 +16,8 @@ struct EditorHeader: View {
     @Binding var actions: PageActionState
     @Binding var reminders: PageReminders
     var focus: FocusState<Field?>.Binding
-    /// The room the header shares with the document, 0 until it's measured.
-    let pageHeight: CGFloat
+    /// The room the header shares with the document, zero until it's measured.
+    let pageSize: CGSize
     let onFocusBody: () -> Void
 
     enum Field: Hashable {
@@ -29,8 +29,12 @@ struct EditorHeader: View {
     @Environment(Route.self) private var route
     @Environment(\.scenePhase) private var scenePhase
 
+    @Environment(SettingsStore.self) private var settings
+    @Environment(ReminderScheduler.self) private var scheduler
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.legibilityWeight) private var legibilityWeight
     @Environment(\.isEnabled) private var isEnabled
+    @DifferentiatesWithoutColor private var marksLate
 
     /// `page` only catches up with a save as typed at the next refresh.
     @State private var title = SavedAsTyped("")
@@ -83,7 +87,7 @@ struct EditorHeader: View {
             details
                 .padding(.top, 8)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, Self.sideRoom)
         .padding(.top, 4)
         .padding(.bottom, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -136,6 +140,8 @@ struct EditorHeader: View {
 
     // MARK: - Details
 
+    private static let sideRoom: CGFloat = 20
+
     /// Past this the chips scroll: all of them at the largest text would push the title under the bar
     /// and the last chip off the screen.
     private static let chipsShareAtLargeText = 0.45
@@ -147,35 +153,99 @@ struct EditorHeader: View {
                 chips
                 ScrollView { chips.frame(maxWidth: .infinity, alignment: .leading) }
             }
-            .frame(maxHeight: pageHeight > 0 ? pageHeight * Self.chipsShareAtLargeText : .infinity)
+            .frame(maxHeight: pageSize.height > 0 ? pageSize.height * Self.chipsShareAtLargeText : .infinity)
             .fixedSize(horizontal: false, vertical: true)
         } else {
             chips
         }
     }
 
+    @ViewBuilder
+    private var chips: some View {
+        if page.scheduledStart == nil {
+            chips(now: Date())
+        } else {
+            // The page on now changes as times pass.
+            TimelineView(.everyMinute) { context in chips(now: context.date) }
+        }
+    }
+
     /// Wraps rather than scrolls sideways, since chips cut off at the edge hide the priority and every
     /// tag. At accessibility sizes it folds to its first chip and More, or it fills the screen before
     /// the document starts.
-    private var chips: some View {
+    private func chips(now: Date) -> some View {
         let folds = typeSize.isAccessibilitySize && !showsEveryDetail
+        let when = page.scheduledStart.map { shownWhen($0, now: now) }
+        let fit = chipRows(when: when)
 
         return FlowLayout(spacing: DetailChip.gap, lineSpacing: DetailChip.gap) {
             statusChip
             if folds {
                 moreButton
             } else {
-                folderChip
-                whenChip
+                folderChip(isCut: fit.cutsFolder)
+                whenChip(when, hidesEnd: fit.hidesEndTime)
                 if let start = page.scheduledStart {
                     ReminderChip(
                         pageId: page.id, isAllDay: CalendarGeometry.isAllDay(start), reminders: $reminders)
                 }
-                repeatChip
-                priorityChip
-                tagsChip
+                repeatChip(isIcon: fit.repeatIsIcon)
+                priorityChip(isIcon: fit.priorityIsIcon)
+                tagChips(fit.tags)
             }
         }
+        .overlay(alignment: .bottomLeading) {
+            if fit.tags == .hidden && !folds { spokenTags }
+        }
+    }
+
+    /// A folder's chip once its name is cut.
+    private static let cutFolderWidth: CGFloat = 186
+
+    private func chipRows(when: ShownWhen?) -> ChipRows {
+        let width = pageSize.width - 2 * Self.sideRoom
+        let isMeasured = width > 0
+        guard isMeasured, !typeSize.isAccessibilitySize else { return .whole(tagCount: page.tags.count) }
+
+        return ChipRows.fitting(chipWidths(when: when), in: width, gap: DetailChip.gap)
+    }
+
+    private func chipWidths(when: ShownWhen?) -> ChipRows.Widths {
+        let traits = UITraitCollection { traits in
+            traits.preferredContentSizeCategory = UIContentSizeCategory(typeSize)
+            traits.legibilityWeight = legibilityWeight == .bold ? .bold : .regular
+        }
+        func width(_ chip: DetailChip, isHalf: Bool = false) -> CGFloat {
+            chip.width(in: traits, isHalf: isHalf, marksLate: marksLate)
+        }
+        func whenWidth(hidesEnd: Bool) -> CGFloat? {
+            guard let when else { return page.scheduleLocked ? nil : width(DetailChip(.date(nil))) }
+            if page.scheduleLocked { return width(DetailChip(when.dayAndTime(hidesEnd: hidesEnd))) }
+
+            return width(DetailChip(when.date), isHalf: true) + DetailChip.ruleWidth
+                + width(DetailChip(when.timeOfDay(hidesEnd: hidesEnd)), isHalf: true)
+        }
+
+        let folder = width(DetailChip(folderDetail))
+        let priority = PageDetail.priority(PagePriority(stored: page.priority))
+
+        return ChipRows.Widths(
+            status: width(DetailChip(.status(status))), folder: folder,
+            cutFolder: min(folder, Self.cutFolderWidth), when: whenWidth(hidesEnd: false),
+            whenWithoutEnd: whenWidth(hidesEnd: true), reminder: page.scheduledStart.map { reminderWidth($0, width) },
+            repeats: repeatDetail.map { width(DetailChip($0)) }, repeatIcon: repeatDetail.map { width(DetailChip(iconOf: $0)) },
+            priority: width(DetailChip(priority)), priorityIcon: width(DetailChip(iconOf: priority)),
+            tags: page.tags.map { width(DetailChip(tag: $0)) }, moreTags: { width(DetailChip(moreTags: $0)) },
+            tagCount: width(page.tags.isEmpty ? DetailChip(.tags([])) : DetailChip(tagCount: page.tags.count)))
+    }
+
+    /// At least a set bell's. The page's own reminders are read after its first frame, and the rows
+    /// would move if the bell were wider then.
+    private func reminderWidth(_ start: String, _ width: (DetailChip, Bool) -> CGFloat) -> CGFloat {
+        let detail = PageDetail.reminder(
+            reminders, isAllDay: CalendarGeometry.isAllDay(start), settings: settings, scheduler: scheduler)
+
+        return max(width(DetailChip(detail), false), width(DetailChip(.reminder(.own, spoken: "")), false))
     }
 
     private var moreButton: some View {
@@ -205,12 +275,15 @@ struct EditorHeader: View {
     }
 
     @ViewBuilder
-    private var folderChip: some View {
-        if page.scheduleLocked {
-            lockedChip(folderDetail)
-        } else {
-            chip(folderDetail) { actions.sheet = .folder(page) }
+    private func folderChip(isCut: Bool) -> some View {
+        Group {
+            if page.scheduleLocked {
+                lockedChip(folderDetail)
+            } else {
+                chip(folderDetail) { actions.sheet = .folder(page) }
+            }
         }
+        .modifier(CutToWidth(width: isCut ? Self.cutFolderWidth : nil))
     }
 
     private var folderDetail: PageDetail {
@@ -221,50 +294,76 @@ struct EditorHeader: View {
             ? .calendar(name: folder.name) : .folder(name: folder.name, color: Color(hex: folder.color))
     }
 
+    /// A set date's words, with its time written whole and as its start alone.
+    private struct ShownWhen {
+        let day: String
+        let time: String?
+        let start: String?
+        let tone: RowDateTone
+
+        var date: PageDetail { .date(day, tone: tone) }
+
+        func timeOfDay(hidesEnd: Bool) -> PageDetail { .time(hidesEnd ? start : time, tone: tone) }
+
+        /// The one chip a calendar's page has for both.
+        func dayAndTime(hidesEnd: Bool) -> PageDetail {
+            // "Now, until 3:00pm" has said the time.
+            if tone == .now { return date }
+
+            return .date([day, hidesEnd ? start : time].compactMap { $0 }.joined(separator: ", "), tone: tone)
+        }
+    }
+
+    private func shownWhen(_ start: String, now: Date) -> ShownWhen {
+        let end = page.scheduledEnd
+        let tone = RowDateTone.chip(
+            start: start, end: end, isClosed: status.isClosed, now: WallClockDay.instant(from: now))
+        let day =
+            tone == .now
+            ? RowDate(start: start, end: end).untilEnd(today: route.today)
+            : DayLabel.chip(start: start, end: end, today: route.today)
+
+        return ShownWhen(
+            day: day, time: ClockTime.chip(start: start, end: end), start: ClockTime.string(of: start), tone: tone)
+    }
+
     @ViewBuilder
-    private var whenChip: some View {
-        if let start = page.scheduledStart {
-            // The page on now changes as times pass.
-            TimelineView(.everyMinute) { context in dateAndTime(start, now: context.date) }
+    private func whenChip(_ when: ShownWhen?, hidesEnd: Bool) -> some View {
+        if let when, page.scheduleLocked {
+            lockedChip(when.dayAndTime(hidesEnd: false), drawn: DetailChip(when.dayAndTime(hidesEnd: hidesEnd)))
+        } else if let when {
+            DateAndTimeChip(isSet: true) {
+                chip(when.date) { actions.sheet = .schedule(page) }
+            } time: {
+                chip(when.timeOfDay(hidesEnd: false), drawn: DetailChip(when.timeOfDay(hidesEnd: hidesEnd))) {
+                    actions.sheet = .time(page)
+                }
+            }
         } else if !page.scheduleLocked {
             chip(.date(nil)) { actions.sheet = .schedule(page) }
         }
     }
 
-    @ViewBuilder
-    private func dateAndTime(_ start: String, now: Date) -> some View {
-        let end = page.scheduledEnd
-        let tone = RowDateTone.chip(
-            start: start, end: end, isClosed: status.isClosed, now: WallClockDay.instant(from: now))
-        let isOnNow = tone == .now
-        let time = ClockTime.chip(start: start, end: end)
-        let day =
-            isOnNow
-            ? RowDate(start: start, end: end).untilEnd(today: route.today)
-            : DayLabel.chip(start: start, end: end, today: route.today)
+    /// Nil for a calendar's page that doesn't repeat, which has no chip for it.
+    private var repeatDetail: PageDetail? {
+        guard page.scheduleLocked else { return .repeats(repeatLabel) }
 
-        if page.scheduleLocked {
-            let dayAndTime = [day, time].compactMap { $0 }.joined(separator: ", ")
-            lockedChip(.date(isOnNow ? day : dayAndTime, tone: tone))
-        } else {
-            DateAndTimeChip(isSet: true) {
-                chip(.date(day, tone: tone)) { actions.sheet = .schedule(page) }
-            } time: {
-                chip(.time(time, tone: tone)) { actions.sheet = .time(page) }
+        return repeatLabel.map { .repeats(RepeatLabel(short: $0.full, full: $0.full)) }
+    }
+
+    @ViewBuilder
+    private func repeatChip(isIcon: Bool) -> some View {
+        if let repeatDetail {
+            let drawn = isIcon ? DetailChip(iconOf: repeatDetail) : DetailChip(repeatDetail)
+            if page.scheduleLocked {
+                lockedChip(repeatDetail, drawn: drawn)
+            } else {
+                chip(repeatDetail, drawn: drawn) { actions.sheet = .repeatRule(page) }
             }
         }
     }
 
-    @ViewBuilder
-    private var repeatChip: some View {
-        if !page.scheduleLocked {
-            chip(.repeats(repeatLabel)) { actions.sheet = .repeatRule(page) }
-        } else if let repeatLabel {
-            lockedChip(.repeats(RepeatLabel(short: repeatLabel.full, full: repeatLabel.full)))
-        }
-    }
-
-    private var priorityChip: some View {
+    private func priorityChip(isIcon: Bool) -> some View {
         let priority = PagePriority(stored: page.priority)
         let detail = PageDetail.priority(priority)
 
@@ -279,28 +378,60 @@ struct EditorHeader: View {
             }
             .pickerStyle(.inline)
         } label: {
-            DetailChip(detail).touchLabel
+            (isIcon ? DetailChip(iconOf: detail) : DetailChip(detail)).touchLabel
         }
         .detailControl(detail)
         // A plain button fades itself when it's off, and a menu doesn't.
         .opacity(isEnabled ? 1 : 0.5)
     }
 
-    private var tagsChip: some View {
-        chip(.tags(page.tags)) { actions.sheet = .tags(page) }
+    /// The last chip says every tag, and the names before it are drawn only, so VoiceOver meets the
+    /// tags once however many are shown.
+    @ViewBuilder
+    private func tagChips(_ shown: ChipRows.Tags) -> some View {
+        let all = PageDetail.tags(page.tags)
+
+        switch shown {
+        case .named(let count) where count > 0 && !typeSize.isAccessibilitySize:
+            let left = page.tags.count - count
+            ForEach(Array(page.tags.prefix(count).enumerated()), id: \.element) { index, tag in
+                let isLast = left == 0 && index == count - 1
+                chip(all, drawn: DetailChip(tag: tag), onTap: openTags)
+                    .accessibilityHidden(!isLast)
+            }
+            if left > 0 { chip(all, drawn: DetailChip(moreTags: left), onTap: openTags) }
+        case .counted where !page.tags.isEmpty:
+            chip(all, drawn: DetailChip(tagCount: page.tags.count), onTap: openTags)
+        case .named, .counted: chip(all, onTap: openTags)
+        case .hidden: EmptyView()
+        }
     }
 
-    private func chip(_ detail: PageDetail, onTap: @escaping () -> Void) -> some View {
+    /// The tags for VoiceOver when the rows have no room for their chip.
+    private var spokenTags: some View {
+        Color.clear
+            .frame(height: 1)
+            .allowsHitTesting(false)
+            .accessibilityElement()
+            .accessibilityLabel(PageDetail.tags(page.tags).spokenLabel)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default, openTags)
+    }
+
+    private func openTags() { actions.sheet = .tags(page) }
+
+    /// `drawn` is what the chip shows when that is less than the detail, which is said whole.
+    private func chip(_ detail: PageDetail, drawn: DetailChip? = nil, onTap: @escaping () -> Void) -> some View {
         Button(action: onTap) {
-            DetailChip(detail).touchLabel
+            (drawn ?? DetailChip(detail)).touchLabel
         }
         .buttonStyle(.plain)
         .detailControl(detail)
     }
 
     /// A detail the page's calendar owns, which reads and doesn't open.
-    private func lockedChip(_ detail: PageDetail) -> some View {
-        DetailChip(detail)
+    private func lockedChip(_ detail: PageDetail, drawn: DetailChip? = nil) -> some View {
+        (drawn ?? DetailChip(detail))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(detail.spokenLabel)
     }
@@ -377,6 +508,19 @@ struct EditorHeader: View {
 
     private func setPriority(_ priority: Priority?) {
         Task { await store.setPriority(pageId: page.id, priority: priority) }
+    }
+}
+
+/// A flexible frame with a maximum fills up to it, so a view that isn't cut can't have one.
+private struct CutToWidth: ViewModifier {
+    let width: CGFloat?
+
+    func body(content: Content) -> some View {
+        if let width {
+            content.frame(maxWidth: width, alignment: .leading)
+        } else {
+            content
+        }
     }
 }
 
