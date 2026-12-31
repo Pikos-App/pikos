@@ -34,7 +34,7 @@ function coloured(scope: Locator) {
 
 appTest(
   "a first launch opens on today beside the calendar, with one sentence to type",
-  { tag: ["@INST-05:4"] },
+  { tag: ["@INST-05:5"] },
   async ({ app, storage }) => {
     appTest.skip(storage !== "bridge", "the first-launch path runs against the real writer");
     const { addPage, calendar, invitation, startHere, today } = firstScreen(app);
@@ -94,7 +94,7 @@ appTest(
 
 appTest(
   "a first launch in the smallest window shows the invitation, then the calendar once a page is added",
-  { tag: ["@INST-05:4"] },
+  { tag: ["@INST-05:5"] },
   async ({ page, storage }) => {
     appTest.skip(storage !== "bridge", "the first-launch path runs against the real writer");
     const { addPage, calendar, connectCalendar, invitation } = firstScreen(page);
@@ -117,7 +117,7 @@ appTest(
 
 appTest(
   "a calendar and an import are each two clicks from a first launch, and the import offer ends with one",
-  { tag: ["@INST-05:4"] },
+  { tag: ["@INST-05:5"] },
   async ({ app, storage }) => {
     appTest.skip(storage !== "bridge", "the first-launch path runs against the real writer");
     const { connectCalendar, invitation, startHere, today } = firstScreen(app);
@@ -183,7 +183,7 @@ appTest(
 
 appTest(
   "a launch that finds pages gets no invitation",
-  { tag: ["@INST-05:4"] },
+  { tag: ["@INST-05:5"] },
   async ({ app, storage }) => {
     appTest.skip(storage !== "bridge", "the first-launch path runs against the real writer");
     const { calendar, invitation, today } = firstScreen(app);
@@ -216,5 +216,41 @@ appTest(
     await expect(today).toHaveAttribute("aria-current", "true");
     await expect(calendar).toBeVisible();
     await expect(app.locator("[data-page-list-item]")).toHaveCount(0);
+  }
+);
+
+appTest(
+  "starter pages left alone lose their date once their day has passed, and stay in Start here",
+  { tag: ["@INST-05:5"] },
+  async ({ app, storage }) => {
+    appTest.skip(storage !== "bridge", "the first-launch path runs against the real writer");
+    const { startHere } = firstScreen(app);
+    const pages = await bridgeCall<{ id: string; scheduledStart: string | null; title: string }[]>(
+      app,
+      "list_pages",
+      { filter: null }
+    );
+    const dated = pages.filter((page) => page.scheduledStart);
+    expect(dated.map((page) => page.title).sort()).toEqual([
+      "Link this page to another",
+      "Welcome to Pikos",
+    ]);
+    for (const { id } of dated) {
+      const [schedule] = await bridgeCall<{ id: string }[]>(app, "list_page_schedules", {
+        pageId: id,
+      });
+      await bridgeCall(app, "update_page_schedule", {
+        id: schedule!.id,
+        updates: { scheduledEnd: "2020-01-02T09:30:00", scheduledStart: "2020-01-02T09:00:00" },
+      });
+    }
+    await bridgeCall(app, "record_first_run_seed");
+
+    await app.reload();
+
+    await expect(app.getByText("Nothing scheduled for today")).toBeVisible();
+    await expect(app.getByText("Overdue")).toHaveCount(0);
+    await startHere.click();
+    await expect(app.getByRole("link", { exact: true, name: "Welcome to Pikos" })).toBeVisible();
   }
 );

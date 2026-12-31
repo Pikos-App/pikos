@@ -16,7 +16,7 @@ import {
   TauriSQLiteAdapter,
 } from "@/shared/adapters/TauriSQLiteAdapter";
 import { STORAGE_BACKEND } from "@/shared/constants/testMode";
-import { plantTutorial } from "@/shared/context/plantTutorial";
+import { clearLapsedLessonDates, plantTutorial } from "@/shared/context/plantTutorial";
 import {
   createWorkspaceEventBus,
   type WorkspaceEvent,
@@ -183,6 +183,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
         // connectDb uses create_if_missing — silently recreates if file is gone (stale path)
         await connectDb(ws.dbPath);
+        await clearLapsedLessonDates(adapter);
 
         await getPlatform().ensureAssetsDir();
 
@@ -219,6 +220,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     const token = transport.bridgeDbToken();
     await connectDb(token);
     if (transport.bridgeFirstRun()) await prepareFirstWorkspace();
+    await clearLapsedLessonDates(adapter);
     const seedScenario = import.meta.env["VITE_SEED"] as string | undefined;
     await launchSeedLoader(seedScenario)?.({ adapter, markFirstLaunch, phase: "launch" });
     await dataLoaderRef.current();

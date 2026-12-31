@@ -2,8 +2,8 @@ use pikos_replica::Entity;
 
 use super::manifest::entity;
 use super::{
-    account_user, forget, held_for, hold, holds_only_seed, meta, record_seed, set_account_user,
-    set_paused, start, Uncaptured,
+    account_user, clear_lapsed_seed_dates, forget, held_for, hold, holds_only_seed, meta,
+    record_seed, set_account_user, set_paused, start, Uncaptured,
 };
 use crate::{insert_test_folder, insert_test_page, insert_test_page_sync, test_pool, TestPage};
 
@@ -594,4 +594,113 @@ async fn starting_gives_a_page_timed_only_in_its_cache_a_schedule_row_to_sync() 
             Some("2030-01-01T09:30:00".into())
         )]
     );
+}
+
+/// The first-run page, planted `days` from today at 9am.
+async fn seeded_with_a_date(days: i64) -> sqlx::SqlitePool {
+    let pool = seeded_workspace().await;
+    crate::create_page_schedule_impl(
+        &pool,
+        crate::NewPageSchedule {
+            page_id: "welcome".into(),
+            scheduled_start: format!("{}T09:00:00", day(days)),
+            scheduled_end: Some(format!("{}T09:30:00", day(days))),
+            timezone: None,
+            rule_id: None,
+            original_date: None,
+        },
+    )
+    .await
+    .unwrap();
+    record_seed(&pool).await.unwrap();
+    pool
+}
+
+fn day(from_today: i64) -> String {
+    let (_, now) = crate::now_local_parts();
+    (now.date() + chrono::Duration::days(from_today)).to_string()
+}
+
+async fn welcome_start(pool: &sqlx::SqlitePool) -> Option<String> {
+    sqlx::query_scalar("SELECT scheduled_start FROM pages WHERE id = 'welcome'")
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn a_first_run_page_left_alone_loses_its_date_once_its_day_has_passed() {
+    let pool = seeded_with_a_date(-1).await;
+
+    clear_lapsed_seed_dates(&pool).await.unwrap();
+
+    assert_eq!(welcome_start(&pool).await, None);
+    assert!(
+        holds_only_seed(&pool).await.unwrap(),
+        "clearing its date isn't the person using the workspace"
+    );
+}
+
+#[tokio::test]
+async fn a_first_run_page_keeps_its_date_through_its_own_day() {
+    let pool = seeded_with_a_date(0).await;
+
+    clear_lapsed_seed_dates(&pool).await.unwrap();
+
+    assert_eq!(
+        welcome_start(&pool).await,
+        Some(format!("{}T09:00:00", day(0)))
+    );
+}
+
+#[tokio::test]
+async fn a_first_run_page_written_in_still_loses_its_planted_date() {
+    let pool = seeded_with_a_date(-1).await;
+    sqlx::query("UPDATE pages SET title = 'My page' WHERE id = 'welcome'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    clear_lapsed_seed_dates(&pool).await.unwrap();
+
+    assert_eq!(welcome_start(&pool).await, None);
+    assert!(!holds_only_seed(&pool).await.unwrap());
+}
+
+#[tokio::test]
+async fn a_first_run_page_the_person_moved_keeps_the_day_they_chose() {
+    let pool = seeded_with_a_date(1).await;
+    let planted = crate::list_page_schedules_impl(&pool, "welcome")
+        .await
+        .unwrap();
+    crate::update_page_schedule_impl(
+        &pool,
+        planted[0].id.clone(),
+        crate::PageScheduleUpdate {
+            scheduled_start: Some(format!("{}T09:00:00", day(-1))),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+
+    clear_lapsed_seed_dates(&pool).await.unwrap();
+
+    assert_eq!(
+        welcome_start(&pool).await,
+        Some(format!("{}T09:00:00", day(-1)))
+    );
+}
+
+#[tokio::test]
+async fn a_ticked_first_run_page_keeps_the_day_it_was_on() {
+    let pool = seeded_with_a_date(-1).await;
+    sqlx::query("UPDATE pages SET status = 'done' WHERE id = 'welcome'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    clear_lapsed_seed_dates(&pool).await.unwrap();
+
+    assert!(welcome_start(&pool).await.is_some());
 }

@@ -400,6 +400,7 @@ db_commands! {
 
     mod replica {
         record_first_run_seed() -> () = pikos_db::replica::record_seed();
+        clear_lapsed_first_run_dates() -> () = pikos_db::replica::clear_lapsed_seed_dates();
     }
 
     mod notifications {

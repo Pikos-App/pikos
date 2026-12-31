@@ -78,7 +78,7 @@ class PikosUITestCase: XCTestCase {
     /// needs animations.
     func launch(
         with pages: [String] = [], inFolders folders: [String: [String]] = [:], arguments: [String] = [],
-        animated: Bool = false
+        animated: Bool = false, plantedDaysAgo: Int = 0
     ) {
         XCTAssertFalse(hasLaunched, "pages are made at the first launch, which has already happened")
         hasLaunched = true
@@ -89,6 +89,9 @@ class PikosUITestCase: XCTestCase {
             } catch {
                 XCTFail("couldn't write the test's starting pages: \(error)")
             }
+        }
+        if plantedDaysAgo > 0 {
+            preparedApp.launchEnvironment["PIKOS_PLANTED_DAYS_AGO"] = String(plantedDaysAgo)
         }
         if !animated && !Self.alwaysAnimated { preparedApp.launchEnvironment["PIKOS_ANIMATIONS"] = "off" }
         preparedApp.launchArguments += arguments

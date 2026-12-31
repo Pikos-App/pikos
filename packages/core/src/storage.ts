@@ -455,4 +455,7 @@ export interface StorageAdapter {
   /** Note what a new workspace's first-run pages are, right after seeding them, so turning on
    *  device sync can tell a workspace nobody has used from one with work in it. */
   recordFirstRunSeed(): Promise<void>;
+  /** Take the date off each first-run page whose planted day has passed untouched. Call it on
+   *  opening and when the day turns. */
+  clearLapsedFirstRunDates(): Promise<void>;
 }

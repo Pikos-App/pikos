@@ -804,6 +804,82 @@ pub async fn holds_only_seed(pool: &SqlitePool) -> AppResult<bool> {
     Ok(fingerprints(pool).await? == seeded)
 }
 
+#[derive(sqlx::FromRow)]
+struct SeededDate {
+    schedule_id: String,
+    page_id: String,
+    scheduled_start: String,
+    fingerprint: String,
+}
+
+/// Takes the date off each open first-run page whose planted day has passed, so nobody's lessons
+/// turn overdue. A date the person changed no longer matches the seed's fingerprint and stays.
+///
+/// The seed forgets each date it clears, so [`holds_only_seed`] still sees a workspace nobody has
+/// used. Recording the seed again instead would count a page added meanwhile as a first-run page,
+/// and joining an account would delete it.
+pub async fn clear_lapsed_seed_dates(pool: &SqlitePool) -> AppResult<()> {
+    let Some(schedule) = manifest::entity(pikos_replica::Entity::Schedule) else {
+        return Ok(());
+    };
+    let (today, _) = crate::now_local_parts();
+    let mut lapsed = seeded_dates(pool).await?;
+    lapsed.retain(|date| pikos_core::views::is_overdue(&date.scheduled_start, &today));
+
+    for date in &lapsed {
+        crate::tx::retry_on_busy(|| clear_seed_date(pool, schedule, date)).await?;
+    }
+
+    Ok(())
+}
+
+async fn seeded_dates(pool: &SqlitePool) -> AppResult<Vec<SeededDate>> {
+    let dates = sqlx::query_as(
+        "SELECT s.id AS schedule_id, s.page_id, s.scheduled_start, seed.value AS fingerprint
+         FROM replica_meta
+         JOIN json_each(replica_meta.seeded) AS seed
+         JOIN page_schedules AS s ON s.id = substr(seed.key, length('sched:') + 1)
+         JOIN pages AS p ON p.id = s.page_id
+         WHERE seed.key LIKE 'sched:%'
+           AND p.status <> 'done'
+           AND p.deleted_at IS NULL
+           AND NOT EXISTS (SELECT 1 FROM page_recurrence_rules WHERE page_id = p.id)",
+    )
+    .fetch_all(pool)
+    .await?;
+
+    Ok(dates)
+}
+
+async fn clear_seed_date(
+    pool: &SqlitePool,
+    schedule: &manifest::EntityMap,
+    date: &SeededDate,
+) -> AppResult<()> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let is_as_planted = state::synced_row_conn(&mut tx, schedule, &date.schedule_id)
+        .await?
+        .is_some_and(|row| row.fingerprint() == date.fingerprint);
+    if !is_as_planted {
+        return Ok(());
+    }
+
+    sqlx::query("DELETE FROM page_schedules WHERE id = ?")
+        .bind(&date.schedule_id)
+        .execute(&mut *tx)
+        .await?;
+    crate::schedules::refresh_schedule_denorm_conn(&mut tx, &date.page_id).await?;
+    sqlx::query(
+        "UPDATE replica_meta SET seeded = json_remove(seeded, '$.\"sched:' || ? || '\"') WHERE id = 1",
+    )
+    .bind(&date.schedule_id)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+
+    Ok(())
+}
+
 /// A transaction whose writes aren't captured: remote records being applied, or maintenance every
 /// device runs for itself. It holds the apply marker from its first statement and clears it in
 /// [`Uncaptured::commit`], so the marker never commits and no other connection sees it; dropping

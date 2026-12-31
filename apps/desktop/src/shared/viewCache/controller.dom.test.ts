@@ -1,7 +1,7 @@
 import type { PageSummary, ViewKey } from "@pikos/core";
 import { watchWrites } from "@pikos/core";
 import { MockStorageAdapter } from "@pikos/core/testing";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ViewCacheController } from "./controller";
 
@@ -571,5 +571,20 @@ describe("ViewCacheController tags", () => {
     await settle();
 
     expect(names).toEqual(["work"]);
+  });
+});
+
+describe("ViewCacheController when the day turns", () => {
+  it("has the starter pages lose the dates that just passed", async () => {
+    vi.useFakeTimers({ now: new Date(2026, 8, 16, 23, 59) });
+    const { raw } = await setup(0);
+    const clear = vi.spyOn(raw, "clearLapsedFirstRunDates");
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(clear).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(60_000);
+    vi.useRealTimers();
+
+    expect(clear).toHaveBeenCalledOnce();
   });
 });

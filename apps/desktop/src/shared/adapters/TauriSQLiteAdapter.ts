@@ -165,6 +165,7 @@ export const WRITE_COMMANDS = new Set([
   "wipe_app_data",
   "release_sync_credentials",
   "record_first_run_seed",
+  "clear_lapsed_first_run_dates",
 ]);
 
 /** Commands that only read. Listed rather than inferred so a new command must be classified: the
@@ -682,5 +683,9 @@ export class TauriSQLiteAdapter implements StorageAdapter {
 
   recordFirstRunSeed(): Promise<void> {
     return invoke<void>("record_first_run_seed");
+  }
+
+  clearLapsedFirstRunDates(): Promise<void> {
+    return invoke<void>("clear_lapsed_first_run_dates");
   }
 }

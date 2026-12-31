@@ -33,3 +33,13 @@ export async function plantTutorial(adapter: StorageAdapter): Promise<boolean> {
     return true;
   }
 }
+
+/** Run on opening and when the day turns. One that fails costs a lesson shown as overdue until the next. */
+export async function clearLapsedLessonDates(adapter: StorageAdapter): Promise<void> {
+  try {
+    await adapter.clearLapsedFirstRunDates();
+  } catch (error) {
+    // Stryker disable next-line StringLiteral: log text
+    log.error("Clearing the starter pages' past dates failed", error);
+  }
+}

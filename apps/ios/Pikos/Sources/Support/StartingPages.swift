@@ -13,6 +13,13 @@
             let folders: [String: [String]]
         }
 
+        /// The day the starter pages are planted from, days back when a test asks, since a test can't
+        /// wait for theirs to pass.
+        static var firstLaunch: Date {
+            let daysAgo = ProcessInfo.processInfo.environment["PIKOS_PLANTED_DAYS_AGO"].flatMap(Int.init) ?? 0
+            return Calendar.current.date(byAdding: .day, value: -daysAgo, to: Date()) ?? Date()
+        }
+
         static func seed(_ store: WorkspaceStore) async {
             let environment = ProcessInfo.processInfo.environment
             let hasOwnWorkspace = environment[WorkspaceLocation.workspaceOverrideKey]?.isEmpty == false

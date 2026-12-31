@@ -38,6 +38,20 @@ fn select_sql(entity: &EntityMap) -> String {
     .replace("{row}", "t")
 }
 
+fn read_row(entity: &EntityMap, row: &sqlx::sqlite::SqliteRow) -> SyncedRow {
+    let mut values = (1..row.len()).map(|i| row.get::<String, _>(i));
+    let fields = entity
+        .fields
+        .iter()
+        .map(|f| values.by_ref().take(f.columns.len()).collect())
+        .collect();
+
+    SyncedRow {
+        name: RecordName::live(entity.entity, row.get::<String, _>("key")),
+        fields,
+    }
+}
+
 /// Every in-scope row, entity by entity in manifest order.
 pub async fn synced_rows(pool: &SqlitePool) -> AppResult<Vec<SyncedRow>> {
     let mut conn = pool.acquire().await?;
@@ -53,19 +67,25 @@ pub(crate) async fn synced_rows_conn(
             .fetch_all(&mut *conn)
             .await?
         {
-            let mut values = (1..row.len()).map(|i| row.get::<String, _>(i));
-            let fields = entity
-                .fields
-                .iter()
-                .map(|f| values.by_ref().take(f.columns.len()).collect())
-                .collect();
-            rows.push(SyncedRow {
-                name: RecordName::live(entity.entity, row.get::<String, _>("key")),
-                fields,
-            });
+            rows.push(read_row(entity, &row));
         }
     }
     Ok(rows)
+}
+
+/// The entity's in-scope row with this key.
+pub(crate) async fn synced_row_conn(
+    conn: &mut sqlx::SqliteConnection,
+    entity: &EntityMap,
+    key: &str,
+) -> AppResult<Option<SyncedRow>> {
+    let sql = format!("{} AND {} = ?", select_sql(entity), entity.key).replace("{row}", "t");
+    let row = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+        .bind(key)
+        .fetch_optional(conn)
+        .await?;
+
+    Ok(row.map(|row| read_row(entity, &row)))
 }
 
 #[cfg(test)]

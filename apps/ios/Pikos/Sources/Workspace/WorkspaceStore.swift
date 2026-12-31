@@ -476,6 +476,7 @@ public final class WorkspaceStore {
                     localized: "This phone’s workspace was made by a test build of Pikos that this one can’t read, so Pikos started a new one. The old one is in Files, under Pikos › Set aside.")
             }
             openFailure = nil
+            starterDatesClearedOn = nil
             // After the open, so SQLite's sidecar files get the class too. The app is the only
             // writer, so this is the one place it can be applied without racing.
             do {
@@ -532,7 +533,11 @@ public final class WorkspaceStore {
         var preferences = Preferences.shared
         preferences.starterFolderID = folder.id
 
-        let firstLaunch = Date()
+        #if DEBUG
+            let firstLaunch = StartingPages.firstLaunch
+        #else
+            let firstLaunch = Date()
+        #endif
         var welcomeId: String?
         for page in StarterPages.all {
             let schedule = page.slot?.schedule(from: firstLaunch)
@@ -615,6 +620,7 @@ public final class WorkspaceStore {
                 readCount = workspace.readCount()
             }
         #endif
+        await clearLapsedStarterDates(workspace)
         refreshes += 1
         let generation = refreshes
         do {
@@ -648,6 +654,21 @@ public final class WorkspaceStore {
             fail("load the list", error)
         }
     }
+
+    /// Once a day, before the first read that would show a starter page as overdue.
+    private func clearLapsedStarterDates(_ workspace: Workspace) async {
+        let today = DayLabel.today()
+        guard starterDatesClearedOn != today else { return }
+
+        starterDatesClearedOn = today
+        do {
+            try await workspace.clearLapsedFirstRunDates()
+        } catch {
+            logQuietly("clear the Start here pages’ past dates", error)
+        }
+    }
+
+    private var starterDatesClearedOn: String?
 
     /// A list just read, with the rows still showing their tick kept where they are, so a change made
     /// meanwhile doesn't cut a hold short.

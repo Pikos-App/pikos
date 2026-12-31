@@ -12,6 +12,7 @@ import { getLocalTimezone } from "@pikos/core";
 import { evict, PageStore, summaryBytes, toPageSummary, ViewCache, viewName } from "@pikos/core";
 import { differenceInMilliseconds, startOfTomorrow } from "date-fns";
 
+import { clearLapsedLessonDates } from "@/shared/context/plantTutorial";
 import { createLogger, throttled } from "@/shared/logger";
 
 import type { ViewCacheConfig } from "./config";
@@ -112,6 +113,7 @@ export class ViewCacheController {
     const wait = differenceInMilliseconds(startOfTomorrow(), new Date()) + 1000;
     setTimeout(() => {
       this.bump();
+      void clearLapsedLessonDates(this.adapter);
       this.waitForMidnight();
     }, wait);
   }

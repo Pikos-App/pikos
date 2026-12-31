@@ -60,7 +60,7 @@ final class ListTests: PikosUITestCase {
         wait(until: { calendar.isSelected && !list.isSelected })
     }
 
-    // qa: IOS-100
+    // qa: IOS-100:2
     func testANewWorkspacesLessonsWaitForTomorrowMorningAndNeverRemind() {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -75,6 +75,20 @@ final class ListTests: PikosUITestCase {
         let neverReminds = "(SELECT group_concat(minutes_before) FROM page_reminders r WHERE r.page_id = pages.id)"
         XCTAssertEqual(pageColumn(neverReminds, titled: "Welcome to Pikos"), "-1", "the dated pages never remind")
         XCTAssertEqual(pageColumn(neverReminds, titled: "Link this page to another"), "-1")
+    }
+
+    // qa: IOS-100:2
+    func testLessonsLeftAloneLoseTheirDateOnceTheirDayHasPassed() {
+        launch(plantedDaysAgo: 2)
+        XCTAssertTrue(app.buttons["Switch view"].firstMatch.exists(within: Self.timeout))
+        wait(until: { self.pageId(titled: "Shortcuts and tips") != nil })
+
+        wait(until: { self.scheduledStart(titled: "Welcome to Pikos") == nil })
+        wait(until: { self.scheduledStart(titled: "Link this page to another") == nil })
+        XCTAssertFalse(app.staticTexts["Overdue"].exists)
+
+        showView("Start here")
+        assertRowExists("Welcome to Pikos", "and stay in their folder")
     }
 
     // qa: IOS-244:2

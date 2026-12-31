@@ -2023,6 +2023,10 @@ export class MockStorageAdapter implements StorageAdapter {
     return Promise.resolve();
   }
 
+  clearLapsedFirstRunDates(): Promise<void> {
+    return Promise.resolve();
+  }
+
   private _pollAccount(accountId: string): CalendarSyncResult[] {
     const synced = this._calendarsFor(accountId).filter((c) => c.enabled);
     // Stamps freshness as `persist_progress` does, or a mock-mode calendar reads stale forever.

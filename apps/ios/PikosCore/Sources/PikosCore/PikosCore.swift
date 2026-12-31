@@ -1115,6 +1115,12 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
     func canSplitPageSeries(pageId: String, originalDate: String, scheduledStart: String) async throws  -> Bool
     
     /**
+     * Take the date off each first-run page whose planted day has passed untouched. Call it on
+     * opening and when the day turns.
+     */
+    func clearLapsedFirstRunDates() async throws 
+    
+    /**
      * Remove every reminder row from a page, returning it to the default.
      */
     func clearPageReminders(pageId: String) async throws 
@@ -2649,6 +2655,26 @@ open func canSplitPageSeries(pageId: String, originalDate: String, scheduledStar
             completeFunc: ffi_pikos_ffi_rust_future_complete_i8,
             freeFunc: ffi_pikos_ffi_rust_future_free_i8,
             liftFunc: FfiConverterBool.lift,
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * Take the date off each first-run page whose planted day has passed untouched. Call it on
+     * opening and when the day turns.
+     */
+open func clearLapsedFirstRunDates()async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_clear_lapsed_first_run_dates(
+                        self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
+            freeFunc: ffi_pikos_ffi_rust_future_free_void,
+            liftFunc: { $0 },
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -13092,6 +13118,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_can_split_page_series() != 53864) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_clear_lapsed_first_run_dates() != 17102) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_clear_page_reminders() != 9077) {

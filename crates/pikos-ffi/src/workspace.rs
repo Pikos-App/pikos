@@ -3170,6 +3170,13 @@ impl Workspace {
         Ok(())
     }
 
+    /// Take the date off each first-run page whose planted day has passed untouched. Call it on
+    /// opening and when the day turns.
+    pub async fn clear_lapsed_first_run_dates(&self) -> Result<(), WorkspaceError> {
+        pikos_db::replica::clear_lapsed_seed_dates(&self.pool).await?;
+        Ok(())
+    }
+
     /// Delete everything in the workspace.
     ///
     /// Every page, folder, schedule, repeat and calendar link, with no trash to
