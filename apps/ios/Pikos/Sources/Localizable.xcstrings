@@ -153,9 +153,6 @@
     "Allow notifications for Pikos" : {
 
     },
-    "Appearance" : {
-
-    },
     "At the time" : {
 
     },
@@ -407,6 +404,9 @@
     "Folders" : {
 
     },
+    "General" : {
+
+    },
     "Give the page a date first — a repeat needs somewhere to start." : {
 
     },
@@ -548,9 +548,6 @@
 
     },
     "New page" : {
-
-    },
-    "New pages" : {
 
     },
     "Next" : {

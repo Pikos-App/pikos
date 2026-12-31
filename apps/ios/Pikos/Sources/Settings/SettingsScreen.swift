@@ -23,9 +23,9 @@ struct SettingsScreen: View {
                 Group {
                     Section {
                         NavigationLink {
-                            AppearanceSettings()
+                            GeneralSettings()
                         } label: {
-                            Label("Appearance", systemImage: "paintbrush")
+                            Label("General", systemImage: "gearshape")
                         }
                         NavigationLink {
                             CalendarSettings()
@@ -36,11 +36,6 @@ struct SettingsScreen: View {
                             RemindersSettings()
                         } label: {
                             Label("Reminders", systemImage: "bell")
-                        }
-                        NavigationLink {
-                            NewPagesSettings()
-                        } label: {
-                            Label("New pages", systemImage: "square.and.pencil")
                         }
                     }
 

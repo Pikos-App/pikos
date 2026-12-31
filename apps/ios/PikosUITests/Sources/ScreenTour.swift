@@ -368,7 +368,7 @@ final class ScreenTour: PikosUITestCase {
         shot(section, 1, "Settings")
 
         // iCloud has no row here: the debug build the tour runs has no sync.
-        for (number, page) in [(3, "Appearance"), (4, "Calendar"), (5, "Reminders"), (6, "New pages"), (7, "About")] {
+        for (number, page) in [(2, "General"), (3, "Calendar"), (4, "Reminders"), (5, "About")] {
             relaunch(["PIKOS_DEMO_SETTINGS": "1"])
             // In the list, since the calendar tab behind the sheet is also a button named Calendar.
             if tap(scrolledTo(app.collectionViews.buttons[page].firstMatch), page) {
@@ -377,7 +377,7 @@ final class ScreenTour: PikosUITestCase {
         }
 
         relaunch(["PIKOS_DEMO_SETTINGS": "1"])
-        if tap(button("Appearance"), "appearance"), tap(buttonStarting("Theme"), "theme picker") {
+        if tap(button("General"), "general"), tap(buttonStarting("Theme"), "theme picker") {
             shot(section, 8, "A settings picker")
         }
 

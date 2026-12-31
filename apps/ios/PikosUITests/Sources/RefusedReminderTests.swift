@@ -11,7 +11,7 @@ final class RefusedReminderTests: PikosUITestCase {
         XCTAssertTrue(allow.exists(within: Self.timeout), "Settings opens on Reminders")
 
         app.navigationBars.buttons["Settings"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Appearance"].exists(within: Self.timeout), "back is the list of settings")
+        XCTAssertTrue(app.buttons["General"].exists(within: Self.timeout), "back is the list of settings")
     }
 
     // qa: IOS-199

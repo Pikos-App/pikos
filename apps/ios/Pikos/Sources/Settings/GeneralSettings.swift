@@ -1,13 +1,27 @@
+import PikosSupport
 import SwiftUI
 
-struct NewPagesSettings: View {
+struct GeneralSettings: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(WorkspaceStore.self) private var store
 
     var body: some View {
         @Bindable var settings = settings
 
-        SettingsPage(title: "New pages") {
+        SettingsPage(title: "General") {
+            Section {
+                Picker("Theme", selection: $settings.theme) {
+                    ForEach(Preferences.Theme.allCases, id: \.self) { theme in
+                        Text(theme.label).tag(theme)
+                    }
+                }
+                Picker("List density", selection: $settings.listDensity) {
+                    ForEach(Preferences.ListDensity.allCases, id: \.self) { density in
+                        Text(density.label).tag(density)
+                    }
+                }
+            }
+
             Section {
                 SettingsPicker(
                     title: "Default folder", selection: $settings.defaultFolderID, shownValue: defaultFolderName
