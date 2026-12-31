@@ -102,7 +102,7 @@ struct FolderManagerSheet: View {
             }
             // A hold on the name selects its text, so the folder's menu also has a button.
             Menu {
-                folderMenu(folder)
+                FolderMenu(folder: folder)
             } label: {
                 Image(systemName: "ellipsis")
                     .foregroundStyle(.textTertiary)
@@ -111,7 +111,7 @@ struct FolderManagerSheet: View {
             }
             .accessibilityLabel("More for \(folder.name)")
         }
-        .contextMenu { folderMenu(folder) }
+        .contextMenu { FolderMenu(folder: folder) }
         .onChange(of: focusedFolder) { old, _ in
             guard old == folder.id else { return }
             Task { await commitRename(folder) }
@@ -152,10 +152,6 @@ struct FolderManagerSheet: View {
                 Circle().strokeBorder(Color.textTertiary.opacity(0.35), lineWidth: folder.color == nil ? 1 : 0)
             )
             .accessibilityHidden(true)
-    }
-
-    private func folderMenu(_ folder: Folder) -> some View {
-        FolderMenu(folder: folder) { focusedFolder = folder.id }
     }
 
     // MARK: - Grouping

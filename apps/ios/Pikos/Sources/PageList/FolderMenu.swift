@@ -1,18 +1,19 @@
 import PikosCore
 import SwiftUI
 
-/// What can be done to a folder, the same in the Folders sheet and the view switcher.
+/// What can be done to a folder, in the Folders sheet and the view switcher.
 ///
 /// A calendar's folder is offered Color alone: its name and existence are the calendar's.
 struct FolderMenu: View {
     let folder: Folder
-    let onRename: () -> Void
+    /// Nil in the Folders sheet, where the name is a field to type in.
+    var onRename: (() -> Void)?
     var afterDelete: () -> Void = {}
 
     @Environment(WorkspaceStore.self) private var store
 
     var body: some View {
-        if !folder.isExternalCalendar {
+        if let onRename, !folder.isExternalCalendar {
             Button(action: onRename) {
                 Label("Rename", systemImage: "pencil")
             }

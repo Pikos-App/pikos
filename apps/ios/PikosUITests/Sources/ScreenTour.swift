@@ -426,10 +426,9 @@ final class ScreenTour: PikosUITestCase {
             shot(section, 3, "Folder menu")
         }
         relaunch(["PIKOS_DEMO_SWITCHER": "1"])
-        if tap(button("Edit"), "edit folders"), tap(button("More for Work"), "folder menu") {
-            if tap(app.buttons["Rename"].firstMatch, "rename folder") {
-                shot(section, 5, "Rename folder, in place")
-            }
+        let workName = app.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Work'")).firstMatch
+        if tap(button("Edit"), "edit folders"), tap(workName, "rename folder") {
+            shot(section, 5, "Rename folder, in place")
         }
 
         relaunch()

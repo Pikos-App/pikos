@@ -34,6 +34,7 @@ final class FolderTests: PikosUITestCase {
         more.tap()
         let color = app.buttons["Color"].firstMatch
         XCTAssertTrue(color.exists(within: 5), "the folder's menu holds Color")
+        XCTAssertFalse(app.buttons["Rename"].firstMatch.exists, "the name beside it is typed over in place")
         color.tap()
         let red = app.buttons["Red"].firstMatch
         XCTAssertTrue(red.exists(within: 5), "Color opens the palette")
