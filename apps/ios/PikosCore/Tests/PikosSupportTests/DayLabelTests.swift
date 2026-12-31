@@ -160,6 +160,18 @@ extension DayLabelTests {
             "Back \(DayLabel.short("2026-12-17", calendar: gregorian))")
     }
 
+    func testATickedDateIsNamedDoneBesideTheNextOneAndSeveralAreCounted() {
+        let us = Locale(identifier: "en_US")
+        XCTAssertEqual(
+            DayLabel.dateDone(
+                "2026-12-14", count: 1, next: "2026-12-15T09:30:00", today: "2026-12-14", calendar: gregorian,
+                locale: us),
+            "\(DayLabel.short("2026-12-14", calendar: gregorian)) is done. This is the next one: tomorrow, 9:30am")
+        XCTAssertEqual(
+            DayLabel.dateDone("2026-12-10", count: 4, next: "2026-12-14", today: "2026-12-14", calendar: gregorian),
+            "4 days are done. This is the next one: today")
+    }
+
     func testATypedDateIsReadBackByItsWeekdayEvenWhenItIsToday() {
         let us = Locale(identifier: "en_US")
         let day = DayLabel.short("2026-12-14", calendar: gregorian)

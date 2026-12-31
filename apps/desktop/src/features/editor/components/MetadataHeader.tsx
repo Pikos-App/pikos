@@ -22,6 +22,7 @@ import { tryParseTiptapJson } from "@/shared/utils/jsonContent";
 import { useCaretAtEndOnFocus } from "../hooks/useCaretAtEndOnFocus";
 import { Byline } from "./Byline";
 import { CalendarDescriptionNotice } from "./CalendarDescriptionNotice";
+import { DateDoneNote } from "./DateDoneNote";
 
 interface MetadataHeaderProps {
   page: Page;
@@ -332,6 +333,7 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
               onTagToggle={(name) => toggleTag(page, name)}
               page={page}
             />
+            <DateDoneNote page={page} />
           </div>
 
           {titleLocked && (

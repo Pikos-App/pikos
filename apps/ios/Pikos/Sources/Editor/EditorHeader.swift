@@ -34,6 +34,7 @@ struct EditorHeader: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.legibilityWeight) private var legibilityWeight
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @DifferentiatesWithoutColor private var marksLate
 
     /// `page` only catches up with a save as typed at the next refresh.
@@ -46,6 +47,9 @@ struct EditorHeader: View {
     /// second to fill. Cleared when the stored status changes, so a change from sync
     /// still shows.
     @State private var tickedTo: PageStatus?
+
+    /// A date of this page ticked while it's open.
+    @State private var dateDone: WorkspaceStore.DateCompletion?
 
     private var status: PageStatus {
         tickedTo ?? store.shownStatus(of: page.id, start: page.scheduledStart, stored: page.pageStatus)
@@ -86,7 +90,16 @@ struct EditorHeader: View {
 
             details
                 .padding(.top, 8)
+
+            // Any other change of date takes it away.
+            if let dateDone, dateDone.next == page.scheduledStart {
+                dateDoneNote(dateDone)
+                    .padding(.top, 8)
+                    .transition(.opacity)
+            }
         }
+        .animation(reduceMotion ? nil : .pkQuick, value: page.scheduledStart)
+        .animation(reduceMotion ? nil : .pkQuick, value: dateDone)
         .padding(.horizontal, Self.sideRoom)
         .padding(.top, 4)
         .padding(.bottom, 16)
@@ -100,6 +113,9 @@ struct EditorHeader: View {
             subtitle = SavedAsTyped(page.subtitle ?? "")
         }
         .onChange(of: page.status) { _, _ in tickedTo = nil }
+        .onChange(of: store.lastCompletion) { _, completion in
+            if let completion, completion.pageId == page.id { dateDone = completion }
+        }
         .onChange(of: page.title) { _, new in
             title.reread(new, isEditing: focus.wrappedValue == .title)
         }
@@ -246,6 +262,25 @@ struct EditorHeader: View {
             reminders, isAllDay: CalendarGeometry.isAllDay(start), settings: settings, scheduler: scheduler)
 
         return max(width(DetailChip(detail), false), width(DetailChip(.reminder(.own, spoken: "")), false))
+    }
+
+    /// Mirror of the desktop's `DateDoneNote`.
+    private func dateDoneNote(_ completion: WorkspaceStore.DateCompletion) -> some View {
+        Label {
+            Text(
+                DayLabel.dateDone(
+                    completion.date, count: completion.count, next: completion.next,
+                    today: DayLabel.today(now: route.today))
+            )
+            .foregroundStyle(.textPrimary)
+        } icon: {
+            Image(systemName: "checkmark.circle").foregroundStyle(.statusDone)
+        }
+        .font(.pkBodySm)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.statusDone.opacity(0.10), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     private var moreButton: some View {

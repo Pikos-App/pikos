@@ -2120,9 +2120,21 @@ public final class WorkspaceStore {
     /// Ticked repeating pages whose rows are on their way out of the list, and when each is next due.
     private(set) var comingBack: [String: String] = [:]
 
+    /// A repeating page's tick, for the open page to say which date is done.
+    struct DateCompletion: Equatable {
+        let pageId: String
+        let date: String
+        /// How many dates it finished.
+        let count: Int
+        let next: String
+    }
+
+    /// Nil until a tick, and after one that finished its series.
+    private(set) var lastCompletion: DateCompletion?
+
     /// A repeating page's tick, shown once its date is written, then its next date. A row that leaves
     /// the list says when it is back. On Upcoming that is a page whose next date is past the days shown.
-    private func showDateDone(pageId: String, date: String?, start: String?) async {
+    private func showDateDone(pageId: String, date: String?, start: String?, count: Int = 1) async {
         guard let workspace else { return }
         let tick = hold(pageId, date: date, start: start)
         noteTick()
@@ -2153,7 +2165,7 @@ public final class WorkspaceStore {
         heldTicks[pageId] = nil
         await refresh()
         comingBack[pageId] = nil
-        await sayWhenItComesBack(pageId: pageId)
+        await sayWhatIsNext(pageId: pageId, date: date, count: count)
     }
 
     private func leavesTheList(_ pageId: String, _ workspace: Workspace) async throws -> Bool {
@@ -2174,14 +2186,21 @@ public final class WorkspaceStore {
         return isSeriesOpen ? page.scheduledStart : nil
     }
 
-    /// Tells VoiceOver where a ticked repeating page went, in the words its row shows as it leaves.
-    private func sayWhenItComesBack(pageId: String) async {
+    /// Tells the open page and VoiceOver where a ticked repeating page went, VoiceOver in the words its
+    /// row shows as it leaves.
+    private func sayWhatIsNext(pageId: String, date: String?, count: Int) async {
         guard let workspace else { return }
         do {
             let page = try await workspace.getPage(id: pageId)
             guard page.isRecurring else { return }
 
             let next = page.pageStatus.isClosed ? nil : page.scheduledStart
+            lastCompletion =
+                if let date, let next {
+                    DateCompletion(pageId: pageId, date: date, count: count, next: next)
+                } else {
+                    nil
+                }
             let spoken =
                 next.map { String(localized: "Done. \(DayLabel.comesBack($0, today: DayLabel.today()))") }
                 ?? String(localized: "Done")
@@ -2644,7 +2663,7 @@ public final class WorkspaceStore {
                 occurrence: Occurrence(originalDate: date, scheduledStart: start, scheduledEnd: page.scheduledEnd))
             _ = try await workspace.completeOccurrencesToToday(
                 pageId: page.id, maxSteps: UInt32(backlog.count))
-            await showDateDone(pageId: page.id, date: date, start: start)
+            await showDateDone(pageId: page.id, date: date, start: start, count: backlog.count + 1)
         } catch {
             fail("complete the occurrence", error, id: page.id)
             await refresh()

@@ -39,11 +39,22 @@ interface PendingGap {
   syncedActive: boolean;
 }
 
+/** The last tick of a repeating page, for the open page to say which date is done. */
+interface DateCompletion {
+  /** How many dates it finished. */
+  count: number;
+  date: string;
+  nextStart: string;
+  pageId: string;
+}
+
 export interface RecurringGapDialogContextValue {
   requestComplete: (page: PageSummary) => void;
   requestDelete: (page: PageSummary) => void;
   requestSkip: (page: PageSummary) => void;
   deleteDate: (page: PageSummary) => void;
+  /** Null until a tick, and after one that finished its series. */
+  lastCompletion: DateCompletion | null;
   pending: PendingGap | null;
   confirm: (scope: GapScope) => void;
   cancel: () => void;
@@ -98,10 +109,14 @@ function missedBefore(
   return dates.filter((d) => d !== gesturedDate && (!floor || d >= floor));
 }
 
+function nextOpenStart(head: PageSummary | undefined): string | null {
+  return head?.status === "done" ? null : (head?.scheduledStart ?? null);
+}
+
 /** What a screen reader hears after a tick or a skip: the words a sighted person reads on the row. */
 function closedAnnouncement(kind: GapKind, head: PageSummary | undefined): string {
   const said = kind === "skip" ? "Skipped" : "Done";
-  const nextStart = head?.status === "done" ? undefined : head?.scheduledStart;
+  const nextStart = nextOpenStart(head);
   if (!nextStart) return said;
 
   return `${said}. ${formatComesBack(nextStart)}`;
@@ -124,6 +139,7 @@ export function RecurringGapDialogProvider({ children }: { children: ReactNode }
   const lookup = usePageLookup();
   const [pending, setPending] = useState<PendingGap | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const [lastCompletion, setLastCompletion] = useState<DateCompletion | null>(null);
 
   /** A moved occurrence is an override row, not a gap: its original date is excluded from the
    *  head's derivation. Synced-origin series only; a native move re-homes via a clone + EXDATE. */
@@ -192,7 +208,10 @@ export function RecurringGapDialogProvider({ children }: { children: ReactNode }
       if (result) {
         setAnnouncement(closedAnnouncement(kind, result.head));
         if (isSkip) offerSkipUndo(page, [closedDateOf(result)]);
-        else offerCompletionUndo(result);
+        else {
+          noteCompletion(result.head, [closedDateOf(result)]);
+          offerCompletionUndo(result);
+        }
       }
       return;
     }
@@ -202,7 +221,17 @@ export function RecurringGapDialogProvider({ children }: { children: ReactNode }
       ...(result?.head ? { fromHead: result.head } : {}),
     });
     setAnnouncement(closedAnnouncement(kind, lastHead));
-    if (isSkip) offerSkipUndo(page, [...(result ? [closedDateOf(result)] : []), ...missedDates]);
+    const closedDates = [...(result ? [closedDateOf(result)] : []), ...missedDates];
+    if (isSkip) offerSkipUndo(page, closedDates);
+    else noteCompletion(lastHead, closedDates);
+  }
+
+  function noteCompletion(head: PageSummary | undefined, closed: (string | undefined)[]): void {
+    const nextStart = nextOpenStart(head);
+    const date = closed[0];
+    const completion =
+      head && nextStart && date ? { count: closed.length, date, nextStart, pageId: head.id } : null;
+    setLastCompletion(completion);
   }
 
   function closedDateOf({ clone, head }: CompleteRecurringResult): string | undefined {
@@ -280,6 +309,7 @@ export function RecurringGapDialogProvider({ children }: { children: ReactNode }
     cancel,
     confirm,
     deleteDate,
+    lastCompletion,
     pending,
     requestComplete,
     requestDelete,

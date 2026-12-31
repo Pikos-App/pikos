@@ -171,6 +171,35 @@ appTest(
 );
 
 appTest(
+  "ticking an open repeating page says which date is done and that the next one is showing",
+  { tag: ["@RECUR-21"] },
+  async ({ app }) => {
+    await quickAdd(app, "water plants every day");
+    const head = listRows(app, "water plants").filter({
+      has: app.getByRole("checkbox", { name: /^Complete / }),
+    });
+    await openInEditor(app, head);
+    const today = await app.evaluate(() =>
+      new Date().toLocaleDateString("en-US", { day: "numeric", month: "short", weekday: "short" })
+    );
+    const note = app.getByText(`${today} is done. This is the next one: tomorrow`);
+
+    await appTest.step("RECUR-21 the page says so over its next date", async () => {
+      await expect(note).toHaveCount(0);
+      await app.getByRole("button", { exact: true, name: "Complete" }).click();
+      await expect(note).toBeVisible();
+      await expect(app.getByRole("button", { name: "Scheduled: Tomorrow" })).toBeVisible();
+    });
+
+    await appTest.step("RECUR-21 Undo takes the line away with the tick", async () => {
+      await app.getByRole("button", { exact: true, name: "Undo" }).click();
+      await expect(app.getByRole("button", { name: "Scheduled: Today" })).toBeVisible();
+      await expect(note).toHaveCount(0);
+    });
+  }
+);
+
+appTest(
   "a repeating row in a folder shows it repeats, and its checkbox moves it to its next date",
   { tag: ["@RECUR-02:2"] },
   async ({ app }) => {

@@ -73,6 +73,20 @@ public enum DayLabel {
         "Back \(dayAndTime(start, today: today, calendar: calendar, locale: locale))"
     }
 
+    /// What an open repeating page says once a date of it is ticked: "Mon, Jun 15 is done. This is the
+    /// next one: tomorrow, 9:30am". Mirror of `formatDateDone` in
+    /// `packages/core/src/format/pageDateLabel.ts`.
+    public static func dateDone(
+        _ date: String, count: Int, next: String, today: String, calendar: Calendar = .current,
+        locale: Locale = .current
+    ) -> String {
+        let isOne = count == 1
+        let finished = isOne ? "\(short(date, calendar: calendar)) is done" : "\(count) days are done"
+        let nextDay = dayAndTime(next, today: today, calendar: calendar, locale: locale)
+
+        return "\(finished). This is the next one: \(nextDay)"
+    }
+
     /// A typed date read back by its weekday, so it needn't be worked out: "Fri, Sep 18 · 4:00pm", or
     /// "Fri, Sep 18" with no time.
     public static func readBack(

@@ -158,6 +158,7 @@ export {
 export {
   formatComesBack,
   formatCompactTime,
+  formatDateDone,
   formatLongDate,
   formatNowUntil,
   formatPageDate,

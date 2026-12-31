@@ -329,6 +329,12 @@ describe("announcing the next date", () => {
     });
 
     expect(await screen.findByText("Done. Back today, 9:00am")).toBeInTheDocument();
+    expect(hook.result.current.dialog.lastCompletion).toEqual({
+      count: 5,
+      date: "2099-01-05",
+      nextStart: "2099-01-10T09:00:00",
+      pageId,
+    });
   });
 });
 

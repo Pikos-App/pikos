@@ -4,6 +4,7 @@ import type { DatedRow } from "./pageDateLabel";
 import {
   formatComesBack,
   formatCompactTime,
+  formatDateDone,
   formatLongDate,
   formatNowUntil,
   formatPageDate,
@@ -197,6 +198,20 @@ describe("formatPageDate", () => {
   it("tooltips an all-day date without a time and a timed one with it", () => {
     expect(formatPageDate("2026-06-15").tooltip).toBe("Monday, June 15, 2026");
     expect(formatPageDate("2026-06-15T14:00:00").tooltip).toBe("Monday, June 15, 2026 at 2:00pm");
+  });
+});
+
+describe("formatDateDone", () => {
+  it("names the date finished and the next one, now showing", () => {
+    expect(formatDateDone({ count: 1, date: "2026-06-15" }, "2026-06-16T09:30:00", NOW)).toBe(
+      "Mon, Jun 15 is done. This is the next one: tomorrow, 9:30am"
+    );
+  });
+
+  it("counts several dates finished at once", () => {
+    expect(formatDateDone({ count: 4, date: "2026-06-11" }, "2026-06-15", NOW)).toBe(
+      "4 days are done. This is the next one: today"
+    );
   });
 });
 

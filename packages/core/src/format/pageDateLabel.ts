@@ -158,13 +158,35 @@ export function formatPageDate(iso: string, now: Date = new Date()): PageDateLab
  * for both so a sighted person and a listener hear the same thing.
  */
 export function formatComesBack(nextStart: string, now: Date = new Date()): string {
-  const date = parseLocalISO(nextStart);
-  const time = isAllDayIso(nextStart) ? null : formatCompactTime(date);
+  return `Back ${formatDayAndTime(nextStart, now)}`;
+}
+
+/**
+ * What an open repeating page says once a date of it is ticked, since the page then shows its next
+ * date: "Mon, Jun 15 is done. This is the next one: tomorrow, 9:30am". Several dates ticked at once
+ * are counted.
+ */
+export function formatDateDone(
+  { count, date }: { count: number; date: string },
+  nextStart: string,
+  now: Date = new Date()
+): string {
+  const isOne = count === 1;
+  const finished = isOne
+    ? `${format(parseLocalISO(date), "EEE, MMM d")} is done`
+    : `${count} days are done`;
+
+  return `${finished}. This is the next one: ${formatDayAndTime(nextStart, now)}`;
+}
+
+function formatDayAndTime(start: string, now: Date): string {
+  const date = parseLocalISO(start);
+  const time = isAllDayIso(start) ? null : formatCompactTime(date);
 
   const day = isSameDay(date, now)
     ? "today"
     : isSameDay(date, addDays(now, 1))
       ? "tomorrow"
       : format(date, "EEE, MMM d");
-  return time ? `Back ${day}, ${time}` : `Back ${day}`;
+  return time ? `${day}, ${time}` : day;
 }

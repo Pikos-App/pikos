@@ -129,6 +129,27 @@ final class RepeatTests: PikosUITestCase {
         wait(until: { self.scheduledStart(titled: "Feed the fern") == self.day(0) })
     }
 
+    // qa: IOS-347
+    func testTickingAnOpenRepeatingPageSaysWhichDateIsDoneAndThatTheNextIsShowing() {
+        launch(with: ["Water the plants \(day(-1)) every day"])
+        openPage("Water the plants")
+
+        tapTheCheckboxOnScreen()
+        let first = app.staticTexts["\(shortDay(-1)) is done. This is the next one: today"].firstMatch
+        XCTAssertTrue(first.exists(within: Self.timeout), "the date ticked is said to be done")
+        XCTAssertTrue(app.buttons["When: Today"].exists, "over the date now showing")
+
+        tapTheCheckboxOnScreen()
+        let second = app.staticTexts["\(shortDay(0)) is done. This is the next one: tomorrow"].firstMatch
+        XCTAssertTrue(second.exists(within: Self.timeout), "the next tick says its own date")
+        XCTAssertFalse(first.exists)
+
+        app.buttons["When: Tomorrow"].firstMatch.tap()
+        app.buttons["Next week"].firstMatch.tap()
+        choose("All dates")
+        XCTAssertTrue(second.isGone(within: Self.timeout), "a date set by hand takes the line away")
+    }
+
     // qa: IOS-235
     func testSkippingAnOverdueRepeatAsksHowFarItGoesAndUndoBringsEveryDateBack() {
         launch(with: ["Water the plants \(day(-2)) every day"])
