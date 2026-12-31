@@ -249,7 +249,6 @@ struct PageActionsMenu: View {
 
     @Environment(WorkspaceStore.self) private var store
     @Environment(ExportStore.self) private var exports
-    @Environment(Route.self) private var route
 
     var body: some View {
         // Not a `Section`'s title, which a menu drops when a `ControlGroup` is all the section has.
@@ -279,14 +278,6 @@ struct PageActionsMenu: View {
 
     @ViewBuilder
     private var topItems: some View {
-        if page.isCalendarBlock {
-            Button {
-                route.open(page: page.id)
-            } label: {
-                Label("Open", systemImage: "doc.text")
-            }
-        }
-
         ControlGroup {
             // Shown and disabled rather than missing: a verb that silently vanishes reads as a bug.
             Button {

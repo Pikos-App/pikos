@@ -353,13 +353,17 @@ final class CalendarTests: PikosUITestCase {
         }
 
         holdForMenu(calendarBlock("Dentist"))
-        tapInMenu(app.buttons["Open"].firstMatch)
-        XCTAssertTrue(app.webViews.firstMatch.exists(within: Self.timeout), "an item in it works")
-        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Tags…"].firstMatch.exists(within: 5))
+        XCTAssertFalse(app.buttons["Open"].firstMatch.exists, "a tap on the block is what opens it")
+        tapInMenu(app.buttons["Tags…"].firstMatch)
+        let done = app.buttons["Done"].firstMatch
+        XCTAssertTrue(done.exists(within: Self.timeout), "an item in it works")
+        done.tap()
         XCTAssertTrue(calendarBlock("Dentist").waitForHittable())
         XCTAssertFalse(app.buttons["Tags…"].firstMatch.exists(within: 2), "coming back doesn't open it again")
 
-        calendarBlock("Dentist").tap()
+        // XCTest's own point for the block can be its checkbox.
+        calendarBlock("Dentist").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.webViews.firstMatch.exists(within: Self.timeout), "and a tap still opens the page")
     }
 

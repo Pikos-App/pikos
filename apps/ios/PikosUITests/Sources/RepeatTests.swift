@@ -208,7 +208,6 @@ final class RepeatTests: PikosUITestCase {
         holdTheBar()
         assertMenu(names: shortDay(2))
         XCTAssertTrue(menuText("Complete waits for its earlier open day.").exists)
-        XCTAssertTrue(app.buttons["Open"].firstMatch.exists)
         XCTAssertFalse(app.buttons["Complete"].firstMatch.isEnabled, "a date after today waits for the one before it")
 
         tapInMenu(whenItem)
