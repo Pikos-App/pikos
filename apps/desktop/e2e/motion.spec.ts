@@ -378,12 +378,12 @@ appTest("a menu opens at once and fades out on Escape", async ({ app }) => {
 
 appTest("a dialog presents over the slow length and leaves quickly", async ({ app }) => {
   await app.getByRole("button", { exact: true, name: "Settings" }).click();
-  await app.getByRole("button", { exact: true, name: "General" }).click();
-  const reset = app.getByRole("button", { exact: true, name: "Reset" });
-  await centreInView(reset);
+  await app.getByRole("button", { exact: true, name: "Your data" }).click();
+  const del = app.getByRole("button", { exact: true, name: "Delete" });
+  await centreInView(del);
   await watchCssAnimations(app, '[data-slot="alert-dialog-content"]');
 
-  await reset.click();
+  await del.click();
   await app.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
   await expect(app.getByRole("alertdialog")).toHaveCount(0);
 

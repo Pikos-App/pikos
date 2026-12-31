@@ -6,13 +6,11 @@ import SwiftUI
 /// and an editor line width, none of which a phone has. Every row here is wired to something,
 /// because a control that does nothing is indistinguishable from one that is broken.
 struct SettingsScreen: View {
-    @Environment(SettingsStore.self) private var settings
     @Environment(CalendarSyncStore.self) private var sync
     @Environment(DeviceSync.self) private var deviceSync
     @Environment(WorkspaceStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
-    @State private var isResetConfirmed = false
     @State private var opensOn: SettingsDestination?
 
     init(opensOn: SettingsDestination?) {
@@ -82,25 +80,6 @@ struct SettingsScreen: View {
                         } label: {
                             Label("About", systemImage: "info.circle")
                         }
-                    }
-
-                    Section {
-                        // On the button, not the screen: iOS shows the confirmation as a popover
-                        // pointing at what it's attached to, and attached to the screen it pointed
-                        // at a row near the top.
-                        Button("Reset settings", role: .destructive) {
-                            isResetConfirmed = true
-                        }
-                        .confirmationDialog(
-                            "Reset settings?", isPresented: $isResetConfirmed, titleVisibility: .visible
-                        ) {
-                            Button("Reset") { settings.resetAll() }
-                            Button("Cancel", role: .cancel) {}
-                        } message: {
-                            Text("Theme, density, week start, default folder and reminders go back to their defaults.")
-                        }
-                    } footer: {
-                        Text("Returns the settings above to their defaults. Your pages are not touched.")
                     }
                 }
                 .pikosFormRows()

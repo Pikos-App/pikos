@@ -519,11 +519,12 @@ appTest(
       "a card reads as a card, not more sidebar"
     ).toBeGreaterThanOrEqual(1.1);
 
-    const reset = settings.getByRole("button", { exact: true, name: "Reset" });
-    const resetInk = await reset.evaluate((el) =>
+    await settings.getByRole("button", { exact: true, name: "Your data" }).click();
+    const del = settings.getByRole("button", { exact: true, name: "Delete" });
+    const deleteInk = await del.evaluate((el) =>
       (getComputedStyle(el).color.match(/[\d.]+/g) ?? []).map(Number)
     );
-    expect(contrastRatio(resetInk, await drawnBackground(reset))).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(deleteInk, await drawnBackground(del))).toBeGreaterThanOrEqual(4.5);
   }
 );
 
@@ -583,14 +584,6 @@ appTest(
     const confirm = app.getByRole("alertdialog").getByRole("button", { name: "Delete all data" });
     await app.getByRole("alertdialog").getByRole("textbox").fill("delete");
     expect(await computed(confirm, "background-color")).toBe("rgb(220, 38, 38)");
-    await app.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
-
-    await settings.getByRole("button", { exact: true, name: "General" }).click();
-    const reset = settings.getByRole("button", { exact: true, name: "Reset" });
-    await centreInView(reset);
-    await reset.click();
-    const confirmReset = app.getByRole("alertdialog").getByRole("button", { name: "Reset" });
-    expect(await computed(confirmReset, "background-color")).toBe("rgb(17, 122, 96)");
     await app.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
   }
 );

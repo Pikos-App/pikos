@@ -767,15 +767,6 @@
     "Repeats" : {
 
     },
-    "Reset" : {
-
-    },
-    "Reset settings" : {
-
-    },
-    "Reset settings?" : {
-
-    },
     "Restore" : {
 
     },
@@ -783,9 +774,6 @@
 
     },
     "Restoring gives this page back to its calendar, which takes back its title, time, and folder. Anything you wrote on it stays." : {
-
-    },
-    "Returns the settings above to their defaults. Your pages are not touched." : {
 
     },
     "Save" : {
@@ -943,9 +931,6 @@
 
     },
     "Theme" : {
-
-    },
-    "Theme, density, week start, default folder and reminders go back to their defaults." : {
 
     },
     "They go to Recently Deleted, where they can be put back." : {
