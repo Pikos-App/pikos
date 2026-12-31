@@ -150,7 +150,7 @@ export function NotificationSettings() {
 
   return (
     <SettingsView
-      intro="Desktop reminders for scheduled pages. Notifications are fully local. Nothing leaves your device."
+      intro="Notifications are fully local. Nothing leaves your device."
       title="Reminders"
     >
       {permissionError && (
