@@ -72,7 +72,8 @@ final class DateTests: PikosUITestCase {
         XCTAssertTrue(time.exists(within: 5), "an exact time and length, with no dragging")
         XCTAssertEqual(scheduledStart(titled: "Pay the rent"), "\(storedDay(0))T09:05:00")
 
-        app.buttons["When: Today"].firstMatch.tap()
+        // Between 9:05 and 9:50 the chip says the page is on now, not Today.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'When: '")).firstMatch.tap()
         let tomorrow = app.buttons["Tomorrow"].firstMatch
         XCTAssertTrue(tomorrow.exists(within: 5), "the date opens the days")
         tomorrow.tap()

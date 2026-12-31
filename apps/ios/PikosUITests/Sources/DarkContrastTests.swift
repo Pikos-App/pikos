@@ -12,6 +12,8 @@ final class DarkContrastTests: PikosUITestCase {
         assertRowExists("Pay the rent")
         openTheWhenSheet()
         // Opened to its full height, since late in a month today is below the sheet's edge.
+        // A swipe while the sheet is still rising is lost.
+        _ = app.navigationBars["When"].firstMatch.settledFrame()
         app.navigationBars["When"].firstMatch.swipeUp()
         try assertTodayReads("in the When sheet")
         app.navigationBars["When"].buttons["Done"].firstMatch.tap()
