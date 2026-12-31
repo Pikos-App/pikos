@@ -42,7 +42,6 @@ struct ShellBar: View {
         // control shows it large instead.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .floatingSurface(in: Capsule())
-        .sensoryFeedback(.selection, trigger: pane?.wrappedValue)
     }
 
     private func paneSwitch(_ pane: Binding<Route.Pane>) -> some View {
