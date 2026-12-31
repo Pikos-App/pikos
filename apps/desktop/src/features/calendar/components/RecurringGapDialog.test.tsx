@@ -86,8 +86,8 @@ describe("RecurringGapDialog", () => {
       name: "Complete “Standup” for Mon Jan 5?",
     });
     expect(dialog).toHaveTextContent(BACKLOG);
-    expect(dialog).toHaveTextContent("Marks Mon Jan 5 done. The other 2 days stay open.");
-    expect(dialog).toHaveTextContent("Marks all 3 days done.");
+    expect(within(dialog).getByRole("button", { name: "This date" })).toBeVisible();
+    expect(within(dialog).getByRole("button", { name: "All 3 open days" })).toBeVisible();
   });
 
   it("asks in the same scope words as moving and deleting, with Return on This date", async () => {
@@ -111,8 +111,8 @@ describe("RecurringGapDialog", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "Skip “Standup” on Mon Jan 5?" });
     expect(dialog).toHaveTextContent(BACKLOG);
-    expect(dialog).toHaveTextContent("Skips Mon Jan 5. The other 2 days stay open.");
-    expect(dialog).toHaveTextContent("Skips all 3 days.");
+    expect(within(dialog).getByRole("button", { name: "This date" })).toBeVisible();
+    expect(within(dialog).getByRole("button", { name: "All 3 open days" })).toBeVisible();
   });
 
   it("a delete names the day it deletes and lists the same days as a tick", async () => {
@@ -122,7 +122,7 @@ describe("RecurringGapDialog", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "Delete “Standup” on Tue Jan 6?" });
     expect(dialog).toHaveTextContent(BACKLOG);
-    expect(dialog).toHaveTextContent("Deletes Tue Jan 6. The other 2 days stay open.");
-    expect(dialog).toHaveTextContent("Deletes all 3 days.");
+    expect(within(dialog).getByRole("button", { name: "This date" })).toBeVisible();
+    expect(within(dialog).getByRole("button", { name: "All 3 open days" })).toBeVisible();
   });
 });
