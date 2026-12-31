@@ -1,14 +1,12 @@
 import XCTest
 
-/// The day under the list: dragging pages onto it, and its blocks' menus.
+/// The day that rises under the list while a page is lifted, and the pages dropped on it.
 final class UpNextTests: PikosUITestCase {
     // qa: IOS-12:2
     func testDraggingAPageOntoTheDayGivesItATime() {
         launch(with: ["Plan the offsite today"], animated: true)
         let title = app.collectionViews.staticTexts["Plan the offsite"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
-
-        XCTAssertFalse(app.buttons["Day peek"].exists, "Today is already the schedule, so the day rests out of sight")
 
         // Where the day has risen to by the time the finger arrives: it opens to six hours on lift.
         let window = app.windows.firstMatch.frame
@@ -31,81 +29,27 @@ final class UpNextTests: PikosUITestCase {
         showView("Inbox")
         let title = app.collectionViews.staticTexts["Call the bank"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
-        let peek = app.buttons["Day peek"].firstMatch
-        XCTAssertTrue(peek.exists(within: Self.timeout))
-        XCTAssertFalse(app.descendants(matching: .any)["All day today"].exists, "the row waits for a lift")
+        let allDayRow = app.descendants(matching: .any)["All day today"].firstMatch
+        XCTAssertFalse(allDayRow.exists, "the row waits for a lift")
 
-        // The day is pinned to the bottom, so a lift moves its header up by the three added hours and the row.
-        let addedHours: CGFloat = 3 * 40
-        let allDayRow: CGFloat = 36
-        let header = peek.settledFrame()
-        let rowY = header.maxY - addedHours - allDayRow / 2
-        TouchPath(stops: [
-            .init(point: CGPoint(x: title.frame.midX, y: title.frame.midY), hold: 1.2),
-            besideTheMenu(of: title),
-            .init(point: CGPoint(x: header.midX, y: rowY), hold: 0.8),
-        ]).perform()
+        // Where the row is can only be read while a page is up, so the first lift is let go over the list.
+        let lifted: [TouchPath.Stop] = [
+            .init(point: CGPoint(x: title.frame.midX, y: title.frame.midY), hold: 1.2), besideTheMenu(of: title),
+        ]
+        var rowFrame = CGRect.zero
+        TouchPath(stops: lifted + [.init(point: CGPoint(x: title.frame.midX, y: title.frame.midY + 120), hold: 3)]).perform(whileDown: {
+            XCTAssertTrue(allDayRow.exists(within: 3), "the lift opens the row")
+            rowFrame = allDayRow.settledFrame()
+        })
+        XCTAssertTrue(allDayRow.isGone(within: Self.timeout))
+        waitForThePageToFlyBack()
+        TouchPath(stops: lifted + [.init(point: CGPoint(x: rowFrame.midX, y: rowFrame.midY), hold: 0.8)]).perform()
 
         XCTAssertTrue(
             app.staticTexts["“Call the bank” moved to today"].exists(within: 5),
             "the drop makes the page all-day today, where an hour would have named its time")
         XCTAssertTrue(
-            app.descendants(matching: .any)["All day today"].firstMatch.isGone(within: Self.timeout), "and the day settles back")
-    }
-
-    // qa: IOS-141:2, IOS-166
-    func testHoldingABlockInUpNextOpensTheMenuItHasOnTheCalendarAndItSaysOnceItIsDone() {
-        launch(with: ["Call the bank today at \(soon)", "Water the fern today at \(soon)"])
-        showView("Inbox")
-
-        let playedBefore = playedFeedback()
-        holdForMenu(upNextBlock("Call the bank"))
-        XCTAssertTrue(app.buttons["Priority"].firstMatch.exists(within: 5), "a one-off block has the page's menu")
-        XCTAssertEqual(playedFeedback(), playedBefore, "and the hold moved nothing")
-        XCTAssertTrue(tapInMenu(app.buttons["Complete"].firstMatch))
-        wait(until: { self.pageColumn("status", titled: "Call the bank") == "done" })
-        let done = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Call the bank, ' AND label ENDSWITH ', done'"))
-        XCTAssertTrue(done.firstMatch.exists(within: Self.timeout))
-    }
-
-    // qa: IOS-141:2
-    func testARepeatingBlockInUpNextHasThePagesMenu() {
-        launch(with: ["Standup every day at \(soon)"])
-        showView("Inbox")
-        let block = upNextBlock("Standup")
-        let firstDay = scheduledStart(titled: "Standup")
-
-        holdForMenu(block)
-        XCTAssertTrue(app.buttons["Priority"].firstMatch.exists(within: 5), "the page's own menu")
-        XCTAssertTrue(app.buttons["When"].firstMatch.exists)
-        XCTAssertFalse(app.buttons["Move…"].exists)
-        tapInMenu(app.buttons["Complete"].firstMatch)
-        wait(until: { self.finished("Standup", on: firstDay) == "1" })
-    }
-
-    // qa: IOS-184
-    func testARepeatingBlocksCheckboxInUpNextFinishesThatDate() {
-        launch(with: ["Standup every day at \(soon)"])
-        showView("Inbox")
-        let block = upNextBlock("Standup")
-        let firstDay = scheduledStart(titled: "Standup")
-
-        let checkbox = CGVector(dx: 14, dy: 12)
-        block.coordinate(withNormalizedOffset: .zero).withOffset(checkbox).tap()
-        wait(until: { self.finished("Standup", on: firstDay) == "1" })
-    }
-
-    private func finished(_ title: String, on start: String?) -> String? {
-        pageColumn(
-            "(SELECT COUNT(*) FROM pages p WHERE p.title = pages.title AND p.status = 'done' AND p.scheduled_start = '\(start ?? "")')",
-            titled: title)
-    }
-
-    func testTheDaySitsUnderEveryListButTheTwoThatAreTheSchedule() {
-        showView("Inbox")
-        XCTAssertTrue(app.buttons["Day peek"].exists(within: Self.timeout), "under the Inbox")
-        showView("Upcoming")
-        XCTAssertTrue(app.buttons["Day peek"].isGone(within: Self.timeout), "and not under Upcoming")
+            allDayRow.isGone(within: Self.timeout), "and the day settles back")
     }
 
     // qa: IOS-13
@@ -132,44 +76,83 @@ final class UpNextTests: PikosUITestCase {
     }
 
     // qa: IOS-296
-    func testADayThatCannotBeReadIsNotSaidToBeFree() {
-        launch(with: ["Standup every day at 9am", "Order the paint"])
+    func testALiftSaysWhenTodayCannotBeReadAndStillTakesTheDrop() {
+        launch(with: ["Standup every day at 9am", "Order the paint"], animated: true)
         showView("Inbox")
         assertRowExists("Order the paint")
         app.terminate()
-        alterWorkspace("ALTER TABLE page_schedules RENAME TO page_schedules_away")
+        alterWorkspace("ALTER TABLE page_schedules RENAME COLUMN rule_id TO rule_id_away")
         app.launch()
         dismissTheFailure()
         showView("Inbox")
+        dismissTheFailure()
+        let title = app.collectionViews.staticTexts["Order the paint"].firstMatch
+        XCTAssertTrue(title.exists(within: Self.timeout))
+        XCTAssertFalse(app.staticTexts["Couldn’t load today"].exists, "nothing is said until a lift")
 
-        XCTAssertTrue(app.staticTexts["Couldn’t load today"].exists(within: Self.timeout))
-        XCTAssertFalse(app.staticTexts["Nothing scheduled today"].exists)
-        alterWorkspace("ALTER TABLE page_schedules_away RENAME TO page_schedules")
-        app.buttons["Try again"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Couldn’t load today"].isGone(within: Self.timeout))
+        lift(title) {
+            XCTAssertTrue(app.staticTexts["Couldn’t load today"].exists(within: 3), "a day with no pages isn't a free one")
+            alterWorkspace("ALTER TABLE page_schedules RENAME COLUMN rule_id_away TO rule_id")
+        }
+        wait(until: { self.scheduledStart(titled: "Order the paint") != nil })
+
+        lift(title) {
+            XCTAssertTrue(app.staticTexts["Drop on an hour"].exists(within: 3), "the drop read today again")
+        }
     }
 
-    // qa: IOS-299
-    func testAllDayPagesLeftTodayAreCountedRatherThanSaidToBeNothing() {
-        launch(with: ["Pay rent today", "Post the form today"])
-        showView("Inbox")
+    // qa: IOS-340
+    func testTheDayStaysWhileAPageIsHeldOverTheListAndRisesAgainOnTheNextLift() {
+        launch(with: ["Plan the offsite today"], animated: true)
+        let title = app.collectionViews.staticTexts["Plan the offsite"].firstMatch
+        XCTAssertTrue(title.exists(within: Self.timeout))
+        let day = app.staticTexts["Drop on an hour"].firstMatch
 
-        XCTAssertTrue(app.staticTexts["2 all-day pages today"].exists(within: Self.timeout))
+        for _ in 0..<2 {
+            TouchPath(stops: [
+                .init(point: CGPoint(x: title.frame.midX, y: title.frame.midY), hold: 1.2),
+                besideTheMenu(of: title),
+                .init(point: CGPoint(x: title.frame.midX, y: title.frame.midY + 120), hold: 5),
+            ]).perform(whileDown: {
+                Thread.sleep(forTimeInterval: 5.5)
+                XCTAssertTrue(day.exists, "the day waits for as long as the page is held")
+            })
+            XCTAssertTrue(day.isGone(within: Self.timeout), "and goes once it's let go")
+            waitForThePageToFlyBack()
+        }
     }
 
-    /// A time later today that Up next has on screen, which shows three hours from this one.
-    private var soon: String {
-        let hour = Calendar.current.component(.hour, from: Date())
-        let isLate = hour >= 22
-        if isLate { return "11:30pm" }
+    // qa: IOS-339
+    func testTheInboxAndAFolderShowNoDayUntilAPageIsLiftedOntoAnHour() {
+        launch(with: ["Order the paint"], inFolders: ["Garden": ["Weed the beds"]], animated: true)
+        let day = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Up next'")).firstMatch
 
-        let next = hour + 1
-        return next < 12 ? "\(next)am" : next == 12 ? "12pm" : "\(next - 12)pm"
+        for (view, page) in [("Inbox", "Order the paint"), ("Garden", "Weed the beds")] {
+            showView(view)
+            let title = app.collectionViews.staticTexts[page].firstMatch
+            XCTAssertTrue(title.exists(within: Self.timeout))
+            XCTAssertFalse(day.exists(within: 1), "\(view) is all list")
+
+            lift(title) {
+                XCTAssertTrue(day.exists(within: 3), "the lift opens the day over \(view)")
+            }
+            wait(until: { self.scheduledStart(titled: page)?.hasPrefix("\(self.storedDay(0))T") == true })
+            XCTAssertTrue(day.isGone(within: Self.timeout), "and it goes once the page has its hour")
+        }
     }
 
-    private func upNextBlock(_ title: String) -> XCUIElement {
-        let block = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
-        XCTAssertTrue(block.exists(within: Self.timeout), "Up next draws \(title)")
-        return block
+    /// Until a page let go over the list is back in its row, a hold there scrolls instead of lifting.
+    private func waitForThePageToFlyBack() {
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    /// Carries a row onto the day's hours and lets go.
+    private func lift(_ title: XCUIElement, whileDown: () -> Void) {
+        let window = app.windows.firstMatch.frame
+        TouchPath(stops: [
+            .init(point: CGPoint(x: title.frame.midX, y: title.frame.midY), hold: 1.2),
+            besideTheMenu(of: title),
+            .init(point: CGPoint(x: window.width * 0.6, y: window.height * 0.8), hold: 3),
+        ]).perform(whileDown: whileDown)
     }
 }

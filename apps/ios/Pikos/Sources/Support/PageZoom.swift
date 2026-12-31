@@ -9,7 +9,6 @@ enum PageSource: Hashable {
     case searchResult(String)
     /// By the block's own id, since a repeating page has one a day.
     case block(String)
-    case upNext(String)
 }
 
 extension EnvironmentValues {

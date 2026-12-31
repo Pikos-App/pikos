@@ -190,7 +190,6 @@ final class ScreenTour: PikosUITestCase {
             shot(section, 23, "Repeat, on a page that repeats, with Ends")
         }
 
-        // From the Inbox: Today has no day under it to hold a page over.
         relaunch(["PIKOS_DEMO_SCOPE": "inbox", "PIKOS_DEMO_DRAG": "Book the car in for a service"])
         settle(3)
         shot(section, 24, "Holding a page over the day")
@@ -686,14 +685,12 @@ final class ScreenTour: PikosUITestCase {
 
     private func tourACalendarOfNothing(_ section: String) {
         startOver()
-        relaunch(["PIKOS_DEMO_SCOPE": "inbox"])
-        shot(section, 1, "Up next with nothing")
         relaunch(["PIKOS_DEMO_PANE": "week"])
-        shot(section, 2, "An empty day")
+        shot(section, 1, "An empty day")
         relaunch(["PIKOS_DEMO_PANE": "week", "PIKOS_DEMO_SPAN": "threeDays"])
-        shot(section, 3, "Three empty days")
+        shot(section, 2, "Three empty days")
         relaunch(["PIKOS_DEMO_PANE": "week", "PIKOS_DEMO_SPAN": "month"])
-        shot(section, 4, "An empty month")
+        shot(section, 3, "An empty month")
     }
 
     private func tourACalendarLoadingAndFailing(_ section: String) {
@@ -708,24 +705,23 @@ final class ScreenTour: PikosUITestCase {
             missed.append("\(name): a calendar loading: \(error)")
         }
         relaunch()
-        showView("Inbox")
-        shot(section, 5, "Up next, while the workspace opens")
         app.buttons["Calendar"].firstMatch.tap()
-        shot(section, 6, "A day, while the workspace opens")
+        shot(section, 4, "A day, while the workspace opens")
 
         _ = buttonStarting("Call the plumber").exists(within: Self.timeout)
         relaunch(["PIKOS_DEMO_PANE": "week"])
         alterWorkspace("ALTER TABLE pages RENAME TO pages_away")
         app.buttons["Next"].firstMatch.tap()
         dismissTheFailure()
-        shot(section, 7, "A day that couldn't be read")
+        shot(section, 5, "A day that couldn't be read")
         app.terminate()
 
         alterWorkspace("ALTER TABLE pages_away RENAME TO pages")
         alterWorkspace("ALTER TABLE page_schedules RENAME TO page_schedules_away")
-        relaunch(["PIKOS_DEMO_SCOPE": "inbox"])
+        relaunch(["PIKOS_DEMO_SCOPE": "inbox", "PIKOS_DEMO_DRAG": "Order the paint"])
         dismissTheFailure()
-        shot(section, 8, "Up next that couldn't be read")
+        settle(3)
+        shot(section, 6, "Up next that couldn't be read")
     }
 
     private func tourAFullCalendar(_ section: String) {
@@ -745,7 +741,8 @@ final class ScreenTour: PikosUITestCase {
 
         relaunch()
         wait(until: { self.pageId(titled: "Fay calls") != nil })
-        relaunch(["PIKOS_DEMO_SCOPE": "inbox"])
+        relaunch(["PIKOS_DEMO_SCOPE": "inbox", "PIKOS_DEMO_DRAG": "Order the paint"])
+        settle(3)
         shot(section, 1, "Up next on a packed day")
         relaunch(["PIKOS_DEMO_PANE": "week"])
         shot(section, 2, "A packed day")
@@ -756,15 +753,6 @@ final class ScreenTour: PikosUITestCase {
         shot(section, 4, "Three packed days")
         relaunch(["PIKOS_DEMO_PANE": "week", "PIKOS_DEMO_SPAN": "month"])
         shot(section, 5, "A month with a packed day")
-
-        app.terminate()
-        alterWorkspace("UPDATE pages SET status = 'done' WHERE length(scheduled_start) > 10 AND scheduled_start LIKE '\(storedDay(0))%'")
-        relaunch(["PIKOS_DEMO_SCOPE": "inbox"])
-        shot(section, 6, "Up next with only all-day pages left")
-        app.terminate()
-        alterWorkspace("UPDATE pages SET status = 'done' WHERE scheduled_start = '\(storedDay(0))'")
-        relaunch(["PIKOS_DEMO_SCOPE": "inbox"])
-        shot(section, 7, "Up next with today finished")
     }
 
     func test17PageStates() throws {

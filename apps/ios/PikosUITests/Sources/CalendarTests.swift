@@ -228,6 +228,26 @@ final class CalendarTests: PikosUITestCase {
         XCTAssertTrue(app.webViews.firstMatch.exists(within: Self.timeout), "one tap opens the page")
     }
 
+    // qa: IOS-166, IOS-184
+    func testARepeatingBlocksCheckboxFinishesThatDateAndTheBlockSaysSo() {
+        let hour = min(max(Calendar.current.component(.hour, from: Date()) + 1, 7), 21)
+        let clock = "\(hour % 12 == 0 ? 12 : hour % 12)\(hour < 12 ? "am" : "pm")"
+        launch(with: ["Standup \(storedDay(0)) every day at \(clock) for 1h"])
+        assertRowExists("Standup")
+        let firstDay = scheduledStart(titled: "Standup")
+        app.buttons["Calendar"].firstMatch.tap()
+        let block = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Standup'")).firstMatch
+        XCTAssertTrue(block.waitForHittable())
+
+        block.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 14, dy: 12)).tap()
+
+        wait(until: { self.scheduledStart(titled: "Standup") != firstDay })
+        let done = app.scrollViews.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH 'Standup, ' AND label ENDSWITH ', done'"))
+        XCTAssertTrue(done.firstMatch.exists(within: Self.timeout))
+        XCTAssertFalse(app.webViews.firstMatch.exists, "the box ticks and doesn't open the page")
+    }
+
     // qa: IOS-143
     func testAListRowAndACalendarBlockFollowA24HourClock() {
         app.terminate()

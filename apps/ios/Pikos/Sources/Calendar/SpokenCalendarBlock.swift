@@ -2,7 +2,7 @@ import PikosCore
 import PikosSupport
 import SwiftUI
 
-/// A page drawn on a calendar, timed, all-day or in Up next, as one element that says what it is and
+/// A page drawn on a calendar, timed or all-day, as one element that says what it is and
 /// carries the verbs its hold menu has.
 struct SpokenCalendarBlock: ViewModifier {
     let entry: CalendarEntry

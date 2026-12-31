@@ -26,8 +26,6 @@ final class ScreenShapeTests: PikosUITestCase {
         calendarTitle.tap()
 
         showView("Inbox")
-        XCTAssertFalse(app.buttons["Day peek"].exists, "the day under the list gives way to the calendar beside it")
-
         openPage("Trip notes")
     }
 

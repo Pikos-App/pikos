@@ -3,8 +3,8 @@ import PikosSupport
 import SwiftUI
 import TipKit
 
-/// The list pane: the view being shown, the rest of today under it, and every verb a row has.
-/// The day under it is left out wherever the calendar is on screen beside it.
+/// The list pane: the view being shown, the hours that rise under it while a page is lifted, and every
+/// verb a row has. The hours are left out wherever the calendar is on screen beside it.
 struct PageListScreen: View {
     @Environment(WorkspaceStore.self) private var store
     @Environment(Route.self) private var route
@@ -35,8 +35,7 @@ struct PageListScreen: View {
                 if isSelecting || layout != .single {
                     Color.clear.frame(height: ShellBar.clearance)
                 } else {
-                    DayPeek(actions: route.pageActionsBinding)
-                        .transition(.move(edge: .bottom))
+                    DayPeek()
                 }
             }
         }
@@ -264,6 +263,7 @@ struct PageListScreen: View {
         .listStyle(.plain)
         .minimizesShellBar()
         .scrollContentBackground(.hidden)
+        .background { PageDragListMarker(drag: drag) }
         .background(.surfacePrimary)
         .environment(\.defaultMinListRowHeight, 44)
         .environment(\.defaultMinListHeaderHeight, 0)
@@ -922,6 +922,7 @@ private struct SchedulableRow: ViewModifier {
     @Environment(PageDragSession.self) private var drag
 
     func body(content: Content) -> some View {
+        let _ = drag.endings
         if isEnabled {
             content.onDrag {
                 drag.itemProvider(for: page)

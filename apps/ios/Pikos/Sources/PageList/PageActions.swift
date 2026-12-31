@@ -230,10 +230,9 @@ struct PageActionState {
 
 /// The long press menu: the desktop's right-click menu, with the likeliest changes first.
 ///
-/// The same menu in the list, search, the calendar, Up next and the editor, so a page offers the
-/// same verbs wherever it is held. The top row finishes the page or sends it to today or tomorrow.
-/// On a repeating page a header names the date they act on. `PageVerbs` is the same list for
-/// VoiceOver.
+/// The same menu in the list, search, the calendar and the editor, so a page offers the same verbs
+/// wherever it is held. The top row finishes the page or sends it to today or tomorrow. On a
+/// repeating page a header names the date they act on. `PageVerbs` is the same list for VoiceOver.
 ///
 /// What a calendar owns is withheld from its pages: a mirror's title, dates and placement
 /// belong upstream and the workspace refuses all three. Tags, priority and Delete stay; a

@@ -21,6 +21,12 @@ final class PageDragSession {
     /// opening a menu.
     private(set) var hasMoved = false
 
+    /// Drags ended. iOS asks a row for its page only on the first lift after the row was drawn, so each
+    /// row reads this to be drawn again.
+    private(set) var endings = 0
+    /// Sits behind the list pages are lifted from.
+    @ObservationIgnored weak var listMarker: UIView?
+
     /// The last page pressed, kept after the day closes so a slow drag can reopen it.
     @ObservationIgnored private(set) var candidate: PageFacts?
     @ObservationIgnored private var lastBeat = Date.distantPast
@@ -72,6 +78,7 @@ final class PageDragSession {
     /// The drag is over: dropped, or let go somewhere else after it moved.
     func end() {
         candidate = nil
+        endings += 1
         closeDay()
     }
 
@@ -84,16 +91,29 @@ final class PageDragSession {
         hasMoved = false
     }
 
+    private static func list(beside marker: UIView) -> UICollectionView? {
+        func list(in view: UIView) -> UICollectionView? {
+            if let list = view as? UICollectionView { return list }
+
+            return view.subviews.lazy.compactMap(list(in:)).first
+        }
+
+        return sequence(first: marker, next: \.superview).lazy.compactMap(list(in:)).first
+    }
+
     private func carry(_ page: PageFacts, moved: Bool) {
         self.page = page
         hoverMinute = nil
         hasMoved = moved
         lastBeat = Date()
         watch?.cancel()
-        watch = Task { [weak self] in
+        // A list keeps a drag over its own rows from every other drop target, so it is asked instead.
+        let list = listMarker.flatMap(Self.list(beside:))
+        watch = Task { [weak self, weak list] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(150))
                 guard let self, self.page != nil else { return }
+                if list?.hasActiveDrop == true { self.beat() }
                 let quiet = Date().timeIntervalSince(self.lastBeat)
                 if self.hasMoved, quiet > Self.silence {
                     self.end()
@@ -124,6 +144,20 @@ struct PageDragWatch: DropDelegate {
     func performDrop(info: DropInfo) -> Bool {
         false
     }
+}
+
+/// Goes behind the list, so the session can find it.
+struct PageDragListMarker: UIViewRepresentable {
+    let drag: PageDragSession
+
+    func makeUIView(context: Context) -> UIView {
+        let marker = UIView()
+        marker.isUserInteractionEnabled = false
+        drag.listMarker = marker
+        return marker
+    }
+
+    func updateUIView(_ marker: UIView, context: Context) {}
 }
 
 /// The small card that follows the finger.
