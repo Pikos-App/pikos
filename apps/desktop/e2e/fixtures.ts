@@ -170,6 +170,17 @@ export async function openCalendarMode(page: Page) {
   await expect(calendar.locator("[data-scroll-opened]")).toBeAttached();
 }
 
+/** Files the app has asked Finder to show, oldest first. */
+export function revealedFiles(page: Page) {
+  return page.evaluate(() =>
+    (
+      globalThis as unknown as { __PIKOS_PLATFORM_CALLS__: { args: unknown[]; method: string }[] }
+    ).__PIKOS_PLATFORM_CALLS__
+      .filter((c) => c.method === "revealInDir")
+      .map((c) => String(c.args[0]))
+  );
+}
+
 /** Close Settings with Escape, once any list or dialog over it has finished leaving: one still
  *  fading out takes the Escape for itself, and Settings stays open. */
 export async function closeSettings(page: Page) {

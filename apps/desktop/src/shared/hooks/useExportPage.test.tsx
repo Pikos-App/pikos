@@ -25,7 +25,7 @@ async function renderReady() {
 }
 
 describe("useExportPage", () => {
-  it("writes the page and shows its file in Finder", async () => {
+  it("writes the page and shows its file in Finder, with no notice over it", async () => {
     const platform = new NoopPlatformAdapter();
     setPlatform(platform);
     const hook = await renderReady();
@@ -33,6 +33,20 @@ describe("useExportPage", () => {
     await act(() => hook.result.current.exporter.exportPage({ id: "page-1" }));
 
     expect(platform.calls).toContainEqual({ args: ["/mock/page-1.md"], method: "revealInDir" });
+    expect(hook.result.current.undo.toastItems).toEqual([]);
+  });
+
+  it("says where the file went when Finder can't show it", async () => {
+    const platform = new NoopPlatformAdapter();
+    vi.spyOn(platform, "revealInDir").mockRejectedValueOnce(new Error("no file manager"));
+    setPlatform(platform);
+    const hook = await renderReady();
+
+    await act(() => hook.result.current.exporter.exportPage({ id: "page-1" }));
+
+    expect(hook.result.current.undo.toastItems.map((toast) => toast.label)).toEqual([
+      "Exported to Downloads",
+    ]);
   });
 
   it("says what the page's file is missing, and still shows it in Finder", async () => {

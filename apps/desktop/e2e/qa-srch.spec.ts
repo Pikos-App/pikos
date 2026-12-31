@@ -9,6 +9,7 @@ import {
   openEditorForPage,
   quickAdd,
   quickAddWithSubtitle,
+  revealedFiles,
 } from "./fixtures";
 
 function paletteOf(app: Page) {
@@ -285,7 +286,7 @@ appTest(
       },
       "Export page as Markdown": async () => {
         await run("Export page as Markdown");
-        await expect(app.getByText("Exported to Downloads", { exact: true })).toBeVisible();
+        await expect.poll(() => revealedFiles(app)).toHaveLength(1);
       },
       "Find in page": async () => {
         await run("Find in page");

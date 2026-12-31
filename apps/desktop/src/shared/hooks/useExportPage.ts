@@ -27,13 +27,13 @@ export function useExportPage() {
     }
 
     if (exported.shortfall) showNotice(`Exported to Downloads. ${exported.shortfall}`, 12000);
-    else showNotice("Exported to Downloads");
 
     try {
       await getPlatform().revealInDir(exported.path);
     } catch (e: unknown) {
       // The opener's error quotes the exported file's path, which is the page's title: kind only.
       log.warn("revealInDir failed after a page export", toStorageError(e));
+      if (!exported.shortfall) showNotice("Exported to Downloads");
     }
   }
 

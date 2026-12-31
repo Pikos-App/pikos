@@ -13,6 +13,7 @@ import {
   openEditorForPage,
   quickAdd,
   quitApp,
+  revealedFiles,
 } from "./fixtures";
 
 /** The folder the bridge writes this test's exports to, standing in for ~/Downloads. */
@@ -25,7 +26,7 @@ function row(app: Page, title: string) {
 }
 
 async function expectExported(app: Page, count: number) {
-  await expect(app.getByText("Exported to Downloads", { exact: true })).toHaveCount(count);
+  await expect.poll(() => revealedFiles(app)).toHaveLength(count);
 }
 
 appTest(
