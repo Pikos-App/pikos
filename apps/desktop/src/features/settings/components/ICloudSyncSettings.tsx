@@ -15,7 +15,7 @@ import { getPlatform } from "@/shared/platform";
 import { ICLOUD_ACTION_LABELS, useICloudSync } from "../hooks/useICloudSync";
 
 const PRIVACY_NOTE =
-  "Sync stays off until you turn it on. Apple can read what syncs unless Advanced Data Protection is on for your Apple ID.";
+  "Apple can read what syncs unless Advanced Data Protection is on for your Apple ID.";
 const ADVANCED_DATA_PROTECTION_URL = "https://support.apple.com/en-us/108756";
 
 export function ICloudSyncSettings() {
