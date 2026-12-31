@@ -20,8 +20,8 @@ import os
 /// It opens on the view it was opened from (a folder, the day the calendar shows), and anything
 /// typed in the line still overrules the view.
 ///
-/// Under the line are the page's subtitle and the page editor itself, so a page is written here as
-/// it would be once open, and nothing is stored until Add (`PKOS-0224`).
+/// Under the line is the page editor itself, so a page is written here as it would be once open, and
+/// nothing is stored until Add (`PKOS-0224`).
 struct QuickAddSheet: View {
     @Environment(WorkspaceStore.self) private var store
     @Environment(SettingsStore.self) private var settings
@@ -40,7 +40,6 @@ struct QuickAddSheet: View {
     @State private var isFinished = false
 
     @State private var line: String
-    @State private var subtitle: String
     /// The editor's body, nil while it is blank.
     @State private var document: String?
     @State private var controller = EditorController()
@@ -50,7 +49,8 @@ struct QuickAddSheet: View {
     @State private var documentHasCaret = false
     @State private var contentHeight: CGFloat = 0
     @State private var isLineFocused = false
-    @FocusState private var isSubtitleFocused: Bool
+    /// Return was pressed in the line before the editor had loaded, which drops a request for the caret.
+    @State private var goesToBodyOnceReady = false
     @State private var isPickingPhoto = false
     @State private var isEditingLink = false
     /// The link to another page being typed, nil when none is.
@@ -79,7 +79,6 @@ struct QuickAddSheet: View {
     /// True until a chip's sheet has fully gone, when the field that had the keyboard gets it back.
     @State private var isUnderASheet = false
     @State private var lineKeyboard = QuickAddField.Keyboard()
-    @State private var subtitleHadFocus = false
     /// Tags from the chip, on top of the line's, and the line's tags the chip took off.
     @State private var manualTags: [String] = []
     @State private var droppedTags: Set<String> = []
@@ -95,7 +94,6 @@ struct QuickAddSheet: View {
         context: Route.QuickAddContext = .init()
     ) {
         _line = State(initialValue: draft.line)
-        _subtitle = State(initialValue: draft.subtitle)
         _document = State(initialValue: draft.document)
         if let picks = draft.picks {
             _pickedSchedule = State(initialValue: picks.schedule?.value)
@@ -110,8 +108,7 @@ struct QuickAddSheet: View {
             _droppedTags = State(initialValue: Set(picks.droppedTags))
             _heldPicks = State(initialValue: picks)
         }
-        let isLineAlone = draft.subtitle.isEmpty && draft.document == nil
-        selectsLine = !draft.line.isEmpty && draft.picks != nil && isLineAlone
+        selectsLine = !draft.line.isEmpty && draft.picks != nil && draft.document == nil
         self.initialDocument = draft.document ?? plainTextToDocument(text: "")
         self.context = context
         if let prefillDate {
@@ -124,8 +121,8 @@ struct QuickAddSheet: View {
     }
 
     private let context: Route.QuickAddContext
-    /// A kept line opens selected, so typing replaces it. Not one with a subtitle or a body, which
-    /// would stay behind under the new words.
+    /// A kept line opens selected, so typing replaces it. Not one with a body, which would
+    /// stay behind under the new words.
     private let selectsLine: Bool
     /// What the editor loads. The editor owns its body once loaded, so this is read once.
     private let initialDocument: String
@@ -186,10 +183,11 @@ struct QuickAddSheet: View {
                 focusOnAppear: true,
                 selectsOnAppear: selectsLine,
                 keyboard: lineKeyboard,
-                onSubmit: { Task { await save() } },
+                onSubmit: goToBody,
                 onFocusChange: { isLineFocused = $0 }
             )
             .onChange(of: line) { before, after in
+                goesToBodyOnceReady = false
                 dropHeldPicks(from: before, to: after)
                 reparse()
             }
@@ -201,19 +199,6 @@ struct QuickAddSheet: View {
             if !typeSize.isAccessibilitySize {
                 extras.padding(.horizontal, 20)
             }
-
-            TextField(
-                "Add a subtitle", text: $subtitle.returnSubmits { controller.focus() },
-                prompt: .placeholder("Add a subtitle"), axis: .vertical
-            )
-            .font(.pkBody)
-            .foregroundStyle(.textSecondary)
-            .lineLimit(1...3)
-            .focused($isSubtitleFocused)
-            .submitLabel(.next)
-            .accessibilityLabel("Subtitle")
-            .padding(.horizontal, 20)
-            .padding(.bottom, 4)
 
             if let assetsURL {
                 editor(assetsURL: assetsURL)
@@ -287,10 +272,10 @@ struct QuickAddSheet: View {
     }
 
     private var draft: Route.QuickAddDraft {
-        let hasWords = !line.isEmpty || !subtitle.isEmpty || document != nil
+        let hasWords = !line.isEmpty || document != nil
         guard hasWords && !isFinished else { return .init() }
 
-        return .init(line: line, subtitle: subtitle, document: document, picks: picks)
+        return .init(line: line, document: document, picks: picks)
     }
 
     private var picks: Route.QuickAddPicks {
@@ -348,6 +333,11 @@ struct QuickAddSheet: View {
         dismiss()
     }
 
+    private func goToBody() {
+        goesToBodyOnceReady = !controller.isReady
+        controller.focus()
+    }
+
     private func editor(assetsURL: URL) -> some View {
         EditorWebView(
             pageId: Self.draftPageId,
@@ -379,6 +369,11 @@ struct QuickAddSheet: View {
                 Task { @MainActor in
                     let path = PhotoInsert.store(data, into: assetsURL, pageId: Self.draftPageId, store: store)
                     controller.photoStored(url: url, assetPath: path)
+                }
+            },
+            onReady: {
+                MainActor.assumeIsolated {
+                    if goesToBodyOnceReady { goToBody() }
                 }
             },
             onPageLinkTyped: { link in
@@ -449,7 +444,7 @@ struct QuickAddSheet: View {
     }
 
     private var isDocumentFocused: Bool {
-        (isKeyboardVisible || documentHasCaret) && !isLineFocused && !isSubtitleFocused && !isUnderASheet
+        (isKeyboardVisible || documentHasCaret) && !isLineFocused && !isUnderASheet
     }
 
     // MARK: - When the page is, and how it repeats
@@ -522,8 +517,6 @@ struct QuickAddSheet: View {
     }
 
     private func open(_ sheet: ChipSheet) {
-        subtitleHadFocus = isSubtitleFocused
-        isSubtitleFocused = false
         lineKeyboard.giveUp()
         isUnderASheet = true
         self.sheet = sheet
@@ -532,7 +525,6 @@ struct QuickAddSheet: View {
     private func uncover() {
         isUnderASheet = false
         lineKeyboard.takeBack()
-        if subtitleHadFocus { isSubtitleFocused = true }
     }
 
     @ViewBuilder
@@ -549,11 +541,6 @@ struct QuickAddSheet: View {
         case .repeats:
             RepeatSheet(unsaved: rrule, start: (schedule ?? today).start) { pick(repeat: $0) }
         }
-    }
-
-    private var typedSubtitle: String? {
-        let trimmed = subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
     }
 
     /// The editor's body after the body a `//` in the line gave the page, so neither is lost. Only
@@ -874,8 +861,7 @@ struct QuickAddSheet: View {
             // The same reference the summary was computed from, not the clock when Add was tapped,
             // or a line typed at 23:59 could land on a different day than the one shown.
             let created = await store.createFromQuickAdd(
-                line, reference: parsed?.reference ?? Date(), folderId: folderId,
-                subtitle: typedSubtitle, content: writtenBody)
+                line, reference: parsed?.reference ?? Date(), folderId: folderId, content: writtenBody)
             // The chip overrules the line, as a picked date does: a priority chosen by hand after
             // typing "!high" is the later decision, and "None" is a real one.
             if priorityIsManual, let first = created.first, priority != parsed?.priority {
@@ -950,7 +936,7 @@ struct QuickAddSheet: View {
     private func newPage(on schedule: PageSchedule?) -> NewPage {
         NewPage(
             title: savedTitle,
-            subtitle: typedSubtitle,
+            subtitle: nil,
             folderId: folderId,
             content: writtenBody,
             tags: tags,

@@ -510,7 +510,7 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_create_folder(uint64_t ptr, RustBu
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CREATE_FROM_QUICK_ADD
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CREATE_FROM_QUICK_ADD
-uint64_t uniffi_pikos_ffi_fn_method_workspace_create_from_quick_add(uint64_t ptr, RustBuffer input, RustBuffer reference, RustBuffer folder_id, RustBuffer timezone, RustBuffer subtitle, RustBuffer content
+uint64_t uniffi_pikos_ffi_fn_method_workspace_create_from_quick_add(uint64_t ptr, RustBuffer input, RustBuffer reference, RustBuffer folder_id, RustBuffer timezone, RustBuffer content
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CREATE_PAGE

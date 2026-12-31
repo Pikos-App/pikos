@@ -893,10 +893,12 @@ async fn update_tags_add_and_remove_as_the_writer_stores_them() {
 
 // qa: CLI-10:6
 #[tokio::test]
-async fn update_subtitle_sets_and_clears_the_line_under_the_title() {
+async fn update_subtitle_changes_and_clears_one_a_page_has_and_never_adds_one() {
     let db = unique_db();
     let dbs = db.to_str().unwrap();
-    let ids = seed(dbs, vec![base_page("Plan")]).await;
+    let mut page = base_page("Plan");
+    page.subtitle = Some("For Friday".into());
+    let ids = seed(dbs, vec![page]).await;
 
     let set = cli(
         dbs,
@@ -905,6 +907,18 @@ async fn update_subtitle_sets_and_clears_the_line_under_the_title() {
     assert_eq!(json(&set)["subtitle"], "For Monday");
     let cleared = cli(dbs, &["update", &ids[0], "--subtitle", "", "--json"]);
     assert_eq!(json(&cleared)["subtitle"], "");
+
+    let added = cli(
+        dbs,
+        &["update", &ids[0], "--title", "Plans", "--subtitle", "Back"],
+    );
+    assert_eq!(code(&added), 2);
+    let said = String::from_utf8_lossy(&added.stderr);
+    assert!(said.contains("has no subtitle"), "{said}");
+    let after = cli(dbs, &["update", &ids[0], "--subtitle", "", "--json"]);
+    assert_eq!(code(&after), 0, "clearing one that isn't there is fine");
+    assert_eq!(json(&after)["subtitle"], "");
+    assert_eq!(json(&after)["title"], "Plan", "a refusal changes nothing");
 }
 
 #[tokio::test]

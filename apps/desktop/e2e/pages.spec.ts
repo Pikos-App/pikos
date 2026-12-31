@@ -10,6 +10,7 @@ import {
   mod,
   openEditorForPage,
   quickAdd,
+  quickAddWithSubtitle,
   ringDoorbell,
   WRITE_QUEUE_DEBOUNCE_MS,
 } from "./fixtures";
@@ -37,12 +38,6 @@ appTest("open page and edit content @smoke", async ({ app }) => {
     "renamed page"
   );
 
-  const descDisplay = app.getByLabel("Page subtitle");
-  await descDisplay.click();
-  const descInput = app.getByRole("textbox", { name: "Page subtitle" });
-  await app.keyboard.type("A short summary");
-  await expect(descInput).toHaveValue("A short summary");
-
   const editor = app.getByRole("textbox", { name: "Page content" });
   await editor.click();
   await app.keyboard.type("Hello world");
@@ -51,13 +46,12 @@ appTest("open page and edit content @smoke", async ({ app }) => {
   await app.locator("[data-page-list-item]").getByText("other page").click();
   await app.locator("[data-page-list-item]").getByText("renamed page").click();
   await expect(app.getByLabel("Page title")).toHaveText("renamed page");
-  await expect(app.getByLabel("Page subtitle")).toHaveText("A short summary");
   await expect(editor).toContainText("Hello world");
 });
 
 // Two characters, not one: a caret re-placed after the state round-trip lands the first correctly and
 // sends every later one to the end ("abcXdefY" instead of "abcXYdef").
-appTest("typing into the middle of a title or description stays there @smoke", async ({ app }) => {
+appTest("typing into the middle of a title stays there @smoke", async ({ app }) => {
   await quickAdd(app, "abcdef");
 
   await app.locator("[data-page-list-item]").getByText("abcdef").click();
@@ -70,16 +64,40 @@ appTest("typing into the middle of a title or description stays there @smoke", a
   await app.keyboard.press("ArrowLeft");
   await app.keyboard.type("XY");
   await expect(titleInput).toHaveValue("abcXYdef");
-
-  await app.getByLabel("Page subtitle").click();
-  const descInput = app.getByRole("textbox", { name: "Page subtitle" });
-  await app.keyboard.type("abcdef");
-  await app.keyboard.press("ArrowLeft");
-  await app.keyboard.press("ArrowLeft");
-  await app.keyboard.press("ArrowLeft");
-  await app.keyboard.type("XY");
-  await expect(descInput).toHaveValue("abcXYdef");
 });
+
+appTest(
+  "a page without a subtitle offers none, and one cleared stays gone when the page is opened again",
+  async ({ app, storage }) => {
+    appTest.skip(storage !== "bridge", "needs the bridge to give a page a subtitle");
+    await quickAdd(app, "elsewhere");
+    await quickAddWithSubtitle(app, "trip notes", "By train");
+    const subtitle = app.getByLabel("Page subtitle");
+
+    await openEditorForPage(app, "elsewhere");
+    await expect(subtitle).toHaveCount(0);
+    await app.getByLabel("Page title").click();
+    await app.keyboard.press("Enter");
+    await expect(app.getByRole("textbox", { name: "Page content" })).toBeFocused();
+
+    await openEditorForPage(app, "trip notes");
+    await subtitle.click();
+    await app.keyboard.type(" and boat");
+    await app.keyboard.press("Enter");
+    await expect(subtitle).toHaveText("By train and boat");
+
+    await subtitle.click();
+    await app.getByRole("textbox", { name: "Page subtitle" }).fill("");
+    await expect(app.getByRole("textbox", { name: "Page subtitle" })).toBeFocused();
+    await app.keyboard.press("Enter");
+    await expect(subtitle).toHaveCount(0);
+
+    await openEditorForPage(app, "elsewhere");
+    await openEditorForPage(app, "trip notes");
+    await expect(app.getByLabel("Page title")).toHaveText("trip notes");
+    await expect(subtitle).toHaveCount(0);
+  }
+);
 
 appTest("complete a page via status toggle @smoke", async ({ app }) => {
   await quickAdd(app, "task to complete");

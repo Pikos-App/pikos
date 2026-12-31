@@ -3,7 +3,7 @@ import Foundation
 /// The pages a new workspace starts with. Each one teaches a single thing by being it.
 ///
 /// Titles, order, folder, tags, lessons and dates are shared with the Mac through
-/// packages/core/src/pages/starterPages.json, and a page's lesson is its subtitle. The bodies are
+/// packages/core/src/pages/starterPages.json, and a page's lesson is its first line. The rest is
 /// each app's own, since one says click and the other says tap.
 ///
 /// Two pages sit on tomorrow morning's calendar (PKOS-0258), so the week isn't empty while Today is
@@ -32,11 +32,13 @@ public enum StarterPages {
         public let title: String
         public let lesson: String
         public let slot: Slot?
+        /// What comes after the lesson.
         let blocks: [Block]
 
         /// The body as Tiptap JSON. `welcomeId` is the first page's id, for the page that links to it.
         public func document(welcomeId: String?) throws -> String {
-            let root: [String: Any] = ["type": "doc", "content": blocks.map { $0.node(welcomeId: welcomeId) }]
+            let nodes = ([.paragraph(lesson)] + blocks).map { $0.node(welcomeId: welcomeId) }
+            let root: [String: Any] = ["type": "doc", "content": nodes]
             let data = try JSONSerialization.data(withJSONObject: root)
 
             return String(decoding: data, as: UTF8.self)

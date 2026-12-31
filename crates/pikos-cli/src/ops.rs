@@ -808,7 +808,8 @@ pub struct PageEdit {
     pub folder: Option<String>,
     pub add_tags: Vec<String>,
     pub remove_tags: Vec<String>,
-    /// An empty string clears it, as emptying the field in the editor does.
+    /// An empty string clears it, as emptying the field in the editor does. Refused on a page that
+    /// has none, since neither app adds one either.
     pub subtitle: Option<String>,
     pub unschedule: bool,
     pub no_end: bool,
@@ -1028,6 +1029,13 @@ pub async fn update_page(pool: &SqlitePool, id: &str, edit: PageEdit) -> Result<
     }
     if let Some(p) = edit.priority {
         validate_priority(p)?;
+    }
+    let is_blank = |s: &Option<String>| s.as_deref().unwrap_or_default().trim().is_empty();
+    let adds_subtitle = !is_blank(&edit.subtitle) && is_blank(&page.subtitle);
+    if adds_subtitle {
+        return Err(CliError::usage(
+            "This page has no subtitle, and Pikos no longer adds one. Put the words in the page instead.",
+        ));
     }
     let reopens = edit.status.as_deref() == Some("not_started") && page.status != "not_started";
     if reopens

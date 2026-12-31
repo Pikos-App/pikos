@@ -432,4 +432,14 @@ export async function quickAdd(page: Page, input: string) {
   await expect(page.getByRole("dialog")).not.toBeVisible();
 }
 
+/** Add a page that has a subtitle, which only one written outside the app can. Real writer only. */
+export async function quickAddWithSubtitle(page: Page, title: string, subtitle: string) {
+  await quickAdd(page, title);
+  const row = page.locator("[data-page-list-item]").filter({ hasText: title });
+  const id = await row.getAttribute("data-page-id");
+  await bridgeCall(page, "update_page", { id, updates: { subtitle } });
+  await page.reload();
+  await expect(row).toBeVisible();
+}
+
 export { expect };

@@ -120,6 +120,8 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
     if (!isTypingAhead) setSubtitleValue(page.subtitle ?? "");
   }
 
+  const hasSubtitle = subtitleValue.trim() !== "";
+
   function handleSubtitleFocus() {
     if (subtitleDivRef.current) {
       subtitleHeightRef.current = subtitleDivRef.current.offsetHeight;
@@ -217,7 +219,8 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
                     e.preventDefault();
                     setTitleFocused(false);
                     commitField();
-                    handleSubtitleFocus();
+                    if (hasSubtitle) handleSubtitleFocus();
+                    else onFocusEditor();
                   }
                   if (e.key === "Escape") {
                     e.preventDefault();
@@ -270,7 +273,7 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
             autoCapitalize="off"
             autoComplete="off"
             autoCorrect="off"
-            className="[margin-inline:0] mt-0.5 [margin-bottom:0] block min-h-[1.6em] w-full resize-none overflow-hidden bg-transparent [padding:0] text-lg leading-[1.6] font-normal text-muted-foreground outline-none [border:none] placeholder:text-subtle"
+            className="[margin-inline:0] mt-0.5 [margin-bottom:0] block min-h-[1.6em] w-full resize-none overflow-hidden bg-transparent [padding:0] text-lg leading-[1.6] font-normal text-muted-foreground outline-none [border:none]"
             onBlur={() => {
               setSubtitleFocused(false);
               commitField();
@@ -290,12 +293,11 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
                 onFocusEditor();
               }
             }}
-            placeholder="Add a subtitle…"
             ref={subtitleRef}
             rows={1}
             value={subtitleValue}
           />
-        ) : (
+        ) : hasSubtitle ? (
           <div
             aria-label="Page subtitle"
             // eslint-disable-next-line pikos/no-bare-outline-none -- focus swaps this for the description field, where the caret shows it
@@ -312,13 +314,9 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
             role="button"
             tabIndex={0}
           >
-            {subtitleValue ? (
-              <span className="line-clamp-3">{subtitleValue}</span>
-            ) : (
-              <span className="text-subtle">Add a subtitle…</span>
-            )}
+            <span className="line-clamp-3">{subtitleValue}</span>
           </div>
-        )}
+        ) : null}
 
         {/* The body's own top padding makes up the rest of the 20pt under the hairline. */}
         <div className="mb-2 border-b border-border-hairline">

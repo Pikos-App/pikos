@@ -1086,14 +1086,13 @@ impl From<pikos_db::SearchResult> for SearchHit {
 fn quick_add_page(
     input: pikos_core::nlp::quick_add::ParsedInput,
     folder_id: Option<String>,
-    subtitle: Option<String>,
     content: Option<String>,
 ) -> DatedPage {
     let priority = quick_add_priority(&input.priority).unwrap_or_default();
     let content = content.or_else(|| input.content.as_deref().map(pikos_db::build_tiptap_doc));
     let mut new = dated_page(NewPage {
         title: input.title,
-        subtitle,
+        subtitle: None,
         folder_id,
         content,
         tags: Some(input.tags),
@@ -2166,8 +2165,8 @@ impl Workspace {
     /// Returns the created pages: one for a single or recurring line, several
     /// for one that named specific days ("run m/w/f").
     ///
-    /// `subtitle` and `content` are what was written beside the line, and every page gets them.
-    /// `content` replaces the body the line's `//` gave, so it must already hold that.
+    /// `content` is what was written beside the line, and every page gets it. It replaces the
+    /// body the line's `//` gave, so it must already hold that.
     ///
     /// All or nothing for one page or several, so an error means trying again adds nothing twice.
     /// A recurrence rule is a write of its own: when it fails the page is trashed again rather
@@ -2178,7 +2177,6 @@ impl Workspace {
         reference: String,
         folder_id: Option<String>,
         timezone: String,
-        subtitle: Option<String>,
         content: Option<String>,
     ) -> Result<Vec<Page>, WorkspaceError> {
         let now = pikos_core::dates::parse_local_iso(&reference).ok_or_else(|| {
@@ -2189,16 +2187,14 @@ impl Workspace {
 
         match pikos_core::nlp::quick_add::parse_input(&input, now) {
             QuickAddParse::Single { input } => {
-                let page = quick_add_page(input, folder_id, subtitle, content);
+                let page = quick_add_page(input, folder_id, content);
                 let created = pikos_db::create_dated_pages_impl(&self.pool, vec![page]).await?;
                 Ok(created.into_iter().map(Page::from).collect())
             }
             QuickAddParse::Finite { inputs } => {
                 let pages = inputs
                     .into_iter()
-                    .map(|input| {
-                        quick_add_page(input, folder_id.clone(), subtitle.clone(), content.clone())
-                    })
+                    .map(|input| quick_add_page(input, folder_id.clone(), content.clone()))
                     .collect();
                 let created = pikos_db::create_dated_pages_impl(&self.pool, pages).await?;
                 Ok(created.into_iter().map(Page::from).collect())
@@ -2211,7 +2207,7 @@ impl Workspace {
                     .clone()
                     .unwrap_or_else(|| pikos_core::dates::format_date_only(&now));
                 let scheduled_end = input.scheduled_end.clone();
-                let mut head = quick_add_page(input, folder_id, subtitle, content);
+                let mut head = quick_add_page(input, folder_id, content);
                 head.date = None;
                 let mut created = pikos_db::create_dated_pages_impl(&self.pool, vec![head]).await?;
                 let page = created.swap_remove(0);

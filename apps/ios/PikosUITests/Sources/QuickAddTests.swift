@@ -150,15 +150,12 @@ final class QuickAddTests: PikosUITestCase {
     }
 
     // qa: IOS-75
-    func testASubtitleAndABodyWrittenInQuickAddAreThePagesOwn() {
+    func testABodyWrittenInQuickAddIsThePagesOwn() {
         app.buttons["New page"].firstMatch.tap()
         let input = textInput("What needs doing?")
         XCTAssertTrue(input.exists(within: Self.timeout))
         input.tap()
         input.typeText("Trip notes today")
-        let subtitle = textInput("Subtitle")
-        subtitle.tap()
-        subtitle.typeText("For the weekend")
         tapIntoBody()
         XCTAssertFalse(
             app.webViews.firstMatch.staticTexts["Start writing"].exists,
@@ -170,7 +167,6 @@ final class QuickAddTests: PikosUITestCase {
         XCTAssertTrue(
             app.webViews.firstMatch.staticTexts["Pack the charger"].exists(within: Self.timeout),
             "what was written in the editor opens as the page's body, typed up to the tap on Add")
-        XCTAssertEqual(textInput("Subtitle").value as? String, "For the weekend", "under its subtitle")
     }
 
     func testGoingBetweenQuickAddsTitleAndBodyKeepsTheWordsStill() {
@@ -216,18 +212,14 @@ final class QuickAddTests: PikosUITestCase {
         tapIntoBody()
         waitForNoKeyboard(in: input)
         app.typeText("Pack the charger")
-        let subtitle = textInput("Subtitle")
-        subtitle.tap()
-        subtitle.typeText("For the weekend")
-        tapIntoBody()
-        waitForNoKeyboard(in: subtitle)
-        app.typeText(" and the map")
         app.buttons["Add"].firstMatch.tap()
 
         openPage("Trip notes")
         XCTAssertTrue(
-            app.webViews.firstMatch.staticTexts["Pack the charger and the map"].exists(within: Self.timeout))
-        XCTAssertEqual(textInput("Subtitle").value as? String, "For the weekend")
+            app.webViews.firstMatch.staticTexts["Pack the charger"].exists(within: Self.timeout))
+        app.navigationBars.buttons["Back"].tap()
+        giveSubtitle("For the weekend", toPage: "Trip notes")
+        openPage("Trip notes")
 
         for (field, words) in [("Title", " and a torch"), ("Subtitle", " and a tent")] {
             textInput(field).tap()
@@ -238,7 +230,7 @@ final class QuickAddTests: PikosUITestCase {
             XCTAssertTrue(textInput(field).exists(within: Self.timeout))
         }
         XCTAssertTrue(
-            app.webViews.firstMatch.staticTexts["Pack the charger and the map and a torch and a tent"].exists(within: 5))
+            app.webViews.firstMatch.staticTexts["Pack the charger and a torch and a tent"].exists(within: 5))
     }
 
     private func waitForNoKeyboard(in field: XCUIElement) {
@@ -252,9 +244,7 @@ final class QuickAddTests: PikosUITestCase {
         XCTAssertTrue(input.exists(within: Self.timeout))
         input.tap()
         input.typeText("Trip notes today")
-        let subtitle = textInput("Subtitle")
-        subtitle.tap()
-        subtitle.typeText("For the weekend\n")
+        app.typeText("\n")
         XCTAssertTrue(app.buttons["Bold"].firstMatch.exists(within: Self.timeout), "the body has the keyboard")
         app.typeText("Pack the charger")
         XCUIDevice.shared.press(.home)
@@ -271,20 +261,39 @@ final class QuickAddTests: PikosUITestCase {
     }
 
     // qa: IOS-224
-    func testReturnInQuickAddsSubtitleGoesToTheBody() {
+    func testReturnInQuickAddsTitleGoesToTheContent() {
         app.buttons["New page"].firstMatch.tap()
         let input = textInput("What needs doing?")
         XCTAssertTrue(input.exists(within: Self.timeout))
+        XCTAssertFalse(textInput("Subtitle").exists, "nothing offers a subtitle")
         input.tap()
-        input.typeText("Trip notes today")
-        let subtitle = textInput("Subtitle")
-        subtitle.tap()
-        subtitle.typeText("For the weekend\n")
-        wait(until: { !((subtitle.value(forKey: "hasKeyboardFocus") as? Bool) ?? true) })
+        input.typeText("Trip notes today\n")
+        waitForNoKeyboard(in: input)
         app.typeText("Pack the charger")
 
-        XCTAssertEqual(subtitle.value as? String, "For the weekend")
+        XCTAssertEqual(input.value as? String, "Trip notes today", "the title gains no line")
         XCTAssertTrue(app.webViews.firstMatch.staticTexts["Pack the charger"].exists(within: Self.timeout))
+        XCTAssertNil(pageId(titled: "Trip notes"), "and nothing is added until Add")
+    }
+
+    // qa: IOS-335
+    func testASubtitleInADraftFromAnOlderVersionComesBackFirstInTheContent() throws {
+        let body = #"{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Pack the charger\"}]}]}"#
+        let draft = #"{"line":"Trip notes today","subtitle":"For the weekend","document":"\#(body)"}"#
+        try Data(draft.utf8).write(to: workspaceDirectory.appendingPathComponent("quick-add-draft.json"))
+
+        app.buttons["New page"].firstMatch.tap()
+        XCTAssertTrue(textInput("What needs doing?").exists(within: Self.timeout))
+        XCTAssertEqual(textInput("What needs doing?").value as? String, "Trip notes today")
+        let first = app.webViews.firstMatch.staticTexts["For the weekend"]
+        let second = app.webViews.firstMatch.staticTexts["Pack the charger"]
+        XCTAssertTrue(first.exists(within: Self.timeout), "the subtitle's words are in the content")
+        XCTAssertLessThan(first.frame.minY, second.frame.minY, "ahead of what was already there")
+        app.buttons["Add"].firstMatch.tap()
+
+        assertRowExists("Trip notes")
+        wait(until: { self.storedBody(titled: "Trip notes")?.contains("For the weekend") ?? false })
+        XCTAssertNil(pageColumn("subtitle", titled: "Trip notes"))
     }
 
     // qa: IOS-117
@@ -294,9 +303,6 @@ final class QuickAddTests: PikosUITestCase {
         XCTAssertTrue(input.exists(within: Self.timeout))
         input.tap()
         input.typeText("Trip notes today")
-        let subtitle = textInput("Subtitle")
-        subtitle.tap()
-        subtitle.typeText("For the weekend")
         tapIntoBody()
         app.typeText("Pack the charger")
 
@@ -305,7 +311,6 @@ final class QuickAddTests: PikosUITestCase {
         app.buttons["New page"].firstMatch.tap()
         XCTAssertTrue(textInput("What needs doing?").exists(within: Self.timeout))
         XCTAssertEqual(textInput("What needs doing?").value as? String, "Trip notes today")
-        XCTAssertEqual(textInput("Subtitle").value as? String, "For the weekend")
         XCTAssertTrue(
             app.webViews.firstMatch.staticTexts["Pack the charger"].exists(within: Self.timeout),
             "the body typed up to leaving is there too")
@@ -314,8 +319,9 @@ final class QuickAddTests: PikosUITestCase {
         endInBackgroundAndRelaunch()
 
         app.buttons["New page"].firstMatch.tap()
-        XCTAssertTrue(textInput("Subtitle").exists(within: Self.timeout))
-        XCTAssertNotEqual(textInput("Subtitle").value as? String, "For the weekend", "a cancelled page isn't offered")
+        XCTAssertTrue(textInput("What needs doing?").exists(within: Self.timeout))
+        XCTAssertNotEqual(
+            textInput("What needs doing?").value as? String, "Trip notes today", "a cancelled page isn't offered")
     }
 
     // qa: IOS-227
@@ -325,9 +331,6 @@ final class QuickAddTests: PikosUITestCase {
         XCTAssertTrue(input.exists(within: Self.timeout))
         input.tap()
         input.typeText("Trip notes today")
-        let subtitle = textInput("Subtitle")
-        subtitle.tap()
-        subtitle.typeText("For the weekend")
         tapIntoBody()
         app.typeText("Pack the charger")
         alterWorkspace("CREATE TRIGGER refuse BEFORE INSERT ON pages BEGIN SELECT RAISE(ABORT, 'refused'); END")
@@ -335,7 +338,6 @@ final class QuickAddTests: PikosUITestCase {
         app.buttons["Add"].firstMatch.tap()
         dismissTheFailureOverQuickAdd()
         XCTAssertEqual(textInput("What needs doing?").value as? String, "Trip notes today")
-        XCTAssertEqual(textInput("Subtitle").value as? String, "For the weekend")
         XCTAssertTrue(app.webViews.firstMatch.staticTexts["Pack the charger"].exists)
 
         app.buttons["Hide keyboard"].firstMatch.tap()
@@ -350,36 +352,9 @@ final class QuickAddTests: PikosUITestCase {
         alterWorkspace("DROP TRIGGER refuse")
         app.buttons["Add"].firstMatch.tap()
         wait(until: { self.storedBody(titled: "Trip notes")?.contains("Pack the charger") ?? false })
-        XCTAssertEqual(pageColumn("subtitle", titled: "Trip notes"), "For the weekend")
         XCTAssertEqual(scheduledStart(titled: "Trip notes"), tomorrow)
         XCTAssertEqual(pageColumn("(SELECT count(*) FROM pages p WHERE p.title = pages.title)", titled: "Trip notes"), "1")
         wait(until: { !self.app.buttons["Cancel"].exists })
-    }
-
-    func testAPageIsNotSavedWithoutItsSubtitle() {
-        app.buttons["New page"].firstMatch.tap()
-        let input = textInput("What needs doing?")
-        XCTAssertTrue(input.exists(within: Self.timeout))
-        input.tap()
-        input.typeText("Trip notes today")
-        let subtitle = textInput("Subtitle")
-        subtitle.tap()
-        subtitle.typeText("For the weekend")
-        alterWorkspace(
-            """
-            CREATE TRIGGER refuse BEFORE UPDATE ON pages WHEN NEW.subtitle = 'For the weekend'
-                BEGIN SELECT RAISE(ABORT, 'refused'); END
-            """)
-
-        app.buttons["Add"].firstMatch.tap()
-        dismissTheFailureOverQuickAdd()
-        XCTAssertEqual(textInput("Subtitle").value as? String, "For the weekend")
-
-        alterWorkspace("DROP TRIGGER refuse")
-        app.buttons["Add"].firstMatch.tap()
-        assertRowExists("Trip notes")
-        XCTAssertEqual(pageColumn("subtitle", titled: "Trip notes"), "For the weekend")
-        XCTAssertEqual(pageColumn("(SELECT count(*) FROM pages p WHERE p.title = pages.title)", titled: "Trip notes"), "1")
     }
 
     func testAPageSavedWithoutItsPrioritySaysSoOnceTheSheetHasClosed() {

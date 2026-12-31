@@ -489,10 +489,8 @@ final class LargeTextTests: PikosUITestCase {
         let read = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Understood as'")).firstMatch
         XCTAssertTrue(read.exists(within: 5))
-        let subtitle = textInput("Subtitle")
         XCTAssertGreaterThanOrEqual(line.frame.minY, app.navigationBars["New page"].frame.maxY - 1, "under the title")
-        XCTAssertLessThanOrEqual(line.frame.maxY, subtitle.frame.minY, "with nothing over it")
-        XCTAssertGreaterThan(read.frame.minY, subtitle.frame.maxY, "what was read is among the details")
+        XCTAssertGreaterThanOrEqual(read.frame.minY, line.frame.maxY, "with what was read below it, among the details")
     }
 
     // qa: IOS-310

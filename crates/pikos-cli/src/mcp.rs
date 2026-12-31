@@ -309,7 +309,7 @@ fn tool_definitions() -> Vec<Value> {
                 "folder": string_prop("Move the page to this folder, by name or id; \"inbox\" for unfiled."),
                 "addTags": { "type": "array", "items": { "type": "string" }, "description": "Tags to add." },
                 "removeTags": { "type": "array", "items": { "type": "string" }, "description": "Tags to remove." },
-                "subtitle": string_prop("The line under the title; an empty string clears it."),
+                "subtitle": string_prop("The line under the title, only on a page that has one; an empty string clears it for good."),
                 "unschedule": { "type": "boolean", "description": "Remove the page's date and time." },
                 "noEnd": { "type": "boolean", "description": "Drop the end, keeping the start." },
             }),

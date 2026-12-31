@@ -588,7 +588,6 @@ async fn a_quick_add_line_becomes_a_page_with_everything_it_named() {
             None,
             "UTC".to_string(),
             None,
-            None,
         )
         .await
         .unwrap();
@@ -612,7 +611,6 @@ async fn a_quick_add_line_naming_days_becomes_one_page_each() {
             "2099-03-15T12:00:00".to_string(),
             None,
             "UTC".to_string(),
-            None,
             None,
         )
         .await
@@ -646,7 +644,6 @@ async fn what_was_written_beside_a_quick_add_line_is_on_every_page_it_makes() {
                 "2099-03-15T12:00:00".to_string(),
                 None,
                 "UTC".to_string(),
-                Some("With Sam".to_string()),
                 Some(body.clone()),
             )
             .await
@@ -654,7 +651,6 @@ async fn what_was_written_beside_a_quick_add_line_is_on_every_page_it_makes() {
 
         assert!(!pages.is_empty(), "{line}");
         for page in pages {
-            assert_eq!(page.subtitle.as_deref(), Some("With Sam"), "{line}");
             assert!(page.content.contains("Bring water"), "{line}");
             assert!(!page.content.contains("the line's own note"), "{line}");
         }
@@ -682,7 +678,6 @@ async fn a_quick_add_line_that_fails_partway_leaves_no_page_behind() {
                 "2099-03-15T12:00:00".to_string(),
                 None,
                 "UTC".to_string(),
-                None,
                 None,
             )
             .await;
@@ -748,7 +743,6 @@ async fn a_recurring_quick_add_line_gets_a_rule_and_a_snapped_head() {
             None,
             "UTC".to_string(),
             None,
-            None,
         )
         .await
         .unwrap();
@@ -772,7 +766,6 @@ async fn a_quick_add_line_with_a_malformed_reference_is_refused() {
             "not-a-datetime".to_string(),
             None,
             "UTC".to_string(),
-            None,
             None,
         )
         .await

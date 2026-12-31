@@ -40,7 +40,6 @@ final class DarkContrastTests: PikosUITestCase {
 
         app.buttons["New page"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Add"].firstMatch.exists(within: Self.timeout))
-        try assertReads(textInput("Subtitle"))
         // Its middle leaves out the caret, which would count as its text.
         try assertReads(textInput("What needs doing?"), croppedToItsMiddle: true)
     }

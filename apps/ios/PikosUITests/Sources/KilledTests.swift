@@ -20,6 +20,7 @@ final class KilledTests: PikosUITestCase {
 
     func testATitleAndSubtitleTypedWithoutAPauseAreSavedAsTheyGo() throws {
         launch(with: ["Trip notes today"])
+        giveSubtitle("By train", toPage: "Trip notes")
         openPage("Trip notes")
         let id = try XCTUnwrap(pageId(titled: "Trip notes"))
         let words = String(repeating: " and then on to Lisbon", count: 5)
@@ -34,12 +35,12 @@ final class KilledTests: PikosUITestCase {
         app.launch()
         openPage(title)
         XCTAssertEqual(textInput("Title").value as? String, title)
-        textInput("Subtitle").tap()
+        textInput("Subtitle").coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
         app.typeText(words)
         kill()
-        let subtitle = try XCTUnwrap(pageColumn("subtitle", where: "id", is: id), "the subtitle was saved while it was typed")
-        XCTAssertFalse(subtitle.isEmpty)
-        XCTAssertTrue(words.dropFirst().hasPrefix(subtitle), "up to a moment before the end")
+        let subtitle = try XCTUnwrap(pageColumn("subtitle", where: "id", is: id))
+        XCTAssertGreaterThan(subtitle.count, "By train".count, "the subtitle was saved while it was typed")
+        XCTAssertTrue("By train\(words)".hasPrefix(subtitle), "up to a moment before the end")
 
         app.launch()
         openPage(title)
@@ -53,10 +54,6 @@ final class KilledTests: PikosUITestCase {
         line.tap()
         line.typeText("Trip notes today")
         wait(until: { self.keptDraft().contains("Trip notes today") })
-        let subtitle = textInput("Subtitle")
-        subtitle.tap()
-        subtitle.typeText("For the weekend")
-        wait(until: { self.keptDraft().contains("For the weekend") })
         tapIntoBody()
         app.typeText("Pack the charger")
         wait(until: { self.keptDraft().contains("Pack the charger") })
@@ -67,7 +64,6 @@ final class KilledTests: PikosUITestCase {
         app.buttons["New page"].firstMatch.tap()
         XCTAssertTrue(textInput("What needs doing?").exists(within: Self.timeout))
         XCTAssertEqual(textInput("What needs doing?").value as? String, "Trip notes today")
-        XCTAssertEqual(textInput("Subtitle").value as? String, "For the weekend")
         XCTAssertTrue(
             app.webViews.firstMatch.staticTexts["Pack the charger"].exists(within: Self.timeout), "with its body")
         app.buttons["Add"].firstMatch.tap()
@@ -77,8 +73,9 @@ final class KilledTests: PikosUITestCase {
         killAndRelaunch()
 
         app.buttons["New page"].firstMatch.tap()
-        XCTAssertTrue(textInput("Subtitle").exists(within: Self.timeout))
-        XCTAssertNotEqual(textInput("Subtitle").value as? String, "For the weekend", "an added page isn't offered")
+        XCTAssertTrue(textInput("What needs doing?").exists(within: Self.timeout))
+        XCTAssertNotEqual(
+            textInput("What needs doing?").value as? String, "Trip notes today", "an added page isn't offered")
     }
 
     func testATickIsWholeWhenTheAppIsKilledRightAfterIt() throws {

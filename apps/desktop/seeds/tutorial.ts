@@ -2,7 +2,7 @@
 //
 // Titles, order, folder, tags, lessons and dates are shared with the iPhone through
 // packages/core/src/pages/starterPages.json.
-// A page's lesson is its subtitle. The bodies are each app's own, since one says click and the
+// A page's lesson is its first line. The rest is each app's own, since one says click and the
 // other says tap.
 //
 // Two pages sit on tomorrow morning's calendar, so the week a new person opens on isn't empty.
@@ -55,13 +55,12 @@ export async function seedTutorial(adapter: StorageAdapter): Promise<string | nu
     parentId: null,
   });
 
-  const plant = async (title: string, lesson: string, content: string) => {
+  const plant = async (title: string, lesson: string, ...rest: Node[]) => {
     const page = await adapter.createPage({
-      content,
+      content: doc(p(lesson), ...rest),
       folderId: folder.id,
       priority: 0,
       status: "not_started",
-      subtitle: lesson,
       tags: ["tutorial"],
       title,
     });
@@ -82,87 +81,77 @@ export async function seedTutorial(adapter: StorageAdapter): Promise<string | nu
   const welcome = await plant(
     "Welcome to Pikos",
     "Every page is a note you can tick off.",
-    doc(
-      p("Write anything you like here. Then tick its checkbox in the list, and it’s done."),
-      p(privacyLine()),
-      p(
-        "The other pages in this folder each show you one thing to try. When you’re finished with them, " +
-          "right-click “Start here” in the sidebar and choose Delete. The pages go with it."
-      )
+    p("Write anything you like here. Then tick its checkbox in the list, and it’s done."),
+    p(privacyLine()),
+    p(
+      "The other pages in this folder each show you one thing to try. When you’re finished with them, " +
+        "right-click “Start here” in the sidebar and choose Delete. The pages go with it."
     )
   );
 
   await plant(
     "Put this page on your calendar",
     "With a time, it’s an event too.",
-    doc(
-      p(
-        `Click the calendar button at the top right (or press ${shortcut("Mod+Shift+C")}). ` +
-          "Then drag this page from the list to any time you like."
-      ),
-      p("It’s still this page. Click its block and choose Open page to come back here."),
-      p(`You can also say the time when you add a page. Press ${shortcut("Mod+N")} and type:`),
-      bullets(...TIMED_EXAMPLES)
-    )
+    p(
+      `Click the calendar button at the top right (or press ${shortcut("Mod+Shift+C")}). ` +
+        "Then drag this page from the list to any time you like."
+    ),
+    p("It’s still this page. Click its block and choose Open page to come back here."),
+    p(`You can also say the time when you add a page. Press ${shortcut("Mod+N")} and type:`),
+    bullets(...TIMED_EXAMPLES)
   );
 
   await plant(
     "Link this page to another",
     "Keep a plan one step from its notes.",
-    doc(
-      {
-        content: [
-          text("This is a link: "),
-          { attrs: { label: null, pageId: welcome.id, title: welcome.title }, type: "pageLink" },
-          text(". Click it to go to that page."),
-        ],
-        type: "paragraph",
-      },
-      p("To make one of your own, type [[ on the line below and pick a page."),
-      { type: "paragraph" }
-    )
+    {
+      content: [
+        text("This is a link: "),
+        { attrs: { label: null, pageId: welcome.id, title: welcome.title }, type: "pageLink" },
+        text(". Click it to go to that page."),
+      ],
+      type: "paragraph",
+    },
+    p("To make one of your own, type [[ on the line below and pick a page."),
+    { type: "paragraph" }
   );
 
   await plant(
     "Make this page repeat",
     "Every day, week, or month.",
-    doc(
-      p(
-        "Click the repeat button (the two arrows under the title) and pick how often. " +
-          "It starts today, and every date is on your calendar."
-      ),
-      p(
-        "Tick it off and only that date is done. To skip a later date, click it on the calendar and choose Delete this date."
-      ),
-      p(`You can also say it when you add a page. Press ${shortcut("Mod+N")} and type:`),
-      bullets(REPEATING_EXAMPLE)
-    )
+    p(
+      "Click the repeat button (the two arrows under the title) and pick how often. " +
+        "It starts today, and every date is on your calendar."
+    ),
+    p(
+      "Tick it off and only that date is done. To skip a later date, click it on the calendar and choose Delete this date."
+    ),
+    p(`You can also say it when you add a page. Press ${shortcut("Mod+N")} and type:`),
+    bullets(REPEATING_EXAMPLE)
   );
 
   await plant(
     "Shortcuts and tips",
     "Here when you want them.",
-    doc(
-      h3("Anywhere"),
-      bullets(
-        `${shortcut("Mod+N")}: New page`,
-        `${shortcut("Mod+K")}: Search every page by what’s in it`,
-        `${shortcut("Mod+Shift+C")}: Flip between page and calendar`
-      ),
-      h3("Adding a page"),
-      bullets("#word: Add a tag", "!high: Set the priority"),
-      h3("Writing"),
-      bullets("/: Headings, lists, tables, and more", `${shortcut("Mod+F")}: Find in the page`),
-      h3("Calendar"),
-      bullets(
-        "T: Jump back to today",
-        "Click an empty slot to add a page there",
-        "Drag a block’s bottom edge to change how long it runs"
-      ),
-      p(
-        "Pikos reminds you 10 minutes before a page starts. Change that in Settings → Reminders. " +
-          "Every shortcut is in Settings → Shortcuts."
-      )
+    h3("Anywhere"),
+    bullets(
+      `${shortcut("Mod+N")}: New page`,
+      `${shortcut("Mod+K")}: Search every page by what’s in it`,
+      `${shortcut("Mod+Shift+C")}: Flip between page and calendar`
+    ),
+    h3("Adding a page"),
+    bullets("#word: Add a tag", "!high: Set the priority"),
+    h3("Writing"),
+    bullets("/: Headings, lists, tables, and more", `${shortcut("Mod+F")}: Find in the page`),
+    h3("Calendar"),
+    bullets(
+      "T: Jump back to today",
+      "Click an empty slot to add a page there",
+      "Drag a block’s bottom edge to change how long it runs"
+    ),
+    p(
+      "Pikos reminds you 10 minutes before a page starts. Change that in Settings → Reminders. " +
+        "Every shortcut is in Settings → Shortcuts."
     )
   );
 

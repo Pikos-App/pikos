@@ -145,7 +145,8 @@ struct EditorScreen: View {
             if !isHeaderHidden {
                 EditorHeader(
                     page: facts, repeatLabel: store.repeatLabel(of: facts), actions: route.pageActionsBinding, reminders: $reminders,
-                    focus: $headerFocus, pageHeight: pageSize.height)
+                    focus: $headerFocus, pageHeight: pageSize.height,
+                    onFocusBody: { if editable { controller.focus() } else { headerFocus = nil } })
                     // Otherwise the webview squeezes it, and at large text its lines overlap.
                     .fixedSize(horizontal: false, vertical: true)
                     .disabled(isTrashed)

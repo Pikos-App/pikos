@@ -2,7 +2,8 @@ import PikosCore
 import PikosSupport
 import SwiftUI
 
-/// The desktop's page header on a phone: title, subtitle, and the page's details as chips.
+/// The desktop's page header on a phone: title, a subtitle if the page has one, and the page's details
+/// as chips.
 ///
 /// Title and subtitle are edited in place, saved as they're typed so iCloud carries them while the
 /// field still has the keyboard, and committed when it lets go, which refreshes the list. A page a
@@ -17,6 +18,7 @@ struct EditorHeader: View {
     var focus: FocusState<Field?>.Binding
     /// The room the header shares with the document, 0 until it's measured.
     let pageHeight: CGFloat
+    let onFocusBody: () -> Void
 
     enum Field: Hashable {
         case title
@@ -43,10 +45,12 @@ struct EditorHeader: View {
 
     private var status: PageStatus { tickedTo ?? page.pageStatus }
 
+    private var hasSubtitle: Bool { !subtitle.trimmed.isEmpty }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             TextField(
-                "Untitled", text: $title.typed.returnSubmits { focus.wrappedValue = .subtitle },
+                "Untitled", text: $title.typed.returnSubmits(leaveTitle),
                 prompt: .placeholder("Untitled"), axis: .vertical
             )
             .focused(focus, equals: .title)
@@ -59,18 +63,20 @@ struct EditorHeader: View {
             .disabled(page.scheduleLocked)
             .accessibilityLabel("Title")
 
-            TextField(
-                "Add a subtitle", text: $subtitle.typed.returnSubmits { focus.wrappedValue = nil },
-                prompt: .placeholder("Add a subtitle"), axis: .vertical
-            )
-            .focused(focus, equals: .subtitle)
-            .modifier(
-                MarksWhereItIsCut(text: subtitle.typed, lines: 3, isEditing: focus.wrappedValue == .subtitle))
-            .font(.pkBody)
-            .foregroundStyle(.textSecondary)
-            .lineLimit(1...3)
-            .submitLabel(.done)
-            .accessibilityLabel("Subtitle")
+            if hasSubtitle || focus.wrappedValue == .subtitle {
+                TextField(
+                    "Subtitle", text: $subtitle.typed.returnSubmits { focus.wrappedValue = nil },
+                    prompt: Text(verbatim: ""), axis: .vertical
+                )
+                .focused(focus, equals: .subtitle)
+                .modifier(
+                    MarksWhereItIsCut(text: subtitle.typed, lines: 3, isEditing: focus.wrappedValue == .subtitle))
+                .font(.pkBody)
+                .foregroundStyle(.textSecondary)
+                .lineLimit(1...3)
+                .submitLabel(.done)
+                .accessibilityLabel("Subtitle")
+            }
 
             details
                 .padding(.top, 8)
@@ -120,6 +126,10 @@ struct EditorHeader: View {
             commitTitle()
             commitSubtitle()
         }
+    }
+
+    private func leaveTitle() {
+        if hasSubtitle { focus.wrappedValue = .subtitle } else { onFocusBody() }
     }
 
     // MARK: - Details

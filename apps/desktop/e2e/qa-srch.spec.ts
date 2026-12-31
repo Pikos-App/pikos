@@ -8,6 +8,7 @@ import {
   mod,
   openEditorForPage,
   quickAdd,
+  quickAddWithSubtitle,
 } from "./fixtures";
 
 function paletteOf(app: Page) {
@@ -32,7 +33,8 @@ function result(app: Page, title: string) {
 appTest(
   "search ranks title matches first, highlights the match in a preview, and opens the choice",
   { tag: ["@SRCH-01"] },
-  async ({ app }) => {
+  async ({ app, storage }) => {
+    appTest.skip(storage !== "bridge", "needs the bridge to give a page a subtitle");
     await quickAdd(app, "zeppelin notes");
     await quickAdd(app, "summer travel");
     const body = await openEditorForPage(app, "summer travel");
@@ -58,11 +60,7 @@ appTest(
     await appTest.step(
       "SRCH-01 a description match shows the description highlighted",
       async () => {
-        await quickAdd(app, "budget plan");
-        await openEditorForPage(app, "budget plan");
-        await app.getByRole("button", { name: "Page subtitle" }).click();
-        await app.getByRole("textbox", { name: "Page subtitle" }).fill("Review the harbour lease");
-        await app.keyboard.press("Enter");
+        await quickAddWithSubtitle(app, "budget plan", "Review the harbour lease");
         await search(app, "harbour");
         const row = result(app, "budget plan");
         await expect(row).toContainText("Review the");

@@ -161,7 +161,10 @@ pub enum CliCommand {
         add_tags: Vec<String>,
         #[arg(long = "untag", help = "Remove a tag; repeat for several")]
         remove_tags: Vec<String>,
-        #[arg(long, help = "Set the line under the title; \"\" clears it")]
+        #[arg(
+            long,
+            help = "Change the line under the title, on a page that has one; \"\" clears it"
+        )]
         subtitle: Option<String>,
         #[arg(
             long,

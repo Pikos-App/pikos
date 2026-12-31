@@ -719,6 +719,7 @@ async fn update_page_edits_tags_subtitle_and_clears_the_schedule() {
     let dbs = db.to_str().unwrap();
     let mut page = base_page("Plan");
     page.tags = vec!["work".into()];
+    page.subtitle = Some("For Friday".into());
     let ids = seed(dbs, vec![page]).await;
 
     let mut server = Server::start(dbs);

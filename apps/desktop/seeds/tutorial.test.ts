@@ -17,6 +17,11 @@ function startOf({ date }: StarterPage): string | null {
   return `${formatDateOnly(addDays(new Date(), date.day))}T${date.start}:00`;
 }
 
+function firstLineOf(content: string): string | undefined {
+  const doc = JSON.parse(content) as { content: { content?: { text?: string }[] }[] };
+  return doc.content[0]?.content?.[0]?.text;
+}
+
 describe("seedTutorial", () => {
   it("plants the pages both apps share, in their order", async () => {
     const adapter = new MockStorageAdapter();
@@ -29,10 +34,14 @@ describe("seedTutorial", () => {
     expect(folders.map(({ color, name }) => ({ color, name }))).toEqual([STARTER_FOLDER]);
     expect(pages.every((page) => page.folderId === folders[0]!.id)).toBe(true);
     const inListOrder = [...pages].sort((a, b) => a.sortOrder - b.sortOrder);
+    const firstLines = await Promise.all(
+      inListOrder.map(async ({ id }) => firstLineOf((await adapter.getPage(id))!.content))
+    );
+    expect(pages.every((page) => !page.subtitle)).toBe(true);
     expect(
-      inListOrder.map((page) => ({
+      inListOrder.map((page, index) => ({
         date: page.scheduledStart ?? null,
-        lesson: page.subtitle,
+        lesson: firstLines[index],
         tags: page.tags,
         title: page.title,
       }))

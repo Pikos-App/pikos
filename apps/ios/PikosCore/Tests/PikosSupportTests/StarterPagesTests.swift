@@ -43,6 +43,17 @@ final class StarterPagesTests: XCTestCase {
         XCTAssertEqual(ours, shared)
     }
 
+    func testAPageOpensWithItsLesson() throws {
+        for page in StarterPages.all {
+            let data = Data(try page.document(welcomeId: "welcome-id").utf8)
+            let root = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let blocks = try XCTUnwrap(root["content"] as? [[String: Any]])
+            let words = blocks.first?["content"] as? [[String: Any]]
+
+            XCTAssertEqual(words?.first?["text"] as? String, page.lesson, page.title)
+        }
+    }
+
     func testAFirstLaunchLateAtNightDatesAPageTheNextMorning() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))

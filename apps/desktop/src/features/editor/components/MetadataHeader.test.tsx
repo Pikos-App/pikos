@@ -49,10 +49,12 @@ type WorkspaceApi = ReturnType<typeof useWorkspace>;
 function Harness({
   onApi,
   onAppendToBody,
+  onFocusEditor = vi.fn(),
   page,
 }: {
   onApi: (api: PagesApi, ws: WorkspaceApi) => void;
   onAppendToBody: (doc: JSONContent) => boolean;
+  onFocusEditor?: () => void;
   page: Page;
 }) {
   const pages = usePages();
@@ -62,7 +64,11 @@ function Harness({
     <AppSettingsProvider>
       <EditorSettingsProvider>
         <TooltipProvider>
-          <MetadataHeader onAppendToBody={onAppendToBody} onFocusEditor={vi.fn()} page={page} />
+          <MetadataHeader
+            onAppendToBody={onAppendToBody}
+            onFocusEditor={onFocusEditor}
+            page={page}
+          />
         </TooltipProvider>
       </EditorSettingsProvider>
     </AppSettingsProvider>
@@ -460,7 +466,7 @@ describe("MetadataHeader — leaving a field commits it", () => {
     const updatePage = vi
       .spyOn(MockStorageAdapter.prototype, "updatePage")
       .mockImplementation((id, patch) => Promise.resolve(makePage({ id, ...patch })));
-    await renderHeader(makePage({ scheduleLocked: false, syncState: null, title: "Team sync" }));
+    await renderHeader(makePage({ scheduleLocked: false, subtitle: "Weekly", syncState: null }));
 
     fireEvent.click(screen.getByRole("button", { name: label }));
     const field = screen.getByRole("textbox", { name: label });
@@ -512,6 +518,75 @@ describe("MetadataHeader — leaving a field commits it", () => {
       "p1",
       expect.objectContaining({ title: "zenith proposal" })
     );
+  });
+});
+
+describe("MetadataHeader — only a page that has a subtitle shows one", () => {
+  const subtitle = () => screen.queryByLabelText("Page subtitle");
+
+  function renderWith(page: Page) {
+    vi.spyOn(MockStorageAdapter.prototype, "updatePage").mockImplementation((id, patch) =>
+      Promise.resolve(makePage({ id, ...patch }))
+    );
+    const onFocusEditor = vi.fn();
+    const header = (shown: Page) => (
+      <Harness
+        onApi={vi.fn()}
+        onAppendToBody={vi.fn()}
+        onFocusEditor={onFocusEditor}
+        page={shown}
+      />
+    );
+    const { rerender } = renderWithProviders(header(page));
+
+    return { onFocusEditor, show: (shown: Page) => rerender(header(shown)) };
+  }
+
+  it.each([undefined, null, "", "  "])("offers none when the page's is %j", (stored) => {
+    renderWith(makePage(stored === undefined ? {} : { subtitle: stored }));
+
+    expect(subtitle()).not.toBeInTheDocument();
+    expect(screen.queryByText("Add a subtitle…")).not.toBeInTheDocument();
+  });
+
+  it("goes from the title to the page's words on Enter when there is none", () => {
+    const { onFocusEditor } = renderWith(makePage({}));
+    fireEvent.click(screen.getByRole("button", { name: "Page title" }));
+
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Page title" }), { key: "Enter" });
+
+    expect(onFocusEditor).toHaveBeenCalledOnce();
+  });
+
+  it("goes from the title to the subtitle on Enter when there is one", () => {
+    const { onFocusEditor } = renderWith(makePage({ subtitle: "Weekly" }));
+    fireEvent.click(screen.getByRole("button", { name: "Page title" }));
+
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Page title" }), { key: "Enter" });
+
+    expect(screen.getByRole("textbox", { name: "Page subtitle" })).toBeInTheDocument();
+    expect(onFocusEditor).not.toHaveBeenCalled();
+  });
+
+  it("keeps a cleared field until it's left, then drops it", () => {
+    const { show } = renderWith(makePage({ subtitle: "Weekly" }));
+    fireEvent.click(screen.getByRole("button", { name: "Page subtitle" }));
+    const field = screen.getByRole("textbox", { name: "Page subtitle" });
+
+    fireEvent.change(field, { target: { value: "" } });
+    show(makePage({ subtitle: "" }));
+    expect(field).toBeInTheDocument();
+
+    fireEvent.blur(field);
+    expect(subtitle()).not.toBeInTheDocument();
+  });
+
+  it("shows one that arrives from another device", () => {
+    const { show } = renderWith(makePage({}));
+
+    show(makePage({ subtitle: "From the phone" }));
+
+    expect(subtitle()).toHaveTextContent("From the phone");
   });
 });
 

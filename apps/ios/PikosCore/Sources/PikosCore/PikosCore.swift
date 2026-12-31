@@ -1214,14 +1214,14 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      * Returns the created pages: one for a single or recurring line, several
      * for one that named specific days ("run m/w/f").
      *
-     * `subtitle` and `content` are what was written beside the line, and every page gets them.
-     * `content` replaces the body the line's `//` gave, so it must already hold that.
+     * `content` is what was written beside the line, and every page gets it. It replaces the
+     * body the line's `//` gave, so it must already hold that.
      *
      * All or nothing for one page or several, so an error means trying again adds nothing twice.
      * A recurrence rule is a write of its own: when it fails the page is trashed again rather
      * than left behind as a silent one-off.
      */
-    func createFromQuickAdd(input: String, reference: String, folderId: String?, timezone: String, subtitle: String?, content: String?) async throws  -> [Page]
+    func createFromQuickAdd(input: String, reference: String, folderId: String?, timezone: String, content: String?) async throws  -> [Page]
     
     /**
      * Create a page.
@@ -2844,19 +2844,19 @@ open func createFolder(name: String, color: String?)async throws  -> Folder  {
      * Returns the created pages: one for a single or recurring line, several
      * for one that named specific days ("run m/w/f").
      *
-     * `subtitle` and `content` are what was written beside the line, and every page gets them.
-     * `content` replaces the body the line's `//` gave, so it must already hold that.
+     * `content` is what was written beside the line, and every page gets it. It replaces the
+     * body the line's `//` gave, so it must already hold that.
      *
      * All or nothing for one page or several, so an error means trying again adds nothing twice.
      * A recurrence rule is a write of its own: when it fails the page is trashed again rather
      * than left behind as a silent one-off.
      */
-open func createFromQuickAdd(input: String, reference: String, folderId: String?, timezone: String, subtitle: String?, content: String?)async throws  -> [Page]  {
+open func createFromQuickAdd(input: String, reference: String, folderId: String?, timezone: String, content: String?)async throws  -> [Page]  {
     return
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
                 uniffi_pikos_ffi_fn_method_workspace_create_from_quick_add(
-                        self.uniffiCloneHandle(),FfiConverterString.lower(input),FfiConverterString.lower(reference),FfiConverterOptionString.lower(folderId),FfiConverterString.lower(timezone),FfiConverterOptionString.lower(subtitle),FfiConverterOptionString.lower(content)
+                        self.uniffiCloneHandle(),FfiConverterString.lower(input),FfiConverterString.lower(reference),FfiConverterOptionString.lower(folderId),FfiConverterString.lower(timezone),FfiConverterOptionString.lower(content)
                 )
             },
             pollFunc: ffi_pikos_ffi_rust_future_poll_rust_buffer,
@@ -13115,7 +13115,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_create_folder() != 527) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pikos_ffi_checksum_method_workspace_create_from_quick_add() != 62630) {
+    if (uniffi_pikos_ffi_checksum_method_workspace_create_from_quick_add() != 6133) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_create_page() != 13844) {

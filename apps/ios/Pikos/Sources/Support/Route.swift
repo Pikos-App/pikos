@@ -103,11 +103,39 @@ final class Route {
         static let file = KeptFile<QuickAddDraft>(name: "quick-add-draft.json")
 
         var line = ""
-        var subtitle = ""
         /// The editor's Tiptap JSON, nil until something is written in it.
         var document: String?
         /// Nil in a draft kept by a version that didn't keep them.
         var picks: QuickAddPicks?
+
+        init(line: String = "", document: String? = nil, picks: QuickAddPicks? = nil) {
+            self.line = line
+            self.document = document
+            self.picks = picks
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case line, document, picks
+        }
+
+        /// Kept by versions whose Quick Add had a subtitle.
+        private enum OlderKeys: String, CodingKey {
+            case subtitle
+        }
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            line = try values.decode(String.self, forKey: .line)
+            document = try values.decodeIfPresent(String.self, forKey: .document)
+            picks = try values.decodeIfPresent(QuickAddPicks.self, forKey: .picks)
+
+            let older = try decoder.container(keyedBy: OlderKeys.self)
+            let subtitle = try older.decodeIfPresent(String.self, forKey: .subtitle) ?? ""
+            guard !subtitle.isEmpty else { return }
+
+            let firstLine = plainTextToDocument(text: subtitle)
+            document = document.flatMap { PageDocument.appending($0, to: firstLine) } ?? firstLine
+        }
     }
 
     /// The chips set by hand, each nil when it was left to the words.

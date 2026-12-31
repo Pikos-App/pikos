@@ -458,9 +458,29 @@ final class OpenPageTests: PikosUITestCase {
         XCTAssertTrue(viewer.exists(within: Self.timeout), "and it opens again")
     }
 
-    // qa: IOS-223
-    func testReturnInTheTitleGoesToTheSubtitleAndInTheSubtitleEndsTyping() {
+    // qa: IOS-223:2
+    func testAPageWithoutASubtitleOffersNoneAndReturnInItsTitleGoesToItsWords() {
         launch(with: ["Errand today"])
+        openPage("Errand")
+        let title = textInput("Title")
+        XCTAssertTrue(title.exists(within: Self.timeout))
+        XCTAssertFalse(textInput("Subtitle").exists, "nothing offers a subtitle")
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        title.typeText("s")
+
+        app.typeKey(.leftArrow, modifierFlags: [])
+        app.typeText("\n")
+
+        XCTAssertTrue(app.buttons["Hide keyboard"].exists(within: 5), "the page's words have the keyboard")
+        app.typeText("Before noon")
+        XCTAssertTrue(bodyText("Before noon").exists(within: Self.timeout))
+        wait(until: { self.pageId(titled: "Errands") != nil })
+    }
+
+    // qa: IOS-223:2
+    func testReturnInTheTitleGoesToASubtitleThePageHasAndInTheSubtitleEndsTyping() {
+        launch(with: ["Errand today"])
+        giveSubtitle("Before", toPage: "Errand")
         openPage("Errand")
         let title = textInput("Title")
         XCTAssertTrue(title.exists(within: Self.timeout))
@@ -471,16 +491,46 @@ final class OpenPageTests: PikosUITestCase {
         app.typeText("\n")
 
         let subtitle = textInput("Subtitle")
-        wait(until: { (subtitle.value(forKey: "hasKeyboardFocus") as? Bool) ?? false })
+        assertHasKeyboardFocus(subtitle)
         XCTAssertEqual(title.value as? String, "Errands", "Return inside a word leaves it whole")
-        app.typeText("Before noon\n")
+        app.typeText(" noon\n")
         XCTAssertTrue(app.keyboards.firstMatch.isGone(within: Self.timeout), "Return in the subtitle ends typing")
         XCTAssertEqual(subtitle.value as? String, "Before noon")
         wait(until: { self.pageColumn("subtitle", titled: "Errands") == "Before noon" })
     }
 
+    // qa: IOS-334
+    func testAClearedSubtitleCanBeRetypedUntilItIsLeftAndThenIsGoneForGood() {
+        launch(with: ["Trip notes today"])
+        giveSubtitle("By train", toPage: "Trip notes")
+        openPage("Trip notes")
+        let subtitle = textInput("Subtitle")
+        XCTAssertTrue(subtitle.exists(within: Self.timeout))
+        let clear = { (count: Int) in
+            self.app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: count))
+        }
+
+        subtitle.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        clear("By train".count)
+        wait(until: { self.pageColumn("ifnull(subtitle, 'none')", titled: "Trip notes") == "none" })
+        assertHasKeyboardFocus(subtitle)
+        app.typeText("By sea")
+        wait(until: { self.pageColumn("subtitle", titled: "Trip notes") == "By sea" })
+
+        clear("By sea".count)
+        app.typeText("\n")
+        XCTAssertTrue(subtitle.isGone(within: 5), "an empty one goes when it's left")
+
+        app.navigationBars.buttons["Back"].tap()
+        openPage("Trip notes")
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
+        XCTAssertFalse(subtitle.exists, "and the page doesn't offer one again")
+        XCTAssertEqual(pageColumn("ifnull(subtitle, 'none')", titled: "Trip notes"), "none")
+    }
+
     func testARenameFromElsewhereStaysWhenAFocusedFieldIsLeftUntouched() {
         launch(with: ["Trip notes today"])
+        giveSubtitle("By train", toPage: "Trip notes")
         openPage("Trip notes")
         let title = textInput("Title")
         let subtitle = textInput("Subtitle")
@@ -508,6 +558,7 @@ final class OpenPageTests: PikosUITestCase {
 
     func testATitleAndSubtitleThatFailedToSaveAreSavedWhenTheFieldIsLeft() {
         launch(with: ["Trip notes today"])
+        giveSubtitle("Five days", toPage: "Trip notes")
         openPage("Trip notes")
         let title = textInput("Title")
         let subtitle = textInput("Subtitle")
@@ -519,7 +570,7 @@ final class OpenPageTests: PikosUITestCase {
         wait(until: { self.pageId(titled: "Trip notes for Lisbon") != nil })
 
         assertHasKeyboardFocus(subtitle)
-        failTheSaveOf("subtitle") { subtitle.typeText("Five days in May") }
+        failTheSaveOf("subtitle") { subtitle.typeText(" in May") }
         subtitle.tap()
         app.typeText("\n")
         wait(until: { self.pageColumn("subtitle", titled: "Trip notes for Lisbon") == "Five days in May" })

@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { type ListDensity, listRowHeight } from "../src/shared/components/listRow";
-import { test as appTest, expect, quickAdd, typedDate } from "./fixtures";
+import { test as appTest, expect, quickAdd, quickAddWithSubtitle, typedDate } from "./fixtures";
 
 const DENSITIES: ListDensity[] = ["compact", "cozy", "spacious"];
 const TEXT_SIZES = [1, 1.15, 1.5];
@@ -20,13 +20,10 @@ async function openWith(app: Page, density: ListDensity, textScale: number) {
 
 appTest(
   "a list row draws as tall as the list expects before drawing it, at every density and text size",
-  async ({ app }) => {
+  async ({ app, storage }) => {
+    appTest.skip(storage !== "bridge", "needs the bridge to give a page a subtitle");
     await quickAdd(app, "Plain");
-    await quickAdd(app, "Described");
-    await app.locator("[data-page-list-item]").filter({ hasText: "Described" }).click();
-    await app.getByLabel("Page subtitle").click();
-    await app.getByRole("textbox", { name: "Page subtitle" }).fill("A line under the title");
-    await app.keyboard.press("Enter");
+    await quickAddWithSubtitle(app, "Described", "A line under the title");
 
     for (const textScale of TEXT_SIZES) {
       for (const density of DENSITIES) {

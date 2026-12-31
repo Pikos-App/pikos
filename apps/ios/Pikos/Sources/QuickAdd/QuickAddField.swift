@@ -56,7 +56,7 @@ struct QuickAddField: UIViewRepresentable {
         view.backgroundColor = .clear
         view.textContainerInset = .zero
         view.textContainer.lineFragmentPadding = 0
-        view.returnKeyType = .done
+        view.returnKeyType = .next
         view.autocorrectionType = .default
         view.accessibilityLabel = Self.placeholder
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)

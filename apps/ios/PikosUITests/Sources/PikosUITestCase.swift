@@ -385,6 +385,12 @@ class PikosUITestCase: XCTestCase {
         app.windows.firstMatch.settledFrame()
     }
 
+    /// Nothing in the app adds a subtitle, so a page that has one got it from an older version, an import
+    /// or another device.
+    func giveSubtitle(_ subtitle: String, toPage title: String) {
+        alterWhileAway("UPDATE pages SET subtitle = '\(subtitle)' WHERE title = '\(title)'")
+    }
+
     func dismissTheFailure(file: StaticString = #filePath, line: UInt = #line) {
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.exists(within: Self.timeout), "the failure is said", file: file, line: line)

@@ -1,4 +1,4 @@
-// The pages a new workspace starts with, shared by both apps. Each app writes its own bodies,
+// The pages a new workspace starts with, shared by both apps. Each app writes the rest of its own,
 // since one says click and the other says tap.
 
 import starterPages from "./starterPages.json";
@@ -12,7 +12,7 @@ export interface StarterPageDate {
 
 export interface StarterPage {
   title: string;
-  /** Shown as the page's subtitle. */
+  /** The page's first line. */
   lesson: string;
   tags: string[];
   date: StarterPageDate | null;

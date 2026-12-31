@@ -509,7 +509,7 @@ public final class WorkspaceStore {
             do {
                 created = try await workspace.createPage(
                     page: NewPage(
-                        title: page.title, subtitle: page.lesson, folderId: folder.id,
+                        title: page.title, subtitle: nil, folderId: folder.id,
                         content: page.document(welcomeId: welcomeId), tags: StarterPages.tags,
                         scheduledStart: schedule?.start, scheduledEnd: schedule?.end))
             } catch {
@@ -1938,7 +1938,6 @@ public final class WorkspaceStore {
         _ line: String,
         reference: Date = Date(),
         folderId: String? = nil,
-        subtitle: String? = nil,
         content: String? = nil
     ) async -> [Page] {
         // A line typed in the moment after launch, before the workspace has opened, waits for it
@@ -1951,7 +1950,6 @@ public final class WorkspaceStore {
                 reference: Self.wallClock(reference),
                 folderId: folderId,
                 timezone: TimeZone.current.identifier,
-                subtitle: subtitle,
                 content: content
             )
             invitesFirstPage = false
