@@ -128,7 +128,7 @@ final class FolderTests: PikosUITestCase {
             "the new folder holds the page")
     }
 
-    // qa: IOS-10
+    // qa: IOS-10:3
     /// The menu is spring-loaded: a page held over the title opens it, and a folder in it takes the drop.
     func testAPageCarriedOntoAFolderInTheSwitcherMovesThere() {
         launch(with: ["Buy stamps"], inFolders: ["Errands": []], animated: true)
@@ -155,6 +155,90 @@ final class FolderTests: PikosUITestCase {
         XCTAssertTrue(
             app.staticTexts["Moved to Errands"].exists(within: 5), "the drop files the page and says where")
         XCTAssertTrue(page.isGone(within: Self.timeout), "and it leaves the Inbox")
+    }
+
+    // qa: IOS-342
+    func testTheTitleOpensTheFoldersLargeAndOnceScrolledSmall() {
+        launch(with: (1...30).map { "Errand \($0)" }, animated: true)
+        showView("Inbox")
+        assertRowExists("Errand 1")
+        let trash = app.buttons["Trash"].firstMatch
+        XCTAssertTrue(trash.isGone(within: Self.timeout))
+        XCTAssertFalse(smallTitle.exists, "one title at a time")
+
+        largeTitle.tap()
+        XCTAssertTrue(trash.exists(within: Self.timeout), "the large title opens the folders")
+        closeTheMenu()
+
+        app.collectionViews.firstMatch.swipeUp()
+        XCTAssertTrue(smallTitle.waitForHittable(), "the title is in the bar once the list has scrolled")
+        XCTAssertTrue(app.buttons["Show the bar"].exists(within: 5), "and the bottom bar has shrunk with it")
+        smallTitle.tap()
+        XCTAssertTrue(trash.exists(within: Self.timeout), "the small title opens them too")
+        closeTheMenu()
+
+        for _ in 0..<4 where smallTitle.exists { app.collectionViews.firstMatch.swipeDown() }
+        XCTAssertTrue(largeTitle.waitForHittable(), "back at the top, the title is large again")
+        XCTAssertFalse(smallTitle.exists)
+        XCTAssertTrue(app.buttons["List"].firstMatch.waitForHittable(), "and the bottom bar is whole")
+    }
+
+    // qa: IOS-10:3
+    func testAPageCarriedThroughTheLargeTitleMovesToAFolder() {
+        launch(with: ["Buy stamps"], inFolders: ["Errands": []], animated: true)
+        showView("Inbox")
+
+        carry("Buy stamps", through: largeTitle, toFolder: "Errands")
+    }
+
+    // qa: IOS-10:3
+    func testAPageCarriedThroughTheSmallTitleMovesToAFolder() {
+        launch(with: (1...30).map { "Errand \($0)" }, inFolders: ["Garage": []], animated: true)
+        showView("Inbox")
+        assertRowExists("Errand 1")
+        app.collectionViews.firstMatch.swipeUp()
+        XCTAssertTrue(smallTitle.waitForHittable())
+        let titles = app.collectionViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Errand '"))
+            .allElementsBoundByIndex
+        let middle = titles.first { $0.frame.midY > app.frame.height * 0.4 }
+
+        carry(middle?.label ?? "", through: smallTitle, toFolder: "Garage")
+
+        for _ in 0..<4 where smallTitle.exists { app.collectionViews.firstMatch.swipeDown() }
+        XCTAssertTrue(largeTitle.waitForHittable(), "and the list still scrolls")
+    }
+
+    private var largeTitle: XCUIElement { app.descendants(matching: .any)["Large title"].firstMatch }
+    private var smallTitle: XCUIElement { app.descendants(matching: .any)["Small title"].firstMatch }
+
+    /// On the strip of list left showing: the middle of the dimmed screen is under the menu.
+    private func closeTheMenu() {
+        app.buttons["Close menu"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["Trash"].firstMatch.isGone(within: Self.timeout), "the menu closes")
+    }
+
+    private func carry(_ title: String, through control: XCUIElement, toFolder name: String) {
+        let page = app.collectionViews.staticTexts[title].firstMatch
+        XCTAssertTrue(page.exists(within: Self.timeout))
+        XCTAssertTrue(control.waitForHittable())
+        let controlFrame = control.settledFrame()
+
+        app.buttons["Switch view"].firstMatch.tap()
+        let folder = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, "\(name), "))
+            .firstMatch
+        XCTAssertTrue(folder.exists(within: Self.timeout))
+        let folderFrame = folder.settledFrame()
+        closeTheMenu()
+
+        TouchPath(stops: [
+            .init(point: CGPoint(x: page.frame.midX, y: page.frame.midY), hold: 1.2),
+            besideTheMenu(of: page),
+            .init(point: CGPoint(x: controlFrame.minX + 30, y: controlFrame.midY), hold: 1.6),
+            .init(point: CGPoint(x: folderFrame.midX, y: folderFrame.midY), hold: 0.8),
+        ]).perform()
+
+        XCTAssertTrue(app.staticTexts["Moved to \(name)"].exists(within: 5), "the drop files the page and says where")
+        XCTAssertEqual(folderName(titled: title), name)
     }
 
     // qa: IOS-83

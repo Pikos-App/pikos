@@ -66,8 +66,8 @@ extension Font {
     static let pkSectionLabel = Font.system(.footnote, weight: .semibold)
     static let pkMono = Font.system(.footnote, design: .monospaced)
 
-    /// The phone's own: a pane's name sits where the desktop has a sidebar, so it carries more weight.
-    static let pkScreenTitle = Font.system(.title2, weight: .semibold)
+    /// The phone's own: a list opens with its name, at the size of the system's large titles.
+    static let pkLargeTitle = Font.system(.largeTitle, weight: .bold)
 }
 
 extension Animation {

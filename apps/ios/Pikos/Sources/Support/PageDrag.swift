@@ -82,6 +82,11 @@ final class PageDragSession {
         closeDay()
     }
 
+    /// Stops the list scrolling for a page held at its edge.
+    func holdListStill(_ isStill: Bool) {
+        listMarker.flatMap(Self.list(beside:))?.isScrollEnabled = !isStill
+    }
+
     /// The press outlasted the grace without moving; keep the page in case it moves yet.
     private func closeDay() {
         watch?.cancel()

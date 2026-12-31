@@ -1,15 +1,18 @@
 import SwiftUI
 
 extension View {
-    /// Scrolling this view down shrinks the shell's bar, and scrolling it back up restores it.
-    func minimizesShellBar() -> some View {
-        modifier(MinimizesShellBar())
+    /// Scrolling this view down shrinks the shell's bar, and scrolling it back up restores it. Under a large
+    /// title the bar waits for it, so the two shrink as one.
+    func minimizesShellBar(under title: PaneTitleScroll? = nil) -> some View {
+        modifier(MinimizesShellBar(title: title))
     }
 }
 
 /// iOS 17 has no scroll geometry to read, so there the bar stays as it is. Only the single-pane
 /// layout shrinks it; side by side and in the split there's nothing to reclaim.
 private struct MinimizesShellBar: ViewModifier {
+    let title: PaneTitleScroll?
+
     @Environment(Route.self) private var route
     @Environment(\.shellLayout) private var layout
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -28,16 +31,23 @@ private struct MinimizesShellBar: ViewModifier {
                 isScrolling = phase == .interacting || phase == .decelerating
             }
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                geometry.contentOffset.y + geometry.contentInsets.top
+                // Stopped at the end, or the bounce back from it reads as a scroll up.
+                let end = geometry.contentSize.height + geometry.contentInsets.bottom - geometry.containerSize.height
+                return min(geometry.contentOffset.y, max(end, -geometry.contentInsets.top)) + geometry.contentInsets.top
             } action: { old, new in
                 guard isScrolling, layout == .single else { return }
-                if new < Self.nearTop {
+                let isAtTop = title.map { !$0.isUnderBar } ?? (new < Self.nearTop)
+                if isAtTop {
                     minimize(false)
                 } else if new > old {
                     minimize(true)
                 } else if old - new > Self.upward {
                     minimize(false)
                 }
+            }
+            .onChange(of: title?.isUnderBar) { _, isUnderBar in
+                guard let isUnderBar, isScrolling, layout == .single else { return }
+                minimize(isUnderBar)
             }
         } else {
             content

@@ -15,6 +15,8 @@ struct PageListScreen: View {
 
     @State private var isMovingOverdue = false
     @State private var isSwipeTipAvailable = false
+    @State private var titleScroll = PaneTitleScroll()
+    @State private var paneHeight: CGFloat = 0
 
     private let swipeTip = SwipeRowTip()
 
@@ -27,18 +29,31 @@ struct PageListScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            NotSyncingBannerView()
-            VStack(spacing: 0) {
-                content
-                    .frame(maxHeight: .infinity)
-                if isSelecting || layout != .single {
-                    Color.clear.frame(height: ShellBar.clearance)
-                } else {
-                    DayPeek()
+            content
+                .frame(maxHeight: .infinity)
+                .overlay(alignment: .top) {
+                    if showsLargeTitle && !isSidebarShown {
+                        LargeTitleSpring(scroll: titleScroll, onHold: openFolders)
+                    }
                 }
+            if isSelecting || layout != .single {
+                Color.clear.frame(height: ShellBar.clearance)
+            } else {
+                DayPeek()
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                header
+                NotSyncingBannerView()
+                    // Its reason scrolls past this, so at large text it can't take the list's whole room.
+                    .frame(maxHeight: paneHeight / 2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .background(.surfacePrimary)
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { titleScroll.barBottom = $0 }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { paneHeight = $0 }
         .background(.surfacePrimary)
         .overlay(alignment: .bottom) {
             if isSelecting {
@@ -66,7 +81,9 @@ struct PageListScreen: View {
     private var header: some View {
         if isSelecting {
             PaneHeader {
-                Button(selection.count == selectable.count && store.nextWindow == nil ? "Deselect all" : "Select all") {
+                HeaderTextButton(
+                    title: selection.count == selectable.count && store.nextWindow == nil ? "Deselect all" : "Select all"
+                ) {
                     if selection.count == selectable.count && store.nextWindow == nil {
                         route.selectedPageIds = []
                     } else {
@@ -79,65 +96,50 @@ struct PageListScreen: View {
                         }
                     }
                 }
-                .font(.pkUI)
-                .foregroundStyle(.textAction)
-                .frame(minHeight: 44)
             } trailing: {
                 Text(selection.isEmpty ? String(localized: "Select pages") : String(localized: "\(selection.count) selected"))
                     .font(.pkUI)
                     .foregroundStyle(.textSecondary)
-                    .padding(.trailing, 12)
-                Button("Done") { route.leaveSelection() }
-                    .font(.system(.subheadline, weight: .semibold))
-                    .foregroundStyle(.textAction)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .padding(.trailing, 8)
+                HeaderTextButton(title: "Done", weight: .semibold) { route.leaveSelection() }
             }
         } else {
             PaneHeader {
-                if isSidebarShown {
-                    scopeTitle.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+                if !isSidebarShown { switcherButton }
+                if showsLargeTitle {
+                    SmallTitleSlot(scroll: titleScroll, onHold: isSidebarShown ? nil : { openFolders() }) {
+                        smallTitle(subline(day: nil))
+                    }
                 } else {
-                    switcherButton
+                    smallTitle(subline(day: Self.shortDay))
                 }
             } trailing: {
                 if !store.scope.isDateGrouped {
                     sortMenu
                 }
+                let select = HeaderTextButton(title: "Select", action: enterSelection)
                 if canSelect {
-                    Button("Select") { enterSelection() }
-                        .font(.pkUI)
-                        .foregroundStyle(.textAction)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .padding(.trailing, 8)
+                    select
                 } else {
                     // Its room is kept, so the tools beside it stay put when the first page arrives.
-                    Text("Select")
-                        .font(.pkUI)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .padding(.trailing, 8)
-                        .hidden()
+                    select.hidden()
                 }
             }
         }
     }
 
-    /// The menu button and the title are one control, spring-loaded, so a page carried onto either
-    /// and held there opens the folders to drop it on.
+    /// A phone on its side has too little height for one, so its bar always holds the name, as the system's does.
+    private var showsLargeTitle: Bool { layout != .sideBySide }
+
+    private func openFolders() { route.isSwitcherPresented = true }
+
     private var switcherButton: some View {
-        Button {
-            route.isSwitcherPresented = true
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "line.3.horizontal")
-                    .symbolSize(18, beside: .title2)
-                    .foregroundStyle(.textSecondary)
-                scopeTitle
-            }
-            .contentShape(Rectangle())
-            .pointerHighlight(sideRoom: 8)
+        Button(action: openFolders) {
+            Image(systemName: "line.3.horizontal")
+                .symbolSize(18, weight: .medium, beside: .body)
+                .foregroundStyle(.textSecondary)
+                .headerGlass()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HeaderButtonStyle())
         .springLoadingBehavior(.enabled)
         .accessibilityLabel("Switch view")
         .accessibilityInputLabels([String(localized: "Switch view"), String(localized: "Menu"), store.scope.title])
@@ -145,35 +147,83 @@ struct PageListScreen: View {
         .popoverTip(SwitchViewTip(), arrowEdge: .top)
     }
 
-    private var scopeTitle: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(store.scope.title)
-                .font(.pkScreenTitle)
-                .foregroundStyle(.textPrimary)
-                .lineLimit(1)
-            ViewThatFits(in: .horizontal) {
-                Text(subline(day: .gregorianDay.weekday(.wide).month(.wide).day()))
-                Text(subline(day: .gregorianDay.weekday(.abbreviated).month(.abbreviated).day()))
-                    .minimumScaleFactor(0.8)
+    private var largeTitle: some View {
+        opensFolders {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(store.scope.title)
+                    .font(.pkLargeTitle)
+                    .foregroundStyle(.textPrimary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.6)
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: {
+                        titleScroll.titleBottom = $0
+                    }
+                ViewThatFits(in: .horizontal) {
+                    Text(subline(day: .gregorianDay.weekday(.wide).month(.wide).day()))
+                        .lineLimit(1)
+                    Text(subline(day: Self.shortDay))
+                }
+                .font(.pkUI)
+                .foregroundStyle(.textTertiary)
             }
-            .font(.pkUISm)
-            .foregroundStyle(.textTertiary)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityIdentifier("Large title")
+    }
+
+    private func smallTitle(_ subline: String) -> some View {
+        opensFolders {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(store.scope.title)
+                    .font(.system(.headline))
+                    .foregroundStyle(.textPrimary)
+                Text(subline)
+                    .font(.pkUISm)
+                    .foregroundStyle(.textTertiary)
+            }
             .lineLimit(1)
+            .padding(.leading, 6)
+            .frame(minHeight: 44)
+        }
+        .accessibilityIdentifier("Small title")
+    }
+
+    /// Spring-loaded, so a page carried onto the name and held there opens the folders to drop it on. Read out
+    /// as a heading, since Switch view beside it is the same button.
+    @ViewBuilder
+    private func opensFolders(@ViewBuilder _ title: () -> some View) -> some View {
+        if isSidebarShown {
+            title().accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+        } else {
+            Button(action: openFolders) {
+                title().contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .springLoadingBehavior(.enabled)
+            .allowsHitTesting(!isSelecting)
+            .accessibilityRemoveTraits(.isButton)
+            .accessibilityAddTraits(.isHeader)
         }
     }
 
-    private func subline(day: Date.FormatStyle) -> String {
+    private static let shortDay = Date.FormatStyle.gregorianDay.weekday(.abbreviated).month(.abbreviated).day()
+
+    /// `day` is nil where there's no room to say which days these are.
+    private func subline(day: Date.FormatStyle?) -> String {
         let count = store.openCount.map { open in
             open == 0 ? String(localized: "Nothing open") : String(localized: "\(open) open")
         }
         let note = deviceSync.syncingNote
         let syncing = note.isShown ? note.progress.text : nil
-        let place: String? =
+        let place: String? = day.flatMap { day in
             switch store.scope {
             case .today: route.today.formatted(day)
             case .upcoming: String(localized: "Next seven days")
             case .inbox, .folder: nil
             }
+        }
         let parts = [place, count, syncing].compactMap { $0 }
 
         // A space holds the line's height until there's a count, so the list under it doesn't move.
@@ -199,10 +249,9 @@ struct PageListScreen: View {
             #endif
         } label: {
             Image(systemName: "arrow.up.arrow.down")
-                .symbolSize(16, beside: .subheadline)
+                .symbolSize(16, weight: .medium, beside: .body)
                 .foregroundStyle(.textSecondary)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+                .headerGlass()
         }
         .accessibilityLabel("Sort")
     }
@@ -213,19 +262,30 @@ struct PageListScreen: View {
     private var content: some View {
         let isWaiting = store.isLoading || (store.listState == .reading && store.pages.isEmpty)
         if isWaiting {
-            ProgressView()
-                .appearsLate()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            underLargeTitle {
+                ProgressView()
+                    .appearsLate()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         } else if store.listState == .failed {
-            UnreadState(String(localized: "Couldn’t load this list")) { await store.refresh() }
+            underLargeTitle {
+                UnreadState(String(localized: "Couldn’t load this list")) { await store.refresh() }
+            }
         } else if store.pages.isEmpty && store.completedTotal == 0 {
             // Nothing open *and* nothing finished; a view of finished work still has a section to reach.
-            emptyState
+            underLargeTitle { emptyState }
         } else {
             // The next page due today, and the page on now, move on as their times pass.
             TimelineView(.everyMinute) { context in
                 list(now: context.date)
             }
+        }
+    }
+
+    private func underLargeTitle(@ViewBuilder _ state: () -> some View) -> some View {
+        VStack(spacing: 0) {
+            if showsLargeTitle { largeTitle }
+            state()
         }
     }
 
@@ -235,6 +295,13 @@ struct PageListScreen: View {
 
         // No selection binding: select mode's circle is the row's own, so edit mode only adds handles.
         return List {
+            if showsLargeTitle {
+                largeTitle
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.surfacePrimary)
+                    .listRowSeparator(.hidden)
+            }
+
             // Only while the tip is live: an invalidated TipView still leaves an empty row behind.
             if !isSelecting && isSwipeTipAvailable {
                 TipView(swipeTip)
@@ -261,7 +328,7 @@ struct PageListScreen: View {
             }
         }
         .listStyle(.plain)
-        .minimizesShellBar()
+        .minimizesShellBar(under: showsLargeTitle ? titleScroll : nil)
         .scrollContentBackground(.hidden)
         .background { PageDragListMarker(drag: drag) }
         .background(.surfacePrimary)

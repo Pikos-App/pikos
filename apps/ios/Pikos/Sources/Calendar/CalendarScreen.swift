@@ -123,6 +123,8 @@ struct CalendarScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+                // Or the week strip cuts off the glass's shadow.
+                .zIndex(1)
             ZStack(alignment: .top) {
                 calendarBody
                 if isJumping { jumpLayer }
@@ -528,64 +530,57 @@ struct CalendarScreen: View {
 
     private var header: some View {
         PaneHeader {
-            if cameFromMonth, effectiveSpan == .day {
+            if isBackToMonthShown {
                 Button(action: backToMonth) {
                     HStack(spacing: 2) {
                         Image(systemName: "chevron.backward")
-                            .symbolSize(17, weight: .semibold, beside: .subheadline)
+                            .symbolSize(15, weight: .semibold, beside: .subheadline)
                         Text("Month")
                             .font(.pkUI)
                     }
                     .foregroundStyle(.textAction)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                    .pointerHighlight(sideRoom: 8)
+                    .padding(.horizontal, 12)
+                    .headerGlass()
+                    .fixedSize()
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(HeaderButtonStyle())
                 .accessibilityLabel("Back to Month")
             }
             Button {
                 isJumping.toggle()
             } label: {
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 6) {
-                        Text(title)
-                            .font(.pkScreenTitle)
-                            .foregroundStyle(.textPrimary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        Image(systemName: "chevron.down")
-                            .symbolSize(13, weight: .semibold, beside: .title2)
-                            .foregroundStyle(.textTertiary)
-                            .rotationEffect(.degrees(isJumping ? 180 : 0))
-                    }
-                    Text(subline)
-                        .font(.pkUISm)
-                        .foregroundStyle(.textTertiary)
+                HStack(spacing: 5) {
+                    // Beside the way back there's no room for the weekday, which the week strip says.
+                    Text(isBackToMonthShown ? Self.monthDay(anchor) : title)
+                        .font(.system(.headline))
+                        .foregroundStyle(.textPrimary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Image(systemName: "chevron.down")
+                        .symbolSize(12, weight: .semibold, beside: .headline)
+                        .foregroundStyle(.textTertiary)
+                        .rotationEffect(.degrees(isJumping ? 180 : 0))
                 }
-                .contentShape(Rectangle())
-                .pointerHighlight(sideRoom: 8)
+                .padding(.horizontal, 14)
+                .headerGlass()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(HeaderButtonStyle())
             .accessibilityLabel("Visible days, \(title)")
             .accessibilityValue(isJumping ? "Expanded" : "Collapsed")
         } trailing: {
-            HeaderIconButton(systemImage: "chevron.left", label: "Previous") { step(by: -1) }
-            HeaderIconButton(systemImage: "chevron.right", label: "Next") { step(by: 1) }
-            Button(action: goToToday) {
-                Text("Today")
-                    .font(.pkUI)
-                    .foregroundStyle(showsToday ? Color.textDisabled : Color.textAction)
-                    .frame(minWidth: 52, minHeight: 44)
-                    .contentShape(Rectangle())
-                    .pointerHighlight()
+            HeaderTextButton(title: "Today", action: goToToday)
+                .disabled(showsToday)
+            HStack(spacing: 0) {
+                HeaderIconButton(systemImage: "chevron.left", label: "Previous") { step(by: -1) }
+                HeaderIconButton(systemImage: "chevron.right", label: "Next") { step(by: 1) }
             }
-            .buttonStyle(.plain)
-            .disabled(showsToday)
-            .padding(.trailing, 4)
+            .floatingSurface(in: Capsule(), interactive: true)
         }
+        // Four controls on one line leave the words little room to grow.
+        .dynamicTypeSize(...(isBackToMonthShown ? DynamicTypeSize.xLarge : .xxxLarge))
     }
+
+    private var isBackToMonthShown: Bool { cameFromMonth && effectiveSpan == .day }
 
     /// The title in words: no abbreviated weekday, and no dash to be read as one.
     private var spokenRange: String {
@@ -598,15 +593,25 @@ struct CalendarScreen: View {
         }
     }
 
+    /// Names the year only when it isn't this one.
     private var title: String {
         guard let first = days.first, let last = days.last else { return String(localized: "Calendar") }
-        if effectiveSpan == .day {
-            return first.formatted(.gregorianDay.weekday(.abbreviated).month(.abbreviated).day())
+
+        let named = effectiveSpan == .month ? anchor : first
+        let isThisYear = calendar.isDate(named, equalTo: Date(), toGranularity: .year)
+        let year = named.formatted(.gregorianDay.year())
+
+        switch effectiveSpan {
+        case .day:
+            let day = Date.FormatStyle.gregorianDay.month(.abbreviated).day()
+            return first.formatted(isThisYear ? day.weekday(.abbreviated) : day.year())
+        case .month:
+            let month = Date.FormatStyle.gregorianDay.month(.wide)
+            return anchor.formatted(isThisYear ? month : month.year())
+        case .threeDays, .week:
+            let range = "\(Self.monthDay(first)) – \(endLabel(from: first, to: last))"
+            return isThisYear ? range : "\(range), \(year)"
         }
-        if effectiveSpan == .month {
-            return anchor.formatted(.gregorianDay.month(.wide))
-        }
-        return "\(Self.monthDay(first)) – \(endLabel(from: first, to: last))"
     }
 
     private static func monthDay(_ date: Date) -> String {
@@ -617,11 +622,6 @@ struct CalendarScreen: View {
     private func endLabel(from first: Date, to last: Date) -> String {
         let sameMonth = calendar.isDate(first, equalTo: last, toGranularity: .month)
         return sameMonth ? last.formatted(.gregorianDay.day()) : Self.monthDay(last)
-    }
-
-    private var subline: String {
-        let year = (days.first ?? anchor).formatted(.gregorianDay.year())
-        return "\(year) · \(effectiveSpan.label)"
     }
 
     private var jumpPanel: some View {
