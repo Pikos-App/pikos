@@ -236,8 +236,29 @@ public struct EditorWebView: UIViewRepresentable {
         var loadStartedAt: Date?
         private var caret = 0
         private var hasFocus = false {
-            didSet { webView?.documentHasCaret = hasFocus }
+            didSet {
+                #if DEBUG
+                if hasFocus, let delay = Self.caretReportDelay {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                        self?.webView?.documentHasCaret = self?.hasFocus ?? false
+                    }
+                    return
+                }
+                #endif
+
+                webView?.documentHasCaret = hasFocus
+            }
         }
+
+        #if DEBUG
+        /// How long a UI test holds back word that the document has the caret, so that WebKit asks for
+        /// the keyboard first.
+        private static let caretReportDelay = ProcessInfo.processInfo
+            .environment["PIKOS_CARET_REPORT_DELAY_MS"]
+            .flatMap(Double.init)
+            .map { $0 / 1000 }
+        #endif
+
         /// Where the reader was when iOS ended the editor, until the one started in its place is there.
         private var interruptedPlace: EditorBridge.OutgoingRestorePlacePayload?
         private var photoViewer: PhotoViewer?

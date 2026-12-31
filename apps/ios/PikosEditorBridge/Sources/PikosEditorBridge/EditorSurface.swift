@@ -29,14 +29,37 @@ final class EditorSurface: WKWebView {
     ///
     /// The second ask comes only when the tap moves the document's focus. A document that had the caret
     /// before keeps its element focused, so that is cleared first, ahead of the tap reaching it.
+    ///
+    /// The second ask can come before the editor's word that it has the caret. Refusing it too would
+    /// clear the caret the tap just placed, and the tap would do nothing, so a tap is refused only once.
     override func becomeFirstResponder() -> Bool {
-        let isEarly = !documentHasCaret && fieldWithKeyboard != nil
+        let isEarly = !documentHasCaret && fieldWithKeyboard != nil && !hasRefusedThisTap
         guard !isEarly else {
+            hasRefusedThisTap = true
             evaluateJavaScript("document.activeElement?.blur()")
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.tapSettles) { [weak self] in
+                self?.finishRefusedTap()
+            }
             return false
         }
 
         return super.becomeFirstResponder()
+    }
+
+    /// Longer than WebKit takes from its first ask to its second, and shorter than a wait anyone notices.
+    private static let tapSettles: TimeInterval = 0.3
+
+    private var hasRefusedThisTap = false
+
+    /// Takes the keyboard for a tap that put the caret in the document without a second ask.
+    private func finishRefusedTap() {
+        evaluateJavaScript("document.activeElement?.isContentEditable === true") { [weak self] answer, _ in
+            guard let self else { return }
+
+            let isWriting = answer as? Bool ?? false
+            if isWriting && self.fieldWithKeyboard != nil { _ = self.becomeFirstResponder() }
+            self.hasRefusedThisTap = false
+        }
     }
 
     /// The text field outside the document that has the keyboard, if one does.

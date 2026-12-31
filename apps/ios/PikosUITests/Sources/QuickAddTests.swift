@@ -202,6 +202,50 @@ final class QuickAddTests: PikosUITestCase {
         XCTAssertTrue(app.webViews.firstMatch.staticTexts["Pack the charger and the map"].exists(within: 5))
     }
 
+    // qa: IOS-331
+    func testATapTakesTheKeyboardToTheBodyWhenItsCaretIsReportedLate() {
+        app.terminate()
+        app.launchEnvironment["PIKOS_CARET_REPORT_DELAY_MS"] = "300"
+        app.launch()
+        app.buttons["New page"].firstMatch.tap()
+        let input = textInput("What needs doing?")
+        XCTAssertTrue(input.exists(within: Self.timeout))
+        input.tap()
+        input.typeText("Trip notes today")
+
+        tapIntoBody()
+        waitForNoKeyboard(in: input)
+        app.typeText("Pack the charger")
+        let subtitle = textInput("Subtitle")
+        subtitle.tap()
+        subtitle.typeText("For the weekend")
+        tapIntoBody()
+        waitForNoKeyboard(in: subtitle)
+        app.typeText(" and the map")
+        app.buttons["Add"].firstMatch.tap()
+
+        openPage("Trip notes")
+        XCTAssertTrue(
+            app.webViews.firstMatch.staticTexts["Pack the charger and the map"].exists(within: Self.timeout))
+        XCTAssertEqual(textInput("Subtitle").value as? String, "For the weekend")
+
+        for (field, words) in [("Title", " and a torch"), ("Subtitle", " and a tent")] {
+            textInput(field).tap()
+            tapIntoBody()
+            XCTAssertTrue(app.buttons["Hide keyboard"].exists(within: 5))
+            app.typeText(words)
+            app.buttons["Hide keyboard"].firstMatch.tap()
+            XCTAssertTrue(textInput(field).exists(within: Self.timeout))
+        }
+        XCTAssertTrue(
+            app.webViews.firstMatch.staticTexts["Pack the charger and the map and a torch and a tent"].exists(within: 5))
+    }
+
+    private func waitForNoKeyboard(in field: XCUIElement) {
+        wait(until: { !((field.value(forKey: "hasKeyboardFocus") as? Bool) ?? true) })
+        XCTAssertTrue(app.buttons["Hide keyboard"].exists(within: 5), "the body has it")
+    }
+
     func testABodyWrittenInQuickAddComesBackWhenItsEditorEnds() {
         app.buttons["New page"].firstMatch.tap()
         let input = textInput("What needs doing?")
