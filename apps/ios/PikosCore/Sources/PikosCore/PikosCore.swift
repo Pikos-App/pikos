@@ -13115,7 +13115,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_create_folder() != 527) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pikos_ffi_checksum_method_workspace_create_from_quick_add() != 6133) {
+    if (uniffi_pikos_ffi_checksum_method_workspace_create_from_quick_add() != 15730) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_create_page() != 13844) {
