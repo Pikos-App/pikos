@@ -23,6 +23,8 @@ struct SpokenCalendarBlock: ViewModifier {
             .accessibilityLabel(label)
             .accessibilityInputLabels([BlockSpeech.title(of: entry)])
             .accessibilityAddTraits(.isButton)
+            // Without it VoiceOver's double tap lands on the block's middle, which on a narrow one is its checkbox.
+            .accessibilityAction(.default) { route.open(entry, from: source) }
             .accessibilityActions {
                 // Last first, as in `SpokenPageRow`.
                 ForEach(verbs.reversed()) { verb in
