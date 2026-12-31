@@ -127,6 +127,7 @@ run_check "ci-scope"          node --test scripts/ci-scope.test.mjs &
 run_check "screen-review"     node --test scripts/check-screen-review.test.mjs &
 run_check "pr-description"    node --test scripts/check-pr-body.test.mjs &
 run_check "perf-summary"      node --test scripts/perf-summary.test.mjs &
+run_check "log-timings"       node --test scripts/log-timings.test.mjs &
 run_check "speed-gate"        node --test scripts/check-speed-gate.test.mjs &
 run_check "log-gate"          node --test scripts/check-log-clean.test.mjs &
 run_check "egress-session"    node --test scripts/check-egress.test.mjs &
@@ -200,7 +201,7 @@ fi
 
 wait
 
-checks="typecheck lint prettier depcruise e2e-tags ui-tokens migrations body-reads shortcut-conflicts rust-slice push-range eslint-rules merged-cleanup build-sweep flaky-tests e2e-shards ci-scope screen-review pr-description perf-summary speed-gate log-gate egress-session frame-bars diff-review app-checks pr-tests ci-warnings gate-times updater-manifests cli-formula workflow-timeouts timeouts-check driver-release driver-check qa-rows tests"
+checks="typecheck lint prettier depcruise e2e-tags ui-tokens migrations body-reads shortcut-conflicts rust-slice push-range eslint-rules merged-cleanup build-sweep flaky-tests e2e-shards ci-scope screen-review pr-description perf-summary log-timings speed-gate log-gate egress-session frame-bars diff-review app-checks pr-tests ci-warnings gate-times updater-manifests cli-formula workflow-timeouts timeouts-check driver-release driver-check qa-rows tests"
 
 # A check missing from the list above ran, but its result would never be read: it passes whatever
 # it found. So one that isn't listed fails, by name.
