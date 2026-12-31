@@ -12,8 +12,9 @@ set -euo pipefail
 #                                                              which check nothing a change breaks
 #   scripts/ios-ui-test.sh --wide "<why>" ATests BTests        more than one whole class, which is
 #                                                              refused without a reason
-#   scripts/ios-ui-test.sh --retry …                           a failed test runs once more, and one
-#                                                              that then passes is listed as flaky
+#   scripts/ios-ui-test.sh --retry …                           the tests that failed run once more after the
+#                                                              rest, and one that then passes is listed
+#                                                              as flaky
 #
 # A run takes about 35 seconds to start before its first test, so name everything in one go: all of a
 # task's new tests once on the old code to see them fail, then once to see them pass. A change
@@ -36,7 +37,8 @@ set -euo pipefail
 # moves again:
 #   TEST_RUNNER_PIKOS_MOVES_SEED=7 TEST_RUNNER_PIKOS_MOVES=90 scripts/ios-ui-test.sh RandomMovesTests
 #
-# The build, the log and the result bundle are in target/ios-ui-test.
+# The build, the log and the result bundle are in target/ios-ui-test, and a retry's own log and bundle
+# are beside them.
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PROJECT="$ROOT/apps/ios/Pikos/Pikos.xcodeproj"
@@ -44,14 +46,16 @@ TESTS="$ROOT/apps/ios/PikosUITests/Sources"
 OUT="$ROOT/target/ios-ui-test"
 LOG="$OUT/run.log"
 BUNDLE="$OUT/run.xcresult"
+RETRY_LOG="$OUT/retry.log"
+RETRY_BUNDLE="$OUT/retry.xcresult"
+RESULTS="$ROOT/scripts/lib/ios_ui_results.py"
 LAST_RUN=("$OUT/results.json" --asked "$OUT/asked.txt" --backlog "$ROOT/.agent/backlog")
 OWN_DEVICE="Pikos UI Tests"
 DEVICE="${PIKOS_UI_TEST_DEVICE:-$OWN_DEVICE}"
 # A run stops when no test, no move of a random run and no launch of the app has shown in the log for
-# this long. With --retry, xcodebuild prints a class's results only once the whole class is done, and a
-# launch is the one sign of life before that. Outside the
-# screen tour the slowest test takes a minute or two and a cold simulator about two to start; each tour
-# section is one test that can take nearly seven minutes at the largest text size.
+# this long. Outside the screen tour the slowest test takes a minute or two and a cold simulator about
+# two to start; each tour section is one test that can take nearly seven minutes at the largest text
+# size.
 STALL_SECONDS=240
 TOUR_STALL_SECONDS=480
 
@@ -74,7 +78,7 @@ all=0
 failed=0
 wide=""
 names=()
-options=()
+retry=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --all) all=1 ;;
@@ -86,8 +90,7 @@ while [ $# -gt 0 ]; do
         *) fail "--wide takes the reason in quotes, like --wide \"the shared row changed\"" ;;
       esac
       ;;
-    # A failed assertion ends the test process here, and a retry in the same process is lost with it.
-    --retry) options+=(-retry-tests-on-failure -test-iterations 2 -test-repetition-relaunch-enabled YES) ;;
+    --retry) retry=1 ;;
     -*) fail "no option $1; see the top of scripts/ios-ui-test.sh" ;;
     *) names+=("$1") ;;
   esac
@@ -96,7 +99,7 @@ done
 
 if [ "$failed" = 1 ]; then
   [ "$all" = 0 ] && [ ${#names[@]} -eq 0 ] || fail "--failed picks the tests itself, so pass it without --all or names"
-  again="$(python3 "$ROOT/scripts/lib/ios_ui_results.py" rerun "${LAST_RUN[@]}")" || exit 1
+  again="$(python3 "$RESULTS" rerun "${LAST_RUN[@]}")" || exit 1
   if [ -z "$again" ]; then
     echo "Nothing to rerun from the last run."
     exit 0
@@ -164,9 +167,10 @@ kill_tree() {  # <signal> <pid>
   kill "-$1" "$2" 2>/dev/null || true
 }
 
-run_tests() {
-  local parallel=YES
-  if [ "$SIMULATORS" = 1 ]; then
+run_tests() {  # <simulators> <bundle> <only-testing or skip-testing option>...
+  local simulators="$1" bundle="$2" parallel=YES
+  shift 2
+  if [ "$simulators" = 1 ]; then
     parallel=NO
     # Booted here, not by xcodebuild, so it stays open for the next run.
     xcrun simctl bootstatus "$SIM" -b >/dev/null
@@ -175,18 +179,18 @@ run_tests() {
   xcodebuild test-without-building \
     -project "$PROJECT" -scheme Pikos -derivedDataPath "$OUT/build" \
     -destination "platform=iOS Simulator,id=$SIM" \
-    -parallel-testing-enabled "$parallel" -parallel-testing-worker-count "$SIMULATORS" \
+    -parallel-testing-enabled "$parallel" -parallel-testing-worker-count "$simulators" \
     -collect-test-diagnostics never \
-    -resultBundlePath "$BUNDLE" \
-    "${selection[@]}" ${options[@]+"${options[@]}"}
+    -resultBundlePath "$bundle" \
+    "$@"
 }
 
 # Returns the run's own exit code, or 124 when the log has shown no progress for STALL_SECONDS.
-watch_run() {  # <pid>
+watch_run() {  # <pid> <log>
   local finished=0 now last=$SECONDS
   while kill -0 "$1" 2>/dev/null; do
     sleep 2
-    now=$(grep -ciE "^Test Case .* (passed|failed|skipped)|Move [0-9]+ of [0-9]+:|IDELaunchParametersSnapshot: no debugger version" "$LOG" || true)
+    now=$(grep -ciE "^Test Case .* (passed|failed|skipped)|Move [0-9]+ of [0-9]+:|IDELaunchParametersSnapshot: no debugger version" "$2" || true)
     if [ "$now" != "$finished" ]; then
       finished=$now
       last=$SECONDS
@@ -198,6 +202,35 @@ watch_run() {  # <pid>
     fi
   done
   wait "$1"
+}
+
+read_results() {  # <bundle> <json>
+  xcrun xcresulttool get test-results tests --path "$1" >"$2" 2>/dev/null || {
+    rm -f "$2"
+    return 1
+  }
+}
+
+# Runs what failed once more and folds how it went into the run's results. Xcode's own
+# -retry-tests-on-failure repeats tests that passed too, which nearly doubles a full run.
+retry_failures() {
+  local again=() selection=() test
+  again=($(python3 "$RESULTS" failed "$OUT/results.json"))
+  [ ${#again[@]} -gt 0 ] || return 0
+  for test in "${again[@]}"; do selection+=("-only-testing:PikosUITests/$test"); done
+
+  step "running the ${#again[@]} that failed once more"
+  : >"$RETRY_LOG"
+  run_tests 1 "$RETRY_BUNDLE" "${selection[@]}" >"$RETRY_LOG" 2>&1 &
+  rc=0
+  watch_run $! "$RETRY_LOG" || rc=$?
+
+  if [ "$rc" = 124 ] || ! read_results "$RETRY_BUNDLE" "$OUT/retry.json"; then
+    rc=1
+    echo "The retry stalled or left no results, so these are the first run's; its log is $RETRY_LOG"
+    return 0
+  fi
+  python3 "$RESULTS" merge "$OUT/results.json" "$OUT/retry.json"
 }
 
 started=$SECONDS
@@ -235,29 +268,31 @@ built=$SECONDS
 step "running on $DEVICE"
 # After the build, so a build that fails leaves --failed the run before it, and before the tests, so a
 # stopped run leaves none.
-rm -rf "$BUNDLE" "$OUT/results.json"
+rm -rf "$BUNDLE" "$RETRY_BUNDLE" "$RETRY_LOG" "$OUT/results.json" "$OUT/retry.json"
 printf '%s\n' "${asked[@]}" | sort -u >"$OUT/asked.txt"
 : >"$LOG"
-run_tests >"$LOG" 2>&1 &
+run_tests "$SIMULATORS" "$BUNDLE" "${selection[@]}" >"$LOG" 2>&1 &
 rc=0
-watch_run $! || rc=$?
+watch_run $! "$LOG" || rc=$?
 if [ "$rc" = 124 ]; then
   grep -E "^Test Case .*started" "$LOG" | tail -n 1 || true
   fail "no test finished in $((STALL_SECONDS / 60)) minutes, so the run was stopped; its log is $LOG"
 fi
 
-xcrun xcresulttool get test-results tests --path "$BUNDLE" >"$OUT/results.json" 2>/dev/null || {
-  rm -f "$OUT/results.json"
+read_results "$BUNDLE" "$OUT/results.json" || {
   tail -n 20 "$LOG"
   fail "the run left no results; its log is $LOG"
 }
-python3 "$ROOT/scripts/lib/ios_ui_results.py" report "${LAST_RUN[@]}" --root "$ROOT" --simulators "$SIMULATORS" \
+[ "$retry" = 0 ] || retry_failures
+python3 "$RESULTS" report "${LAST_RUN[@]}" --root "$ROOT" --simulators "$SIMULATORS" \
   --seconds $((SECONDS - built)) --total $((SECONDS - started)) --flaky "$OUT/flaky.txt" || rc=1
 [ -z "$wide" ] || echo "Run wide: $wide"
 if [ "$rc" != 0 ]; then
+  retried=""
+  [ ! -e "$RETRY_BUNDLE" ] || retried=", the retry's in $RETRY_BUNDLE"
   next=""
-  again="$(python3 "$ROOT/scripts/lib/ios_ui_results.py" rerun "${LAST_RUN[@]}" 2>/dev/null)"
+  again="$(python3 "$RESULTS" rerun "${LAST_RUN[@]}" 2>/dev/null)"
   [ -z "$again" ] || next="
 Once it's fixed, rerun only what failed: scripts/ios-ui-test.sh --failed"
-  fail "the run failed; its log is $LOG and its screenshots are in $BUNDLE$next"
+  fail "the run failed; its log is $LOG and its screenshots are in $BUNDLE$retried$next"
 fi

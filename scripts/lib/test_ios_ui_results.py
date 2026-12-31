@@ -10,7 +10,7 @@ import sys
 import tempfile
 import unittest
 
-from ios_ui_results import cases, filed_failures, is_flaky, never_ran, report, succeeded, to_rerun
+from ios_ui_results import cases, filed_failures, is_flaky, merge, never_ran, report, succeeded, to_rerun
 
 SCRIPT = pathlib.Path(__file__).with_name("ios_ui_results.py")
 
@@ -101,6 +101,34 @@ class Report(unittest.TestCase):
         self.assertIn("✗ SettingsTests/testB\n", lines)
         self.assertIn("2 failed on", lines)
         self.assertFalse(succeeded(results))
+
+
+class Retry(unittest.TestCase):
+    def test_a_failure_that_passes_on_its_retry_is_flaky_and_keeps_its_message(self):
+        results = run(case("testA", "Passed"), case("testB", "Failed", message("the switch is on", 12)))
+
+        merge(results, run(case("testB", "Passed")))
+
+        self.assertEqual([is_flaky(one) for one in cases(results)], [False, True])
+        self.assertIn("SettingsTests.swift:12: the switch is on", report(results, "/repo", 1, 30, 35))
+        self.assertTrue(succeeded(results))
+
+    def test_a_failure_that_fails_again_says_both_messages_and_fails_the_run(self):
+        results = run(case("testB", "Failed", message("the switch is on", 12)))
+
+        merge(results, run(case("testB", "Failed", message("the row is gone", 20))))
+
+        lines = report(results, "/repo", 1, 30, 35)
+        self.assertIn("the switch is on", lines)
+        self.assertIn("the row is gone", lines)
+        self.assertFalse(succeeded(results))
+
+    def test_a_retry_that_skipped_or_never_ran_leaves_the_failure(self):
+        results = run(case("testA", "Failed"), case("testB", "Failed"))
+
+        merge(results, run(case("testA", "Skipped")))
+
+        self.assertEqual([one["result"] for one in cases(results)], ["Failed", "Failed"])
 
 
 class Rerun(unittest.TestCase):

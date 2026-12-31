@@ -3,6 +3,8 @@
     python3 scripts/lib/ios_ui_results.py report results.json --asked asked.txt --backlog <dir> \
         --root <repo> --simulators 1 --seconds 358 --total 381 --flaky flaky.txt
     python3 scripts/lib/ios_ui_results.py rerun results.json --asked asked.txt --backlog <dir>
+    python3 scripts/lib/ios_ui_results.py failed results.json
+    python3 scripts/lib/ios_ui_results.py merge results.json retry.json
 
 `report` prints each failure with its file and line, each test that passed only on a retry, each
 test asked for that the results don't have, and one line with the result. Exits 1 when a test failed
@@ -10,6 +12,9 @@ or is missing: xcodebuild can end with success having run nothing.
 
 `rerun` prints the tests that failed or never ran, one a line, and says on stderr which failures it
 left out because they're already filed. Exits 1 when the run left no results.
+
+`failed` prints every test that failed, filed or not, one a line. `merge` rewrites results.json with
+the second try of each of them, from a run of only those.
 """
 
 import argparse
@@ -77,6 +82,25 @@ def filed_under(test, filed):
     return filed.get(test.rpartition("/")[2])
 
 
+def merge(results, retried):
+    """Gives each failed test its second try, in the shape Xcode writes its own repeats.
+
+    Only a pass on the second try clears a failure: a retry that skipped or never ran proves nothing.
+    """
+    second_tries = {name(case): case for case in cases(retried)}
+    for case in cases(results):
+        second = second_tries.get(name(case))
+        if case["result"] != "Failed" or second is None:
+            continue
+
+        case["children"] = [
+            {"nodeType": "Repetition", "name": label, "result": one["result"], "children": one.get("children", [])}
+            for label, one in (("First Run", case), ("Retry 1", second))
+        ]
+        if second["result"] == "Passed":
+            case["result"] = "Passed"
+
+
 def to_rerun(results, asked, filed):
     """The tests to run again, and the failures left out because an item has them."""
     failed = [name(case) for case in cases(results) if case["result"] == "Failed"]
@@ -141,6 +165,18 @@ def print_rerun(args):
         print(test)
 
 
+def print_failed(args):
+    for case in cases(json.loads(args.results.read_text())):
+        if case["result"] == "Failed":
+            print(name(case))
+
+
+def write_merged(args):
+    results = json.loads(args.results.read_text())
+    merge(results, json.loads(args.retried.read_text()))
+    args.results.write_text(json.dumps(results, indent=2))
+
+
 def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(required=True)
@@ -159,6 +195,15 @@ def main():
     reporting.set_defaults(run=print_report)
 
     commands.add_parser("rerun", parents=[of_run]).set_defaults(run=print_rerun)
+
+    failing = commands.add_parser("failed")
+    failing.add_argument("results", type=pathlib.Path)
+    failing.set_defaults(run=print_failed)
+
+    merging = commands.add_parser("merge")
+    merging.add_argument("results", type=pathlib.Path)
+    merging.add_argument("retried", type=pathlib.Path)
+    merging.set_defaults(run=write_merged)
 
     args = parser.parse_args()
     args.run(args)
