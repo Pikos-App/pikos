@@ -214,6 +214,26 @@ final class OpenPageTests: PikosUITestCase {
             "a lead picked from the page menu reaches the header's chip")
     }
 
+    // qa: IOS-343
+    func testAnAllDayPagesReminderTurnsOffWhereItWasTurnedOn() {
+        launch(with: ["Renew the passport tomorrow"])
+        showView("Inbox")
+        openPage("Renew the passport")
+        let chip = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remind'")).firstMatch
+        let dayBefore = app.buttons["Day before at 9:00"].firstMatch
+
+        chip.tap()
+        XCTAssertTrue(dayBefore.exists(within: 5))
+        dayBefore.tap()
+        XCTAssertTrue(app.buttons["Reminders: Day before"].exists(within: Self.timeout))
+
+        chip.tap()
+        XCTAssertTrue(dayBefore.exists(within: 5))
+        XCTAssertFalse(app.buttons["Clear"].firstMatch.exists, "None and the reminder itself already do that")
+        dayBefore.tap()
+        XCTAssertTrue(app.buttons["Reminders: Day before"].isGone(within: Self.timeout))
+    }
+
     // qa: IOS-106
     func testAPageIsSharedFromItsMenuAsAFileNamedAfterIt() {
         launch(with: ["Packing list today"])

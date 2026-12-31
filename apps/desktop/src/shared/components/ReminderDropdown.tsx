@@ -115,6 +115,7 @@ export function ReminderDropdown({ allDay = false, iconSize = 14, pageId }: Remi
     : systemBlocked
       ? "Notifications blocked by your system"
       : null;
+  const hasDefault = !allDay;
   const options = allDay ? ALL_DAY_OPTIONS : LEAD_TIME_OPTIONS;
   const ringing: PageReminderChoice[] = isNone
     ? []
@@ -228,16 +229,14 @@ export function ReminderDropdown({ allDay = false, iconSize = 14, pageId }: Remi
           );
         })}
 
-        {(hasCustomReminders || isNone) && (
+        {hasDefault && (hasCustomReminders || isNone) && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               className="text-muted-foreground"
               onClick={() => void resetToDefault()}
             >
-              {/* An all-day page has no default to fall back to — clearing its
-                  rows leaves it with no reminder, so don't call it a reset. */}
-              {allDay ? "Clear" : "Reset to default"}
+              Reset to default
             </DropdownMenuItem>
           </>
         )}

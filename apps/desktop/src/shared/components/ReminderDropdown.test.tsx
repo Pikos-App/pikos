@@ -82,3 +82,32 @@ describe("the reminder chip", () => {
     expect(reminderChipName([])).toBe("Reminder: None");
   });
 });
+
+describe("the reminder menu's way back to the default", () => {
+  it("shows for a timed page set to None", async () => {
+    setPlatform(new NoopPlatformAdapter());
+    renderWithProviders(<ReminderDropdown pageId="p1" />);
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "None" }));
+    await screen.findByRole("button", { name: "Reminder: None" });
+
+    openMenu();
+
+    expect(await screen.findByRole("menuitem", { name: "Reset to default" })).toBeInTheDocument();
+  });
+
+  it("is absent on an all-day page, whose one reminder turns off by itself", async () => {
+    setPlatform(new NoopPlatformAdapter());
+    renderWithProviders(<ReminderDropdown allDay pageId="p1" />);
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Day before at 9:00" }));
+    await screen.findByRole("button", { name: "Reminder: Day before at 9:00" });
+
+    openMenu();
+    const dayBefore = await screen.findByRole("menuitemcheckbox", { name: "Day before at 9:00" });
+    expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
+    fireEvent.click(dayBefore);
+
+    expect(await screen.findByRole("button", { name: "Reminder: None" })).toBeInTheDocument();
+  });
+});

@@ -145,9 +145,10 @@ struct ReminderMenuItems: View {
                         ? "checkmark" : "bell")
             }
         }
-        if reminders.hasOwn || reminders.isNever {
+        let hasDefault = !isAllDay
+        if hasDefault && (reminders.hasOwn || reminders.isNever) {
             Divider()
-            Button(isAllDay ? "Clear" : "Reset to default") {
+            Button("Reset to default") {
                 Task { reminders = await store.clearReminders(pageId: pageId) }
             }
         }
